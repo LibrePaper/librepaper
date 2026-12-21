@@ -177,7 +177,7 @@
     if (event.key === "Delete" && targets.length) { event.preventDefault(); ask("delete", targets); }
   }
   export function choose(path = currentFolder) { uploadTarget = path; chooser?.click(); }
-  function resolveConflict(keep) { conflict = null; settleConflict?.(keep); settleConflict = null; }
+  function resolveConflict(replace) { conflict = null; settleConflict?.(replace); settleConflict = null; }
   async function upload(items, target, incomingFolders = []) {
     if (!mayEdit || busy) return;
     busy = true;
@@ -211,15 +211,17 @@
             if (!checkDirectoryPath(rules, path)) { skipped.push(relative); continue; }
             throw new Error(answer.error);
           }
-          if (entries.some((entry) => collisionKey(entry.path) === collisionKey(path))) {
-            conflict = path;
-            const keep = await new Promise((resolve) => { settleConflict = resolve; });
-            if (!keep) continue;
-            path = copyPath(path, files, folders);
+          const existing = files.find((entry) => entry.kind === answer.kind && collisionKey(entry.path) === collisionKey(path));
+          if (existing) {
+            conflict = existing.path;
+            const replacement = await new Promise((resolve) => { settleConflict = resolve; });
+            if (!replacement) continue;
+            path = existing.path;
+          } else {
+            path = checkPlacement(rules, { kind: answer.kind, path }, files, folders);
           }
-          path = checkPlacement(rules, { kind: answer.kind, path }, files, folders);
-          if (answer.kind === "asset") await onfigure?.(file, path);
-          else await ontext?.(file, path);
+          if (answer.kind === "asset") await onfigure?.(file, path, existing);
+          else await ontext?.(file, path, existing);
           await tick();
         } catch (error) { errors.push(error.message); }
       }
@@ -471,8 +473,8 @@
 </Modal>
 <Modal open={conflict !== null} onclose={() => resolveConflict(false)} title={m.files_name_in_use()}
   cancelLabel={m.common_skip()}
-  confirm={{ label: m.common_keep_both(), onclick: () => resolveConflict(true), oncancel: () => resolveConflict(false) }}>
-  <p>{conflict}</p><p>{m.files_keep_both_note()}</p>
+  confirm={{ label: m.common_replace(), onclick: () => resolveConflict(true), oncancel: () => resolveConflict(false) }}>
+  <p>{conflict}</p><p>{m.files_replace_note()}</p>
 </Modal>
 
 <style>

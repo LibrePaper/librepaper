@@ -1161,7 +1161,7 @@
   "files_duplicate": "複製",
   "files_enter_name": "名前を入力してください。",
   "files_expand_all": "すべてのフォルダーを展開",
-  "files_keep_both_note": "新しい名前で両方のファイルを保持するか、このアップロードをスキップします。",
+  "files_replace_note": "既存のファイルをアップロードしたファイルに置き換えますか？",
   "files_manager_label": "ファイルマネージャー",
   "files_move": "移動",
   "files_move_to": "移動先…",

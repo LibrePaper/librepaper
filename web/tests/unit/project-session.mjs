@@ -3,6 +3,7 @@ import { EphemeralStore, LoroDoc, VersionVector } from "loro-crdt";
 import assert from "node:assert/strict";
 import { createProjectSession, uniquePresences } from "../../src/lib/project-session.js";
 import { assertSameProject, projectIdentity, sameProject } from "../../src/lib/project-identity.js";
+import { createEditHistory } from "../../src/lib/edit-history.js";
 
 const encode = (bytes) => btoa(String.fromCharCode(...bytes));
 const decode = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
@@ -57,6 +58,24 @@ try {
   session.leave();
 }
 assert.equal(closed, true);
+
+// Replacing a file changes its contents in place, preserving the stable text
+// id and normalizing line endings. The replacement is one undoable edit.
+{
+  const replacement = createProjectSession({ send: () => {}, onState: () => {} });
+  const id = replacement.addText("paper.md", "before\n");
+  const history = createEditHistory(replacement.doc);
+  try {
+    replacement.replaceText(id, "after\r\nsecond\rline");
+    assert.equal(replacement.list().find((file) => file.path === "paper.md").id, id);
+    assert.equal(replacement.textOf(id).toString(), "after\nsecond\nline");
+    assert.equal(history.undo(), true);
+    assert.equal(replacement.textOf(id).toString(), "before\n");
+  } finally {
+    history.destroy();
+    replacement.leave();
+  }
+}
 
 const first = projectIdentity({ server: "https://paper.example/path", slug: "paper", createdAt: "one" });
 const same = projectIdentity({ server: "https://paper.example", slug: "paper", createdAt: "one" });

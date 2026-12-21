@@ -1161,7 +1161,7 @@
   "files_duplicate": "Duplicar",
   "files_enter_name": "Escriba un nombre.",
   "files_expand_all": "Expandir todas las carpetas",
-  "files_keep_both_note": "Conserve ambos archivos con un nombre nuevo u omita esta subida.",
+  "files_replace_note": "¿Reemplazar el archivo existente por el archivo subido?",
   "files_manager_label": "Administrador de archivos",
   "files_move": "Mover",
   "files_move_to": "Mover a…",

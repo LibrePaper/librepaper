@@ -1161,7 +1161,7 @@
   "files_duplicate": "Duplicar",
   "files_enter_name": "Digite um nome.",
   "files_expand_all": "Expandir todas as pastas",
-  "files_keep_both_note": "Mantenha os dois arquivos com um novo nome ou ignore este envio.",
+  "files_replace_note": "Substituir o arquivo existente pelo arquivo carregado?",
   "files_manager_label": "Gerenciador de arquivos",
   "files_move": "Mover",
   "files_move_to": "Mover para…",

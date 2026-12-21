@@ -1161,7 +1161,7 @@
   "files_duplicate": "Duplizieren",
   "files_enter_name": "Geben Sie einen Namen ein.",
   "files_expand_all": "Alle Ordner aufklappen",
-  "files_keep_both_note": "Beide Dateien mit neuem Namen behalten oder diesen Upload überspringen.",
+  "files_replace_note": "Die vorhandene Datei durch die hochgeladene Datei ersetzen?",
   "files_manager_label": "Dateimanager",
   "files_move": "Verschieben",
   "files_move_to": "Verschieben nach…",

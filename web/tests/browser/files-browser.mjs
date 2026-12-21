@@ -40,10 +40,15 @@ import Share from ${JSON.stringify(join(root, "web/src/components/reader/Share.s
 import Agent from ${JSON.stringify(join(root, "web/src/components/reader/Agent.svelte"))};
 import Nav from ${JSON.stringify(join(root, "web/src/components/Nav.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
+import { sha256Hex } from ${JSON.stringify(join(root, "web/src/lib/digest.js"))};
+import { createWorkspace } from ${JSON.stringify(join(root, "web/src/lib/reader/workspace.svelte.js"))};
 import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};
 const session = joinSession({ send() {}, mayEdit: true });
 const rules = { extensions: [".tex", ".md", ".qmd"], text_extensions: [".tex", ".md", ".qmd"], asset_extensions: [".png"],
   derived_extensions: [], max_path: 200, max_files: 200, log_quota_bytes: 1000000, storage: { per_owner: 1000000 } };
+const workspace = createWorkspace({ slug: "browser-test", canEdit: () => true,
+  upload: async (_slug, file) => ({ sha: await sha256Hex(await file.arrayBuffer()) }) });
+workspace.attach(session); workspace.setRules(rules);
 const main = session.addText("main.tex", "main");
 const child = session.addText("chapters/one.tex", "chapter");
 session.addFolder("empty", rules);
@@ -54,8 +59,8 @@ const component = createClassComponent({ component: Files, target: document.body
   ondelete: (entries) => session.removeEntries(entries),
   onduplicate: (entry, path) => session.duplicateEntry(entry, path, rules),
   onopen: (file) => component.$set({ open: file.id }),
-  ontext: async (file, path) => session.addText(path, await file.text()),
-  onfigure: async (file, path) => session.addText(path, String((await file.arrayBuffer()).byteLength)),
+  ontext: workspace.addDroppedText,
+  onfigure: workspace.addFigure,
   previewable: (path) => /\.(tex|md|qmd)$/.test(path),
   onlock: (file) => { window.locked = file.path; component.$set({ locked: file.path, preview: file.path }); },
   onunlock: () => { window.locked = ''; component.$set({ locked: '', preview: 'main.tex' }); },
@@ -212,11 +217,34 @@ window.filesCheck = async () => {
   await flush();
   check([...document.querySelectorAll('.upload-warning')].some((node) => node.textContent.includes('Scripts and data stay on your computer')), 'a skipped script says where scripts belong');
   check(!session.list().some((file) => file.path.endsWith('analysis.R')), 'the script is not uploaded');
-  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: upload, bubbles: true, cancelable: true }));
+  const originalUpload = session.list().find((file) => file.path === 'empty/upload.tex');
+  const replacement = new DataTransfer(); replacement.items.add(new File(['changed'], 'UPLOAD.tex', { type: 'text/plain' }));
+  // Skip leaves a conflicting upload alone; Escape dismisses the next conflict.
+  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: replacement, bubbles: true, cancelable: true })); await flush();
+  const skip = [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Skip' && button.getClientRects().length);
+  check(skip, 'upload collision dialog offers skip'); skip.click(); await flush();
+  check(session.textOf(originalUpload.id).toString() === 'uploaded', 'Skip keeps the existing contents');
+  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: replacement, bubbles: true, cancelable: true })); await flush();
+  key(document.activeElement, 'Escape'); await flush();
+  check(!document.querySelector('[role="dialog"][data-state="open"]'), 'Escape closes the upload collision dialog');
+  check(session.textOf(originalUpload.id).toString() === 'uploaded', 'Escape keeps the existing contents');
+  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: replacement, bubbles: true, cancelable: true }));
   await flush();
-  const both = [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Keep both' && button.getClientRects().length);
-  check(both, 'upload collision dialog'); both.click(); await flush();
-  check(session.list().some((file) => file.path === 'empty/upload (2).tex'), 'upload keep both');
+  const replace = [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Replace' && button.getClientRects().length);
+  check(replace, 'upload collision dialog offers replace'); replace.click(); await flush();
+  check(session.textOf(originalUpload.id).toString() === 'changed', 'text replacement changes contents');
+  check(session.list().some((file) => file.id === originalUpload.id && file.path === 'empty/upload.tex'), 'replacement keeps the existing id and original path casing');
+  check(!session.list().some((file) => file.path === 'empty/upload (2).tex'), 'upload replacement does not create a duplicate');
+  const asset = new DataTransfer(); asset.items.add(new File([new Uint8Array([1, 2, 3])], 'plot.png', { type: 'image/png' }));
+  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: asset, bubbles: true, cancelable: true })); await flush();
+  const originalAsset = session.list().find((file) => file.path === 'empty/plot.png');
+  check(originalAsset?.sha === await sha256Hex(new Uint8Array([1, 2, 3])), 'figure upload stores its content digest');
+  const replacementAsset = new DataTransfer(); replacementAsset.items.add(new File([new Uint8Array([4, 5, 6])], 'plot.png', { type: 'image/png' }));
+  row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: replacementAsset, bubbles: true, cancelable: true })); await flush();
+  const replaceAsset = [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Replace' && button.getClientRects().length);
+  check(replaceAsset, 'asset collision dialog offers replace'); replaceAsset.click(); await flush();
+  const updatedAsset = session.list().find((file) => file.id === originalAsset.id);
+  check(updatedAsset?.path === 'empty/plot.png' && updatedAsset.sha === await sha256Hex(new Uint8Array([4, 5, 6])), 'asset replacement retains its id and path while changing digest');
   // A ZIP dropped on the explorer is the paper inside it. This is the only
   // way an existing paper gets in, so it is checked where it happens rather
   // than on the landing page it used to live on.

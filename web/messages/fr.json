@@ -1161,7 +1161,7 @@
   "files_duplicate": "Dupliquer",
   "files_enter_name": "Saisissez un nom.",
   "files_expand_all": "Déplier tous les dossiers",
-  "files_keep_both_note": "Gardez les deux fichiers sous un nouveau nom, ou ignorez ce téléversement.",
+  "files_replace_note": "Remplacer le fichier existant par le fichier importé ?",
   "files_manager_label": "Gestionnaire de fichiers",
   "files_move": "Déplacer",
   "files_move_to": "Déplacer vers…",

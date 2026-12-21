@@ -1316,6 +1316,17 @@ export function createProjectSession({
       return id;
     },
 
+    /// Replaces a file's contents as one undoable text edit. The file keeps
+    /// its identity and path, including when its new body is empty.
+    /** @param {string} id @param {string} body */
+    replaceText(id, body) {
+      assertCanAddText();
+      const text = this.textOf(id);
+      if (!text) throw new Error(m.project_session_file_changed());
+      text.update(toLf(body));
+      doc.commit();
+    },
+
     /// Removes a file, its name with it. Empty projects are valid.
     /** @param {string} id */
     removeFile(id) {

@@ -4683,9 +4683,9 @@
   const addFile = (path) => workspace.addText(path);
   const relocateFiles = (entries, destination, rename) => workspace.relocate(entries, destination, rename);
   const deleteFiles = (entries) => workspace.remove(entries);
-  const addFigure = (file, path) => {
+  const addFigure = (file, path, existing) => {
     if (DEMO) return Promise.reject(new Error(m.readerc_demo_no_uploads()));
-    return workspace.addFigure(file, path);
+    return workspace.addFigure(file, path, existing);
   };
 
   function insertContext() {
@@ -4729,7 +4729,7 @@
     }
   }
 
-  const addDroppedText = (file, path) => workspace.addDroppedText(file, path);
+  const addDroppedText = (file, path, existing) => workspace.addDroppedText(file, path, existing);
 
   async function downloadEntry(entry) {
     try {

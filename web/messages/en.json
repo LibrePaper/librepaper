@@ -1161,7 +1161,7 @@
   "files_duplicate": "Duplicate",
   "files_enter_name": "Enter a name.",
   "files_expand_all": "Expand all folders",
-  "files_keep_both_note": "Keep both files with a new name, or skip this upload.",
+  "files_replace_note": "Replace the existing file with the uploaded file?",
   "files_manager_label": "File manager",
   "files_move": "Move",
   "files_move_to": "Move to…",

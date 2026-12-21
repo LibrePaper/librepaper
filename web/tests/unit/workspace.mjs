@@ -221,6 +221,22 @@ function build(extra = {}) {
   await assert.rejects(swapped.workspace.addFigure({ name: "figure.png" }), /editing session changed/);
 }
 
+// Replacing a figure is tied to the digest the caller saw. If it changes
+// while the new bytes are uploading, do not install the replacement.
+{
+  let finishUpload;
+  const upload = new Promise((resolve) => { finishUpload = resolve; });
+  const { workspace } = build({ upload: () => upload });
+  const existing = { id: "fig.png", path: "fig.png", kind: "asset", sha: "sha-before" };
+  const session = fakeSession([existing]);
+  workspace.attach(session);
+  const pending = workspace.addFigure({ name: "replacement.png" }, "fig.png", existing);
+  session.files = [{ ...existing, sha: "sha-after" }];
+  finishUpload({ sha: "sha-new" });
+  await assert.rejects(pending, /changed/);
+  assert.deepEqual(session.assets, []);
+}
+
 // A text dropped is read before it is placed, and the same session check
 // applies: reading a file yields to other editors.
 {
@@ -231,6 +247,23 @@ function build(extra = {}) {
   assert.deepEqual(session.added, [{ path: "notes.md", text: "dropped" }]);
   assert.equal(workspace.state.openFile, "id:notes.md");
   assert.equal(events.paints, 1);
+}
+
+// Replacing a text file is also tied to the identity the caller saw. A
+// rename or replacement while its bytes are being read must leave the new
+// contents unapplied.
+{
+  let finishRead;
+  const file = { name: "replacement.md", text: () => new Promise((resolve) => { finishRead = resolve; }) };
+  const { workspace } = build();
+  const existing = { id: "id:notes.md", path: "notes.md", kind: "text" };
+  const session = fakeSession([existing]);
+  workspace.attach(session);
+  const pending = workspace.addDroppedText(file, "notes.md", existing);
+  session.files = [{ ...existing, id: "id:other.md" }];
+  finishRead("replacement");
+  await assert.rejects(pending, /changed/);
+  assert.deepEqual(session.added, []);
 }
 
 // Moving files says so: a reference in a source file is not rewritten, and

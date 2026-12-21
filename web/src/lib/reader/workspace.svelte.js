@@ -171,6 +171,23 @@ export function createWorkspace({
     if (!canEdit()) throw new Error(m.common_project_read_only());
   }
 
+  /** @param {"text" | "asset"} kind @param {string} path @param {WorkspaceFile} [existing] */
+  function uploadPath(kind, path, existing) {
+    const files = session.list();
+    let target;
+    if (existing) {
+      target = files.find((item) => item.id === existing.id);
+      if (!target || target.kind !== kind || target.path !== existing.path
+        || (kind === "asset" && target.sha !== existing.sha)) {
+        throw new Error(m.common_item_changed({ path: existing.path }));
+      }
+      path = existing.path;
+    }
+    const placed = checkPlacement(state.rules, { kind, path }, target ? files.filter((item) => item !== target) : files, session.folders());
+    if (existing && placed !== existing.path) throw new Error(m.common_item_changed({ path: existing.path }));
+    return placed;
+  }
+
   /** @param {string} path */
   function addText(path) {
     editable();
@@ -181,14 +198,19 @@ export function createWorkspace({
 
   /// A text dropped or chosen is read and added as a file. Its bytes are
   /// words, so they belong in the shared document rather than in the store.
-  /** @param {File} file @param {string} [path] */
-  async function addDroppedText(file, path = file.name) {
+  /** @param {File} file @param {string} [path] @param {WorkspaceFile} [existing] */
+  async function addDroppedText(file, path = file.name, existing) {
     editable();
     const active = session;
     const text = await file.text();
     if (session !== active || !canEdit()) throw new Error(m.workspace_session_changed());
-    const placed = checkPlacement(state.rules, { kind: "text", path }, session.list(), session.folders());
-    state.openFile = session.addText(placed, text);
+    const placed = uploadPath("text", path, existing);
+    if (existing) {
+      session.replaceText(existing.id, text);
+      state.openFile = existing.id;
+    } else {
+      state.openFile = session.addText(placed, text);
+    }
     paint();
   }
 
@@ -199,16 +221,16 @@ export function createWorkspace({
   /// The two are separate requests, which is why the server keeps a figure
   /// nothing refers to for an hour: between them there is a moment when the
   /// bytes are stored and nothing names them.
-  /** @param {File} file @param {string} [path] */
-  async function addFigure(file, path = file.name) {
+  /** @param {File} file @param {string} [path] @param {WorkspaceFile} [existing] */
+  async function addFigure(file, path = file.name, existing) {
     editable();
     const active = session;
-    const placed = checkPlacement(state.rules, { kind: "asset", path }, active.list(), active.folders());
+    const placed = uploadPath("asset", path, existing);
     const { sha } = await upload(slug, file, key);
     // An upload yields to other editors; recheck before installing its name.
     if (session !== active || !canEdit()) throw new Error(m.workspace_session_changed());
-    checkPlacement(state.rules, { kind: "asset", path: placed }, session.list(), session.folders());
-    session.putAsset(placed, sha);
+    const checked = uploadPath("asset", placed, existing);
+    session.putAsset(existing?.id ?? checked, sha);
     paint();
     return placed;
   }
