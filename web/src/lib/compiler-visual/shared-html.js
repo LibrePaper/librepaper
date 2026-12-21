@@ -3,7 +3,7 @@ import DOMPurify from "dompurify";
 // A peer can supply arbitrary HTML. Parse in an inert template so even
 // discarded images cannot load. Keep only document structure and MathML,
 // with no URL, styling, navigation or source-position attributes.
-export function sharedPreviewHtml(html) {
+function sanitizedStructure(html) {
   const template = document.createElement("template");
   template.innerHTML = html;
   const wrapper = template.content.ownerDocument.createElement("div");
@@ -22,6 +22,17 @@ export function sharedPreviewHtml(html) {
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });
+  return wrapper;
+}
+
+export function sharedPreviewHtml(html) {
+  const wrapper = sanitizedStructure(html);
   if (!wrapper.textContent.trim()) return null;
   return `<!doctype html><html><head></head><body>${wrapper.innerHTML}</body></html>`;
+}
+
+export function embeddedProjectHtml(html) {
+  const wrapper = sanitizedStructure(html);
+  const policy = "default-src 'none'; base-uri 'none'; form-action 'none'";
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${policy}"></head><body>${wrapper.innerHTML}</body></html>`;
 }

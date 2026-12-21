@@ -10,6 +10,7 @@ import { resolveImageAssets } from "./image-assets.js";
 import { validate } from "./contract.js";
 import { typstEdges, typedCall } from "./typst-edges.js";
 import { toggleTyping } from "./pending-style.js";
+import { createObjectClipboard } from "./object-clipboard.js";
 import { surface } from "./surface.js";
 import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
@@ -41,7 +42,9 @@ export function createCompilerEditor(host, {
       retainDraft({ ...retained, stale: true, reason: "source-changed" }, "source-changed");
     }
   }
+  const objectClipboard = createObjectClipboard();
   const pane = surface(host, {
+    objectClipboard,
     onEdit(change, direct) {
       if (locked || disposed || change.file !== file || !active()) return false;
       const { from, to, insert } = change;
@@ -64,14 +67,14 @@ export function createCompilerEditor(host, {
     },
     onSelect: publishSelection,
     onJump(jump) {
-      if (active() && !locked && !retained && jump.file === file) overlay.open(jump.from, jump.to);
+      if (active() && !locked && !retained && jump.file === file) overlay.open(jump.from, jump.to, jump.block);
     },
   });
   pane.view.dom.classList.add("pm-content", "pmv2-content", "compiler-visual");
   pane.view.dom.dataset.compilerFormat = format;
 
   const overlay = createSourceOverlay({
-    host, readSource: () => source, onDraft: retainDraft,
+    host, readSource: () => source, onDraft: retainDraft, writeCut: objectClipboard.write,
     onClose() {
       if (locked && restore) restore.focus = true;
       else pane.view.focus();
@@ -82,7 +85,7 @@ export function createCompilerEditor(host, {
       if (!active() || disposed || source !== owner.baseSource) return false;
       if (format === "html" && /^<math[\s>]/i.test(owner.expected)) {
         const text = source.slice(owner.from, change.from) + change.insert + source.slice(change.to, owner.to);
-        if (!presentationMathML(text)) return false;
+        if (text && !presentationMathML(text)) return false;
       }
       const plan = compileSourceEdits(source, [change]);
       if (!plan) return false;

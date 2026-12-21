@@ -199,3 +199,49 @@ for (const [spacing, spaceLabel] of [["double-space", "two spaces"], ["single-sp
       "Select the whole paragraph and choose " + first + ". Then select only “blah” and choose " + second + ".");
   }
 }
+
+const polish = group("polish");
+polish("tutorial-checkboxes", "Toggle tutorial checklist items",
+  "Clear the first item and check the second. Verify the saved source and the ordinary bullet label.");
+polish("html-project-frame", "Preview a project table while editing prose",
+  "Change Welcome to Greetings. Verify that the project iframe shows the table and the new prose, without running authored handlers.");
+polish("latex-references", "Read the citation and bibliography",
+  "Verify that the citation and bibliography each show one marker and that the bibliography entry reads continuously.");
+
+const mdObject = group("md-object");
+mdObject("link-edit", "Change a Markdown link destination",
+  "Open Edit source beside the rendering guide link, append #where-rendering-happens to its destination and choose Apply.");
+mdObject("link-second", "Change the second identical link destination",
+  "Open Edit source beside the second rendering guide link, append #where-rendering-happens to its destination and choose Apply.");
+mdObject("link-cancel", "Cancel a Markdown link edit",
+  "Open Edit source beside the rendering guide link, append #where-rendering-happens to its destination and choose Cancel.");
+mdObject("citation-edit", "Change a Markdown citation key",
+  "Open Edit source beside the Lovelace citation, change lovelace1843 to hopper1952 and choose Apply.");
+mdObject("citation-second", "Change the second identical citation",
+  "Open Edit source beside the second Lovelace citation, change lovelace1843 to hopper1952 and choose Apply.");
+mdObject("citation-cancel", "Cancel a Markdown citation edit",
+  "Open Edit source beside the Lovelace citation, change lovelace1843 to hopper1952 and choose Cancel.");
+
+const texObject = group("tex-object");
+texObject("macro", "Edit a generated macro expansion",
+  "Click Edit source for Harbour. Change the command to \\coast{} and choose Apply.");
+texObject("macro-second", "Edit only the second identical macro expansion",
+  "Click Edit source beside the second Harbour. Change the command to \\coast{} and choose Apply. Check that the first Harbour remains.");
+texObject("macro-argument", "Edit the argument of a macro",
+  "Click Edit source for the bold Harbour. Change the argument to Coast and choose Apply.");
+texObject("href", "Change a LaTeX link and its label",
+  "Click Edit source for Old guide. Change https://example.org/guide to https://example.org/manual and Old guide to New manual, then choose Apply.");
+texObject("cite", "Change the citation after algebraic patterns",
+  "Click Edit source for the citation after algebraic patterns. Change the key to turing1936 and choose Apply.");
+texObject("ref", "Point a LaTeX reference to another equation",
+  "Click Edit source for the reference after Equation. Change the label to eq:second and choose Apply.");
+
+const move = group("move-typst");
+move("lorem", "Move a generated phrase", "Open the generated phrase, choose Cut, then press Ctrl+V before end.");
+move("equation", "Move a standalone equation", "Open the equation and choose Cut. After “Later.” press Enter, then Ctrl+V.");
+for (const format of ["markdown", "latex", "html"]) {
+  group("move-" + format)("equation", "Move a standalone equation",
+    "Open the equation and choose Cut. After “Later.” press Enter, then Ctrl+V.");
+}
+move("clipboard-denied", "Keep a generated phrase when clipboard access is denied",
+  "Deny clipboard writes, open the generated phrase and choose Cut. Check that the overlay reports the failure and the phrase stays in place.");

@@ -179,6 +179,7 @@ export function validate(doc, map, project, options = {}) {
         !output.source.conflict && !output.hasInvocation && output.origin === "transformed" &&
         node.data.slice(span.from, span.to) === " " && /^ {2,}$/.test(project.texts[active].slice(source.from, source.to));
       list.push({ start: span.from, end: span.to, ...(source ?? jump), origin: output.origin, editable, jump,
+        ...(invocation ? { invocation } : {}),
         ...(markSpace ? { markSpace: true } : {}),
         ...(output.origin === "argument" && editable ? { protectEmpty: true } : {}),
         ...(inlineCode && editable ? { inlineCode: true } : {}) });

@@ -13,13 +13,14 @@ import typstMarks from "./typst-marks.mjs";
 import blocks from "./blocks.mjs";
 import tables from "./tables.mjs";
 import objects from "./objects.mjs";
+import moves from "./moves.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const filter = new RegExp(process.env.CASES || ".");
 const deep = process.env.DEEP === "1";
 const matrix = deep ? await Promise.all(
-  ["figures", "refs", "equations", "rich"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects });
+  ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) => filter.test(format + "/" + id) || filter.test(id));
 if (!tests.length) throw Error("No matching cases");
@@ -41,26 +42,26 @@ function wrap(format, body) {
 
 const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
 
-async function addSupportFiles(body, dir, main, paths, prefix = "") {
+async function addSupportFiles(body, dir, main, paths, overrides, prefix = "") {
   for (const file of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, file.name);
     const name = prefix + file.name;
     if (name === main) continue;
-    if (file.isDirectory()) await addSupportFiles(body, path, main, paths, name + "/");
+    if (file.isDirectory()) await addSupportFiles(body, path, main, paths, overrides, name + "/");
     else if (file.isFile()) {
-      body.append("file", new Blob([await readFile(path)]), name);
+      body.append("file", new Blob([overrides[name] ?? await readFile(path)]), name);
       paths.push(name);
     }
   }
 }
 
-async function publish(format, source, main, supportPaths) {
+async function publish(format, source, main, supportPaths, overrides) {
   const title = "UX " + format;
   if (!deep && format !== "latex") return deployment.publish({ title, source_format: format, source });
   const body = new FormData();
   body.append("title", title);
   body.append("file", new Blob([source]), main || "main.tex");
-  if (deep) await addSupportFiles(body, join(root, "docs/examples/tutorial-" + format), main, supportPaths);
+  if (deep) await addSupportFiles(body, join(root, "docs/examples/tutorial-" + format), main, supportPaths, overrides);
   const response = await fetch(deployment.base + "/api/documents", { method: "POST", body,
     headers: { cookie: deployment.cookie, "x-librepaper-client": "1" } });
   if (response.status !== 201) throw Error(format + " upload failed " + response.status + ": " + await response.text());
@@ -163,7 +164,7 @@ async function exercise(context, test) {
     page = await context.newPage();
     page.setDefaultTimeout(3500);
     page.on("pageerror", e => { if (row.errors.length < 3) row.errors.push(e.message.slice(0, 200)); });
-    ({ slug } = await publish(format, source, main, supportPaths));
+    ({ slug } = await publish(format, source, main, supportPaths, test.supportOverrides ?? {}));
     if (deep) {
       const original = await snapshot();
       if (original.texts[main] !== source) throw Error("Uploaded main source differs");
@@ -236,7 +237,11 @@ try {
       advanced: mirror ? "[assets]\nmirror = " + JSON.stringify(mirror.url) + "\n" : null });
     if (!deployment?.browserBase) throw Error(deployment?.unavailable || "Missing test binary");
     await context.addCookies([{ name: "librepaper_session", value: deployment.cookie.split("=").slice(1).join("="), url: deployment.browserBase }]);
-    const queue = ordered.slice(i, i + 20).values();
+    // Native clipboard tests must keep keyboard focus and own the clipboard until paste.
+    const batch = ordered.slice(i, i + 20);
+    const clipboard = test => test.group === "moves" || test.id === "equation-cut-paste";
+    for (const test of batch.filter(clipboard)) await exercise(context, test);
+    const queue = batch.filter(test => !clipboard(test)).values();
     await Promise.all(Array.from({ length: jobs }, async () => {
       for (const test of queue) await exercise(context, test);
     }));

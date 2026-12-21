@@ -2,7 +2,7 @@ import { changedMiddle } from "./graphemes.js";
 import { m } from "../paraglide/messages.js";
 
 /** Source editing owns one exact parser range from one immutable base. */
-export function createSourceOverlay({ host, readSource, replace, onClose, onDraft = (_record, _reason) => {} }) {
+export function createSourceOverlay({ host, readSource, replace, onClose, writeCut = null, onDraft = (_record, _reason) => {} }) {
   const dialog = document.createElement("dialog");
   dialog.className = "pmv2-source-overlay";
   dialog.setAttribute("aria-label", m.pm_edit_source());
@@ -67,6 +67,25 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
   };
   const apply = button(m.pm_apply(), "apply", () => submit(input.value));
   const remove = button(m.common_delete(), "delete", () => submit(""));
+  const cut = writeCut && button(m.common_cut(), "cut", async () => {
+    const target = owner;
+    if (!target || target.stale || readSource() !== target.baseSource || cut.disabled || cut.hidden) return;
+    const original = target.expected.replace(/\r\n?/g, "\n");
+    if (input.value !== original) { status.textContent = m.pm_source_invalid(); return; }
+    cut.disabled = true;
+    try { await writeCut(target.expected, target.block); }
+    catch {
+      if (owner === target && !target.stale) {
+        cut.disabled = false;
+        status.textContent = m.pm_copy_native_failed();
+      }
+      return;
+    }
+    if (owner === target && !target.stale) {
+      if (input.value === original) submit("");
+      if (owner === target && !target.stale) cut.disabled = false;
+    }
+  });
   const cancel = button(m.pm_cancel(), "cancel", () => { if (owner?.stale) retain(); close(); });
   dialog.append(heading, input, status, actions);
   dialog.addEventListener("cancel", event => { event.preventDefault(); retain(); close(); });
@@ -75,14 +94,19 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
     if (!owner || committing) return;
     const stale = owner.stale = owner.stale || next !== owner.baseSource;
     apply.disabled = remove.disabled = stale;
+    if (cut && stale) cut.disabled = true;
     status.textContent = stale ? m.overlay_source_changed() : "";
     cancel.textContent = stale ? m.common_close() : m.pm_cancel();
   }
   return {
-    open(from, to) {
+    open(from, to, block = null) {
       const baseSource = readSource();
       if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > baseSource.length) return false;
-      owner = { from, to, baseSource, expected: baseSource.slice(from, to), stale: false };
+      owner = { from, to, baseSource, expected: baseSource.slice(from, to), stale: false, block };
+      if (cut) {
+        cut.hidden = block === null || (!block && /[\r\n]/.test(owner.expected));
+        cut.disabled = false;
+      }
       input.value = owner.expected;
       status.textContent = "";
       apply.disabled = remove.disabled = false;

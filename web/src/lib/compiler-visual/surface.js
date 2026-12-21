@@ -1,3 +1,4 @@
+import { objectPaste } from "./object-clipboard.js";
 import { compoundBefore } from "../prosemirror-v2/graphemes.js";
 import { emptyList } from "../prosemirror-v2/list-actions.js";
 import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
@@ -18,10 +19,15 @@ import { paragraphAfter } from "./paragraph.js";
 import { emptyCellRun } from "./empty-cell.js";
 import { mathRange, mathPositions } from "./math.js";
 import { typstCallRange } from "./typst-edges.js";
+import { latexObjects } from "./latex-objects.js";
+import { markdownObjects } from "./markdown-object.js";
 import { imagePositions } from "./image-position.js";
 import { latexFigures } from "./latex-figure.js";
 import { typstImageTargets } from "./typst-image.js";
+import { taskEdit, taskItem, taskProjection } from "./tasks.js";
 import { richKind, richDOM } from "./rich.js";
+import { projectFrameSource } from "./html-frame.js";
+import { embeddedProjectHtml } from "./shared-html.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
 const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
@@ -55,20 +61,42 @@ const schema = new Schema({
     doc: { content: "block+" }, text: { group: "inline" },
     p: { ...block("p"), attrs: { standaloneImage: { default: false } },
       toDOM: node => ["p", { "data-standalone-image": node.attrs.standaloneImage ? "" : null }, 0] },
+    pre: block("pre"),
     ...Object.fromEntries(["h1","h2","h3","h4","h5","h6","figcaption","caption"].map(tag => [tag, block(tag)])),
-    ul: container("ul", "li+"), ol: container("ol", "li+"), li: { content: "block+", toDOM: () => ["li", 0] },
+    ul: { ...container("ul", "li+"), attrs: { bibliography: { default: false } },
+      toDOM: node => ["ul", { class: node.attrs.bibliography ? "ltx_biblist" : null }, 0] },
+    ol: container("ol", "li+"),
+    li: { content: "block+", attrs: { taskState: { default: null }, taskTarget: { default: null }, bibliography: { default: false } },
+      toDOM: node => node.attrs.taskState ? taskItem({ taskState: node.attrs.taskState, taskTarget: node.attrs.taskTarget }) : ["li", { class: node.attrs.bibliography ? "ltx_bibitem" : null }, 0] },
+    bibliography: { ...container("section", "block+"), toDOM: () => ["section", { class: "ltx_bibliography" }, 0] },
     blockquote: container("blockquote", "block+"),
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "(td|th)+", toDOM: () => ["tr", 0] }, td: cell("td"), th: cell("th"),
     richInline: rich("inline"), richBlock: rich("block"),
+    projectFrame: { group: "block", atom: true, attrs: { html: {}, title: {} },
+      toDOM: ({ attrs: { html, title } }) => {
+        const frame = document.createElement("iframe");
+        frame.dataset.projectFrame = "";
+        frame.setAttribute("sandbox", "");
+        if (title) frame.title = title;
+        frame.srcdoc = html;
+        return frame;
+      } },
     locked: { inline: true, group: "inline", atom: true, selectable: false,
-      attrs: { id: {}, text: {}, jump: {} }, leafText: n => n.attrs.text,
-      toDOM: n => ["span", { "data-locked": "", "data-jump": n.attrs.jump ? n.attrs.id : null,
+      attrs: { id: {}, text: {}, jump: {}, hardBreak: { default: false } }, leafText: n => n.attrs.text,
+      toDOM: n => ["span", { "data-locked": "", "data-hard-break": n.attrs.hardBreak ? "" : null,
+        "data-jump": n.attrs.jump ? n.attrs.id : null,
         contenteditable: "false" }, n.attrs.text] },
   },
   marks: {
-    run: { attrs: { id: {} }, toDOM: m => ["span", { "data-editable": m.attrs.id }, 0] },
-    ...Object.fromEntries(["strong","em","u","s","sup","sub","code","a"].map(tag =>
+    sourceObject: { attrs: { id: {} }, toDOM: () => ["span", 0] },
+    run: { attrs: { id: {}, multiline: { default: false } },
+      toDOM: m => ["span", { "data-editable": m.attrs.id, "data-collapse-lines": m.attrs.multiline ? "" : null }, 0] },
+    cite: { toDOM: () => ["cite", { class: "ltx_cite" }, 0] },
+    bibblock: { toDOM: () => ["span", { class: "ltx_bibblock" }, 0] },
+    a: { attrs: { reference: { default: false } },
+      toDOM: mark => ["a", { class: mark.attrs.reference ? "ltx_ref" : null }, 0] },
+    ...Object.fromEntries(["strong","em","u","s","sup","sub","code"].map(tag =>
       [tag, /** @type {import("prosemirror-model").MarkSpec} */ ({ toDOM: () => [tag, 0] })])),
   },
 });
@@ -76,9 +104,10 @@ const schema = new Schema({
 const omitted = "script,style,head,template,noscript,iframe,object,embed,input,textarea,select,button,[hidden],[inert],[aria-hidden=true]";
 const protectedText = "math,svg,pre,kbd,samp,[contenteditable=false],.ltx_equation,.ltx_equationgroup";
 const structural = "p,h1,h2,h3,h4,h5,h6,table,ul,ol,blockquote,figcaption,caption,div,article,section,main,header,footer,figure,aside,nav,pre,dl,dt,dd";
+const htmlWhitespace = /^[\t\n\f\r ]*$/;
 const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
-const styles = Object.entries({ strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
-  s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp", a:"a" });
+const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
+  s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp" });
 
 function richAtom(element, kind, jumps, position, images) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
@@ -94,10 +123,12 @@ function richAtom(element, kind, jumps, position, images) {
 
 function projectBody(doc, runs, project, edges) {
   const landings = new Map();
+  const tasks = taskProjection(project, runs);
   const owners = new Map(), intervals = [], jumps = [];
   const imageAtoms = new WeakSet(), indentation = new WeakSet();
   const active = project.active || project.main;
-  const position = /\.html?$/i.test(active) ? mathmlPositions(project.texts[active], active) : mathPositions(project);
+  const authoredHtml = /\.html?$/i.test(active);
+  const position = authoredHtml ? mathmlPositions(project.texts[active], active) : mathPositions(project);
   const images = typstImageTargets(doc, project);
   if (!/\.typ$/i.test(project.main)) {
     const locateImage = /\.tex$/i.test(project.main) ? latexFigures(project, runs) : imagePositions(project, position);
@@ -106,7 +137,8 @@ function projectBody(doc, runs, project, edges) {
       if (target) images.set(element, target);
     }
   }
-  const omit = /\.tex$/i.test(project.main) ? omitted + ",footer.ltx_page_footer" : omitted;
+  const latex = /\.tex$/i.test(project.main);
+  const omit = latex ? omitted + ",footer.ltx_page_footer" : omitted;
   // A single writable caption or cell keeps the whole path to that text
   // open. Its siblings (such as an SVG in the same figure) can still be atoms.
   const editable = new Set();
@@ -116,39 +148,57 @@ function projectBody(doc, runs, project, edges) {
       editable.add(el);
     }
   }
+  const sourceObjects = new Map();
+  for (const [element, target] of markdownObjects(doc, runs, project, position))
+    sourceObjects.set(element, [{ id: jumps.push(target) - 1 }]);
+  for (const [node, targets] of latexObjects(doc, runs, project))
+    sourceObjects.set(node, targets.map(target => ({ id: jumps.push(target) - 1, start: target.start })));
   function appendText(node, content) {
     const el = node.parentElement;
     // Figure markup can contain source-owned indentation between its tags.
     // It is whitespace between block elements, even when the map owns it.
     if (el.localName === "figure" && indentedLine.test(node.data)) return;
     const author = el.closest(".ltx_authors");
-    const marks = styles.filter(([,sel]) => el.closest(sel)).map(([key]) => schema.mark(key));
+    const baseMarks = styles.filter(([,sel]) => el.closest(sel)).map(([key]) => schema.mark(key));
+    const anchor = el.closest("a");
+    if (anchor) baseMarks.push(schema.mark("a", { reference: anchor.classList.contains("ltx_ref") }));
+    let enclosing;
+    for (let parent = el; parent && !enclosing; parent = parent.parentElement)
+      enclosing = sourceObjects.get(parent)?.[0];
+    const textObjects = sourceObjects.get(node);
     function append(text, run) {
       if (!text) return;
       if (author && !run && indentedLine.test(text)) return;
+      const object = enclosing ?? textObjects?.find(target => target.start === run?.start);
+      const marks = object ? [...baseMarks, schema.mark("sourceObject", { id: object.id })] : baseMarks;
       if (run?.editable && run.file === active && !el.closest(protectedText) &&
           (run.inlineCode || !el.closest("code")) &&
           project.texts[run.file]?.slice(run.from, run.to) === text) {
         // Distinguish neighboring runs without renumbering the rest of the
         // document when a paragraph is inserted. Ownership stays out of PM.
-        const marked = [...marks, schema.mark("run", { id: content.length })];
+        const marked = [...marks, schema.mark("run", { id: content.length,
+          multiline: authoredHtml && !el.closest("pre") && /[\r\n]/.test(text) })];
         const leaf = schema.text(text, marked);
         owners.set(leaf, { file: run.file, from: run.from, to: run.to, marks: marked,
           origin: run.origin, protectEmpty: run.protectEmpty, inlineCode: run.inlineCode });
         content.push(leaf);
       } else {
-        const jump = run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
+        const jump = latex ? null : run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
         const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
         const leaf = schema.node("locked", { id, text, jump: !!jump }, null, marks);
         if (!run && !el.closest("pre") && /^[\t\n\f\r ]+$/.test(text)) indentation.add(leaf);
         content.push(leaf);
       }
     }
-    let cursor = 0;
+    let cursor = tasks.hidden.get(node) ?? 0;
     for (const run of runs.get(node) ?? []) {
-      if (run.start < cursor || run.end <= run.start || run.end > node.length) continue;
-      append(node.data.slice(cursor, run.start));
-      append(node.data.slice(run.start, run.end), run);
+      if (run.end <= cursor || run.end <= run.start || run.end > node.length) continue;
+      const start = Math.max(run.start, cursor);
+      append(node.data.slice(cursor, start));
+      const clipped = start === run.start ? run : {
+        ...run, from: run.from + start - run.start, jump: undefined,
+      };
+      append(node.data.slice(start, run.end), clipped);
       cursor = run.end;
     }
     append(node.data.slice(cursor));
@@ -156,6 +206,11 @@ function projectBody(doc, runs, project, edges) {
   function blocks(parent) {
     const out = [];
     let pending = [];
+    function collapsible(node) {
+      // HTML's collapsible space excludes nonbreaking spaces and actual breaks.
+      return (node.isText || node.type === schema.nodes.locked) &&
+        !node.attrs.hardBreak && htmlWhitespace.test(node.text ?? node.attrs.text);
+    }
     function takeBlock(tag) {
       const content = pending;
       pending = [];
@@ -163,18 +218,32 @@ function projectBody(doc, runs, project, edges) {
         // Compiler HTML may put formatting whitespace around a single image.
         // Keep mapped text and explicit breaks, including their positions.
         const image = content.find(node => imageAtoms.has(node));
-        if (image && content.every(node => node === image || indentation.has(node)))
+        if (image && content.every(node => node === image || indentation.has(node) ||
+            (authoredHtml && collapsible(node))))
           return schema.node(tag, { standaloneImage: true }, [image]);
       }
       return schema.node(tag, null, content);
     }
     function flush(tag = "p") {
-      if (pending.some(n => n.type !== schema.nodes.locked || n.attrs.text.trim())) out.push(takeBlock(tag));
+      // Source-owned indentation can collapse completely around block content.
+      // Keep source runs intact in mixed inline content and let CSS collapse it.
+      const visible = authoredHtml
+        ? pending.some(node => !collapsible(node)) || (tag === "pre" && pending.length > 0)
+        : pending.some(node => node.type !== schema.nodes.locked || node.attrs.text.trim());
+      if (visible) out.push(takeBlock(tag));
       else pending = [];
     }
     function visit(child, textBlock = "p") {
       if (child.nodeType === 3) return appendText(child, pending);
-      if (child.nodeType !== 1 || child.matches(omit)) return;
+      if (child.nodeType !== 1) return;
+      if (authoredHtml && child.localName === "iframe" && !child.matches("[hidden],[inert],[aria-hidden=true]")) {
+        const source = projectFrameSource(child.getAttribute("src"), project);
+        if (source === null || child.hasAttribute("srcdoc")) return;
+        flush(textBlock);
+        out.push(schema.node("projectFrame", { html: embeddedProjectHtml(source), title: child.getAttribute("title") }));
+        return;
+      }
+      if (child.matches(omit)) return;
       if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
       const kind = editable.has(child) ? null : richKind(child);
       if (kind === "inline") {
@@ -195,7 +264,7 @@ function projectBody(doc, runs, project, edges) {
         return;
       }
       if (tag === "br") {
-        pending.push(schema.node("locked", { id: -1, text: "\n", jump: false }));
+        pending.push(schema.node("locked", { id: -1, text: "\n", jump: false, hardBreak: authoredHtml }));
         return;
       }
       if (!child.matches(structural)) {
@@ -215,11 +284,20 @@ function projectBody(doc, runs, project, edges) {
         if (rows.length) out.push(schema.node("table", null, rows));
       } else if (tag === "ul" || tag === "ol") {
         const items = [...child.children].filter(c => c.matches("li") && !c.matches(omit))
-          .map(c => schema.node("li", null, blocks(c)));
-        if (items.length) out.push(schema.node(tag, null, items));
+          .map(c => {
+            if (c.classList.contains("ltx_bibitem")) return schema.node("li", { bibliography: true }, blocks(c));
+            const task = tasks.describe(c);
+            const attrs = task && { taskState: task.state,
+              taskTarget: task.target ? jumps.push(task.target) - 1 : null };
+            return schema.node("li", attrs, blocks(c));
+          });
+        const attrs = tag === "ul" ? { bibliography: child.classList.contains("ltx_biblist") } : null;
+        if (items.length) out.push(schema.node(tag, attrs, items));
+      } else if (child.matches("section.ltx_bibliography")) {
+        out.push(schema.node("bibliography", null, blocks(child)));
       } else if (tag === "blockquote") out.push(schema.node(tag, null, blocks(child)));
       else if (/^(p|h[1-6]|figcaption|caption|pre)$/.test(tag)) {
-        const label = tag === "pre" ? "p" : tag === "caption" ? "figcaption" : tag;
+        const label = tag === "pre" && !authoredHtml ? "p" : tag === "caption" ? "figcaption" : tag;
         for (const item of child.childNodes) visit(item, label);
         const edge = edges?.get(child);
         if (edge != null) {
@@ -286,7 +364,7 @@ function splitLiteral(r, from, start, gaps) {
   return pieces;
 }
 
-export function surface(host, { onEdit, onJump = null, onHistory = null, onSelect = null }) {
+export function surface(host, { onEdit, objectClipboard = null, onJump = null, onHistory = null, onSelect = null }) {
   let localCaret, lastEscape;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
@@ -635,7 +713,10 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
   function jumpRange(jump, { pencil = false, callOnly = false } = {}) {
     if (locked || disposed || !snapshot || !onJump || !jump || jump.duplicate) return null;
     let range;
-    if (!jump.math) range = typstCallRange(jump, snapshot, callOnly);
+    if (jump.sourceObject) {
+      if (snapshot.texts[jump.file]?.slice(jump.from, jump.to) !== jump.raw) return null;
+      range = { file: jump.file, from: jump.from, to: jump.to };
+    } else if (!jump.math) range = typstCallRange(jump, snapshot, callOnly);
     else if (!pencil) range = mathRange(jump, snapshot);
     else if (jump.pencilMath) range = {
       file: jump.file,
@@ -655,31 +736,42 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     if (pencilDoc === state.doc && pencilJumps === jumps) return pencils;
     const targets = [];
     const counts = new Map();
+    const seenObjects = new Set();
     state.doc.descendants((node, pos) => {
       const rich = node.type === schema.nodes.richBlock || node.type === schema.nodes.richInline;
       const lockedText = node.type === schema.nodes.locked && node.attrs.jump && node.attrs.text.trim();
-      if (!rich && !lockedText) return;
-      const id = rich ? node.attrs.jump : node.attrs.id;
+      const sourceObject = node.marks.find(mark => mark.type === schema.marks.sourceObject);
+      if (!rich && !lockedText && !sourceObject) return;
+      const id = sourceObject?.attrs.id ?? (rich ? node.attrs.jump : node.attrs.id);
+      if (sourceObject) {
+        if (seenObjects.has(id)) return;
+        seenObjects.add(id);
+      }
+      const sourceKind = jumps[id]?.sourceObject;
       const range = jumpRange(jumps[id], { pencil: true, callOnly: Boolean(lockedText) });
       if (!range) return;
       const key = `${range.file}:${range.from}:${range.to}`;
       counts.set(key, (counts.get(key) || 0) + 1);
-      targets.push({ id, pos, key, block: node.isBlock, callOnly: Boolean(lockedText) });
+      targets.push({ id, pos, key, block: node.isBlock, sourceKind, callOnly: Boolean(lockedText) });
     });
     const decorations = targets.filter(({ key }) => counts.get(key) === 1)
-      .map(({ id, pos, block, callOnly }) => Decoration.widget(pos, () => {
+      .map(({ id, pos, block, sourceKind, callOnly }) => Decoration.widget(pos, () => {
         const wrap = document.createElement(block ? "div" : "span");
         wrap.className = block ? "compiler-source-block" : "compiler-source-inline";
+        if (sourceKind) {
+          wrap.dataset.sourceObject = sourceKind;
+          if (sourceKind.startsWith("md-")) wrap.dataset.markdownSource = sourceKind.slice(3);
+        }
         const button = document.createElement("button");
         button.className = block ? "pmv2-figure-source" : "pmv2-link-source";
         button.title = m.pm_edit_source();
         bindSourceControl(button, () => {
           const range = jumpRange(jumps[id], { callOnly });
-          if (range) onJump(range);
+          if (range) onJump({ ...range, block });
         });
         wrap.append(button);
         return wrap;
-      }, { key: `compiler-source:${id}:${block}:${callOnly}`, side: -1, marks: [],
+      }, { key: `compiler-source:${id}:${block}:${callOnly}:${sourceKind ?? ""}`, side: -1, marks: [],
         stopEvent: event => event.target instanceof HTMLButtonElement }));
     pencilDoc = state.doc;
     pencilJumps = jumps;
@@ -712,6 +804,21 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     return true;
   }
   function pasteEquation(current, event) {
+    const moved = objectClipboard?.read(event.clipboardData);
+    if (moved) {
+      event.preventDefault();
+      if (!snapshot || locked || disposed || current.composing || !current.state.selection.empty) return true;
+      const file = snapshot.active || snapshot.main;
+      const range = getSelection();
+      if (range?.file !== file) return true;
+      const { $head } = current.state.selection;
+      const change = objectPaste(snapshot.texts[file], range.head, moved, {
+        html: /\.html?$/i.test(file),
+        emptyParagraph: $head.depth === 1 && $head.parent.type === schema.nodes.p && !$head.parent.content.size,
+      });
+      if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
+      return true;
+    }
     if (!snapshot || locked || disposed) return false;
     const file = snapshot.active || snapshot.main;
     const text = equations.read(event.clipboardData, file);
@@ -763,11 +870,20 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     handleDOMEvents: {
       copy: copyEquation, cut: copyEquation, paste: pasteEquation,
       click(_, e) {
+        const button = e.target instanceof Element && e.target.closest("[data-compiler-task]");
+        if (button) {
+          if (locked || disposed || view.composing || !snapshot) return true;
+          const task = jumps[Number(button.getAttribute("data-compiler-task"))];
+          if (!task || task.file !== (snapshot.active || snapshot.main)) return true;
+          const change = taskEdit(snapshot.texts[task.file], task);
+          if (change && onEdit({ file: task.file, changes: [change], isolateUndo: true }, false) === true) lock();
+          return true;
+        }
         const target = e.target instanceof Element && e.target.closest("[data-jump]");
         const jump = target && jumps[Number(target.getAttribute("data-jump"))];
         const range = jumpRange(jump);
         if (!range) return false;
-        onJump(range);
+        onJump({ ...range, block: target.getAttribute("data-rich") === "block" });
         return true;
       },
       compositionend() {

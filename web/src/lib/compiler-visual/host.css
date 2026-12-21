@@ -36,3 +36,23 @@
   margin-block-start: 1em;
   + figcaption { margin-block: 0 1rem; }
 }
+
+/* LaTeXML’s generated line endings are HTML whitespace. Keep the
+   bibliography’s hanging indent and citation punctuation in the text flow. */
+.pm-paper .compiler-visual .ltx_biblist { list-style: none; }
+.pm-paper .compiler-visual .ltx_bibitem > p { margin: 0; }
+.pm-paper .compiler-visual :is(.ltx_bibitem, .ltx_cite, .ltx_ref) { white-space: normal; }
+
+/* Keep ProseMirror's pre-wrap for typing. Collapse authored line wrapping
+   without changing the layout on focus or swallowing newly inserted spaces. */
+.pm-paper .compiler-visual[data-compiler-format="html"] :is([data-collapse-lines], [data-locked]):not(pre *, [data-hard-break]) {
+  white-space: normal;
+}
+.pm-paper .compiler-visual[data-compiler-format="html"] [data-hard-break] { white-space: pre; }
+
+.compiler-visual iframe[data-project-frame] {
+  display: block;
+  width: 100%;
+  min-height: 14rem;
+  border: 1px solid var(--color-border);
+}
