@@ -5,6 +5,15 @@
 /* Restore native markers, including nested lists, after Tailwind's reset. */
 .pm-paper .compiler-visual :is(ul, ol) { list-style-type: revert; }
 
+/* Very large QMD projections group only pencil-free prose paragraphs. The
+   intrinsic estimate is deliberately close to the height of forty ordinary
+   paragraphs, so scrolling does not repeatedly jump as off-screen groups
+   enter layout. */
+.pm-paper .compiler-visual[data-compiler-format="quarto"] .compiler-visual-window {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64rem;
+}
+
 .pm-paper .compiler-visual .compiler-source-block { position: relative; height: 0; }
 .pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) button {
   box-sizing: border-box;

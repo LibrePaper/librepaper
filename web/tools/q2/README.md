@@ -44,9 +44,12 @@ LIBREPAPER_Q2_VISUAL=sustained node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=sustained LIBREPAPER_Q2_SUSTAINED_BYTES=500000 node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=sustained LIBREPAPER_Q2_SUSTAINED_BYTES=1000000 node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=stress node tests/browser/prosemirror-browser.mjs
+LIBREPAPER_Q2_VISUAL=groups node tests/browser/prosemirror-browser.mjs
 LP_Q2_VISUAL=1 node tools/q2/saved-results.mjs
 Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs
 ```
+
+The groups run exercises selection, undo, structural edits, scrolling and peer changes across paragraph groups. Chromium groups long runs of plain paragraphs when the main QMD contains at least 200,000 UTF-16 code units. Other browsers keep the existing layout.
 
 The opt-in stress run holds a real worker request while exercising heading changes, undo and redo, and a peer edit during typing. It also checks that Enter and typing at the end of an unquoted title preserve valid YAML. Set `LIBREPAPER_Q2_STRESS_CASE` to `heading`, `history`, `peer` or `title` to isolate a failure. The heading case checks that the new text and caret survive a subsequent peer edit. The title case requires the new paragraph to start after the closing YAML fence.
 

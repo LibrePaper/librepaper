@@ -938,6 +938,176 @@ async function sustained(page) {
   } }));
 }
 
+async function groupScroll(page) {
+  const startMarker = "Grouped article start target.";
+  const middleMarker = "Grouped article middle target.";
+  const endMarker = "Grouped article end target.";
+  const paragraph = index =>
+    `Windowed paragraph ${index}. Ordinary prose remains editable after projection.`;
+  const paragraphs = Array.from({ length: 14_000 }, (_, index) => paragraph(index));
+  const middle = Math.floor(paragraphs.length / 2);
+  let source = [
+    "# Grouped scroll article", startMarker,
+    ...paragraphs.slice(0, middle), middleMarker,
+    ...paragraphs.slice(middle), endMarker,
+  ].join("\n\n") + "\n";
+  assert.ok(Buffer.byteLength(source) >= 1_000_000, "scroll fixture is at least 1 MB");
+
+  const paper = await open(page, "quarto", source, project, { openTimeout: 60_000 });
+  assert.ok(await paper.locator(".compiler-visual-window").count(),
+    "long article uses grouped visual projection");
+  const scrollState = () => page.evaluate(() => {
+    const editor = document.querySelector(".compiler-visual").closest(".pm-app-scroll");
+    return { top: editor.scrollTop, height: editor.scrollHeight, client: editor.clientHeight };
+  });
+  const scrollTo = position => page.evaluate(position => {
+    const editor = document.querySelector(".compiler-visual").closest(".pm-app-scroll");
+    editor.scrollTop = position === "end" ? editor.scrollHeight : Math.floor(editor.scrollHeight / 2);
+  }, position);
+  const head = () => page.evaluate(() => window.editorComponent().activeSelection().head);
+
+  await scrollTo("end");
+  const endTarget = paper.getByText(endMarker, { exact: true });
+  await endTarget.waitFor({ state: "attached" });
+  assert.ok((await scrollState()).top > 0, "end jump moved the actual scroll container");
+  await clickText(endTarget, endMarker, endMarker.length);
+  const endAt = source.indexOf(endMarker) + endMarker.length;
+  assert.equal(await head(), endAt, "caret reaches the near-end grouped paragraph");
+  await page.keyboard.type("X");
+  source = source.slice(0, endAt) + "X" + source.slice(endAt);
+  assert.equal(await read(page), source, "near-end edit preserves the full source");
+
+  await scrollTo("middle");
+  const middleTarget = paper.getByText(middleMarker, { exact: true });
+  await middleTarget.waitFor({ state: "attached" });
+  assert.ok((await scrollState()).top > 0, "middle jump moved the actual scroll container");
+  await clickText(middleTarget, middleMarker, middleMarker.length);
+  const middleAt = source.indexOf(middleMarker) + middleMarker.length;
+  assert.equal(await head(), middleAt, "caret reaches the middle grouped paragraph");
+  const beforePeer = await scrollState();
+  const middleBoxBefore = await middleTarget.boundingBox();
+  assert.ok(middleBoxBefore, "middle marker is visible before peer reprojection");
+  await page.evaluate(() => window.remoteInsert("Peer scroll prefix.\n\n", 0));
+  const prefix = "Peer scroll prefix.\n\n";
+  source = prefix + source;
+  await paper.getByText("Peer scroll prefix.", { exact: true }).waitFor({ state: "attached", timeout: 15000 });
+  const afterPeer = await scrollState();
+  const middleBoxAfter = await middleTarget.boundingBox();
+  assert.ok(middleBoxAfter, "middle marker remains visible after peer reprojection");
+  assert.ok(Math.abs(afterPeer.top - beforePeer.top) < Math.max(320, beforePeer.client * 0.75),
+    `peer reprojection caused a large scroll jump (${beforePeer.top} -> ${afterPeer.top})`);
+  assert.ok(Math.abs(middleBoxAfter.y - middleBoxBefore.y) < Math.max(320, beforePeer.client * 0.75),
+    `middle marker moved too far (${middleBoxBefore.y} -> ${middleBoxAfter.y})`);
+  assert.equal(await read(page), source, "peer reprojection preserves the source");
+  assert.equal(await head(), prefix.length + middleAt, "peer reprojection preserves the middle caret");
+  await page.keyboard.type("Y");
+  source = source.slice(0, prefix.length + middleAt) + "Y" + source.slice(prefix.length + middleAt);
+  assert.equal(await read(page), source, "middle edit remains source-backed after reprojection");
+}
+
+const paragraphGroupSource = () => Array.from({ length: 12000 }, (_, index) =>
+  `Boundary paragraph ${index}. Ordinary prose keeps this example close to a long research article.`).join("\n\n") + "\n";
+
+async function paragraphGroups(page) {
+  let source = paragraphGroupSource();
+  const paper = await open(page, "quarto", source, project, { openTimeout: 60_000 });
+  const groups = paper.locator(".compiler-visual-window");
+  assert.equal(await groups.first().locator("p").count(), 40);
+  assert.equal(await groups.nth(1).locator("p").count(), 40);
+
+  const fileText = () => page.evaluate(() => window.fileText(window.testFileId("paper.qmd")));
+  const caret = () => page.evaluate(() => window.editorComponent().activeSelection().head);
+  const insertAt = async (at, text) => {
+    await page.evaluate(pos => window.editorComponent().selectIn(window.activeFile(), pos, pos, { focus: true }), at);
+    await page.keyboard.type(text);
+  };
+
+  const first = "Boundary paragraph 39.";
+  const second = "Boundary paragraph 40.";
+  let at = source.indexOf(first) + first.length;
+  await insertAt(at, "X");
+  source = source.slice(0, at) + "X" + source.slice(at);
+  assert.equal(await read(page), source, "edit before the group boundary preserves exact source");
+  assert.equal(await caret(), at + 1, "caret advances before the boundary");
+
+  at = source.indexOf(second) + second.length;
+  await insertAt(at, "Y");
+  source = source.slice(0, at) + "Y" + source.slice(at);
+  assert.equal(await read(page), source, "edit after the group boundary preserves exact source");
+  assert.equal(await caret(), at + 1, "caret advances after the boundary");
+
+  const beforeCross = source;
+  const from = source.indexOf(first) + first.length - 4;
+  const to = source.indexOf(second) + second.length + 4;
+  const replacement = "Z";
+  await page.evaluate(({ from, to }) =>
+    window.editorComponent().selectIn(window.activeFile(), from, to, { focus: true }), { from, to });
+  assert.equal(await caret(), to, "native selection reaches across both visual groups");
+  await page.keyboard.type(replacement);
+  source = source.slice(0, from) + replacement + source.slice(to);
+  assert.equal(await read(page), source, "cross-boundary replacement writes exact source");
+  assert.equal(await caret(), from + replacement.length, "cross-boundary replacement leaves the caret at its end");
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForFunction(expected => window.currentText() === expected, beforeCross);
+  assert.equal(await read(page), beforeCross, "undo restores both groups byte-for-byte");
+  assert.equal(await fileText(), beforeCross, "undo restores the collaborative source");
+
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await page.waitForFunction(expected => window.currentText() === expected, source);
+  assert.equal(await read(page), source, "redo restores the cross-boundary replacement");
+  assert.equal(await caret(), from + replacement.length, "redo restores the caret after the replacement");
+  assert.equal(await fileText(), source, "redo preserves the collaborative source");
+}
+
+async function groupStructure(page) {
+  let source = paragraphGroupSource();
+  const paper = await open(page, "quarto", source, project, { openTimeout: 60_000 });
+  const groups = paper.locator(".compiler-visual-window");
+  await groups.first().waitFor({ state: "visible", timeout: 60_000 });
+  assert.equal(await groups.first().locator("p").count(), 40, "first structural group has 40 paragraphs");
+
+  const head = () => page.evaluate(() => window.editorComponent().activeSelection().head);
+  const fileText = () => page.evaluate(() => window.fileText(window.testFileId("paper.qmd")));
+  const second = "Boundary paragraph 40.";
+  const secondAt = source.indexOf(second);
+  await page.evaluate(at => window.editorComponent().selectIn(window.activeFile(), at, at, { focus: true }), secondAt);
+  await page.keyboard.press("Backspace");
+  source = source.slice(0, secondAt - 2) + source.slice(secondAt);
+  await page.waitForFunction(expected => window.currentText() === expected, source);
+  assert.equal(await read(page), source, "Backspace at the group boundary bridges adjacent paragraphs");
+  assert.equal(await head(), secondAt - 2, "boundary Backspace leaves the caret at the join");
+  await page.keyboard.press("ControlOrMeta+z");
+  const original = paragraphGroupSource();
+  await page.waitForFunction(expected => window.currentText() === expected, original);
+  source = original;
+  assert.equal(await fileText(), source, "undo restores the exact grouped source");
+  await paper.locator("p").filter({ hasText: /^Boundary paragraph 40\./ }).waitFor({ state: "attached", timeout: 15000 });
+
+  const first = "Boundary paragraph 39.";
+  const splitAt = source.indexOf(first) + first.length + 1;
+  const inserted = "Inserted boundary paragraph. ";
+  await page.evaluate(at => window.editorComponent().selectIn(window.activeFile(), at, at, { focus: true }), splitAt);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(inserted);
+  source = source.slice(0, splitAt) + "\n\n" + inserted + source.slice(splitAt);
+  await page.waitForFunction(expected => window.currentText() === expected, source);
+  assert.equal(await read(page), source, "Enter and typing split the paragraph without losing source bytes");
+  assert.equal(await head(), splitAt + 2 + inserted.length, "typed structural paragraph leaves the caret at its end");
+  await paper.getByText(inserted, { exact: false }).waitFor();
+
+  const insertedAt = source.indexOf(inserted);
+  await page.evaluate(({ from, to }) =>
+    window.editorComponent().selectIn(window.activeFile(), from, to, { focus: true }),
+  { from: insertedAt, to: insertedAt + inserted.length });
+  await page.evaluate(() => window.editorComponent().editCommand("heading-3"));
+  source = source.slice(0, insertedAt) + "### " + source.slice(insertedAt);
+  await page.waitForFunction(expected => window.currentText() === expected, source);
+  assert.equal(await read(page), source, "heading toolbar promotes the inserted boundary paragraph");
+  await paper.locator("h3").filter({ hasText: inserted }).waitFor();
+  assert.equal(await fileText(), source, "heading promotion preserves the collaborative source");
+}
+
 async function scenario(page, name, run) {
   try {
     await run(page);
@@ -956,8 +1126,8 @@ async function scenario(page, name, run) {
 }
 
 export async function checkQ2Visual(page, mode) {
-  assert.ok(["matrix", "bench", "both", "sustained", "stress"].includes(mode),
-    "LIBREPAPER_Q2_VISUAL must be matrix, bench, both, sustained, or stress");
+  assert.ok(["matrix", "bench", "both", "sustained", "groups", "stress"].includes(mode),
+    "LIBREPAPER_Q2_VISUAL must be matrix, bench, both, sustained, groups, or stress");
   page.setDefaultTimeout(8_000);
   if (mode === "stress") {
     const failures = [];
@@ -976,6 +1146,11 @@ export async function checkQ2Visual(page, mode) {
     return;
   }
   if (mode === "sustained") return scenario(page, "sustained benchmark", sustained);
+  if (mode === "groups") {
+    await scenario(page, "paragraph groups", paragraphGroups);
+    await scenario(page, "group structure", groupStructure);
+    return scenario(page, "scroll and peer edits", groupScroll);
+  }
   if (mode !== "bench") {
     await scenario(page, "artifact", artifact);
     await scenario(page, "editing", interactions);

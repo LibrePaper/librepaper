@@ -12,7 +12,7 @@ import { htmlElements } from "./html-elements.js";
 import { m } from "../paraglide/messages.js";
 import { DOMSerializer, Schema } from "prosemirror-model";
 import { EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
-import { ReplaceStep, StepMap } from "prosemirror-transform";
+import { ReplaceStep, StepMap, liftTarget } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { bindSourceControl } from "../prosemirror-shared/source-control.js";
 import { headingEnvelope } from "./format.js";
@@ -83,6 +83,7 @@ const schema = new Schema({
     li: { content: "block+", attrs: { taskState: { default: null }, taskTarget: { default: null }, bibliography: { default: false } },
       toDOM: node => node.attrs.taskState ? taskItem({ taskState: node.attrs.taskState, taskTarget: node.attrs.taskTarget }) : ["li", { class: node.attrs.bibliography ? "ltx_bibitem" : null }, 0] },
     bibliography: { ...container("section", "block+"), toDOM: () => ["section", { class: "ltx_bibliography" }, 0] },
+    visualWindow: { ...container("div", "block+"), toDOM: () => ["div", { class: "compiler-visual-window" }, 0] },
     blockquote: container("blockquote", "block+"),
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "(td|th)+", toDOM: () => ["tr", 0] }, td: cell("td"), th: cell("th"),
@@ -124,8 +125,16 @@ const protectedText = "math,svg,pre,kbd,samp,[contenteditable=false],.ltx_equati
 const structural = "p,h1,h2,h3,h4,h5,h6,table,ul,ol,blockquote,figcaption,caption,div,article,section,main,header,footer,figure,aside,nav,pre,dl,dt,dd";
 const htmlWhitespace = /^[\t\n\f\r ]*$/;
 const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
+const QUARTO_WINDOWING_SOURCE_LENGTH = 200_000;
 const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
   s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp" });
+
+function supportsQuartoWindowing(project) {
+  if (!/\.qmd$/i.test(project.main) || (project.texts[project.main]?.length ?? 0) < QUARTO_WINDOWING_SOURCE_LENGTH) return false;
+  if (!globalThis.CSS?.supports?.("content-visibility", "auto")) return false;
+  const userAgent = globalThis.navigator?.userAgent ?? "";
+  return /(?:Chrome|Chromium|Edg)\//.test(userAgent);
+}
 
 function richAtom(element, kind, jumps, position, images, quarto, sourceObject = null) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
@@ -432,7 +441,35 @@ function projectBody(doc, runs, project, edges) {
     flush();
     return out.length ? out : [schema.node("p")];
   }
-  const model = schema.node("doc", null, blocks(doc.body));
+  const projectedBlocks = blocks(doc.body);
+  let modelBlocks = projectedBlocks;
+  if (supportsQuartoWindowing(project)) {
+    modelBlocks = [];
+    const canGroup = node => {
+      if (node.type !== schema.nodes.p || node.attrs.standaloneImage || node.attrs.authorLine != null) return false;
+      let safe = true;
+      node.descendants(child => {
+        if (child.type === schema.nodes.richInline || child.type === schema.nodes.richBlock ||
+            child.type === schema.nodes.pre ||
+            (child.type === schema.nodes.locked && jumps[child.attrs.id]?.sourceObject) ||
+            child.marks.some(mark => mark.type === schema.marks.sourceObject)) safe = false;
+      });
+      return safe;
+    };
+    for (let i = 0; i < projectedBlocks.length;) {
+      if (!canGroup(projectedBlocks[i])) {
+        modelBlocks.push(projectedBlocks[i++]);
+        continue;
+      }
+      let end = i;
+      while (end < projectedBlocks.length && canGroup(projectedBlocks[end])) end++;
+      if (end - i < 40) modelBlocks.push(...projectedBlocks.slice(i, end));
+      else for (let at = i; at < end; at += 40)
+        modelBlocks.push(schema.node("visualWindow", null, projectedBlocks.slice(at, Math.min(at + 40, end))));
+      i = end;
+    }
+  }
+  const model = schema.node("doc", null, modelBlocks);
   // Associate a single drawing between unique, current-file source runs.
   // Edits before the drawing rebase its bounds with the other jump targets.
   let left = null, formula = null;
@@ -488,6 +525,10 @@ function splitLiteral(r, from, start, gaps) {
   }
   pieces.push({ ...r, lo, from: source });
   return pieces;
+}
+
+function isVisualTextblock($pos) {
+  return $pos.depth === 1 || ($pos.depth === 2 && $pos.node(1).type === schema.nodes.visualWindow);
 }
 
 export function surface(host, { onEdit, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null }) {
@@ -601,7 +642,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
   function startList(format, name) {
     const { selection, tr } = view.state;
     const { $head } = selection;
-    if (locked || !selection.empty || $head.depth !== 1 || $head.parent.type !== schema.nodes.p ||
+    if (locked || !selection.empty || !isVisualTextblock($head) || $head.parent.type !== schema.nodes.p ||
         $head.parent.content.size) return false;
     const r = hit($head.pos, $head.pos);
     if (!r || r.lo !== r.hi || r.from !== r.to || r.callEdge) return false;
@@ -624,7 +665,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
   function projectHeading(name, file, plan) {
     const { selection, storedMarks, tr } = view.state;
     const { $from, $to, anchor, head } = selection;
-    if (formatFor(snapshot, file) !== "quarto" || $from.depth !== 1 || !$from.sameParent($to) ||
+    if (formatFor(snapshot, file) !== "quarto" || !isVisualTextblock($from) || !isVisualTextblock($to) || !$from.sameParent($to) ||
         !/^(?:p|h[1-6])$/.test($from.parent.type.name) ||
         (name !== "paragraph" && !/^h[1-6]$/.test(name))) return null;
     // A Q2 document title is source metadata with a generated heading.
@@ -666,9 +707,19 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
   }
   function boundaryEdit(action) {
     if (disposed || locked || partial || view.composing) return;
+    // Include the neighbouring wrapper when joining its first or last paragraph.
+    const initial = view.state.selection.$head;
+    const adjacent = initial.depth === 1 && action !== "split" &&
+      (action === "join" ? view.state.doc.resolve(initial.before()).nodeBefore : view.state.doc.resolve(initial.after()).nodeAfter);
+    if (adjacent?.type === schema.nodes.visualWindow ||
+        (initial.depth === 2 && initial.node(1).type === schema.nodes.visualWindow)) {
+      const from = initial.before() - (action === "join" ? 2 : 0);
+      const to = initial.after() + (action === "next" ? 2 : 0);
+      if (!unwrapVisualWindows(from, to)) return;
+    }
     const { empty, $head } = view.state.selection;
     const item = $head.depth === 3 && $head.node(2).type === schema.nodes.li;
-    if (!empty || (!item && $head.depth !== 1) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
+    if (!empty || (!item && !isVisualTextblock($head)) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
     const r = hit($head.pos, $head.pos);
     if (!r || r.inlineCode ||
         snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
@@ -761,8 +812,36 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     localCaret = { file, offset: caret };
     view.updateState(view.state.apply(tr.scrollIntoView()));
   }
+  function unwrapVisualWindows(from, to) {
+    const doc = view.state.doc, windows = [];
+    doc.forEach((node, pos) => {
+      if (node.type === schema.nodes.visualWindow && pos < to && pos + node.nodeSize > from)
+        windows.push({ node, pos });
+    });
+    if (!windows.length) return null;
+    const tr = view.state.tr;
+    for (let i = windows.length - 1; i >= 0; i--) {
+      const { node, pos } = windows[i];
+      const range = tr.doc.resolve(pos + 1).blockRange(tr.doc.resolve(pos + node.nodeSize - 1));
+      const target = range && liftTarget(range);
+      if (target == null) return null;
+      tr.lift(range, target);
+    }
+    intervals = intervals.map(r => ({ ...r, lo: tr.mapping.map(r.lo), hi: tr.mapping.map(r.hi, -1) }));
+    view.updateState(view.state.apply(tr));
+    return tr.mapping;
+  }
   function replaceParagraphs($from, $to, text) {
-    if (partial || view.composing || $from.depth !== 1 || $to.depth !== 1) return false;
+    if (partial || view.composing) return false;
+    if (!isVisualTextblock($from) || !isVisualTextblock($to)) return false;
+    const mapping = $from.depth !== 1 || $to.depth !== 1 ||
+      ($from.index(0) !== $to.index(0) && supportsQuartoWindowing(snapshot))
+      ? unwrapVisualWindows($from.pos, $to.pos) : null;
+    if (mapping) {
+      $from = view.state.doc.resolve(mapping.map($from.pos));
+      $to = view.state.doc.resolve(mapping.map($to.pos));
+    }
+    if ($from.depth !== 1 || $to.depth !== 1) return false;
     const { doc, tr } = view.state;
     const lo = $from.before(), hi = $to.after(), file = snapshot.active || snapshot.main;
     const rows = [];
@@ -1074,7 +1153,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       if (hit($head.pos, $head.pos)?.origin === "q2-title") return true;
       const change = objectPaste(snapshot.texts[file], range.head, moved, {
         html: /\.html?$/i.test(file),
-        emptyParagraph: $head.depth === 1 && $head.parent.type === schema.nodes.p && !$head.parent.content.size,
+        emptyParagraph: isVisualTextblock($head) && $head.parent.type === schema.nodes.p && !$head.parent.content.size,
       });
       if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
       return true;
@@ -1085,7 +1164,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     if (!text) return false;
     event.preventDefault();
     const { empty, $head } = current.state.selection;
-    if (!empty || $head.depth !== 1 || $head.parent.content.size) return true;
+    if (!empty || !isVisualTextblock($head) || $head.parent.content.size) return true;
     const at = getSelection()?.head;
     const change = equationPaste(snapshot.texts[file], at, text, /\.html?$/i.test(file));
     if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
@@ -1103,7 +1182,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     let a = r.from + from - r.lo, b = r.from + to - r.lo;
     if ([a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return false;
     const format = formatFor(snapshot, file);
-    const whole = $from.depth === 1 && !$from.parentOffset && $to.pos === $from.end() &&
+    const whole = isVisualTextblock($from) && !$from.parentOffset && $to.pos === $from.end() &&
       r.lo === from && r.hi === to &&
       (format === "html"
         ? source.slice(a - 3, a) === "<p>" && source.startsWith("</p>", b)
