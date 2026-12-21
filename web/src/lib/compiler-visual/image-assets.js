@@ -3,6 +3,12 @@ import { toBase64, typeOf } from "../figures.js";
 
 const raster = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 
+const compilerImageSources = new WeakMap();
+
+export function compilerImageSource(image) {
+  return compilerImageSources.get(image) ?? image.getAttribute("src");
+}
+
 function imagePath(base, url) {
   try {
     const path = decodeURIComponent(url.trim().split(/[?#]/, 1)[0]);
@@ -33,6 +39,9 @@ export async function resolveImageAssets(doc, main, digests, compilerAssets) {
     const bytes = held?.assets?.[path];
     if (!(bytes instanceof Uint8Array) || !bytes.length) continue;
     const src = `data:${type};base64,${toBase64(bytes)}`;
-    for (const image of images) image.setAttribute("src", src);
+    for (const image of images) {
+      compilerImageSources.set(image, image.getAttribute("src"));
+      image.setAttribute("src", src);
+    }
   }
 }

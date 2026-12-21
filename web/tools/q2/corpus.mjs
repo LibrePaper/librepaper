@@ -34,7 +34,7 @@ format:
     theme: none
     source-location: none
 ` + safeMetadata;
-const assets = q2BridgeAssets();
+const assets = await q2BridgeAssets();
 for (const name of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
   assets.set("/pkg/" + name, await readFile(join(Q2_ROOT, "pkg", name)));
 }

@@ -69,10 +69,12 @@ export function markFormat(source, format, range, selection, name) {
     authoredSpans.push({ from: start, to: end });
     at = end;
   }
+  // Compare compiler-backed selections with the planner fields at their
+  // actual source positions, including spaces beside inline delimiters.
+  if ((format === "typst" || format === "quarto") && markSpans &&
+      JSON.stringify(spanBounds(markSpans)) !== JSON.stringify(spanBounds(authoredSpans))) return null;
   if (format === "typst" && markSpans) {
-    // Every selected projection run must cover the corresponding parser text
-    // at its actual source position. Only a proven collapsed space may differ.
-    if (JSON.stringify(spanBounds(markSpans)) !== JSON.stringify(spanBounds(authoredSpans))) return null;
+    // Only a proven collapsed space may differ from the selected text.
     text = markSpans.map(({ from, to, markSpace }) => {
       const raw = source.slice(from, to);
       return markSpace && /^ {2,}$/.test(raw) ? " " : raw;

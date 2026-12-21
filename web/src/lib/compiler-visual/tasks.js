@@ -1,5 +1,6 @@
 import { orgSyntax } from "../org-language/syntax.js";
 import { authoredBody, htmlElements } from "./html-elements.js";
+import { cycle } from "../tasks/edit.js";
 import { STATE_OF, TASK_LINE } from "../tasks/grammar.js";
 import { m } from "../paraglide/messages.js";
 
@@ -66,6 +67,7 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
   const html = /\.html?$/i.test(file) && file === project.main;
   const latex = /\.tex$/i.test(file);
   const org = /\.org$/i.test(file);
+  const quarto = /\.qmd$/i.test(file);
   const literal = latex || /\.(?:typ|md|markdown|qmd)$/i.test(file);
   const hidden = new WeakMap();
   function describe(item) {
@@ -92,27 +94,37 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
       } };
     }
     const marker = !element && literal ? boxPrefix.exec(text) : null;
-    if (!element && !marker) return null;
-    let target = null;
+    // Q2 renders the contents of bracketed spans, so its unsupported task
+    // states can appear as a leading slash or hyphen without brackets.
+    const q2Marker = quarto && !element && !marker ? /^([/-])(?=[ \t]|$)[ \t]*/.exec(text) : null;
+    if (!element && !marker && !q2Marker) return null;
+    let target = null, renderedOffset = 0;
     for (const node of prefix) {
       for (const run of runs.get(node) ?? []) {
         if (!run.editable || run.file !== file || marker && (node !== prefix[0] || run.start !== 0)) continue;
-        const task = org ? orgTask(source, run.from) : sourceTask(source, run.from, latex, marker);
+        const offset = renderedOffset + run.start;
+        const task = org ? orgTask(source, run.from) :
+          q2Marker && offset < q2Marker[0].length
+            ? offset === 0 && sourceTask(source, run.from - 1, false, q2Marker)
+            : sourceTask(source, run.from, latex, marker);
+        if (q2Marker && task?.box !== q2Marker[1]) continue;
         if (task && (!element || (STATE_OF[task.box] === "done") === element.checked)) {
           target = { file, from: task.boxAt - 1, to: task.boxAt + 2, box: task.box };
           break;
         }
       }
       if (target) break;
+      renderedOffset += node.length;
     }
-    if (marker && !target) return null;
-    let remaining = marker?.[0].length ?? 0;
+    if ((marker || q2Marker) && !target) return null;
+    let remaining = (marker ?? q2Marker)?.[0].length ?? 0;
     for (const node of prefix) {
       if (!remaining) break;
       const skip = Math.min(node.length, remaining);
       hidden.set(node, skip);
       remaining -= skip;
     }
+    if (quarto && target) return { state: STATE_OF[target.box], target };
     if (org && target) return { state: target.box === "-" ? "doing" : STATE_OF[target.box], target };
     return { state: marker ? STATE_OF[marker[1]] : element.checked ? "done" : "todo", target };
   }
@@ -123,6 +135,7 @@ export function taskEdit(source, target) {
   if (target.box != null) {
     const { from, to, box } = target;
     if (source.slice(from, to) !== `[${box}]`) return null;
+    if (/\.qmd$/i.test(target.file)) return { ...cycle({ boxAt: from + 1, box })[0], expected: box };
     return { from: from + 1, to: to - 1, expected: box, insert: STATE_OF[box] === "done" ? " " : /\.org$/i.test(target.file) ? "X" : "x" };
   }
   const { from, to, insert, expected } = target;

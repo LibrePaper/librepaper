@@ -8,11 +8,23 @@ import { q2BridgeAssets } from "../../tools/q2/assets.mjs";
 export async function q2VisualAssets() {
   const root = process.env.Q2_ROOT;
   assert.ok(root, "Set Q2_ROOT to the patched Q2 distribution containing pkg/");
-  const assets = q2BridgeAssets();
+  const assets = await q2BridgeAssets();
   for (const file of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
     assets.set("/pkg/" + file, await readFile(join(root, "pkg", file)));
   }
-  assets.set("/q2-preview-worker.js", await readFile(new URL("../../tools/q2/q2-preview-worker.js", import.meta.url)));
+  let worker = await readFile(new URL("../../tools/q2/q2-preview-worker.js", import.meta.url), "utf8");
+  if (process.env.LIBREPAPER_Q2_VISUAL === "sustained") {
+    worker = worker.replace("await init();", "self.q2Wasm = await init();")
+      .replace("const result = await render(data.args);", `
+        const start = performance.now();
+        const result = await render(data.args);
+        (self.q2Timings ??= []).push({
+          at: performance.timeOrigin + performance.now(),
+          renderMs: performance.now() - start,
+          wasmBytes: self.q2Wasm.memory.buffer.byteLength,
+        });`);
+  }
+  assets.set("/q2-preview-worker.js", Buffer.from(worker));
   return assets;
 }
 
@@ -363,6 +375,98 @@ async function benchmark(page) {
   }
 }
 
+async function sustained(page) {
+  const section = (label, bytes) => {
+    let content = "";
+    for (let i = 0; content.length < bytes; i++) {
+      content += `Paragraph ${label} ${i}. Ordinary prose with **emphasis** and a second sentence.\n\n`;
+    }
+    return content;
+  };
+  const chapterPath = "_chapter.qmd", appendixPath = "_appendix.qmd";
+  let chapter = "Redraw marker.\n\n" + section("chapter", 35_000);
+  const appendix = section("appendix", 35_000);
+  const marker = "Editable target.";
+  const original = "# Sustained typing\n\n" + marker + "\n\n" + section("main", 30_000) +
+    "{{< include _chapter.qmd >}}\n\n{{< include _appendix.qmd >}}\n";
+  const start = performance.now();
+  const paper = await open(page, "quarto", original, { ...project, [chapterPath]: chapter, [appendixPath]: appendix });
+  await paper.getByText("Redraw marker.", { exact: true }).waitFor();
+  const visualOpenMs = performance.now() - start;
+  const [chapterId, appendixId] = await page.evaluate(paths => paths.map(path => window.testFileId(path)),
+    [chapterPath, appendixPath]);
+  assert.ok(chapterId && appendixId, "includes have independent collaborative sources");
+  const worker = page.workers().find(candidate => new URL(candidate.url()).pathname === "/q2-preview-worker.js");
+  assert.ok(worker, "resident Q2 worker");
+  const workerSamples = () => worker.evaluate(() => self.q2Timings);
+  const initial = (await workerSamples()).at(-1);
+  await clickText(paper.getByText(marker, { exact: true }), marker, 4);
+  const at = original.indexOf(marker) + 4;
+  await page.evaluate(() => {
+    const editor = document.querySelector(".compiler-visual");
+    window.q2Sustained = { frames: [], redrawnAt: 0 };
+    editor.addEventListener("keydown", event => {
+      if (event.key !== "x") return;
+      const start = performance.now();
+      requestAnimationFrame(() => window.q2Sustained.frames.push(performance.now() - start));
+    }, { capture: true });
+    new MutationObserver(() => {
+      const { marker, redrawnAt } = window.q2Sustained;
+      if (marker && !redrawnAt && [...editor.querySelectorAll("p")].some(p => p.textContent === marker)) {
+        window.q2Sustained.redrawnAt = performance.timeOrigin + performance.now();
+      }
+    }).observe(editor, { subtree: true, characterData: true, childList: true });
+  });
+
+  const redraw = [], afterWorker = [], memory = [];
+  for (let burst = 1; burst <= 20; burst++) {
+    for (let edit = 0; edit < 5; edit++) await page.keyboard.press("x");
+    const count = burst * 5;
+    const expected = original.slice(0, at) + "x".repeat(count) + original.slice(at);
+    const verify = async () => {
+      assert.equal(await read(page), expected, `main after ${count} edits`);
+      assert.equal(await page.evaluate(() => window.editorComponent().activeSelection().head), at + count);
+    };
+    await verify();
+    // A peer edit in an included source gives PM a new DOM node that local
+    // typing cannot produce. Use that node to observe asynchronous redraw.
+    const prefix = "Q".repeat(burst);
+    const nextMarker = prefix + "Redraw marker.";
+    chapter = "Q" + chapter;
+    const begin = await page.evaluate(({ chapterId, nextMarker }) => {
+      Object.assign(window.q2Sustained, { marker: nextMarker, redrawnAt: 0 });
+      const before = performance.timeOrigin + performance.now();
+      window.remoteInsert("Q", 0, chapterId);
+      return before;
+    }, { chapterId, nextMarker });
+    await paper.getByText(nextMarker, { exact: true }).waitFor({ timeout: 30_000 });
+    const mounted = await page.evaluate(() => ({
+      redrawnAt: window.q2Sustained.redrawnAt,
+      pageHeapBytes: performance.memory?.usedJSHeapSize ?? null,
+    }));
+    assert.ok(mounted.redrawnAt >= begin, "mounted compiler Visual reconciled the include");
+    const workerSample = (await workerSamples()).at(-1);
+    assert.ok(workerSample.at >= begin && workerSample.at <= mounted.redrawnAt, "matched worker result");
+    redraw.push(mounted.redrawnAt - begin);
+    afterWorker.push(mounted.redrawnAt - workerSample.at);
+    memory.push({ burst, pageHeapBytes: mounted.pageHeapBytes, wasmBytes: workerSample.wasmBytes });
+    await verify();
+    assert.deepEqual(await page.evaluate(ids => ids.map(id => window.fileText(id)), [chapterId, appendixId]),
+      [chapter, appendix]);
+    assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0, "no legacy fallback");
+  }
+  const frames = await page.evaluate(() => window.q2Sustained.frames);
+  assert.equal(frames.length, 100);
+  const timings = await workerSamples();
+  const warm = timings.filter(sample => sample.at > initial.at);
+  console.log(JSON.stringify({ q2Sustained: {
+    bytes: Buffer.byteLength(original) + Buffer.byteLength(chapter) + Buffer.byteLength(appendix) - 20,
+    visualOpenMs, edits: 100, bursts: 20, keydownToFrameMs: quantiles(frames),
+    workerRenderMs: quantiles(warm.map(sample => sample.renderMs)), includeEditToRedrawMs: quantiles(redraw),
+    workerToRedrawMs: quantiles(afterWorker), initialWasmBytes: initial.wasmBytes, memory,
+  } }));
+}
+
 async function scenario(page, name, run) {
   try {
     await run(page);
@@ -381,8 +485,9 @@ async function scenario(page, name, run) {
 }
 
 export async function checkQ2Visual(page, mode) {
-  assert.ok(["matrix", "bench", "both"].includes(mode), "LIBREPAPER_Q2_VISUAL must be matrix, bench, or both");
+  assert.ok(["matrix", "bench", "both", "sustained"].includes(mode), "LIBREPAPER_Q2_VISUAL must be matrix, bench, both, or sustained");
   page.setDefaultTimeout(8_000);
+  if (mode === "sustained") return scenario(page, "sustained benchmark", sustained);
   if (mode !== "bench") {
     await scenario(page, "artifact", artifact);
     await scenario(page, "editing", interactions);

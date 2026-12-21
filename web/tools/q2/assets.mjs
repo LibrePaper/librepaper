@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 const stockPins = {
@@ -31,8 +31,18 @@ async function verified(path, digest) {
   return bytes;
 }
 
-export function q2BridgeAssets() {
+export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } = {}) {
+  const styles = [];
+  if (cslDirectory) {
+    const entries = await readdir(cslDirectory, { withFileTypes: true });
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isFile() || !/^[a-z0-9-]+\.csl$/.test(entry.name)) continue;
+      styles.push([entry.name, new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readFile(join(cslDirectory, entry.name)))]);
+    }
+  }
   return new Map([
+    ["/csl-cache.js", "export const styles = new Map(" + JSON.stringify(styles) + ");"],
+    ["/csl-aliases.js", await readFile(join(import.meta.dirname, "csl-aliases.js"))],
     [bridge + "cache.js", cache],
     [bridge + "fetch.js", 'export async function jsFetchUrl() { throw Error("Network disabled"); } export { jsFetchUrl as jsFetchUrlHardened };'],
     [bridge + "rasterize.js", 'export function jsCanRasterizeSvg() { return false; } export async function jsRasterizeSvg() { throw Error("Rasterization unavailable"); }'],
@@ -48,7 +58,7 @@ export async function q2Assets({ visual = process.env.LP_Q2_VISUAL === "1" } = {
     throw Error(`Set Q2_ROOT to the directory containing the Q2 pkg folder for ${build} builds.`);
   }
   const pins = visual ? visualPins : stockPins;
-  const assets = q2BridgeAssets();
+  const assets = await q2BridgeAssets();
   for (const [name, digest] of Object.entries(pins)) {
     assets.set("/pkg/" + name, await verified(join(root, "pkg", name), digest));
   }

@@ -1,6 +1,8 @@
 const rawIncompatibilities = new Set([
-  "parse", "q-2-3", "q-2-26", "q-2-56", "q-2-62", "remote-csl", "unsupported-filter",
+  "parse", "q-2-3", "q-2-26", "q-2-55", "q-2-56", "q-2-62", "remote-csl", "unsupported-filter",
 ]);
+
+const recoverable = new Set(["q-2-3", "q-2-55", "q-2-56", "q-2-62"]);
 
 export function classify(row) {
   const { error, stage, editor } = row;
@@ -10,7 +12,7 @@ export function classify(row) {
 
   if (stage === "raw" && rawIncompatibilities.has(error) && editor !== "missing-map") {
     const { error: reason, ...record } = row;
-    if (reason === "q-2-62" && editor === "mapped") return { ...record, recovered: reason };
+    if (recoverable.has(reason) && editor === "mapped") return { ...record, recovered: reason };
     return { ...record, warning: reason };
   }
 

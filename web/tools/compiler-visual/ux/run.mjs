@@ -1,5 +1,6 @@
 // Run against a compiler-visual build, using the same environment as ../browser.mjs.
 // DEEP=1 uses complete tutorial projects. LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
+// UX_Q2=1 selects the Quarto cases and requires a patched Q2 Visual build.
 // RECORD=path.json FORMAT=markdown BODY=fixture.md records a headed session. REPLAY=1 uses bundled recordings.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -27,6 +28,7 @@ import { replay, validateId, validateRecording } from "./replay.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
+const q2Run = process.env.UX_Q2 === "1";
 const recordPath = process.env.RECORD;
 const replayPath = process.env.REPLAY;
 if (recordPath && replayPath) throw Error("Choose either RECORD or REPLAY");
@@ -40,7 +42,8 @@ const matrix = capture ? [["recordings", [capture]]] :
 ) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
-    capture || replayPath || filter.test(format + "/" + id) || filter.test(id));
+    (!q2Run || format === "quarto") &&
+    (capture || replayPath || filter.test(format + "/" + id) || filter.test(id)));
 if (!tests.length) throw Error("No matching cases");
 if (process.env.LIST === "1") {
   for (const { group, id, format, unsupported } of tests) console.log(JSON.stringify({ group, id, format, unsupported }));
@@ -178,13 +181,19 @@ async function open(page, slug, format) {
     await page.keyboard.press("Escape");
   }
   if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
-  const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
-    ".compiler-visual[contenteditable=true]:visible");
+  const q2 = q2Run && format === "quarto";
+  const compilerPaper = ".compiler-visual[contenteditable=true]:visible";
+  const paper = page.locator(q2 || format !== "quarto" ? compilerPaper : ".pm-paper .ProseMirror:visible");
   const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
-  await paper.filter({ hasText: deep ? "Welcome to LibrePaper" : "End sentinel." }).waitFor({ timeout: 20000 });
+  const ready = paper.filter({ hasText: deep ? "Welcome to LibrePaper" : "End sentinel." });
+  if (q2) {
+    const legacy = page.locator(".pm-paper .ProseMirror:not(.compiler-visual):visible");
+    await ready.or(legacy).first().waitFor({ timeout: 20000 });
+    if (!await ready.isVisible()) throw Error("Quarto opened the legacy Visual editor instead of Q2 Visual");
+  } else await ready.waitFor({ timeout: 20000 });
   const toolbar = page.locator(".pm-app-toolbar .band-items:visible");
   return {
-    page, paper, preview, visual, format,
+    page, paper, preview, visual, format, q2,
     key: key => page.keyboard.press(key),
     type: text => page.keyboard.type(text),
     wait: ms => page.waitForTimeout(ms),
@@ -235,6 +244,7 @@ async function exercise(context, test) {
     want instanceof RegExp ? want.test(actual) : want === actual;
   const row = { id, group, format, status: "fail", phase: "setup", source,
     expected: typeof want === "string" ? want : String(want), errors: [] };
+  if (q2Run) row.engine = "q2";
   if (group === "recordings") row.steps = test.steps;
   if (test.adaptation) row.adaptation = test.adaptation;
   const start = Date.now();
@@ -301,7 +311,7 @@ async function exercise(context, test) {
     }
     if (await test.check?.(env) === false) throw Error("Visual check returned false");
     if (!await env.paper.isVisible() || await env.visual.getAttribute("aria-pressed") !== "true")
-      throw Error("Left Visual mode");
+      throw Error(q2Run ? "Left Q2 Visual mode" : "Left Visual mode");
     if (row.errors.length) throw Error("Page error");
     row.status = "pass";
   } catch (error) {
@@ -332,6 +342,7 @@ async function exercise(context, test) {
     else if (row.status === "fail") console.error("Fresh replay failed during " + row.phase);
     await page?.close().catch(() => {});
   }
+  if (q2Run && row.status === "fail") process.exitCode = 1;
   return row.status === "pass";
 }
 

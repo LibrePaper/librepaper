@@ -70,9 +70,10 @@ async function render(project, { main, texts, assets }) {
   try {
     return await request(tree);
   } catch (error) {
-    if (!q2Visual || !/\bQ-2-62\b/.test(error.message)) throw error;
-    const { retryLegacyKnitr } = await import("./q2-compat.js");
-    return retryLegacyKnitr(tree, request, error);
+    if (!q2Visual || !/\bQ-2-(?:3|55|56|62)\b/.test(error.message)) throw error;
+    const { retryAttributeOrder, retryLegacyKnitr } = await import("./q2-compat.js");
+    if (/\bQ-2-62\b/.test(error.message)) return retryLegacyKnitr(tree, request, error);
+    return retryAttributeOrder(tree, request, error);
   }
 }
 

@@ -31,8 +31,8 @@ async function edit({ select, type }, before, after, occurrence = 0) {
   await type(after);
 }
 
-async function waitForEdits({ format, paper }) {
-  if (format !== "quarto") {
+async function waitForEdits({ format, paper, q2 }) {
+  if (format !== "quarto" || q2) {
     await paper.and(paper.page().locator('[aria-readonly="false"]')).waitFor({ timeout: 9000 });
   }
 }

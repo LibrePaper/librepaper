@@ -21,9 +21,9 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   const withCell = (index, value) => original.map((text, i) => i === index ? value : text);
   function add(id, index, value, run, { native = value, start = original, mark } = {}) {
     const visible = withCell(index, value);
-    // Quarto puts the caret after both spaces of an empty pipe cell.
+    // Legacy Quarto puts the caret after both spaces of an empty pipe cell.
     // Filling it preserves those spaces before the text and none after it.
-    const empty = format === "quarto" && ["clear-retype", "fill-empty"].includes(id);
+    const empty = process.env.UX_Q2 !== "1" && format === "quarto" && ["clear-retype", "fill-empty"].includes(id);
     const expected = table(format, withCell(index, native));
     cases.push({
       id: "table-" + id, format, body: table(format, start), expected: empty ? expected.replace("| " + native + " |", "|  " + native + "|") : expected, run,
@@ -39,7 +39,8 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
             await wait(100);
           }
           assert.deepEqual(actual, visible, pane === paper ? "Visual grid" : "Preview grid");
-          if (mark) assert.equal(await cells.nth(index).locator(mark).count() > 0, true, "missing " + mark);
+          // Formatting alone leaves the grid text unchanged while Preview refreshes.
+          if (mark) await cells.nth(index).locator(mark).first().waitFor({ state: "visible", timeout: 3500 });
         }
       },
     });

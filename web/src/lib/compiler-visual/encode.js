@@ -1,3 +1,4 @@
+import { q2TitleEdit } from "./q2-title.js";
 import { simpleOrgEdit } from "../prosemirror-v2/org-edit.js";
 import { orgLabelEdit } from "./org-objects.js";
 import { parseDocument } from "../prosemirror-v2/parse.js";
@@ -9,6 +10,7 @@ import { escapeInlineText } from "../prosemirror-shared/escapes.js";
 // would require rewriting a neighbouring character outside that interval.
 export function encode(project, file, from, to, text, run) {
   if (/[\r\n\t\0]/.test(text) || !text.isWellFormed()) return null;
+  if (run?.origin === "q2-title") return q2TitleEdit(project.texts[file], from, to, text, run);
   if (formatFor(project, file) === "org") return orgLiteral(project.texts[file], from, to, text);
   if (run?.inlineCode) {
     const ext = file.split(".").pop().toLowerCase();
@@ -21,11 +23,24 @@ export function encode(project, file, from, to, text, run) {
     return next && next === next.trim() ? text : null;
   }
   const format = formatFor(project, file);
-  const encoded = literalText(text, format);
+  let encoded = literalText(text, format);
   if (encoded == null || format === "latex" || format === "html") return encoded;
   const source = project.texts[file];
   const left = source.slice(source.lastIndexOf("\n", from - 1) + 1, from);
   const right = /^[^\r\n]*/.exec(source.slice(to))[0];
+  if (format === "quarto") {
+    // Keep bare ampersands in prose. Only disarm a character reference
+    // when the insertion supplies its opening ampersand or closing semicolon.
+    const line = left + encoded + right;
+    const start = left.length;
+    encoded = encoded.replace(/[&;]/g, (char, offset) => {
+      const at = start + offset;
+      if (char === "&" && /^&(?:[a-z][a-z0-9]*|#(?:\d+|x[0-9a-f]+));/i.test(line.slice(at))) return "\\&";
+      if (char === ";" && /(?:^|[^\\])(?:\\\\)*&(?:[a-z][a-z0-9]*|#(?:\d+|x[0-9a-f]+))$/i.test(line.slice(0, at)) &&
+          line.lastIndexOf("&", at) < start) return "\\;";
+      return char;
+    });
+  }
   const line = left + encoded + right;
   const escaped = escapeParagraphStart(line, format);
   if (line === escaped || escapeParagraphStart(left + source.slice(from, to) + right, format) !==
@@ -60,7 +75,7 @@ function literalText(text, format) {
   if (!["markdown", "quarto", "typst", "latex"].includes(format)) return null;
   const encoded = escapeInlineText(text, format);
   if (format === "latex") return encoded;
-  return format === "typst" ? encoded.replace(/[<>~]/g, "\\$&") : encoded.replace(/[&@]/g, "\\$&");
+  return format === "typst" ? encoded.replace(/[<>~]/g, "\\$&") : encoded.replace(format === "quarto" ? /@/g : /[&@]/g, "\\$&");
 }
 
 // Verify the output against the same forward encoder. Paragraph guards
@@ -77,6 +92,7 @@ export function literalGaps(project, file, text, insert) {
     }
     const char = text[at];
     let encoded = literalText(char, format);
+    if (format === "quarto" && insert[source] === "\\" && /[&;]/.test(char)) encoded = "\\" + char;
     if (guarded && encoded === char && insert[source] === "\\" && /[-+*=.:~/)]/.test(char)) encoded = "\\" + char;
     if (encoded == null || !insert.startsWith(encoded, source)) return null;
     if (encoded !== char) gaps.push({ at, source, length: encoded.length });

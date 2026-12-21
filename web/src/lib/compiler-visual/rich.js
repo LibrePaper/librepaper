@@ -78,7 +78,10 @@ function sanitized(html, host) {
   wrapper.append(template.content);
   const imageDimensions = new WeakMap();
   for (const image of wrapper.querySelectorAll("img")) {
-    const { width, height } = image.style;
+    // Q2 also emits relative dimensions directly on the image. Apply
+    // them to the inline host's containing column just like CSS dimensions.
+    const width = image.style.width || image.getAttribute("width") || "";
+    const height = image.style.height || image.getAttribute("height") || "";
     if (imageLength.test(width)) imageDimensions.set(image, { width, height: "auto" });
     else if (imageLength.test(height)) imageDimensions.set(image, { width: "auto", height });
   }

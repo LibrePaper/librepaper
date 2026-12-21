@@ -1,6 +1,8 @@
 // One Q2 instance per preview worker. Only this queue can mutate its VFS.
 import init, * as q2 from "/pkg/wasm_quarto_hub_client.js";
 
+import { addCslAliases } from "./csl-aliases.js";
+
 const metadata = `format: html
 theme: none
 source-location: none
@@ -32,6 +34,7 @@ function apply({ full, texts, assets, removed }) {
   if (full) {
     result(q2.vfs_clear());
     configs.clear();
+    addCslAliases(q2, result);
   }
   const synthetic = !full && !configs.size;
   for (const path of [...removed.texts, ...removed.assets]) {

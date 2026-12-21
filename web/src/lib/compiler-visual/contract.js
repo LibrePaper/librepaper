@@ -169,13 +169,18 @@ export function validate(doc, map, project, options = {}) {
       const invocation = location(output.invocation);
       const jump = invocation ?? source;
       if (!jump) continue;
-      const literal = output.origin === "literal" && source != null;
+      const titleHeading = output.origin === "q2-title" ? node.parentElement : null;
+      const titleSection = titleHeading?.parentElement;
+      const title = quarto && source?.file === project.main && titleHeading?.matches("h1") &&
+        titleHeading.childNodes.length === 1 && titleSection?.matches("section.section.level1") &&
+        titleSection.firstElementChild === titleHeading && doc.body?.firstElementChild === titleSection;
+      const literal = (output.origin === "literal" || title) && source != null;
       if (literal && node.data.slice(span.from, span.to) !==
           project.texts[source.file].slice(source.from, source.to)) continue;
       const inlineCode = output.origin === "inline-code" && source != null &&
         source.file === active && codeSource(project, source, node, span);
       const editable = source != null && source.file === active && !output.source.conflict &&
-        (code.has(node) ? inlineCode : canEdit(node, output, span, source, invocation));
+        (code.has(node) ? inlineCode : title || canEdit(node, output, span, source, invocation));
       // Typst collapses horizontal whitespace in HTML. Its unique compiler
       // span can participate in a mark selection as a whole, never as text.
       const markSpace = source != null && source.file === active && /\.typ$/i.test(active) &&
@@ -185,7 +190,7 @@ export function validate(doc, map, project, options = {}) {
       list.push({ start: span.from, end: span.to, ...(source ?? jump), origin, editable, jump,
         ...(invocation ? { invocation } : {}),
         ...(markSpace ? { markSpace: true } : {}),
-        ...(origin === "argument" && editable ? { protectEmpty: true } : {}),
+        ...((origin === "argument" || title) && editable ? { protectEmpty: true } : {}),
         ...(inlineCode && editable ? { inlineCode: true } : {}) });
       stats.associatedBytes += output.hi - output.lo;
       if (editable) stats.editableBytes += output.hi - output.lo;

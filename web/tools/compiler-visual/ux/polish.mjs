@@ -25,18 +25,18 @@ for (const [format, tutorial] of Object.entries(tutorials)) {
     .replace(first, html ? first.replace(" checked", "") : first.replace("[x]", "[ ]"))
     .replace(second, html ? second.replace('type="checkbox"', 'type="checkbox" checked') : second.replace("[ ]", "[x]"));
   const quarto = format === "quarto";
-  const item = (paper, label) => paper.locator(quarto ? '[data-kind="item"]' : "li").filter({ hasText: label });
-  const checkbox = (paper, label) => quarto
-    ? item(paper, label).locator(".pmv2-task-box")
-    : item(paper, label).getByRole("checkbox");
+  const item = (paper, label, q2) => paper.locator(quarto && !q2 ? '[data-kind="item"]' : "li").filter({ hasText: label });
+  const checkbox = (paper, label, q2) => quarto
+    ? item(paper, label, q2).locator(".pmv2-task-box")
+    : item(paper, label, q2).getByRole("checkbox");
   const state = (box, value) => box.and(box.page().locator(quarto
     ? `[data-task-state="${value}"]`
     : `[aria-checked="${value === "done"}"]`));
   cases.push({
     id: "polish-tutorial-checkboxes", format, body, expected,
-    async run({ paper }) {
-      const firstBox = checkbox(paper, firstLabel);
-      const secondBox = checkbox(paper, secondLabel);
+    async run({ paper, q2 }) {
+      const firstBox = checkbox(paper, firstLabel, q2);
+      const secondBox = checkbox(paper, secondLabel, q2);
       await state(firstBox, "done").click();
       if (quarto) {
         await state(firstBox, "doing").click();
@@ -45,11 +45,11 @@ for (const [format, tutorial] of Object.entries(tutorials)) {
       await state(firstBox, "todo").waitFor();
       await state(secondBox, "todo").click();
     },
-    async check({ paper }) {
-      await state(checkbox(paper, firstLabel), "todo").waitFor();
-      await state(checkbox(paper, secondLabel), "done").waitFor();
-      assert.ok((await item(paper, bulletLabel).innerText()).trim().endsWith(bulletLabel));
-      assert.equal(await checkbox(paper, bulletLabel).count(), 0);
+    async check({ paper, q2 }) {
+      await state(checkbox(paper, firstLabel, q2), "todo").waitFor();
+      await state(checkbox(paper, secondLabel, q2), "done").waitFor();
+      assert.ok((await item(paper, bulletLabel, q2).innerText()).trim().endsWith(bulletLabel));
+      assert.equal(await checkbox(paper, bulletLabel, q2).count(), 0);
     },
   });
 }

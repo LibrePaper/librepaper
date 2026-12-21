@@ -68,8 +68,8 @@ for (const [format, syntax] of Object.entries(formats)) {
   const beforeCode = syntax.code(oldCode);
   const afterCode = syntax.code(newCode);
   add("code-lines", beforeCode, beforeCode, ({ paper }) => checkCode(paper, oldCode));
-  add("code-source", beforeCode, afterCode, async ({ page, paper }) => {
-    const control = format === "quarto" ? paper.locator("pre.pmv2-code-block")
+  add("code-source", beforeCode, afterCode, async ({ page, paper, q2 }) => {
+    const control = format === "quarto" && !q2 ? paper.locator("pre.pmv2-code-block")
       : paper.locator('[data-source-object="code-block"] button');
     await editOverlay(page, control, beforeCode, afterCode);
   }, ({ paper }) => checkCode(paper, newCode));

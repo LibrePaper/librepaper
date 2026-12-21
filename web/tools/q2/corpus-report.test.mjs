@@ -15,7 +15,7 @@ function rawFailure(error, editor = "compile-failed") {
 }
 
 for (const reason of [
-  "parse", "q-2-3", "q-2-26", "q-2-56", "q-2-62", "remote-csl", "unsupported-filter",
+  "parse", "q-2-3", "q-2-26", "q-2-55", "q-2-56", "q-2-62", "remote-csl", "unsupported-filter",
 ]) {
   test(`reports a warning for unsupported raw input (${reason})`, () => {
     const { error, warning, recovered, ...rest } = classify(rawFailure(reason));
@@ -26,14 +26,25 @@ for (const reason of [
   });
 }
 
-test("reports recovery when the editor maps text despite q-2-62", () => {
-  const { error, warning, recovered } = classify({
-    ...rawFailure("q-2-62", "mapped"),
-    wrongRange: 0,
+for (const reason of ["q-2-3", "q-2-55", "q-2-56", "q-2-62"]) {
+  test(`reports recovery when the editor maps text despite ${reason}`, () => {
+    const { error, warning, recovered } = classify({
+      ...rawFailure(reason, "mapped"),
+      wrongRange: 0,
+    });
+    assert.equal(recovered, reason);
+    assert.equal(error, undefined);
+    assert.equal(warning, undefined);
   });
-  assert.equal(recovered, "q-2-62");
-  assert.equal(error, undefined);
-  assert.equal(warning, undefined);
+}
+
+test("preserves a wrong range despite recovery from a raw failure", () => {
+  const { error, recovered } = classify({
+    ...rawFailure("q-2-55", "mapped"),
+    wrongRange: 1,
+  });
+  assert.equal(error, "wrong-range");
+  assert.equal(recovered, undefined);
 });
 
 for (const input of [

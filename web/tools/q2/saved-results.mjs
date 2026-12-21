@@ -21,7 +21,7 @@ assert.ok(root, "Set Q2_ROOT to the directory containing the Q2 pkg folder");
 const pkg = join(root, "pkg");
 const visual = process.env.LP_Q2_VISUAL === "1";
 const worker = "/q2-preview-worker.js";
-const assets = q2BridgeAssets();
+const assets = await q2BridgeAssets();
 assets.set(worker, await readFile(new URL("./q2-preview-worker.js", import.meta.url)));
 for (const name of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
   assets.set("/pkg/" + name, await readFile(join(pkg, name)));

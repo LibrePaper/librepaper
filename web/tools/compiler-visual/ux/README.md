@@ -18,7 +18,19 @@ Open `index.html` locally. Select a cell to compare the original document, expec
 
 - `LIST=1` prints the selected cases without starting a deployment. `CASES` is a JavaScript regular expression matched against both `format/id` and `id`. For example, retry one case with `CASES='^typst/function-prefix$' JOBS=1`. Append the retry file to the report command. The last row for each format and ID wins.
 - `JOBS` limits concurrent cases. Within each deployment batch, the runner executes recordings, live workflows, the `moves` group and `equation-cut-paste` serially to keep keyboard focus and clipboard contents with the active case. The collaboration case opens a second tab on the same document.
-- Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor.
+- Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor by default.
+
+## Run the patched Q2 cases
+
+Build the trial server with `LP_Q2_VISUAL=1` and the patched WASM package. Run the normal and full-project Quarto cases against that binary from `web/`.
+
+```sh
+UX_Q2=1 JOBS=1 node "$ux/run.mjs" "$server" > "$audit/q2-normal.jsonl"
+UX_Q2=1 DEEP=1 JOBS=1 node "$ux/run.mjs" "$server" > "$audit/q2-deep.jsonl"
+node "$ux/report.mjs" "$audit/q2-normal.jsonl" "$audit/q2-deep.jsonl" > "$audit/q2.html"
+```
+
+Use `LIST=1` with either invocation to list the planned cases. Q2 mode reports legacy Visual fallback as a failure and continues through the remaining cases. Each failed case makes the run exit nonzero. Cross-format clipboard cases still open donor documents in their original formats.
 
 ## Record a Visual editing interaction
 

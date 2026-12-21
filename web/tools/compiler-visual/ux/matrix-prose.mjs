@@ -75,7 +75,7 @@ for (const format of formats) {
         heading(1, "Results"), heading(level, title), p("All three samples remained stable overnight."),
         heading(1, "Appendix"), p("Raw " + noun + " follow."));
       add(sections(2, "Notes", "measurements"), sections(1, "Observations", "trials"),
-        after(steps.slice(0, 2), shows("h1,h2", "Notes")),
+        after(steps.slice(0, 2), shows(format === "quarto" && process.env.UX_Q2 === "1" ? "h1" : "h1,h2", "Notes")),
         after(steps.slice(2), shows("h1,h2", "Observations"), shows("p", "All three samples remained stable overnight.")));
     } else {
       const document = (title, french) => join(heading(1, title), p(french));

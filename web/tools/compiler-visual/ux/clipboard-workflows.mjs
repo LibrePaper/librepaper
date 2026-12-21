@@ -89,7 +89,7 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
     p(b("Harbour")), ({ paper }) => marked(paper, "Harbour", bold));
   add("rtf-fallback", { "text/rtf": "{broken", "text/plain": "Harbour log" },
     p("Harbour log"), text("Harbour log"));
-  add("html-only", rich("<em>Survey copy</em>"), p(format === "quarto" ? "*Survey copy*" : i("Survey copy")),
+  add("html-only", rich("<em>Survey copy</em>"), p(process.env.UX_Q2 !== "1" && format === "quarto" ? "*Survey copy*" : i("Survey copy")),
     ({ paper }) => marked(paper, "Survey copy", italic));
   add("mismatched-text", rich("<strong>Superseded</strong>", "Approved"),
     p("Approved"), async ({ paper }) => {

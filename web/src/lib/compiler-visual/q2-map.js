@@ -1,5 +1,6 @@
 import { decodeHTML } from "entities/decode";
 import { mapPage } from "./paths.js";
+import { q2Title } from "./q2-title.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -16,10 +17,17 @@ function horizontalSpace(bytes, from, to) {
   return true;
 }
 
+const markGaps = new Map([
+  [" <em>", [" *", " _"]],
+  [" <strong>", [" **", " __"]],
+  ["</em> ", ["* ", "_ "]],
+  ["</strong> ", ["** ", "__ "]],
+]);
+
 // The patched writer supplies byte offsets into its final HTML and the
 // original virtual files. mapPage binds those intervals to inert parse5 text
 // nodes. The shared validator checks them again against the displayed DOM.
-export function q2Map({ html, records, paths }, { texts }) {
+export function q2Map({ html, records, paths }, { main, texts }) {
   const files = Object.keys(texts);
   const inputs = new Map();
   const pathsToFiles = Array.isArray(paths) ? paths.map(path => {
@@ -29,7 +37,7 @@ export function q2Map({ html, records, paths }, { texts }) {
   }) : [];
   const emissions = [];
   if (typeof html !== "string" || !(records instanceof Uint32Array) ||
-      records.length % stride !== 0 || !pathsToFiles.length) return { version: 1, files, nodes: [] };
+      records.length % stride !== 0) return { version: 1, files, nodes: [] };
   const output = encoder.encode(html);
   let previous;
   for (let i = 0; i < records.length; i += stride) {
@@ -46,8 +54,9 @@ export function q2Map({ html, records, paths }, { texts }) {
     const text = raw == null ? "" : decodeHTML(raw).replace(/\r\n?/g, "\n");
     const origin = text && literal === text ? "literal" : "unknown";
     // The writer captures Str tokens. Recover intervening plain spaces only
-    // when both byte intervals abut an identical horizontal-space gap bounded
-    // by verified literals in the same file.
+    // between verified literals in the same file. An exact emphasis delimiter
+    // pair can bound the space on one side of an inline element.
+    const emission = { html: [from, to], text, file, range: [start, end], origin };
     if (origin === "literal" && previous && previous.file === file && previous.origin === "literal") {
       const htmlEnd = previous.html[1], sourceEnd = previous.range[1];
       if (from >= htmlEnd && start >= sourceEnd && from - htmlEnd === start - sourceEnd &&
@@ -57,9 +66,47 @@ export function q2Map({ html, records, paths }, { texts }) {
         previous.range[1] = end;
         continue;
       }
+      if (from - htmlEnd <= 10 && start - sourceEnd <= 3) {
+        const htmlGap = slice(output, htmlEnd, from);
+        const sourceGap = slice(input, sourceEnd, start);
+        if (htmlGap != null && sourceGap != null && markGaps.get(htmlGap)?.includes(sourceGap)) {
+          if (htmlGap.startsWith(" ")) {
+            previous.text += " ";
+            previous.html[1]++;
+            previous.range[1]++;
+          } else {
+            emission.text = " " + text;
+            emission.html[0]--;
+            emission.range[0]--;
+          }
+        }
+      }
     }
-    previous = { html: [from, to], text, file, range: [start, end], origin };
+    previous = emission;
     emissions.push(previous);
+  }
+  // Q2 places the generated title in the leading level-one section.
+  // An authored heading or raw HTML can produce the same structure.
+  if (/\.qmd$/i.test(main) && Object.hasOwn(texts, main)) {
+    const slot = /<body>\r?\n<section class="section level1">\r?\n<h1>([^<]+)<\/h1>/.exec(html);
+    const title = slot && q2Title(texts[main]);
+    if (title && decodeHTML(slot[1]) === title.text &&
+        html.indexOf("<body>") === slot.index && html.lastIndexOf("<body>") === slot.index &&
+        !Object.entries(texts).some(([file, text]) => {
+          const authored = file === main
+            ? text.slice(0, title.yaml.from) + text.slice(title.yaml.to)
+            : text;
+          return authored.includes(title.text) || /<\s*\/?\s*(?:h1|section)\b/i.test(authored);
+        })) {
+      const offset = slot.index + slot[0].length - "</h1>".length - slot[1].length;
+      const from = encoder.encode(html.slice(0, offset)).length;
+      const to = from + encoder.encode(slot[1]).length;
+      if (!emissions.some(({ html: [start, end] }) => from < end && start < to)) {
+        const start = encoder.encode(texts[main].slice(0, title.yaml.from)).length;
+        const end = start + encoder.encode(title.text).length;
+        emissions.push({ html: [from, to], text: title.text, file: main, range: [start, end], origin: "q2-title" });
+      }
+    }
   }
   return { version: 1, files, nodes: mapPage(html, emissions, files) };
 }

@@ -8,8 +8,8 @@
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
   import { createCompilerBackground } from "../lib/compiler-visual/background.js";
-  import { compilerEnabled, compilerPage, installArtifactScope } from "../lib/compiler-visual/engine.js";
-  import { q2Draft, q2Worker } from "../lib/compiler-visual/q2.js";
+  import { compilerPage, installArtifactScope } from "../lib/compiler-visual/engine.js";
+  import { q2Draft } from "../lib/compiler-visual/q2.js";
   import { previewScope } from "../lib/reader/render-identity.js";
   import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
   import { createRunPreview, savedRunResultsFor } from "../lib/reader/run-preview.svelte.js";
@@ -2687,12 +2687,10 @@
     if (!tree.texts[previewPath]?.trim()) return;
     if (format === "typst" && usesCalepin(tree.texts)) return;
     const options = { background: true, current: () => !readerDisposed && current() };
-    if (Object.keys(tree.digests).length) {
-      if (format === "latex" || format === "typst" || format === "quarto") {
-        const { held, missing } = await gatherFigures(tree.digests, { urls: false });
-        if (!options.current() || missing.length) return;
-        tree.assets = held.assets;
-      }
+    if (Object.keys(tree.digests).length && (format === "latex" || format === "typst" || format === "quarto")) {
+      const { held, missing } = await gatherFigures(tree.digests, { urls: false });
+      if (!options.current() || missing.length) return;
+      tree.assets = held.assets;
     }
     if (format === "quarto") await q2Draft(SLUG, tree, options);
     else await compilerPage(tree, "", options);
@@ -2702,7 +2700,7 @@
     if (!liveCompiler || hidden || !shown.source
       || shownFigure || !previewPath || !compilesHere || localExecution
       || runResults || quartoOutputMode || previewPreferences.backend === "local") return;
-    if (sourceFormat === "quarto" ? !q2Worker : !compilerEnabled(sourceFormat)) return;
+    if (!renderers.hasDraftCompiler(sourceFormat)) return;
     if (sourceFormat === "latex" && !readLiveCompile(buildScope(), "latex")) return;
     // A completed save can publish a draft already held locally. Visual
     // itself warms its own entry, but never publishes it.

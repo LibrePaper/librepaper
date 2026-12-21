@@ -22,8 +22,8 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
     : tex ? bullets("Alpha\n" + bullets("Beta")) : "- Alpha\n  - Beta";
   const two = bullets("Alpha", "Beta");
   const para = p("Alpha"), pair = join(para, p("Beta"));
-  const checkRows = (...rows) => async ({ paper }) => {
-    const nodes = paper.locator(format === "quarto" ? 'p[data-kind="item"]' : "li");
+  const checkRows = (...rows) => async ({ paper, q2 }) => {
+    const nodes = paper.locator(format === "quarto" && !q2 ? 'p[data-kind="item"]' : "li");
     await nodes.nth(rows.length - 1).waitFor({ timeout: 3000 });
     // LaTeXML emits an explicit number inside each ordered list item.
     const ordered = tex && await paper.locator("ol li").count() === rows.length;
@@ -85,7 +85,7 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   add("continue-numbered", list(true, "Alpha", "Beta"), list(true, "Alpha", "Beta", "Gamma"), "Beta", 4,
     ["Enter", "+Gamma"], checkRows("Alpha", "Beta", "Gamma"));
   add("convert-bullet", bullets("Alpha"), list(true, "Alpha"), "Alpha", 2,
-    ["Numbered list"], shows(format === "quarto" ? 'p[data-kind="item"]' : "ol li", "Alpha"));
+    ["Numbered list"], ctx => shows(format === "quarto" && !ctx.q2 ? 'p[data-kind="item"]' : "ol li", "Alpha")(ctx));
   add("unwrap-bullet", bullets("Alpha"), para, "Alpha", 2, ["Bulleted list"], async ({ paper }) => {
     assert.equal(await paper.locator('li,p[data-kind="item"]').count(), 0);
   });

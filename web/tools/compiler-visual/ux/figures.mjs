@@ -29,14 +29,41 @@ function waitForWidth(image, previous, grows, pane) {
     `Expected ${pane} image width ${grows ? "above" : "below"} ${previous}px`);
 }
 
-async function textBounds(locator) {
-  await locator.waitFor({ state: "visible", timeout: 9000 });
-  return locator.evaluate(element => {
-    const range = element.ownerDocument.createRange();
-    range.selectNodeContents(element);
-    const { top, bottom } = range.getBoundingClientRect();
-    return { top, bottom };
-  });
+async function figureBounds(image, caption, prose) {
+  const deadline = Date.now() + 9000;
+  let lastError;
+  for (;;) {
+    const handles = [];
+    try {
+      // Resolve the updated caption before selecting the image, since
+      // Preview may still be displaying the previous render when we arrive.
+      for (const locator of [caption, prose, image]) {
+        const timeout = Math.max(1, deadline - Date.now());
+        await locator.waitFor({ state: "visible", timeout });
+        handles.push(await locator.elementHandle({ timeout }));
+      }
+      const [captionHandle, proseHandle, imageHandle] = handles;
+      const bounds = await imageHandle.evaluate(async (img, [caption, prose]) => {
+        await img.decode();
+        if (![img, caption, prose].every(node => node.isConnected && node.ownerDocument === img.ownerDocument)) return null;
+        const textRect = element => {
+          const range = element.ownerDocument.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect();
+        };
+        const { width, height, bottom } = img.getBoundingClientRect();
+        const captionRect = textRect(caption);
+        return { width, height, before: captionRect.top - bottom, after: textRect(prose).top - captionRect.bottom };
+      }, [captionHandle, proseHandle]);
+      if (bounds) return bounds;
+    } catch (error) {
+      lastError = error;
+    } finally {
+      await Promise.allSettled(handles.map(handle => handle.dispose()));
+    }
+    if (Date.now() >= deadline) throw Error("Figure changed while reading its layout", { cause: lastError });
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
 }
 
 const imageSources = {
@@ -80,12 +107,8 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
         ? pane.locator("em").filter({ hasText: captionTo }).first()
         : pane.getByText(captionTo).first();
       const prose = pane.getByText("Welcome to LibrePaper.").first();
-      const image = await imageBounds(pane.locator("img[src]").first());
-      assert.ok(image.width > 0 && image.height > 0, `${name} tutorial image has no dimensions`);
-      const captionText = await textBounds(caption);
-      const proseText = await textBounds(prose);
-      const before = captionText.top - image.bottom;
-      const after = proseText.top - captionText.bottom;
+      const { width, height, before, after } = await figureBounds(pane.locator("img[src]").first(), caption, prose);
+      assert.ok(width > 0 && height > 0, `${name} tutorial image has no dimensions`);
       assert.ok(before >= 2 && before <= 40, `${name} image-to-caption gap is ${before}px`);
       assert.ok(after >= 2 && after <= 44, `${name} caption-to-prose gap is ${after}px`);
     }

@@ -274,6 +274,13 @@ function projectBody(doc, runs, project, edges) {
         if (indentation.has(pending.at(-1))) pending.pop();
         else trimLiteralTail(/\r?\n$/);
       }
+      if (quarto && tag === "figcaption") {
+        // Q2 indents generated caption markup. Keep edge indentation out of
+        // the pre-wrapped PM textblock while retaining spaces between spans.
+        while (indentation.has(pending.at(-1))) pending.pop();
+        while (indentation.has(pending[0])) pending.shift();
+        trimLiteralTail(/[ \t]*[\r\n][ \t\r\n]*$/);
+      }
       const content = pending;
       pending = [];
       if (tag === "p") {
@@ -778,7 +785,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     const tr = view.state.tr;
     const { storedMarks, selection: { $head } } = view.state;
     const heading = r.from === r.to && !$head.parent.content.size && /^h([1-6])$/.exec($head.parent.type.name);
-    const style = from === to && insert === text && (heading
+    const style = r.origin !== "q2-title" && from === to && insert === text && (heading
       ? headingEnvelope(formatFor(snapshot, r.file), old, a, text, Number(heading[1]))
       : storedMarks && typingEnvelope(formatFor(snapshot, r.file), old, a, text, r, storedMarks));
     if (style) {
@@ -837,7 +844,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     // A verified argument can share a visible boundary with unrelated
     // prose after its closing brace. Continue typing inside the argument.
     const head = tr.selection.head;
-    localCaret = (literal || r.origin === "argument") && (head <= from || head >= caret || insert === text)
+    localCaret = (literal || r.origin === "argument" || r.origin === "q2-title") && (head <= from || head >= caret || insert === text)
       ? { file: r.file, offset: head < caret ? a + head - from : a + insert.length + head - caret }
       : null;
     view.updateState(view.state.apply(tr));

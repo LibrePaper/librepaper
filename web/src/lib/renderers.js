@@ -232,6 +232,10 @@ function compilerTaskPreview(html, format) {
   return doctype + doc.documentElement.outerHTML;
 }
 
+export function hasDraftCompiler(format) {
+  return format === "quarto" ? Boolean(q2Worker) : compilerEnabled(format);
+}
+
 // Only browser HTML drafts use these compilers. The established renderer
 // handles projects and output placements Q2 cannot render.
 async function compilerDraft(format, tree, project) {
@@ -362,7 +366,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   const draftHtml = format === "html" || format === "org"
     || ((format === "quarto" || format === "markdown") && buildPreferences?.output !== "pdf")
     || ((format === "latex" || format === "typst") && requestedFormat === "html");
-  if (draftHtml && !configuration && !exact && (format === "quarto" ? q2Worker : compilerEnabled(format))) {
+  if (draftHtml && !configuration && !exact && hasDraftCompiler(format)) {
     signal?.throwIfAborted();
     const page = await compilerDraft(format, tree, project).catch(() => null);
     signal?.throwIfAborted();
