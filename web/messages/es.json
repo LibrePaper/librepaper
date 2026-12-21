@@ -4075,8 +4075,8 @@
   "dropbox_skip_all": "Omitir todo",
   "dropbox_reset": "Restablecer acciones",
   "dropbox_failed": "Error de sincronización.",
-  "dropbox_change": "Cambiar…",
   "dropbox_use_folder": "Usar esta carpeta",
   "dropbox_filter_folders": "Filtrar carpetas",
-  "dropbox_no_matches": "No hay carpetas coincidentes."
+  "dropbox_no_matches": "No hay carpetas coincidentes.",
+  "dropbox_manage": "Administrar conexión"
 }

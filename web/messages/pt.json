@@ -4075,8 +4075,8 @@
   "dropbox_skip_all": "Ignorar tudo",
   "dropbox_reset": "Redefinir ações",
   "dropbox_failed": "Falha na sincronização.",
-  "dropbox_change": "Alterar…",
   "dropbox_use_folder": "Usar esta pasta",
   "dropbox_filter_folders": "Filtrar pastas",
-  "dropbox_no_matches": "Nenhuma pasta correspondente."
+  "dropbox_no_matches": "Nenhuma pasta correspondente.",
+  "dropbox_manage": "Gerenciar conexão"
 }

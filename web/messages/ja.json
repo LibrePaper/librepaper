@@ -4050,8 +4050,8 @@
   "dropbox_skip_all": "すべてスキップ",
   "dropbox_reset": "操作をリセット",
   "dropbox_failed": "同期に失敗しました。",
-  "dropbox_change": "変更…",
   "dropbox_use_folder": "このフォルダーを使用",
   "dropbox_filter_folders": "フォルダーを絞り込む",
-  "dropbox_no_matches": "一致するフォルダーはありません。"
+  "dropbox_no_matches": "一致するフォルダーはありません。",
+  "dropbox_manage": "接続を管理"
 }

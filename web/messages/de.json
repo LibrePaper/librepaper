@@ -4075,8 +4075,8 @@
   "dropbox_skip_all": "Alle überspringen",
   "dropbox_reset": "Aktionen zurücksetzen",
   "dropbox_failed": "Synchronisierung fehlgeschlagen.",
-  "dropbox_change": "Ändern…",
   "dropbox_use_folder": "Diesen Ordner verwenden",
   "dropbox_filter_folders": "Ordner filtern",
-  "dropbox_no_matches": "Keine passenden Ordner."
+  "dropbox_no_matches": "Keine passenden Ordner.",
+  "dropbox_manage": "Verbindung verwalten"
 }

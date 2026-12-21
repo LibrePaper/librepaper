@@ -4050,8 +4050,8 @@
   "dropbox_skip_all": "全部跳过",
   "dropbox_reset": "重置操作",
   "dropbox_failed": "同步失败。",
-  "dropbox_change": "更改…",
   "dropbox_use_folder": "使用此文件夹",
   "dropbox_filter_folders": "筛选文件夹",
-  "dropbox_no_matches": "没有匹配的文件夹。"
+  "dropbox_no_matches": "没有匹配的文件夹。",
+  "dropbox_manage": "管理连接"
 }
