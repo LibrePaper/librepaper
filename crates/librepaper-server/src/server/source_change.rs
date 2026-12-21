@@ -116,10 +116,12 @@ impl Server {
             Ok(room) => room,
             Err(error) => return refused("open the room", &error),
         };
+        let operation_id = input.operation.clone();
+        let provider = input.sync.provider.clone();
         let change = SourceChange {
             operation: OperationKey {
                 epoch: "sync".into(),
-                id: input.operation,
+                id: operation_id.clone(),
             },
             base_tree: String::new(),
             consistency: Consistency::UnchangedDependencies,
@@ -144,10 +146,10 @@ impl Server {
         // Keep a named, replay-safe snapshot of the state immediately before
         // a manual Dropbox import. The import itself still checks every
         // reviewed dependency below, so a stale plan is refused atomically.
-        let recovery = if input.sync.provider == "dropbox" {
+        let recovery = if provider == "dropbox" {
             let binding = format!(
                 "dropbox-recovery\0{}\0{}\0{}",
-                room.document_id, principal, input.operation
+                room.document_id, principal, operation_id
             );
             let bytes = *librepaper_base::digest::Digest::of(binding.as_bytes()).as_bytes();
             let request_id = uuid::Uuid::from_bytes(bytes[..16].try_into().expect("digest prefix"));
@@ -205,7 +207,7 @@ impl Server {
                     room.apply_source_change(
                         change,
                         Origin::Sync {
-                            provider: "cli".into(),
+                            provider,
                         },
                         authority,
                         None,

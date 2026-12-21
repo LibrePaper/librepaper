@@ -359,8 +359,18 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
     assert_eq!(retry["recovery"]["sha"], value["recovery"]["sha"]);
     assert_eq!(retry["receipt"]["replay"], true);
 
-    let sha_id = uuid::Uuid::parse_str(value["label"]["sha"].as_str().unwrap()).unwrap();
+    let recovery_id =
+        uuid::Uuid::parse_str(value["recovery"]["sha"].as_str().unwrap()).unwrap();
     let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
+    let recovery_row = d
+        .catalog
+        .label(room.document_id, recovery_id)
+        .await
+        .unwrap()
+        .expect("the recovery label was written");
+    assert_eq!(recovery_row.reason, "dropbox-recovery");
+
+    let sha_id = uuid::Uuid::parse_str(value["label"]["sha"].as_str().unwrap()).unwrap();
     let row = d
         .catalog
         .label(room.document_id, sha_id)
