@@ -3856,7 +3856,6 @@
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Dropboxに接続",
   "dropbox_reconnect": "Dropboxに再接続",
-  "dropbox_connected_as": "{account}として接続中",
   "dropbox_folder_label": "プロジェクトフォルダー",
   "dropbox_choose_folder": "フォルダーを選択",
   "dropbox_change_folder": "フォルダーを変更",
@@ -3874,7 +3873,6 @@
   "dropbox_action": "対象: {path}",
   "dropbox_keep_local": "LibrePaper版を使用",
   "dropbox_keep_remote": "Dropbox版を使用",
-  "dropbox_skip": "スキップ",
   "dropbox_view_diff": "テキストの変更を表示",
   "dropbox_diff_local": "ローカル版",
   "dropbox_diff_remote": "Dropbox版",
@@ -3898,7 +3896,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_summary": "{imported}件をインポート、{exported}件をエクスポート、{skipped}件をスキップ、{deleted}件を削除します。",
   "dropbox_confirm_title": "Dropbox同期を確認",
-  "dropbox_cancel": "キャンセル",
   "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
   "dropbox_connected": "Dropboxに接続済み",
   "dropbox_diff_binary": "このファイルには比較できるテキストがありません。"

@@ -45,7 +45,8 @@ try {
         return json({rev:'new-rev',content_hash:'new-hash'});
       }
       if (path.includes('/files/download')) {
-        return new Response(new TextEncoder().encode('remote content'), {headers:{'Dropbox-API-Result':JSON.stringify({rev:'remote-rev'})}});
+        const conflict = JSON.parse(init.headers['Dropbox-API-Arg']).path.endsWith('conflict.md');
+        return new Response(new TextEncoder().encode('remote content'), {headers:{'Dropbox-API-Result':JSON.stringify({rev:conflict?'conflict-rev':'remote-rev'})}});
       }
       if (path === '/api/config') return json({text_extensions:['.md'],asset_extensions:[]});
       if (path === '/api/documents/paper/project?unsuggested=1') return json(window.localSnapshot);
@@ -85,6 +86,14 @@ try {
   await clickText('Sync with Dropbox');
   await until('preview rows',()=>q('document.querySelectorAll(".dropbox-rows li").length >= 2'));
   assert.equal(await q('[...document.querySelectorAll(".dropbox-rows li strong")].map(x=>x.textContent.trim()).join(",")'), 'conflict.md,local.md,remote.md');
+  assert.equal(await q('document.querySelectorAll(".dropbox-rows select")[0].selectedIndex'), 0);
+  await clickText('View text changes');
+  await until('highlighted differences', () => q('Boolean(document.querySelector("del") && document.querySelector("ins"))'));
+  await clickText('Close comparison');
+  await clickText('Use all LibrePaper versions');
+  assert.equal(await q('document.querySelector(".dropbox-rows select").value'), 'export');
+  await clickText('Use all Dropbox versions');
+  assert.equal(await q('document.querySelector(".dropbox-rows select").value'), 'import');
   await q(`(() => {
     const rows=[...document.querySelectorAll('.dropbox-rows li')];
     for (const row of rows) {
@@ -96,6 +105,9 @@ try {
   })()`);
   await clickText('Review choices');
   await until('sync confirmation',()=>q('Boolean(document.querySelector("#dropbox-confirm-title"))'));
+  assert.equal(await q('window.projectChanges.length + window.remoteUploads.length'), 0);
+  await clickText('Cancel');
+  await clickText('Review choices');
   await clickText('Apply sync');
   await until('sync result',()=>q('Boolean(document.querySelector("[role=status]"))'));
   assert.equal(await q('window.projectChanges.length'),1);

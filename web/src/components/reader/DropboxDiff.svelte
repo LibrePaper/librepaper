@@ -38,6 +38,6 @@
   pre { max-width: 100%; max-height: 20rem; margin: 0; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-base); padding: var(--spacing); background: var(--color-sidebar); color: var(--color-text); font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-sm); line-height: 1.5; tab-size: 2; }
   code { white-space: pre-wrap; overflow-wrap: anywhere; }
   del, ins { border-radius: .15em; text-decoration-thickness: .1em; }
-  del { color: var(--color-danger-text); background: color-mix(in srgb, var(--color-danger-solid) 12%, transparent); }
+  del { color: var(--color-error-text); background: color-mix(in srgb, var(--color-error-solid) 12%, transparent); }
   ins { color: var(--color-success-text); background: color-mix(in srgb, var(--color-success-solid) 12%, transparent); }
 </style>

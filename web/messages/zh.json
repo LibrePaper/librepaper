@@ -3856,7 +3856,6 @@
   "dropbox_title": "Dropbox",
   "dropbox_connect": "连接 Dropbox",
   "dropbox_reconnect": "重新连接 Dropbox",
-  "dropbox_connected_as": "已连接为 {account}",
   "dropbox_folder_label": "项目文件夹",
   "dropbox_choose_folder": "选择文件夹",
   "dropbox_change_folder": "更改文件夹",
@@ -3874,7 +3873,6 @@
   "dropbox_action": "针对 {path}",
   "dropbox_keep_local": "使用 LibrePaper 版本",
   "dropbox_keep_remote": "使用 Dropbox 版本",
-  "dropbox_skip": "跳过",
   "dropbox_view_diff": "查看文本更改",
   "dropbox_diff_local": "本地版本",
   "dropbox_diff_remote": "Dropbox 版本",
@@ -3898,7 +3896,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_summary": "将导入 {imported} 个文件、导出 {exported} 个、跳过 {skipped} 个并删除 {deleted} 个。",
   "dropbox_confirm_title": "确认 Dropbox 同步",
-  "dropbox_cancel": "取消",
   "dropbox_choose_resolution": "选择如何解决此差异。",
   "dropbox_connected": "已连接到 Dropbox",
   "dropbox_diff_binary": "此文件不包含可比较的文本。"

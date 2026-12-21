@@ -3871,7 +3871,6 @@
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Conectar ao Dropbox",
   "dropbox_reconnect": "Reconectar ao Dropbox",
-  "dropbox_connected_as": "Conectado como {account}",
   "dropbox_folder_label": "Pasta do projeto",
   "dropbox_choose_folder": "Escolher pasta",
   "dropbox_change_folder": "Alterar pasta",
@@ -3889,7 +3888,6 @@
   "dropbox_action": "Para {path}",
   "dropbox_keep_local": "Usar versão do LibrePaper",
   "dropbox_keep_remote": "Usar versão do Dropbox",
-  "dropbox_skip": "Ignorar",
   "dropbox_view_diff": "Ver alterações no texto",
   "dropbox_diff_local": "Versão local",
   "dropbox_diff_remote": "Versão do Dropbox",
@@ -3913,7 +3911,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_summary": "Serão importados {imported} arquivos, exportados {exported}, ignorados {skipped} e excluídos {deleted}.",
   "dropbox_confirm_title": "Confirmar sincronização do Dropbox",
-  "dropbox_cancel": "Cancelar",
   "dropbox_choose_resolution": "Escolha como resolver esta diferença.",
   "dropbox_connected": "Conectado ao Dropbox",
   "dropbox_diff_binary": "Este arquivo não contém texto para comparar."

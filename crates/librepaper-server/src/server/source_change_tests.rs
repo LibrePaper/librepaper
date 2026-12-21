@@ -350,7 +350,6 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
     let body = edit_body(&operation(), &sha(SOURCE), sync);
     let (status, value) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 200, "{value}");
-    assert_eq!(value["label"]["label"], "Import Dropbox changes");
     assert!(value["recovery"]["label"]
         .as_str()
         .is_some_and(|label| label.starts_with("Before Dropbox import ")));
@@ -377,6 +376,8 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
         .unwrap()
         .expect("the import label was written");
     assert_eq!(row.reason, "dropbox");
+    assert_eq!(row.label.as_deref(), Some("Import Dropbox changes"));
+    assert!(recovery_row.sequence < row.sequence);
 }
 
 #[tokio::test]
