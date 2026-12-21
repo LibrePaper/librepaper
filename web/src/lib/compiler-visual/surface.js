@@ -270,6 +270,21 @@ function projectBody(doc, runs, project, edges) {
         return;
       }
       if (kind === "block") {
+        // The browser collapses trailing HTML whitespace before a block.
+        // Leave source indentation outside the writable paragraph so a DOM
+        // edit at its visual end cannot consume that indentation.
+        const tail = authoredHtml && textBlock !== "pre" && pending.at(-1);
+        const owner = tail && owners.get(tail);
+        const indent = owner && /[\t\f ]*[\r\n][\t\n\f\r ]*$/.exec(tail.text);
+        if (indent) {
+          pending.pop();
+          owners.delete(tail);
+          if (indent.index) {
+            const prefix = tail.cut(0, indent.index);
+            owners.set(prefix, { ...owner, to: owner.to - indent[0].length });
+            pending.push(prefix);
+          }
+        }
         flush(textBlock);
         out.push(richAtom(child, kind, jumps, position, images));
         return;

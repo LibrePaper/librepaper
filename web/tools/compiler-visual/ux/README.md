@@ -48,13 +48,25 @@ Click the case result to see numbered recorded steps alongside the original, exp
 
 ## Run the workflow audit
 
-Run both selections to cover all 13 workflows. The normal matrix includes bundled recordings and live workflows. The deep matrix uses full tutorial projects.
+Run the 13 workflows and 25 additional journeys across all five formats in Chromium. The following command creates a new directory with both logs and an interactive report. It exits unsuccessfully on failed, missing, unexpected or duplicate results.
 
 ```sh
-CASES='^workflow-' node "$ux/run.mjs" > "$audit/workflows.jsonl"
-DEEP=1 CASES='^workflow-' node "$ux/run.mjs" > "$audit/science-workflows.jsonl"
+node "$ux/matrix.mjs" "$audit/matrix"
+```
+
+Use `node "$ux/matrix.mjs" --report-only "$audit/matrix"` to check the logs and rebuild the report. A dagger identifies a variation. For example, the Markdown fixture checks the caption and nearby prose without changing image width. The collaboration cases use two tabs in one session. Paste cases dispatch a page-local clipboard event.
+
+To run the two selections separately, use the commands below. The normal run includes focused single-file fixtures and live workflows. The deep run uses full tutorial projects.
+
+```sh
+CASES='^(workflow|journey)-' node "$ux/run.mjs" > "$audit/workflows.jsonl"
+DEEP=1 CASES='^(workflow|journey)-' node "$ux/run.mjs" > "$audit/science-workflows.jsonl"
 node "$ux/report.mjs" "$audit/workflows.jsonl" "$audit/science-workflows.jsonl" > "$audit/workflows.html"
 ```
+
+The report groups workflows and editing journeys into rows with one column per format. Click a result for its detail. An unsupported cell records the fixture’s reason and needs no browser session. A missing cell means the supplied logs do not cover that format and interaction.
+
+Run `node --test tools/compiler-visual/ux/matrix.test.mjs` from `web/` to check that both `LIST=1` modes together list each workflow and journey exactly once per format.
 
 ## Interpret the evidence
 

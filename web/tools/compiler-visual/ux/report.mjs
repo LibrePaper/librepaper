@@ -26,13 +26,18 @@ function report(rows, descriptions) {
   };
   const names = new Map(Object.entries({ markdown: "Markdown", quarto: "Quarto", typst: "Typst", latex: "LaTeX", html: "HTML" }));
   for (const row of rows) if (!names.has(row.format)) names.set(row.format, row.format);
-  const formats = [...names.keys()].filter(f => rows.some(r => r.format === f));
+  const isWorkflow = id => id.startsWith("workflow-") || id.startsWith("journey-");
+  const workflowAudit = rows.some(r => isWorkflow(r.id));
+  const formats = [...names.keys()].filter(f => workflowAudit || rows.some(r => r.format === f));
+  const title = id => tasksById.get(id)?.title ?? (isWorkflow(id) ?
+    id.replace(/^(workflow|journey)-(?:\d+-)?/, "").replaceAll("-", " ").replace(/^./, letter => letter.toUpperCase()) : id);
   const labels = {
     pass: "Passed", setup: "Setup failed", action: "Action failed", unchanged: "Unchanged",
-    changed: "source differed", visual: "Visual check", error: "Page error", verify: "Check failed",
+    changed: "Source differed", visual: "Visual check", error: "Page error", verify: "Check failed",
+    unsupported: "Unsupported",
   };
   function result(r) {
-    if (r.status === "pass") return "pass";
+    if (r.status === "pass" || r.status === "unsupported") return r.status;
     if (r.phase === "setup" || r.phase === "action") return r.phase;
     if (/^Source unchanged/i.test(r.error)) return "unchanged";
     if (/^Unexpected saved source/i.test(r.error)) return "changed";
@@ -42,25 +47,35 @@ function report(rows, descriptions) {
   const groups = new Map();
   for (const r of rows) {
     r.outcome = result(r);
-    const group = r.group || "Other";
+    const group = isWorkflow(r.id) ? (r.id.startsWith("workflow-") ? "Workflows" : "Editing journeys") : r.group || "Other";
     if (!groups.has(group)) groups.set(group, new Map());
     const tasks = groups.get(group);
     const task = r.id;
     if (!tasks.has(task)) tasks.set(task, new Map());
     tasks.get(task).set(r.format, r);
   }
-  const count = list => list.filter(r => r.outcome === "pass").length;
-  const passed = count(rows);
-  $("summary").textContent = rows.length + " run · " + passed + " passed · " + (rows.length - passed) + " failed";
+  const count = (list, outcome) => list.filter(r => r.outcome === outcome).length;
+  const failed = r => r.outcome !== "pass" && r.outcome !== "unsupported";
+  const totals = list => count(list, "pass") + " passed · " +
+    list.filter(failed).length + " failed · " + count(list, "unsupported") + " unsupported";
+  $("summary").textContent = totals(rows);
+  const auditGroups = workflowAudit ? ["Workflows", "Editing journeys"] : [];
+  const orderedGroups = new Map([
+    ...auditGroups.filter(group => groups.has(group)).map(group => [group, groups.get(group)]),
+    ...[...groups].filter(([group]) => !auditGroups.includes(group)),
+  ]);
   for (const f of formats) {
     const list = rows.filter(r => r.format === f);
     const box = el($("formats"), "div");
     el(box, "strong", names.get(f));
-    el(box, "span", count(list) + " passed · " + (list.length - count(list)) + " failed");
-    const meter = el(box, "meter");
-    meter.max = list.length;
-    meter.value = count(list);
-    meter.setAttribute("aria-label", names.get(f) + " cases passed");
+    el(box, "span", totals(list));
+    const runs = list.length - count(list, "unsupported");
+    if (runs) {
+      const meter = el(box, "meter");
+      meter.max = runs;
+      meter.value = count(list, "pass");
+      meter.setAttribute("aria-label", names.get(f) + " cases passed");
+    }
     el($("headers"), "th", names.get(f)).scope = "col";
   }
   for (const [code, label] of Object.entries(labels)) {
@@ -73,14 +88,15 @@ function report(rows, descriptions) {
     const status = $("status").value;
     $("matrix").replaceChildren();
     let shown = 0;
-    for (const [group, tasks] of groups) {
+    for (const [group, tasks] of orderedGroups) {
       let heading;
-      for (const [task, list] of tasks) {
+      const cases = auditGroups.includes(group) ? [...tasks].sort(([a], [b]) => a.localeCompare(b)) : tasks;
+      for (const [task, list] of cases) {
         const info = tasksById.get(task);
         const visible = formats.map(f => {
           const r = list.get(f);
-          if (!r || (status === "failed" ? r.outcome === "pass" : status && r.outcome !== status)) return null;
-          return [group, r.id, info?.title, info?.steps, f, labels[r.outcome], r.error, r.source].join(" ").toLowerCase().includes(term) ? r : null;
+          if (!r || (status === "failed" ? !failed(r) : status && r.outcome !== status)) return null;
+          return [group, r.id, title(task), info?.steps, f, labels[r.outcome], r.unsupported, r.error, r.source].join(" ").toLowerCase().includes(term) ? r : null;
         });
         if (!visible.some(Boolean)) continue;
         if (!heading) {
@@ -89,16 +105,19 @@ function report(rows, descriptions) {
           heading.colSpan = 1 + formats.length;
         }
         const tr = el($("matrix"), "tr");
-        const name = el(tr, "th", info?.title ?? task);
+        const name = el(tr, "th", title(task));
         name.scope = "row";
-        if (info) el(name, "code", task);
-        for (const r of visible) {
+        if (info || isWorkflow(task)) el(name, "code", task);
+        for (const [i, r] of visible.entries()) {
           const cell = el(tr, "td");
-          if (!r) { cell.textContent = "—"; continue; }
+          if (!r) {
+            cell.textContent = list.has(formats[i]) ? "Filtered" : "Missing";
+            continue;
+          }
           shown++;
-          const button = el(cell, "button", labels[r.outcome]);
+          const button = el(cell, "button", labels[r.outcome] + (r.adaptation ? " †" : ""));
           button.className = r.outcome;
-          button.setAttribute("aria-label", [names.get(r.format), info?.title ?? r.id, labels[r.outcome]].join(", "));
+          button.setAttribute("aria-label", [names.get(r.format), title(r.id), labels[r.outcome]].join(", "));
           button.onclick = () => inspect(r);
         }
       }
@@ -110,11 +129,18 @@ function report(rows, descriptions) {
     const body = $("details");
     body.replaceChildren();
     const info = tasksById.get(r.id);
-    $("case").textContent = names.get(r.format) + " · " + (info?.title ?? r.id);
+    $("case").textContent = names.get(r.format) + " · " + (title(r.id));
+    el(body, "code", r.id);
+    if (r.outcome === "unsupported") {
+      el(body, "h3", "Unsupported");
+      el(body, "p", r.unsupported);
+      $("dialog").showModal();
+      $("dialog").scrollTop = 0;
+      return;
+    }
     if (info) {
-      el(body, "code", r.id);
       el(body, "h3", "Try it in Visual");
-      el(body, "p", info.steps);
+      el(body, "p", r.adaptation ?? info.steps);
     }
     if (Array.isArray(r.steps) && r.steps.length) {
       el(body, "h3", "Recorded steps");
@@ -190,7 +216,7 @@ code{display:block;font-size:12px;font-weight:400;color:#496176}
 th,td{padding:8px;border-bottom:1px solid #ebeff2}th{text-align:left;overflow-wrap:anywhere}
 thead th{position:sticky;top:0;background:#1e3850;color:white;text-align:center}
 thead th:first-child{text-align:left}.group{background:#e4ebf2}td{color:#8797a5;text-align:center}td button{border:0;width:100%;white-space:nowrap;padding:6px 8px;background:#fff0cf;color:#805111}
-.pass{background:#ddf4eb;color:#145d46}.changed,.error,.problem{background:#fce3e0;color:#942c28}.setup{background:#ebeff3;color:#40566a}
+.pass{background:#ddf4eb;color:#145d46}.changed,.error,.problem{background:#fce3e0;color:#942c28}.setup,.unsupported{background:#ebeff3;color:#40566a}
 dialog{width:min(94vw,1050px);color:inherit;padding:1.3rem}dialog::backdrop{background:#10253788}
 header{justify-content:space-between;position:sticky;top:-1.3rem;background:white;padding:10px 0;margin:0}
 h2{overflow-wrap:anywhere;font-size:18px}section{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
@@ -199,7 +225,7 @@ mark{background:#ffdb95}details{margin:1.2rem 0}summary{cursor:pointer}
 </style>
 <small>LibrePaper / Visual mode</small><h1>Editing interactions</h1>
 <p id="summary"></p><div id="formats"></div>
-<p>Select a result to inspect the source, rendered text and caret. A dash means no matching run. “source differed” means the saved text missed the expectation. Inspect it for equivalent formatting before diagnosing an incorrect edit. Passing covers each case’s assertions. Captured text and caret are diagnostic snapshots.</p>
+<p>Select a result to inspect the source, rendered text and caret. † marks a format-specific variation explained in the details. “Missing” means the report has no result for that cell. “Unsupported” opens the reason the fixture could not run. “Source differed” means the saved text missed the expectation. Inspect it for equivalent formatting before diagnosing an incorrect edit. Passing covers each case’s assertions. Captured text and caret are diagnostic snapshots.</p>
 <nav><input type="search" id="query" placeholder="Search interactions, formats, source or errors" aria-label="Search cases">
 <select id="status" aria-label="Filter outcomes"><option value="">All results</option><option value="failed">Failures only</option></select>
 <span id="shown" role="status"></span></nav>

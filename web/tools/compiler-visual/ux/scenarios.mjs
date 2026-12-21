@@ -265,7 +265,7 @@ structure("table-caption-text", "Rename the caption above or below the table",
   "Replace “area” with “region” in “Inventory by area.”. Check that the table cells and neighboring paragraphs remain.");
 structure("typst-table-caption-source", "Rename a Typst table through its caption control",
   "Click Edit source on the caption. In the figure source, replace “Rankings” with “Final rankings” and choose Apply.");
-structure("typst-chinese-heading", "Rename a numbered Chinese heading",
+structure("typst-chinese-heading", "Rename a Chinese heading",
   "Replace “环境” with “方法” in “实验环境”. Check that “一、” still appears before the heading in Visual and Preview.");
 
 const recorded = group("recorded");
@@ -289,12 +289,12 @@ liveWorkflows("12-paste", "Paste and revise two paragraphs",
   "Select summary and paste “report follows.”, a blank line, “Waves fell.”, a blank line, and “Wind held steady. See”. Change fell to rose.");
 
 const scienceWorkflows = group("workflow");
-scienceWorkflows("05-figure", "Resize a Typst image and revise its caption",
-  "Use Edit source to change the figure width from 24% to 48%, then to 12%. Check both panes after each resize. Replace “loaded” with “linked” in the caption.");
+scienceWorkflows("05-figure", "Revise a figure and its caption",
+  "Open the image source, increase its width, then reduce it. Check both panes after each resize and revise the caption.");
 scienceWorkflows("06-bibliography", "Retarget a repeated citation and revise the surrounding prose",
   "Use Edit source to change only the second Lovelace citation to hopper1952. Replace “algebraic patterns” with “symbolic calculations”. Check that Preview shows both citations and bibliography entries.");
-scienceWorkflows("09-front-matter", "Revise a LaTeX title and abstract",
-  "Replace “Learn LibrePaper” with “Explore LibrePaper” in the title while preserving the inline math. Replace “introduces” with “explains” in the abstract. Verify that the body stays intact.");
+scienceWorkflows("09-front-matter", "Revise a title and abstract",
+  "Replace “Learn LibrePaper” with “Explore LibrePaper” in the title while preserving any inline math. Replace “introduces” with “explains” in the abstract. Verify that the body stays intact.");
 
 const objectWorkflows = group("workflow");
 objectWorkflows("03-math", "Revise an equation and its explanation",
@@ -303,7 +303,7 @@ objectWorkflows("04-table", "Correct a count and update its region",
   "Replace the South count of 124 with 302. Use Shift+Tab to return to the region cell and prefix South with “Far ”.");
 objectWorkflows("07-programmer", "Update a code example and its instructions",
   "Open the code block source and change the indented line’s 2 to 9. Then replace result with output below the block.");
-objectWorkflows("10-multilingual", "Rename a numbered Chinese heading and revise French prose",
+objectWorkflows("10-multilingual", "Rename a Chinese heading and revise French prose",
   "Replace 环境 with 方法 in the heading. Then replace “le résumé” with “la synthèse” in the paragraph.");
 
 const writerWorkflows = group("workflow");
@@ -315,3 +315,55 @@ writerWorkflows("08-architect", "Promote and rename a section",
   "Change Notes to Heading 1 and rename it Observations. In the appendix, replace measurements with trials. Check that the Observations body remains.");
 writerWorkflows("13-breakage", "Recover an accidentally deleted paragraph",
   "Select the full pressure sentence and press Backspace. Undo the deletion, then replace morning with afternoon in the next paragraph.");
+
+const journey = group("journey");
+journey("field-log-correction", "Correct two field log entries",
+  "Select the second “calm” backward and type “rough”. Verify the North entry still says “calm”. Change “recorded” to “reported” in the North entry.");
+journey("publication-proof", "Revise a publication proof and undo a draft change",
+  "Change Tuesday to Thursday. Wait just over a second, change “print” to “web” and undo once. Confirm Thursday remains and “print” is restored. Change “print” to “press”.");
+journey("exhibition-label", "Revise an exhibition heading and label",
+  "Change “Winter” to “Spring” in the gallery heading. In the text below, change “small” to “tidal”.");
+journey("programme-emphasis", "Emphasize a programme word and amend the time",
+  "Select “Opening” backward and press Ctrl+B. Replace “noon” with “dawn”. Check that “Opening” stays bold and the closing discussion paragraph stays intact.");
+journey("extra-checklist-repeat", "Revise repeated checklist items",
+  "Select “port” backward in the second item and change it to “starboard”. Change the first “Inspect” to “Confirm”. Place the caret before the period after “gauge”, press Delete, and type an exclamation mark.");
+journey("extra-numbered-revision", "Revise a numbered launch procedure",
+  "Insert “ twice” before the period in “Read gauge.” Select “tank”, press Right Arrow, and type “s”. Insert “both ” before “tanks”. Change “departure” above the list to “launch”.");
+journey("extra-list-boundary", "Edit across the boundaries of a checklist",
+  "At the end of “Check doors.”, press Shift+Left Arrow and type an exclamation mark. Change “Check” in the second item to “Test”. Insert “east ” before “room” in the paragraph below, then “west ” before “room” in the paragraph above.");
+journey("extra-reverse-and-collapse", "Replace one selection and collapse another",
+  "Select “wet” backward and type “clean”. Select “dry” backward and press Left Arrow to move to its start. Type “fresh ”.");
+journey("extra-repeat-out-of-order", "Revise identical entries out of order",
+  "Change “pending” in the fourth entry to “archived”. Select “pending” backward in the third entry and type “reviewed”. Change the first entry to “queued”. Verify the second still says “pending”.");
+journey("extra-punctuation-repair", "Repair punctuation in two paragraphs",
+  "Place the caret after the semicolon and press Backspace, then type a comma. Select “leave.” backward and type “depart!” Place the caret before the period after “boots”, press Shift+Right Arrow, and type a question mark.");
+journey("extra-delete-to-shorter-name", "Shorten a recipient name and update a deadline",
+  "Select “team B” backward, press Backspace, and type “crew”. Change the second “later” to “today”, then do the same in the first paragraph.");
+journey("extra-cursor-around-comma", "Insert text at both ends of a selection",
+  "Select “sugar”, press Right Arrow, and type a comma. Select “sugar” backward, press Left Arrow, and type “fine ”. Insert “sea ” before “salt”.");
+journey("extra-distant-bookends", "Correct repeated readings far apart",
+  "Scroll to the end and replace the final “low.” with “high.” Return to the start and change its “low” to “steady”. Scroll back to the end and use Shift+Left Arrow from after “high.” to replace the period with an exclamation mark.");
+journey("extra-keyboard-paragraph-return", "Revise a paragraph and its closing punctuation",
+  "Select “slowly” backward and type “gently”. Press Shift+Right Arrow and type an exclamation mark. Place the caret after “firmly”, press Delete, and type a question mark.");
+journey("revise-sampling-count", "Correct a repeated sampling count",
+  "Change the South row’s 124 to 138, leaving North at 124. Replace “Preliminary” above the table with “Confirmed”.");
+journey("distinguish-matching-equations", "Distinguish two matching equations",
+  "Open the second equation’s source, change n to k, and apply. Open the first equation’s source, change n to m, and apply. Change “formulas” to “variables” between the equations.");
+journey("update-reference-destination", "Update the second reference link",
+  "Open the second “Field notes” link’s source. Set the label to “Field guide” and the target to “https://example.org/current”, then apply. Replace “Compare” with “Consult” and check that Preview shows the new link.");
+journey("cancel-link-draft", "Cancel a draft link change",
+  "Open the second “Field notes” link’s source and change its target to “https://example.org/draft”. Choose Cancel. Change “Compare” to “Consult” and verify that both links still point to “https://example.org/archive”.");
+journey("align-code-and-notation", "Align a code example and its notation",
+  "Open the code block’s source, change 2 to 9 on the indented line, and apply. Change n to k in the equation’s source and apply. Change “sample count” to “group count” in the prose.");
+journey("peer-corrects-second-station", "Correct two station reports across tabs",
+  "Open the document in two tabs. In the second tab, change South’s “rain” to “snow” and confirm the edit appears in the first tab. In the first tab, change North’s “rain” to “fog” and confirm both edits appear in the second tab.");
+journey("restore-reviewed-venue", "Undo and redo a venue correction",
+  "Change “annex” to “auditorium”. Press Ctrl+Z and check that “annex” returns, then press Ctrl+Shift+Z and check that “auditorium” returns. Verify the opening time stays at noon.");
+journey("paste-confirmed-inventory", "Replace a pasted inventory count",
+  "Paste “five crates counted” over “pending”. Undo, then paste “six crates counted” over the restored “pending”. Change Friday to Monday in the review paragraph.");
+journey("replicate-correction", "Correct the follow-up assay result",
+  "Change the follow-up count from 124 to 302. Check both panes, then replace “Follow-up assay” with “Confirmatory assay”. Check both panes again and verify the baseline count stays at 124.");
+journey("qualify-evidence", "Qualify a pilot result and clarify its evidence",
+  "Change “establishes” to “suggests” and check both panes. Replace “one batch” with “independently prepared batches”. Check that both revisions appear in Visual and Preview.");
+journey("analysis-amendment", "Amend the analysis plan",
+  "Replace “arithmetic mean” with “sample median”. Rename “A small scientific example” to “Analysis and sensitivity checks”. Change “the standard error of a mean is” to “the standard error of the sample mean is”. Check each edit in both panes.");

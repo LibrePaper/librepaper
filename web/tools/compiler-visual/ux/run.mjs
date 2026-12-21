@@ -18,6 +18,9 @@ import moves from "./moves.mjs";
 import parity from "./parity.mjs";
 import structures from "./structures.mjs";
 import liveWorkflows from "./live-workflows.mjs";
+import matrixProse from "./matrix-prose.mjs";
+import matrixObjects from "./matrix-objects.mjs";
+import matrixExtra from "./matrix-extra.mjs";
 import { record } from "./record.mjs";
 import { replay, validateId, validateRecording } from "./replay.mjs";
 
@@ -32,16 +35,21 @@ const capture = recordPath ? await captureInput() : null;
 const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
-  ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, recordings });
+  ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows", "matrix-science"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, matrixProse, matrixObjects, matrixExtra, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     capture || replayPath || filter.test(format + "/" + id) || filter.test(id));
 if (!tests.length) throw Error("No matching cases");
 if (process.env.LIST === "1") {
-  for (const { group, id, format } of tests) console.log(JSON.stringify({ group, id, format }));
+  for (const { group, id, format, unsupported } of tests) console.log(JSON.stringify({ group, id, format, unsupported }));
   process.exit(0);
 }
+for (const { group, id, format, unsupported } of tests) {
+  if (unsupported !== undefined) console.log(JSON.stringify({ group, id, format, status: "unsupported", unsupported }));
+}
+const runnable = tests.filter(test => test.unsupported === undefined);
+if (!runnable.length) process.exit(0);
 const jobs = Number(process.env.JOBS || 3);
 if (!Number.isInteger(jobs) || jobs < 1) throw Error("JOBS must be a positive integer");
 let mirror, deployment, browser;
@@ -227,6 +235,7 @@ async function exercise(context, test) {
   const row = { id, group, format, status: "fail", phase: "setup", source,
     expected: typeof want === "string" ? want : String(want), errors: [] };
   if (group === "recordings") row.steps = test.steps;
+  if (test.adaptation) row.adaptation = test.adaptation;
   const start = Date.now();
   let page, env, slug;
   const peers = [];
@@ -319,7 +328,7 @@ async function exercise(context, test) {
 }
 
 try {
-  if (tests.some(test => test.format === "latex"))
+  if (runnable.some(test => test.format === "latex"))
     mirror = await ephemeralMirror(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
   browser = await chromium.launch({ headless: !capture,
     executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });
@@ -332,7 +341,7 @@ try {
     return /^(?:127\.0\.0\.1|(?:[a-z0-9-]+\.)*localhost)$/.test(url.hostname) ? route.continue() : route.abort();
   });
   // Interleave formats to avoid starting many LaTeX engines at once.
-  const groups = [...new Set(tests.map(t => t.format))].map(f => tests.filter(t => t.format === f));
+  const groups = [...new Set(runnable.map(t => t.format))].map(f => runnable.filter(t => t.format === f));
   const ordered = Array.from({ length: Math.max(...groups.map(g => g.length)) },
     (_, i) => groups.flatMap(g => g[i] ? [g[i]] : [])).flat();
   // Each scratch deployment has normal upload and request limits.

@@ -28,7 +28,7 @@ export function createCompilerEditor(host, {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
-  let readFormattingSelection = null;
+  let readPendingSelection = null;
   const file = project().main;
   installEditorDocumentCss(host.ownerDocument);
   host.setAttribute("aria-label", labels.document);
@@ -93,8 +93,7 @@ export function createCompilerEditor(host, {
       if (!plan) return false;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
       if (!accepted) return false;
-      setSource(accepted.source);
-      return accepted.source === plan.source;
+      return applyLocalSource(accepted.source, plan);
     },
   });
 
@@ -110,13 +109,36 @@ export function createCompilerEditor(host, {
   }
   function setSource(next, changes = null) {
     typing = null;
-    readFormattingSelection = null;
+    readPendingSelection = null;
     const mapped = mapHostSelection(source, next, getSourceSelection(), changes);
     restore = mapped && { ...mapped, focus: false };
     locked = true;
     pane.lock();
     updateSource(next);
     refresh();
+  }
+
+  function applyLocalSource(next, plan) {
+    if (next !== plan.source) {
+      setSource(next);
+      return false;
+    }
+    const previousSource = source;
+    const previousSelection = pane.view.state.selection;
+    const readSelection = locked ? readPendingSelection : () => {
+      if (pane.view.state.selection.eq(previousSelection)) return null;
+      const selection = pane.getSelection();
+      return selection?.file === file ? selection : null;
+    };
+    const changes = ChangeSet.of(plan.changes, previousSource.length, "\n");
+    setSource(next, changes);
+    // The old projection can still receive selection changes while it is
+    // locked. Carry those positions through each accepted local edit.
+    if (readSelection) readPendingSelection = () => {
+      const mapped = mapHostSelection(previousSource, next, readSelection(), changes);
+      return mapped && { ...mapped, focus: pane.view.hasFocus() };
+    };
+    return true;
   }
 
   function refresh(delay = 0) {
@@ -195,8 +217,8 @@ export function createCompilerEditor(host, {
         await resolveImageAssets(doc, main, digests, compilerAssets);
         if (!current()) return;
       }
-      const newerSelection = readFormattingSelection?.();
-      readFormattingSelection = null;
+      const newerSelection = readPendingSelection?.();
+      readPendingSelection = null;
       if (newerSelection) restore = newerSelection;
       pane.reconcile(doc, runs, input, edges);
       locked = false;
@@ -218,8 +240,7 @@ export function createCompilerEditor(host, {
     if (!plan) return false;
     const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
     if (!accepted) return false;
-    setSource(accepted.source, plan.changes);
-    if (accepted.source !== plan.source) return false;
+    if (!applyLocalSource(accepted.source, plan)) return false;
     restore = { anchor: plan.caret, head: plan.caret, focus: !plan.object };
     if (plan.object && overlay.open(plan.object.from, plan.object.to)) {
       const at = source.slice(plan.object.from, plan.object.from + plan.placeholder).replace(/\r\n/g, "\n").length;
@@ -239,7 +260,7 @@ export function createCompilerEditor(host, {
     focus: () => pane.view.focus(),
     selectSource(anchor, head = anchor, focus = true) {
       if (!locked) return pane.selectSource(anchor, head, focus);
-      readFormattingSelection = null;
+      readPendingSelection = null;
       restore = { anchor, head, focus };
       return true;
     },
@@ -275,23 +296,10 @@ export function createCompilerEditor(host, {
       }
       const plan = formatPlan(source, format, range, pane.view.state.selection, name);
       if (!plan) return false;
-      const previousSource = source;
-      const previousSelection = pane.view.state.selection;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
       if (!accepted) return false;
-      setSource(accepted.source, plan.changes);
-      if (accepted.source !== plan.source) return false;
+      if (!applyLocalSource(accepted.source, plan)) return false;
       restore = { ...plan.caret, focus: true };
-      // The old projection remains focusable while the formatter recompiles.
-      // Map a selection made there through the formatting edit.
-      readFormattingSelection = () => {
-        if (pane.view.state.selection.eq(previousSelection)) return null;
-        const selection = pane.getSelection();
-        if (selection?.file !== file) return null;
-        const changes = ChangeSet.of(plan.changes, previousSource.length, "\n");
-        const mapped = mapHostSelection(previousSource, source, selection, changes);
-        return mapped && { ...mapped, focus: pane.view.hasFocus() };
-      };
       return true;
     },
     destroy() {
