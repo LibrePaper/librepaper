@@ -41,6 +41,12 @@
     return m.gitconflicts_resolve_row();
   }
 
+  function disclosureLabel(row) {
+    if (row.kind === "deletedLocal" || row.kind === "conflict" && !row.local) return m.dropbox_delete_choice({ side: m.dropbox_local_side() });
+    if (row.kind === "deletedRemote" || row.kind === "conflict" && !row.remote) return m.dropbox_delete_choice({ side: m.dropbox_title() });
+    return m.dropbox_differ();
+  }
+
   function iconForAction(row) {
     if (row.action == null) return "triangle-alert";
     if (row.action === "skip") return "x";
@@ -63,8 +69,9 @@
       <Icon name={iconFor(row)} />
       {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
         <details class="row-help">
-          <summary title={row.path}><Icon name="triangle-alert" /><span class="sr-only">{m.dropbox_differ()}</span>{row.path}</summary>
+          <summary title={row.path}><Icon name="triangle-alert" /><span class="path">{row.path}</span></summary>
           <div>
+            <strong>{disclosureLabel(row)}</strong>
             <p>{m.dropbox_choose_resolution()}</p>
             {#if row.kind === "conflict" && row.local && row.remote}<button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>{/if}
           </div>
@@ -72,7 +79,7 @@
       {:else}
         <span class="path" title={row.path}>{row.path}</span>
       {/if}
-      {#if failedPath === row.path}<Icon name="triangle-alert" aria-label={m.dropbox_failed()} title={m.dropbox_failed()} />{/if}
+      {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}><Icon name="x" /></span>{/if}
     </div>
     {#if row.kind === "blocked"}
       <span class="blocked-choice"><Icon name="x" />{m.common_skip()}</span>
@@ -140,15 +147,14 @@
 </section>
 
 <style>
-  .dropbox-changes { display: flex; min-height: 0; flex-direction: column; gap: calc(var(--spacing) * 1.5); overflow: auto; }
+  .dropbox-changes { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: calc(var(--spacing) * 1.5); overflow: auto; }
   .dropbox-changes :global(svg) { width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); }
   .changes-heading { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-block: var(--spacing); background: var(--color-sidebar); }
   h3, h4 { min-width: 0; margin: 0; font-size: var(--panel-meta-size); font-weight: 600; }
   .changes-heading h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .change-count, h4 span { color: var(--color-text-secondary); font-size: var(--panel-meta-size); font-weight: 400; white-space: nowrap; }
-  .bulk-trigger { display: grid; flex: none; place-items: center; margin-inline-start: auto; border: 0; border-radius: var(--radius-base); padding: calc(var(--spacing) * 1.5); background: transparent; color: var(--color-text-secondary); }
-  .bulk-trigger:hover { background: var(--color-row-hover); color: var(--color-text); }
-  .change-group { display: grid; gap: var(--spacing); }
+  .change-count { margin-inline-start: auto; }
+  .change-group { display: grid; flex: none; min-width: 0; gap: var(--spacing); }
   .change-group > h4 { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--color-border); padding-block-end: var(--spacing); }
   ul { display: grid; gap: var(--spacing); margin: 0; padding: 0; list-style: none; }
   li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; border-radius: var(--radius-base); padding: var(--spacing); }
@@ -157,18 +163,20 @@
   .row-main, .row-choice { display: flex; min-width: 0; align-items: center; gap: var(--spacing); }
   .row-main > :global(svg) { flex: none; color: var(--color-text-secondary); }
   .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .failure { display: grid; flex: none; place-items: center; color: var(--color-error-text); }
   .row-choice { position: relative; min-width: 0; }
   .choice-face { display: flex; min-width: 0; align-items: center; gap: var(--spacing); border: 1px solid transparent; border-radius: var(--radius-base); padding-inline: var(--spacing); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
   .choice-face > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .choice-face :global(svg) { flex: none; }
   .row-choice select { position: absolute; inset: 0; width: 100%; min-width: 0; opacity: 0; cursor: pointer; }
   .row-choice:focus-within .choice-face { border-color: var(--color-brand); outline: 2px solid var(--color-brand); outline-offset: 1px; }
+  .blocked-choice { display: flex; align-items: center; gap: var(--spacing); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
   .row-help { min-width: 0; color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
   .row-help summary { display: flex; min-width: 0; align-items: center; gap: var(--spacing); cursor: pointer; list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-help summary::-webkit-details-marker { display: none; }
   .row-help summary :global(svg) { flex: none; color: var(--color-error-text); }
   .row-help > div { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); padding: var(--spacing) 0 0 calc(var(--spacing) * 5); }
   .row-help p { margin: 0; }
+  .row-help strong { color: var(--color-text); }
+  .failure { display: inline-flex; flex: none; color: var(--color-error-text); }
   .diff-button { border: 0; padding: 0; background: transparent; color: var(--color-link); font: inherit; text-decoration: underline; }
 </style>
