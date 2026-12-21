@@ -57,14 +57,22 @@ assert.ok(
 // away from somebody who can work here.
 const webPanels = TABS.map((tab) => tab.id);
 assert.deepEqual(
-  offered({ role: "editor", mayEdit: true, editing: true, canSeeSharing: false, canPublish: true, desktop: true }),
+  offered({ role: "editor", mayEdit: true, editing: true, canSeeSharing: false, canPublish: true, desktop: true, dropboxConfigured: true }),
   webPanels,
   "an editor with the source open is offered every panel",
 );
 assert.deepEqual(
-  offered({ role: "owner", mayEdit: true, editing: true, canSeeSharing: true, canPublish: true, desktop: true }),
+  offered({ role: "owner", mayEdit: true, editing: true, canSeeSharing: true, canPublish: true, desktop: true, dropboxConfigured: true }),
   webPanels,
   "and so is an owner",
+);
+assert.ok(
+  !offered({ role: "editor", mayEdit: true, editing: true, canSeeSharing: false, canPublish: true }).includes("dropbox"),
+  "Dropbox is hidden when the app is not configured",
+);
+assert.ok(
+  !offered({ role: "editor", mayEdit: true, suggestOnly: true, editing: true, canSeeSharing: false, canPublish: true, dropboxConfigured: true }).includes("dropbox"),
+  "Dropbox is hidden from suggest-only editors",
 );
 
 // A host that has turned agents off offers nobody the Agent panel, not even an
