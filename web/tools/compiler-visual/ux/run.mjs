@@ -24,6 +24,7 @@ import matrixProse from "./matrix-prose.mjs";
 import matrixObjects from "./matrix-objects.mjs";
 import matrixExtra from "./matrix-extra.mjs";
 import orgWorkflows from "./org-workflows.mjs";
+import insertWorkflows from "./insert-workflows.mjs";
 import { record } from "./record.mjs";
 import { replay, validateId, validateRecording } from "./replay.mjs";
 
@@ -40,7 +41,7 @@ const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows", "matrix-science"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, orgWorkflows, recordings });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, orgWorkflows, insertWorkflows, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     (!q2Run || format === "quarto") &&
@@ -182,9 +183,9 @@ async function open(page, slug, format) {
     await page.keyboard.press("Escape");
   }
   if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
-  const q2 = q2Run && format === "quarto";
+  const q2 = format === "quarto";
   const compilerPaper = ".compiler-visual[contenteditable=true]:visible";
-  const paper = page.locator(q2 || format !== "quarto" ? compilerPaper : ".pm-paper .ProseMirror:visible");
+  const paper = page.locator(compilerPaper);
   const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
   const ready = paper.filter({ hasText: deep ? "Welcome to LibrePaper" : "End sentinel." });
   if (q2) {
@@ -239,7 +240,8 @@ async function open(page, slug, format) {
 async function exercise(context, test) {
   const { id, group, format, body, expected = body } = test;
   const source = deep ? body : wrap(format, body);
-  const want = !deep && typeof expected === "string" ? wrap(format, expected) : expected;
+  const wrapped = !deep && typeof expected === "string" ? wrap(format, expected) : expected;
+  const want = test.preamble ? test.preamble(wrapped) : wrapped;
   const main = deep ? "librepaper." + extensions[format] : null;
   const supportPaths = [];
   let originalFiles;

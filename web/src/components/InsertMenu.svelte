@@ -9,7 +9,7 @@
   import { rankEntries, entryLabel } from "../lib/bibliography.js";
   import { m } from "../lib/paraglide/messages.js";
   import { FORMATS } from "../lib/starter.js";
-  import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertEnvironments, gatherInsertTargets, insertEnvironmentFields } from "../lib/insert.js";
+  import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertEnvironments, gatherInsertTargets, insertEnvironmentFields, isBibliographyPath } from "../lib/insert.js";
 
   /** @typedef {import("../lib/insert.js").InsertContext} InsertContext */
   /** @typedef {import("../lib/insert.js").InsertOptions} InsertOptions */
@@ -321,7 +321,7 @@
   /** @returns {InsertBibliographyEntry[]} */
   function entries() { return Array.isArray(captured?.bibliography) ? captured.bibliography : captured?.bibliography?.entries || []; }
   const filteredEntries = $derived(rankEntries(entries(), query).slice(0, 30));
-  const files = $derived((captured?.files || []).map((file) => typeof file === "string" ? file : file.path).filter((path) => (captured?.format === "latex" ? /\.bib$/i : captured?.format === "typst" ? /\.(bib|ya?ml)$/i : /\.(bib|json|ya?ml)$/i).test(path || "")));
+  const files = $derived((captured?.files || []).map((file) => typeof file === "string" ? file : file.path).filter((path) => isBibliographyPath(path, captured?.format)));
   const selectedImage = $derived((captured?.files || []).find((file) => (typeof file === "string" ? file : file.path) === draft.path));
   // Images uploaded while the dialog is open, plus a chosen path the snapshot lacks; captured.files is taken when the dialog opens.
   const extraImages = $derived([...new Set([...uploaded, draft.path].filter((path) => path && !(captured?.files || []).some((file) => (typeof file === "string" ? file : file.path) === path)))]);

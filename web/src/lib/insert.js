@@ -44,6 +44,26 @@ const formats = new Set(['latex', 'typst', 'markdown', 'quarto', 'org']);
 const scholarly = new Set(['theorem','lemma','proposition','definition','proof','example','remark']);
 
 /**
+ * Whether a project file can be selected as a bibliography source for the
+ * insertion dialog. Keep this format-specific: Org's cite processor accepts
+ * BibTeX and CSL JSON, but not the YAML bibliography files supported by the
+ * Markdown-family adapters.
+ * @param {unknown} path
+ * @param {string} [format]
+ * @returns {boolean}
+ */
+export function isBibliographyPath(path, format = '') {
+  const pattern = format === 'latex'
+    ? /\.bib$/i
+    : format === 'typst'
+      ? /\.(?:bib|ya?ml)$/i
+      : format === 'org'
+        ? /\.(?:bib|json)$/i
+        : /\.(?:bib|json|ya?ml)$/i;
+  return pattern.test(String(path ?? ''));
+}
+
+/**
  * @typedef {{from: number; to: number; text: string}} Selection
  */
 
@@ -440,7 +460,7 @@ function buildMarkdown(id,o,c) {
     const keys=o.keys.map(key=>{if(!/^[\p{L}\p{N}_:.+-]+$/u.test(key))throw Error(m.insert_citation_key_unsupported());return '@'+key;});
     text=o.style==='narrative'?keys.join('; ')+(o.locator?` [${markdown(o.locator)}]`:''):`[${keys.join('; ')}${o.locator?', '+markdown(o.locator):''}]`;
     if(!/^bibliography\s*:/m.test(c.text) && !declaredBibliography({format:c.format,chapterPath:c.path,chapterText:c.text,entryPath:c.entryPath,entryText:c.entryText,texts:Object.fromEntries(c.files.map(f=>[f.path,f.text]))}).files.length){
-      const files=c.files.filter(f=>/\.(bib|json|ya?ml)$/i.test(f.path));
+      const files=c.files.filter(f=>isBibliographyPath(f.path,c.format));
       if(files.length===1)additionalEdits.push(...metadata(c,{bibliography:JSON.stringify(relativePath(files[0].path,c.path))}));
       else throw Error(m.insert_bib_first_for_citation());
     }
@@ -529,7 +549,7 @@ function buildOrg(id,o,c) {
     const keys=o.keys.map(key=>{if(!/^[\p{L}\p{N}_:.+-]+$/u.test(key))throw Error(m.insert_citation_key_unsupported());return '@'+key;});
     text=`[${o.style==='narrative'?'cite/t':'cite'}:${keys.join(';')}${o.locator?' '+orgDescription(o.locator):''}]`;
     if(!/^[ \t]*#\+bibliography\s*:/im.test(c.text)){
-      const files=c.files.filter(f=>/\.(bib|json)$/i.test(f.path));
+      const files=c.files.filter(f=>isBibliographyPath(f.path,c.format));
       if(files.length===1)additionalEdits.push({from:0,to:0,insert:`#+bibliography: ${orgTarget(relativePath(files[0].path,c.path))}\n`});
       else throw Error(m.insert_bib_first_for_citation());
     }

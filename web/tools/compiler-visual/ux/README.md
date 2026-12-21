@@ -1,6 +1,6 @@
 # Visual editing audit
 
-Run from `web/` in the trial worktree. Use the [same build and browser setup](../README.md#build-locally) as `../browser.mjs`, with all five formats enabled, Q2, the instrumented LaTeXML worker and the corresponding server binary. Keep the trial flags in a disposable shell. Leave production pins, configuration and existing documents alone.
+Run from `web/` in the trial worktree. Use the [same build and browser setup](../README.md#build-locally) as `../browser.mjs`, with all six formats enabled, Q2, the instrumented LaTeXML worker and the corresponding server binary. Keep the trial flags in a disposable shell. Leave production pins, configuration and existing documents alone.
 
 Use Node, the web dependencies, local WASM assets and Chromium on PATH (or set `CHROMIUM` to its executable). Set `LIBREPAPER_TEST_POSTGRES_URL` to an administrative URL on a disposable local PostgreSQL instance. Set `MIRROR` to the LaTeX asset mirror if it is outside the sibling `wasm-latex/mirror` directory. To exercise the runtime cache, export `LP_RENDER_CACHE=1` and keep that setting consistent across retries.
 
@@ -22,7 +22,7 @@ Open `index.html` locally. Select a cell to compare the original document, expec
 
 ## Run the patched Q2 cases
 
-Build the trial server with `LP_Q2_VISUAL=1` and the patched WASM package. Run the normal and full-project Quarto cases against that binary from `web/`.
+Build the trial server with the patched WASM package. Run the normal and full-project Quarto cases against that binary from `web/`.
 
 ```sh
 UX_Q2=1 JOBS=1 node "$ux/run.mjs" "$server" > "$audit/q2-normal.jsonl"
@@ -60,7 +60,7 @@ Click the case result to see numbered recorded steps alongside the original, exp
 
 ## Run the workflow audit
 
-Run the 13 workflows and 47 additional journeys across all five formats in Chromium. The following command creates a new directory with both logs and an interactive report. It exits unsuccessfully on failed, missing, unexpected or duplicate results.
+Run the 13 workflows and 47 additional journeys across all six formats in Chromium. The following command creates a new directory with both logs and an interactive report. It exits unsuccessfully on failed, missing, unexpected or duplicate results.
 
 ```sh
 node "$ux/matrix.mjs" "$audit/matrix"

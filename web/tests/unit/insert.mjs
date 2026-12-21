@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertTargets, gatherInsertEnvironments, insertSyntaxContext } from '../../src/lib/insert.js';
+import { INSERT_ACTIONS, insertionAvailability, buildInsertion, gatherInsertTargets, gatherInsertEnvironments, insertSyntaxContext, isBibliographyPath } from '../../src/lib/insert.js';
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 
 await loadOrgSyntaxForTests();
@@ -147,6 +147,9 @@ assert.ok(theoremNoAnchor.notes.some(note=>note.includes('\\newtheorem')));
 
   // Availability: custom environments stay off for Org, as they do for Markdown.
   assert.equal(insertionAvailability('heading', org).enabled, true);
+  assert.equal(isBibliographyPath('refs.bib', 'org'), true);
+  assert.equal(isBibliographyPath('refs.json', 'org'), true);
+  assert.equal(isBibliographyPath('refs.yml', 'org'), false, 'Org Insert must not offer YAML bibliography files');
   assert.equal(insertionAvailability('custom-environment', org).enabled, false);
   assert.equal(insertionAvailability('cross-reference', orgContext('Just prose.\n')).enabled, false, 'no target to point at yet');
   const inBlock = orgContext('#+BEGIN_SRC python\nx = 1\n');
