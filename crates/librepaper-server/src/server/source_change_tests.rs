@@ -359,8 +359,7 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
     assert_eq!(retry["recovery"]["sha"], value["recovery"]["sha"]);
     assert_eq!(retry["receipt"]["replay"], true);
 
-    let recovery_id =
-        uuid::Uuid::parse_str(value["recovery"]["sha"].as_str().unwrap()).unwrap();
+    let recovery_id = uuid::Uuid::parse_str(value["recovery"]["sha"].as_str().unwrap()).unwrap();
     let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
     let recovery_row = d
         .catalog

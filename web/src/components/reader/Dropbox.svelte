@@ -25,15 +25,6 @@
   const storageKey = () => `librepaper-dropbox:${slug}`;
   const cacheKey = (key, accountId = client?.accountId || "") => `${storageKey()}:${accountId}:${key}`;
   const visibleRows = $derived(rows.filter((row) => row.kind !== "same"));
-  $effect(() => {
-    if (!slug || typeof localStorage === "undefined") return;
-    try {
-      folder = "";
-      account = "";
-      lastSync = "";
-    } catch { /* Storage may be disabled. */ }
-  });
-
   async function connectAccount() {
     error = ""; result = null; rows = []; diff = null; previewed = false; busy = true;
     try {
@@ -53,7 +44,7 @@
   async function openPicker() {
     error = ""; choosing = true; loading = true; rows = []; diff = null; result = null; confirming = false; draftFolder = folder;
     try { folders = await client.listFolders(draftFolder); }
-    catch { error = m.dropbox_folder_failed(); }
+    catch { folders = []; error = m.dropbox_folder_failed(); }
     finally { loading = false; }
   }
 
@@ -66,6 +57,7 @@
   }
 
   function chooseFolder(path) {
+    if (folder !== path) lastSync = "";
     folder = path;
     choosing = false; previewed = false;
     rows = []; result = null;
@@ -125,11 +117,11 @@
   function parentPath(path) { const parts = path.split("/").filter(Boolean).slice(0, -1); return parts.length ? `/${parts.join("/")}` : ""; }
   function formattedSyncTime(value) { return new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
   const unresolved = $derived(rows.some((row) => row.action == null));
-  const planned = $derived(rows.reduce((count, row) => {
+  const planned = $derived(visibleRows.reduce((count, row) => {
     if (row.action === "import") count.imported++;
     else if (row.action === "export") count.exported++;
+    else if (row.action === "deleteLocal" || row.action === "deleteRemote") count.deleted++;
     else count.skipped++;
-    if (row.action === "deleteLocal" || row.action === "deleteRemote") count.deleted++;
     return count;
   }, { imported: 0, exported: 0, skipped: 0, deleted: 0 }));
   function actionFor(row) {
@@ -145,20 +137,20 @@
   {#if !configured}
     <p>{m.dropbox_connect_failed()}</p>
   {:else if !client}
-    <p>{error || m.dropbox_never_synced()}</p>
+
     <button class="primary" onclick={connectAccount} disabled={busy}>{m.dropbox_connect()}</button>
   {:else}
     <p>{m.dropbox_connected()}</p>
     <div class="dropbox-folder">
       <strong>{m.dropbox_folder_label()}</strong>
       <span>{folder || m.dropbox_folder_root()}</span>
-      <button onclick={openPicker} disabled={busy}>{m.dropbox_change_folder()}</button>
+      <button onclick={openPicker} disabled={busy || loading || confirming}>{m.dropbox_change_folder()}</button>
     </div>
     <p class="dropbox-last-sync">{lastSync ? m.dropbox_last_sync({ time: formattedSyncTime(lastSync) }) : m.dropbox_never_synced()}</p>
     <div class="dropbox-actions">
-      <button class="primary" onclick={loadPreview} disabled={busy || loading || choosing}>{m.dropbox_sync()}</button>
-      <button onclick={connectAccount} disabled={busy}>{m.dropbox_reconnect()}</button>
-      <button onclick={disconnectAccount} disabled={busy}>{m.dropbox_disconnect()}</button>
+      <button class="primary" onclick={loadPreview} disabled={busy || loading || choosing || confirming}>{m.dropbox_sync()}</button>
+      <button onclick={connectAccount} disabled={busy || loading || confirming}>{m.dropbox_reconnect()}</button>
+      <button onclick={disconnectAccount} disabled={busy || loading || confirming}>{m.dropbox_disconnect()}</button>
     </div>
   {/if}
 
@@ -172,7 +164,7 @@
         <ul>{#each folders as item (item.path)}<li><button onclick={() => browse(item.path)}>{folderName(item)}</button></li>{/each}</ul>
       {:else}<p>{m.dropbox_folder_empty()}</p>{/if}
       {#if error}<p role="alert">{error}</p>{/if}
-      <button class="primary" onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
+      <button class="primary" disabled={loading || Boolean(error)} onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
       <button onclick={() => choosing = false} disabled={loading}>{m.dropbox_cancel()}</button>
     </div>
   {/if}
@@ -219,10 +211,9 @@
         </li>
       {/each}
     </ul>
-    <button class="primary" onclick={applySync} disabled={busy || unresolved}>{busy ? m.dropbox_busy() : m.dropbox_review_done()}</button>
+    <button class="primary" onclick={applySync} disabled={busy || confirming || unresolved}>{busy ? m.dropbox_busy() : m.dropbox_review_done()}</button>
   {:else if !loading && !choosing && client && previewed && !result}
     <p>{m.dropbox_preview_empty()}</p>
-  {/if}
   {/if}
   {#if confirming}
     <section class="dropbox-confirm" role="dialog" aria-modal="true" aria-labelledby="dropbox-confirm-title">

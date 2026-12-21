@@ -1,7 +1,6 @@
 import { contentHash } from "./api.js";
 import { authHeaders } from "../api.js";
 import { sha256Hex } from "../digest.js";
-import { kindOf } from "../paths.js";
 import { wordDiff } from "../word-diff.js";
 
 const encoder = new TextEncoder();
@@ -53,12 +52,10 @@ export async function applyChanges(slug, rows, key = "") {
   const dependencies = [];
   const deleteFiles = [];
   const putBinary = [];
-  let rules;
 
   for (const row of imports) {
     if (!row.remote?.bytes) throw new Error(`Dropbox bytes are missing for ${row.path}`);
     const bytes = row.remote.bytes instanceof Uint8Array ? row.remote.bytes : new Uint8Array(row.remote.bytes);
-    const hash = await contentHash(bytes);
     const digest = await sha256Hex(bytes);
     if (row.local) {
       if (row.local.kind === "asset") {
@@ -80,13 +77,7 @@ export async function applyChanges(slug, rows, key = "") {
           });
         }
       }
-    } else if ((row.remote.kind ?? (await (async () => {
-      if (!rules) {
-        const response = await fetch("/api/config", { headers: authHeaders(key) });
-        rules = await jsonResponse(response);
-      }
-      return kindOf(rules, row.path).kind;
-    })())) === "asset") {
+    } else if (row.remote.kind === "asset") {
       await jsonResponse(await fetch(endpoint(slug, "/assets"), {
         method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
       }));

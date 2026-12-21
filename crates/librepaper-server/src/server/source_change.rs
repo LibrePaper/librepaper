@@ -153,18 +153,21 @@ impl Server {
             );
             let bytes = *librepaper_base::digest::Digest::of(binding.as_bytes()).as_bytes();
             let request_id = uuid::Uuid::from_bytes(bytes[..16].try_into().expect("digest prefix"));
-            let label = format!("Before Dropbox import {}", &request_id.simple().to_string()[..8]);
+            let label = format!(
+                "Before Dropbox import {}",
+                &request_id.simple().to_string()[..8]
+            );
             let recovery_room = room.clone();
             match self
-                .mutate(&auth, |who, _| {
-                    async move {
-                        if who.principal_key() != *principal {
-                            return Err(AgentError::Conflict("document access changed".into()));
-                        }
-                        let authority = who.authority(self.ceiling_for(&who.id)).map_err(|_| {
-                            AgentError::Conflict("document access changed".into())
-                        })?;
-                        recovery_room.take_label(
+                .mutate(&auth, |who, _| async move {
+                    if who.principal_key() != *principal {
+                        return Err(AgentError::Conflict("document access changed".into()));
+                    }
+                    let authority = who
+                        .authority(self.ceiling_for(&who.id))
+                        .map_err(|_| AgentError::Conflict("document access changed".into()))?;
+                    recovery_room
+                        .take_label(
                             "dropbox-recovery",
                             Some(label),
                             who.attribution(),
@@ -173,7 +176,6 @@ impl Server {
                         )
                         .await
                         .map_err(|error| AgentError::Storage(error.to_string()))
-                    }
                 })
                 .await
             {
@@ -206,9 +208,7 @@ impl Server {
                     }
                     room.apply_source_change(
                         change,
-                        Origin::Sync {
-                            provider,
-                        },
+                        Origin::Sync { provider },
                         authority,
                         None,
                         recheck,
@@ -218,9 +218,10 @@ impl Server {
             })
             .await;
         match applied {
-            Ok(Ok(receipt)) => {
-                write_json(200, &json!({"label": receipt.label, "receipt": receipt, "recovery": recovery}))
-            }
+            Ok(Ok(receipt)) => write_json(
+                200,
+                &json!({"label": receipt.label, "receipt": receipt, "recovery": recovery}),
+            ),
             Ok(Err(error)) => change_refusal(error),
             Err(refusal) => access::deny(&refusal),
         }

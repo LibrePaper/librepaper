@@ -90,7 +90,7 @@ try {
     for (const row of rows) {
       const path=row.querySelector('strong').textContent.trim();
       const select=row.querySelector('select');
-      select.value=path==='remote.md'?'remote':'skip';
+      select.value=path==='remote.md'?'import':'skip';
       select.dispatchEvent(new Event('change',{bubbles:true}));
     }
   })()`);

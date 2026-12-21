@@ -3707,7 +3707,7 @@
   // The tabs this browser is offered. Which reader may see which panel is
   // written with the panels, in lib/panels.js; this only says who is asking.
   const tabs = $derived(
-    tabsFor({ role: doc.role, mayEdit, suggestOnly, editing, canSeeSharing: DEMO || canSeeSharing, canPublish, desktop: hasDesktop, agents: hostAgents, dropboxConfigured })
+    tabsFor({ role: doc.role, mayEdit, suggestOnly, editing, canSeeSharing: DEMO || canSeeSharing, canPublish, desktop: hasDesktop, agents: hostAgents, dropboxConfigured: dropboxConfigured && !DEMO })
       .map((tab) => (DEMO && DEMO_OFF.includes(tab.id) ? { ...tab, disabled: true } : tab)),
   );
   // The robot buttons hand work to the agent. The agent runs only in the
@@ -5434,7 +5434,7 @@
     <PanelBoundary name="the Dropbox panel">
     {#if lazy.dropbox.component}
     {@const Dropbox = lazy.dropbox.component}
-    <Dropbox slug={SLUG} configured={dropboxConfigured} />
+    <Dropbox slug={SLUG} linkKey={KEY} configured={dropboxConfigured} />
     {/if}
     </PanelBoundary>
   {/snippet}
