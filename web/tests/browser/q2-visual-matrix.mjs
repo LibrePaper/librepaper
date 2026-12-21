@@ -494,6 +494,18 @@ async function tutorialChunkPencils(page) {
     "echo:false hides the hidden chunk source from rendered Visual");
   chunks = paper.locator('[data-source-object="code-block"] button');
   assert.equal(await chunks.count(), 3, "saved tutorial still has all three chunk pencils");
+  for (const [index, target] of [
+    [0, paper.locator("pre").filter({ hasText: "values <- c(" }).first()],
+    [1, paper.getByText("The code changed after this output was made.", { exact: true }).first()],
+    [2, paper.locator("pre").filter({ hasText: "python result" }).first()],
+  ]) {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    const pencil = await chunks.nth(index).boundingBox();
+    const details = JSON.stringify({ index, box, pencil });
+    assert.ok(pencil.x >= 0 && pencil.x + pencil.width <= box.x + 1, "pencil belongs in the margin " + details);
+    assert.ok(pencil.y + pencil.height >= box.y && pencil.y < box.y + 32, "pencil beside the first line " + details);
+  }
 
   const changedHidden = hiddenChunk.replace("hidden result", "hidden result changed");
   source = await editOverlay(page, chunks.nth(1), source, hiddenChunk, changedHidden);

@@ -41,6 +41,25 @@
   min-block-size: 1.5rem;
   padding: .3rem;
 }
+/* A hidden chunk attaches its control to the first line of saved output. */
+.pm-paper .compiler-visual .compiler-source-inline[data-source-object="code-block"] {
+  display: block;
+  position: relative;
+  height: 0;
+}
+.pm-paper .compiler-visual [data-source-object="code-block"] :is(.pmv2-figure-source, .pmv2-link-source) {
+  position: absolute;
+  inset-inline: auto calc(100% + .25rem);
+  inset-block-start: 0;
+  margin-inline-start: 0;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: .3rem;
+  @media (pointer: coarse) {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+}
 .pm-paper .compiler-visual .pmv2-link-source::before { content: none; }
 .pm-paper .compiler-visual .compiler-source-inline {
   vertical-align: baseline;
