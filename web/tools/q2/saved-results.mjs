@@ -141,6 +141,15 @@ try {
     }, { main, texts: { ...texts, ...config, [main]: text }, record: saved, direct });
 
     const fresh = await render(source, record);
+    // The same saved execution record is consumed by the local HTML renderer
+    // and by the direct Q2 draft path.  Keep this parity assertion here so a
+    // desktop-only output regression cannot hide behind the browser wrapper.
+    const directFresh = await render(source, record, true);
+    assert.deepEqual(
+      { outputs: directFresh.outputs, inline: directFresh.inline, png: directFresh.png, table: directFresh.table },
+      { outputs: fresh.outputs, inline: fresh.inline, png: fresh.png, table: fresh.table },
+      "local and direct saved-results output diverged",
+    );
     assert.equal(fresh.houseStyle, true);
     assert.match(fresh.prose, /Native Q2 heading/);
     assert.match(fresh.prose, /Inline value is 527/);
@@ -237,12 +246,20 @@ try {
     const stale = await render(changed, record);
     assert.equal(stale.stale, 1);
     assert.equal(stale.prose.match(/trial-result-703/g)?.length, 1);
+    assert.equal(stale.prose.match(/trial-result-851/g)?.length ?? 0, 0,
+      "stale output must not be replaced before a fresh local render");
+    assert.deepEqual(stale.outputs.slice(1), fresh.outputs.slice(1),
+      "unrelated saved outputs changed while one cell was stale");
 
     const replacement = await run({ ...texts, [main]: changed });
     const refreshed = await render(changed, replacement);
     assert.equal(refreshed.stale, 0);
     assert.equal(refreshed.prose.match(/trial-result-851/g)?.length, 1);
     assert.doesNotMatch(refreshed.prose, /trial-result-703/);
+    assert.equal(refreshed.outputs[0].includes("trial-result-851"), true,
+      "fresh local execution did not invalidate the changed cell output");
+    assert.equal(refreshed.outputs[0].includes("trial-result-703"), false,
+      "fresh local execution retained the stale changed-cell output");
 
     const removed = await render(changed, null);
     assert.doesNotMatch(removed.prose, /trial-result-851/);

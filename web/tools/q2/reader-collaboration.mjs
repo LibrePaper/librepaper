@@ -71,6 +71,9 @@ async function open(slug) {
   await page.locator('.editor-mode-picker [data-mode="visual"]').click();
   const visual = page.locator(".compiler-visual[aria-readonly=false]:visible");
   await visual.getByText("Montréal 😀 chapter prose.", { exact: true }).waitFor();
+  await until("patched Q2 provenance for the main document", () => page.evaluate(
+    path => window.q2RenderedPaths.some(value => value === path || value.endsWith("/" + path)), main,
+  ), timeout);
   await until("patched Q2 provenance for the included chapter", () => page.evaluate(
     path => window.q2RenderedPaths.some(value => value === path || value.endsWith("/" + path)), chapter,
   ), timeout);
