@@ -26,20 +26,13 @@ fn lines<'a>(file: &'a str, source: &'a str) -> Vec<Line<'a>> {
         .collect()
 }
 
-// Comrak coalesces adjacent text (including smart punctuation, escapes
-// and entities). Keep only unchanged words anchored at a compiler boundary.
-// Stop at punctuation on either side, even when it happens to match, e.g.
-// the leading "&" of "&amp;" or a backslash-escaped suffix character.
-fn edge(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> usize {
-    a.zip(b)
-        .take_while(|(x, y)| x == y && (x.is_alphanumeric() || *x == ' '))
-        .map(|(c, _)| c.len_utf8())
-        .sum()
-}
-
-fn emission(event: markdown::Emission, map: &[Option<Line<'_>>], out: &mut Vec<Value>) {
+fn emission(
+    event: markdown::Emission,
+    map: &[Option<Line<'_>>],
+    page: &str,
+    out: &mut Vec<Value>,
+) {
     let pos = event.pos;
-    let [start, end] = event.html;
     let text = event.text.as_str();
     let unplaced = |origin: &str| json!({"html":event.html,"text":text,"origin":origin});
     if pos.start.line == 0 || pos.start.line != pos.end.line || pos.start.column == 0 {
@@ -76,34 +69,30 @@ fn emission(event: markdown::Emission, map: &[Option<Line<'_>>], out: &mut Vec<V
     if raw == text {
         return emit(event.html, [from, to], text, "literal");
     }
-    // Both edges contain only characters the formatter writes verbatim.
-    // Leave the entire differing middle intact, including any HTML escapes.
-    let left = edge(raw.chars(), text.chars());
-    let right = edge(raw.chars().rev(), text.chars().rev());
-    if left + right >= raw.len().min(text.len()).min(end - start) {
+    // Split only when escaping reconstructs the exact HTML byte range.
+    let Some(pieces) = crate::align_punctuation(raw, text) else {
         return emit(event.html, [from, to], text, "transformed");
-    }
-    if left > 0 {
-        emit(
-            [start, start + left],
-            [from, from + left],
-            &text[..left],
-            "literal",
-        );
-    }
-    emit(
-        [start + left, end - right],
-        [from + left, to - right],
-        &text[left..text.len() - right],
-        "transformed",
-    );
-    if right > 0 {
-        emit(
-            [end - right, end],
-            [to - right, to],
-            &text[text.len() - right..],
-            "literal",
-        );
+    };
+    let rendered = page.get(event.html[0]..event.html[1]);
+    let mut escaped = String::new();
+    comrak::html::escape(&mut escaped, text).ok();
+    if rendered == Some(escaped.as_str()) {
+        let mut html_at = event.html[0];
+        for piece in pieces {
+            let value = &text[piece.text];
+            let mut html_piece = String::new();
+            comrak::html::escape(&mut html_piece, value).ok();
+            let html_end = html_at + html_piece.len();
+            emit(
+                [html_at, html_end],
+                [from + piece.raw.start, from + piece.raw.end],
+                value,
+                if piece.transformed { "transformed" } else { "literal" },
+            );
+            html_at = html_end;
+        }
+    } else {
+        emit(event.html, [from, to], text, "transformed");
     }
 }
 
@@ -175,7 +164,7 @@ fn run(request: &Value) -> Result<Value, &'static str> {
         let (page, events) = markdown::observe(input, &title, draft.as_ref());
         let mut rows = Vec::with_capacity(events.len());
         for event in events {
-            emission(event, &map, &mut rows);
+            emission(event, &map, &page, &mut rows);
         }
         (page, rows)
     };

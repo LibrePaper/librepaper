@@ -1,6 +1,7 @@
 {
   "overlay_source_changed": "ソースが変更されました。ここにあるテキストはコピーできますが、適用できません。",
   "pm_edit_not_applied": "この変更は適用されませんでした。ソースを編集してみてください。",
+  "pm_compile_failed_retained": "ビジュアルモードを更新できませんでした。最後に成功した表示を表示しています。",
   "pm_format_unavailable": "ここでこの書式を適用すると、文書の構造が変わります。選択範囲を狭めるか、ソースを編集してください。",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "この編集は非表示のコメントをまたいでいます。ソースは変更されていません。コメントを避けて編集するには、ソースモードを開いてください。",

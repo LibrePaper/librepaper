@@ -32,77 +32,39 @@ fn emission(event: citations::Emission, main: &str, source: &str, starts: &[usiz
     row
 }
 
-fn split_escaped_punctuation(
+fn split_punctuation(
     event: &citations::Emission,
     main: &str,
     source: &str,
     starts: &[usize],
     page_html: &str,
 ) -> Option<Vec<Value>> {
+    if event.origin != "literal" || event.text.is_empty() {
+        return None;
+    }
     let pos = event.pos;
-    if pos.start.line == 0
-        || pos.start.line != pos.end.line
-        || pos.start.column == 0
-        || pos.end.column < pos.start.column
-    {
+    if pos.start.line == 0 || pos.start.line != pos.end.line || pos.start.column == 0 {
         return None;
     }
     let base = *starts.get(pos.start.line - 1)?;
     let lo = base.checked_add(pos.start.column - 1)?;
     let hi = base.checked_add(pos.end.column)?;
-    let raw = source.get(lo..hi)?;
-    if event.origin != "literal" || raw == event.text || !raw.contains('\\') || raw.contains('\n') {
-        return None;
-    }
+    let raw = source.get(lo..hi)?.strip_suffix('\r').unwrap_or(source.get(lo..hi)?);
+    let pieces = crate::align_punctuation(raw, &event.text)?;
     let rendered = page_html.get(event.html[0]..event.html[1])?;
-
-    let bytes = raw.as_bytes();
-    let mut decoded = String::with_capacity(raw.len());
-    let mut pieces = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'\\' && i + 1 < bytes.len() && bytes[i + 1].is_ascii_punctuation() {
-            let from = i;
-            i += 1;
-            let end = i + 1;
-            decoded.push_str(&raw[i..end]);
-            pieces.push((from, end, &raw[i..end], true));
-            i = end;
-        } else {
-            let from = i;
-            while i < bytes.len()
-                && !(bytes[i] == b'\\'
-                    && i + 1 < bytes.len()
-                    && bytes[i + 1].is_ascii_punctuation())
-            {
-                i += 1;
-            }
-            let text = raw.get(from..i)?;
-            // A missing bibliography entry can leave an actual citation
-            // unchanged in the output. Never recover that key as prose.
-            if text.contains('@') {
-                return None;
-            }
-            decoded.push_str(text);
-            pieces.push((from, i, text, false));
-        }
-    }
-    if decoded != event.text {
-        return None;
-    }
-
     let mut output = Vec::with_capacity(pieces.len());
     let mut html_at = event.html[0];
     let mut reconstructed_html = String::new();
-    for (from, to, text, escaped) in pieces {
-        comrak::html::escape(&mut reconstructed_html, text).ok()?;
-        let html_end = event.html[0] + reconstructed_html.len();
+    for piece in pieces {
+        let text = &event.text[piece.text];
+        let mut html_piece = String::new();
+        comrak::html::escape(&mut html_piece, text).ok()?;
+        reconstructed_html.push_str(&html_piece);
+        let html_end = html_at + html_piece.len();
         output.push(json!({
-            "html": [html_at, html_end],
-            "text": text,
-            "file": main,
-            "range": [lo + from, lo + to],
-            "origin": if escaped { "transformed" } else { "literal" }
+            "html": [html_at, html_end], "text": text, "file": main,
+            "range": [lo + piece.raw.start, lo + piece.raw.end],
+            "origin": if piece.transformed { "transformed" } else { "literal" }
         }));
         html_at = html_end;
     }
@@ -149,7 +111,7 @@ fn run(request: &Value) -> Result<Value, &'static str> {
             .chain(source.match_indices('\n').map(|(i, _)| i + 1))
             .collect();
         for event in events {
-            if let Some(parts) = split_escaped_punctuation(&event, main, source, &starts, &html) {
+            if let Some(parts) = split_punctuation(&event, main, source, &starts, &html) {
                 emissions.extend(parts);
             } else {
                 emissions.push(emission(event, main, source, &starts));

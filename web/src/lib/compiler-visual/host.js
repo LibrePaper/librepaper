@@ -48,11 +48,12 @@ function includesFile(entry, file, texts) {
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
   source, format, project, subscribeProject, labels, initialSourceSelection, review,
-  onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft, quartoResults = null, getQuartoResults = null,
+  onChange, onUndo, onRedo, onSelect, onSource, onSearch, onStatus, active, onRejectedDraft, recoveryDraft, quartoResults = null, getQuartoResults = null,
   vim = false, onMode, onUnsupported,
 }) {
   let disposed = false, running = false, generation = 0, timer;
-  let locked = true, typing = null;
+  let locked = true, typing = null, lockedTyping = null;
+  let hasProjection = false;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
   let readPendingSelection = null;
   const file = project().main;
@@ -71,6 +72,44 @@ export function createCompilerEditor(host, {
     if (retained && !retained.stale && retained.baseSource !== next) {
       retainDraft({ ...retained, stale: true, reason: "source-changed" }, "source-changed");
     }
+  }
+  function discardLockedTyping() {
+    if (!lockedTyping) return;
+    lockedTyping = null;
+    onStatus?.("edit-rejected");
+  }
+  function queueLockedInput(text, selection) {
+    if (!locked || !restore || !text || !selection || selection.file !== file || selection.anchor !== selection.head) {
+      lockedTyping = null;
+      onStatus?.("edit-rejected");
+      return;
+    }
+    if (lockedTyping) {
+      if (lockedTyping.source !== source || lockedTyping.anchor !== selection.anchor || lockedTyping.head !== selection.head) {
+        discardLockedTyping();
+        return;
+      }
+      lockedTyping.text += text;
+      return;
+    }
+    lockedTyping = { source, anchor: selection.anchor, head: selection.head, text };
+  }
+  function flushLockedInput() {
+    const queued = lockedTyping;
+    lockedTyping = null;
+    if (!queued) return;
+    if (!pane.view.hasFocus()) {
+      onStatus?.("edit-rejected");
+      return;
+    }
+    const selection = pane.getSelection();
+    if (queued.source !== source || !selection || selection.file !== file ||
+        selection.anchor !== queued.anchor || selection.head !== queued.head) {
+      onStatus?.("edit-rejected");
+      return;
+    }
+    const pmSelection = pane.view.state.selection;
+    if (!pmSelection.empty || !pane.edit(pmSelection.from, pmSelection.to, queued.text)) onStatus?.("edit-rejected");
   }
   // PM owns provisional text until compositionend. Expose only acknowledged
   // source to the binding and defer remote projections until the final rebase.
@@ -93,30 +132,49 @@ export function createCompilerEditor(host, {
   const objectClipboard = createObjectClipboard();
   const pane = surface(host, {
     objectClipboard, review, source, format,
+    onLockedInput: queueLockedInput,
+    onEditRejected: () => onStatus?.("edit-rejected"),
     onHiddenComment({ from, to }, text) {
       if (retained || !active()) return;
       const reason = "transaction-crosses-hidden-comment";
       retainDraft({ engine: "v2", kind: "hidden-comment", source: text, from, to, baseSource: source, reason }, reason);
     },
     onEdit(change, direct) {
-      if (locked || disposed || change.file !== file || !active()) return false;
+      if (disposed || change.file !== file || !active()) return false;
+      if (locked) {
+        onStatus?.("edit-rejected");
+        return false;
+      }
       const { from, to, insert } = change;
       const plan = compileSourceEdits(source, change.changes ?? [{ from, to, insert, expected: source.slice(from, to) }]);
-      if (!plan) return false;
+      if (!plan) {
+        onStatus?.("edit-rejected");
+        return false;
+      }
       if (ime.active) {
-        if (!ime.change({ ...plan, baseSource: source })) return false;
+        if (!ime.change({ ...plan, baseSource: source })) {
+          onStatus?.("edit-rejected");
+          return false;
+        }
         source = plan.source;
         return true;
       }
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: change.isolateUndo });
-      if (!accepted) return false;
+      if (!accepted) {
+        onStatus?.("edit-rejected");
+        return false;
+      }
       if (accepted.source !== plan.source) {
         setSource(accepted.source);
+        onStatus?.("edit-rejected");
         return false;
       }
       typing = format === "typst" && direct && from === to ? typedCall(typing, from, insert) : null;
       if (change.clipboardCaret) {
-        if (!applyLocalSource(accepted.source, plan)) return false;
+        if (!applyLocalSource(accepted.source, plan)) {
+          onStatus?.("edit-rejected");
+          return false;
+        }
         const { to } = change.clipboardCaret;
         restore = { anchor: to, head: to, focus: true, clipboard: change.clipboardCaret };
         return true;
@@ -204,6 +262,12 @@ export function createCompilerEditor(host, {
   }
   function publishSelection() {
     if (ime.active) return;
+    if (lockedTyping) {
+      const live = pane.getSelection();
+      if (!live || live.file !== file || live.anchor !== lockedTyping.anchor || live.head !== lockedTyping.head) {
+        discardLockedTyping();
+      }
+    }
     const range = getSourceSelection();
     if (typing && (range?.anchor !== typing.next || range?.head !== typing.next)) typing = null;
     if (range) onSelect({ ...range, from: Math.min(range.anchor, range.head),
@@ -214,6 +278,7 @@ export function createCompilerEditor(host, {
     return range ? { anchor: range.anchor, head: range.head } : null;
   }
   function setSource(next, changes = null, local = false) {
+    if (lockedTyping && next !== source) discardLockedTyping();
     const map = !local && !locked && remoteRanges(source, next, changes);
     if (map && pane.rebaseRemote(source, next, map)) {
       const call = typing && map(typing.start, typing.next);
@@ -262,6 +327,20 @@ export function createCompilerEditor(host, {
     timer = setTimeout(draw, delay);
   }
   function fallback() {
+    discardLockedTyping();
+    restore = null;
+    if (hasProjection) {
+      // A transient compiler diagnostic must not destroy an otherwise valid
+      // Visual document. Keep the last projection visible and report the
+      // condition to the host; the next generation will retry compilation.
+      onStatus?.("compile-failed");
+      // The retained DOM describes the previous source snapshot. Keep it
+      // visible, but lock it until a projection for the current source makes
+      // source coordinates safe again.
+      locked = true;
+      pane.lock();
+      return;
+    }
     if (format === "latex" || q2) {
       locked = true;
       pane.lock();
@@ -321,22 +400,46 @@ export function createCompilerEditor(host, {
         ...input, assets, digests,
         ...(q2 && { quartoResults: getQuartoResults ? getQuartoResults(main) : quartoResults }),
       };
-      const page = await compilerPage(tree, "", q2 ? { project: compilerProject || undefined, current } : {});
+      let page = await compilerPage(tree, "", q2 ? { project: compilerProject || undefined, current } : {});
       if (!current()) return;
-      if (!page || page.ok === false || (q2 && !page.map)) return fallback();
+      // Some engines legitimately return no page for an empty source. Keep
+      // the empty Visual landing available; there is no source text whose
+      // provenance could be guessed. Non-empty documents still require the
+      // normal compiler page and map.
+      if (!page && source.length === 0) page = { ok: true, html: "" };
+      if (!page || page.ok === false || (q2 && !page.map && source.length !== 0)) return fallback();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
-      const edges = page.map && typstEdges(doc, runs, input);
+      let edges = page.map && typstEdges(doc, runs, input);
       const noText = !stats.editableBytes && !stats.includedBytes && !edges?.size;
       const q2Code = noText && q2 && codeBlockTargets(doc, input, runs, () => null).size > 0;
       const q2Saved = noText && q2 && Array.isArray(page.map?.cells) &&
         page.map.cells.length === doc.querySelectorAll(".lp-cell-output").length &&
         page.map.cells.some(cell => cell?.file === input.active);
-      if (noText && !q2Code && !q2Saved) {
+      // An actually empty source has a trustworthy insertion point at offset
+      // zero, even when the compiler emits no text node. Materialize that
+      // landing in the parsed document; never do this for non-empty source or
+      // infer a location from an arbitrary rendered element.
+      const emptyLanding = noText && !q2Code && !q2Saved && source.length === 0;
+      if (emptyLanding) {
+        const paragraph = doc.createElement("p");
+        doc.body.append(paragraph);
+        edges ??= new Map();
+        edges.set(paragraph, { after: 0 });
+      }
+      if (noText && !q2Code && !q2Saved && !emptyLanding && !stats.bodyBytes) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
-        if (locked || format === "latex" || q2) fallback();
-        return;
+        // A rendered object-only page is still a trustworthy projection and
+        // must be reconciled, otherwise a locked pane can never recover.
+        if (!hasProjection) {
+          onStatus?.("no-text");
+          fallback();
+          return;
+        } else {
+          if (pane.locked) onStatus?.("compile-failed");
+          return;
+        }
       }
       if ((format === "markdown" || format === "html" || format === "org" || q2) && compilerAssets && Object.keys(digests).length) {
         await resolveImageAssets(doc, main, digests, compilerAssets);
@@ -346,6 +449,8 @@ export function createCompilerEditor(host, {
       readPendingSelection = null;
       if (newerSelection) restore = newerSelection;
       pane.reconcile(doc, runs, q2 ? { ...input, savedCells: page.map?.cells } : input, edges);
+      hasProjection = true;
+      onStatus?.("ready");
       locked = false;
       updatePreamble();
       // A new block or mark can leave the numeric selection unchanged.
@@ -357,6 +462,7 @@ export function createCompilerEditor(host, {
         if (!selected && restore.focus) pane.view.focus();
       }
       restore = null;
+      flushLockedInput();
       publishSelection();
     } catch {
       if (current()) fallback();
@@ -383,7 +489,8 @@ export function createCompilerEditor(host, {
   function canRunCommands() {
     return !disposed && !locked && !pane.locked && !pane.partial && !ime.active && !pane.composing && active() && !retained;
   }
-  host.addEventListener("focusout", interrupt);
+  const focusout = () => { interrupt(); discardLockedTyping(); };
+  host.addEventListener("focusout", focusout);
   host.addEventListener("paste", interrupt, true);
   const detachIme = ime.attach(pane.view.dom);
   const stop = subscribeProject?.(() => { interrupt(); refresh(); });
@@ -478,7 +585,7 @@ export function createCompilerEditor(host, {
     destroy() {
       disposed = true;
       clearTimeout(timer);
-      host.removeEventListener("focusout", interrupt);
+      host.removeEventListener("focusout", focusout);
       host.removeEventListener("paste", interrupt, true);
       stop?.();
       detachIme();

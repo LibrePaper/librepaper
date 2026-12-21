@@ -28,6 +28,9 @@
   let pendingSourceSelection = null;
   let applying = false;
   let projectedRevision = null;
+  let visualStatus = $state("");
+  const visualStatusMessage = $derived(visualStatus === "compile-failed" ? m.pm_compile_failed_retained() :
+    visualStatus === "no-text" ? m.pm_source_invalid() : m.pm_edit_not_applied());
 
   let searchOpen = $state(false);
   let searchQuery = $state("");
@@ -320,6 +323,7 @@
           return accepted;
         },
         onSearch: () => { void openSearch(); },
+        onStatus: status => { visualStatus = status === "ready" ? "" : status; },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
@@ -389,6 +393,7 @@
       finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined} />
     {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
+  {#if visualStatus}<div class="pm-native-copy-status" role="status" aria-live="polite">{visualStatusMessage}</div>{/if}
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
     <header>
       <strong>{m.pm_insert_citation()}</strong>

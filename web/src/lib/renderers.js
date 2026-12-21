@@ -1,5 +1,5 @@
 import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
-import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
+import { cancelOxidePreview, compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
 import { q2Draft } from "./compiler-visual/q2.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
@@ -136,6 +136,7 @@ export function latexHtmlLastSeconds() {
 export function cancelPreview(options) {
   latexHtml.cancel({ ...options, previewOnly: true });
   latex.cancelPreview();
+  cancelOxidePreview(options);
   for (const job of activeLocalJobs) if (!job.protected) job.controller.abort();
 }
 
@@ -238,7 +239,7 @@ export function hasDraftCompiler(format) {
 
 // Only browser HTML drafts use these compilers. The established renderer
 // handles projects and output placements Q2 cannot render.
-async function compilerDraft(format, tree, project) {
+async function compilerDraft(format, tree, project, signal = null) {
   if (format === "quarto") {
     let shared = false;
     const html = await q2Draft(project, tree, {
@@ -254,7 +255,7 @@ async function compilerDraft(format, tree, project) {
     return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
   }
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
-  const page = await compilerPage(tree, "", { preview: true });
+  const page = await compilerPage(tree, "", { preview: true, signal });
   if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
   // Remove the searchable generator credit before shared-page sanitization
   // strips its class. Keep the original DOM for Visual provenance paths.
@@ -368,7 +369,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
     || ((format === "latex" || format === "typst") && requestedFormat === "html");
   if (draftHtml && !configuration && !exact && hasDraftCompiler(format)) {
     signal?.throwIfAborted();
-    const page = await compilerDraft(format, tree, project).catch(() => null);
+    const page = await compilerDraft(format, tree, project, signal).catch(() => null);
     signal?.throwIfAborted();
     if (page) return page;
   }
@@ -799,8 +800,10 @@ export function warm(format, source = "") {
     // mirror yet, the reader asks again once /api/config has answered.
     if (!latex.at()) return Promise.resolve();
     const settings = latex.settings();
-    return settings.output === "pdf" ? latex.warm() : latexHtml.warm(latex.at(), settings);
+    const output = settings.output === "pdf" ? "pdf" : "html";
+    return output === "pdf" ? latex.warm() : Promise.resolve();
   }
+  if (format === "typst") return Promise.resolve();
   const loading = [request(format === "quarto" ? "markdown" : format, "warm")];
   // A document with citations renders in citations.wasm, so it starts at the
   // same time as the Markdown module rather than at the first render.

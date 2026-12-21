@@ -98,6 +98,23 @@ await warm.compile(tree("new release"), { base, settings: { release: "r2" } });
 assert.equal(warm.instances.length, 1, "legacy release settings do not pin HTML previews");
 assert.equal(warm.instances[0].dead, false);
 warm.cancel({ previewOnly: true, keepWarm: true });
+
+// Aborting the caller must retire an active compile, rather than leaving the
+// LaTeXML worker occupied until the long deadline expires.
+{
+  const controller = new AbortController();
+  let startedResolve;
+  const started = new Promise((resolve) => { startedResolve = resolve; });
+  const active = harness({ run: () => {
+    startedResolve();
+    return new Promise(() => {});
+  } });
+  const pending = active.compile(tree("abort me"), { base, signal: controller.signal });
+  await started;
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(active.instances[0].dead, true);
+}
 warm.cancel({ previewOnly: true, keepWarm: true });
 assert.equal(warm.instances[0].dead, false, "switching to PDF and back keeps the idle HTML engine warm");
 assert.equal((await warm.compile(tree("after switching"), { base })).html, "<p>after switching</p>");

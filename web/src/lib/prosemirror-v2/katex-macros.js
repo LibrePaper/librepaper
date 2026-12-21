@@ -7,7 +7,7 @@ const maxScannedLength = 2_000_000;
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");
 const starter = /\\(newcommand|renewcommand|providecommand|NewDocumentCommand|RenewDocumentCommand|ProvideDocumentCommand|DeclareMathOperator|def)(\*?)(?![A-Za-z@])/g;
-const included = /\\(?:input|include|usepackage|RequirePackage)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g;
+const includeCommand = /\\(?:input|include|usepackage|RequirePackage)\b/g;
 
 /** Read a control-sequence name given as {\name} or \name. */
 function readName(source, at) {
@@ -107,6 +107,25 @@ function katexMacroKey(macros) {
   return JSON.stringify(Object.keys(macros).sort().map(name => [name, macros[name]]));
 }
 
+function* includeNames(source) {
+  includeCommand.lastIndex = 0;
+  let match;
+  while ((match = includeCommand.exec(source))) {
+    let at = space(source, match.index + match[0].length);
+    if (source[at] === "[") {
+      const optionEnd = group(source, at);
+      if (optionEnd == null) break;
+      at = space(source, optionEnd);
+      includeCommand.lastIndex = at;
+    }
+    if (source[at] !== "{") continue;
+    const end = group(source, at);
+    if (end == null) break;
+    yield source.slice(at + 1, end - 1);
+    includeCommand.lastIndex = end;
+  }
+}
+
 /**
  * KaTeX macro definitions for the given sources, in order; later definitions win.
  * Definitions are never executed: bodies are copied verbatim.
@@ -119,7 +138,7 @@ export function katexMacros(texts) {
 
 /** Candidate project paths for each \input, \include, \usepackage or \RequirePackage in a LaTeX main file. */
 function includeTargets(mainText, base) {
-  return [...projectComments(mainText, "latex").text.matchAll(included)].flatMap(match => match[1].split(",")
+  return [...includeNames(projectComments(mainText, "latex").text)].flatMap(name => name.split(",")
     .map(name => name.trim()).filter(Boolean).map(name => [base + name, `${base + name}.tex`, `${base + name}.sty`]));
 }
 

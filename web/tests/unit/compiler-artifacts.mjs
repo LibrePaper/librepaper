@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { artifactKey, publishShared, fetchShared, writeArtifact, readArtifact } from "../../src/lib/compiler-visual/artifacts.js";
+import { artifactKey, publishShared, fetchShared, renderCacheAvailable, writeArtifact, readArtifact } from "../../src/lib/compiler-visual/artifacts.js";
 import { cachedDraft, installArtifactScope } from "../../src/lib/compiler-visual/engine.js";
 import { flushAll } from "../../src/lib/reader/preview-cache.js";
 
@@ -222,4 +222,39 @@ test("scoped Q2 callers share pending work when Visual is canceled", async t => 
   assert.equal(await visual, null);
   assert.equal(await paint, page);
   assert.equal(await cachedDraft(input, noCompile, { retain: true }), page);
+});
+
+test("a foreground Visual result survives a newer background generation", async t => {
+  draftScope(t, () => assert.fail("private drafts do not use shared cache"));
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const firstInput = { source: "visual" };
+  const firstPage = { html: "<p>visual</p>", map: { nodes: [] } };
+  const visual = cachedDraft(firstInput, () => {
+    started.resolve();
+    return release.promise;
+  }, { private: true });
+  await started.promise;
+  await cachedDraft({ source: "preview warm" }, () => ({ html: "<p>warm</p>" }), {
+    private: true, background: true,
+  });
+  release.resolve(firstPage);
+  assert.deepEqual(await visual, firstPage);
+});
+
+test("render-cache capability header disables GET and later PUT probes", async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(null, { status: 404, headers: { "x-librepaper-render-cache": "disabled" } });
+  };
+  assert.equal(renderCacheAvailable(), true);
+  const scope = { slug: "doc", canShare: () => true };
+  assert.equal(await fetchShared(scope, "a".repeat(64)), null);
+  assert.equal(await fetchShared(scope, "b".repeat(64)), null);
+  assert.equal(await publishShared(scope, "c".repeat(64), "<p>x</p>"), null);
+  assert.equal(calls, 1);
+  assert.equal(renderCacheAvailable(), false);
 });

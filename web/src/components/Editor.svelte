@@ -1533,6 +1533,9 @@
       const maxHeading = pane.maxMenuHeading();
       return {
         ...availability,
+        // Link insertion is owned by Reader's InsertMenu so Visual and Source
+        // use the same format-aware dialog and guarded insertion target.
+        link: Boolean(formatHere() !== "html" && mapped && mapped.from < mapped.to),
         ...Object.fromEntries(Object.keys(visualFormats).map(id => [id, Boolean(mapped) &&
           (!id.startsWith("heading-") || Number(id.slice(8)) <= maxHeading)])),
       };
@@ -1553,6 +1556,13 @@
       ...Object.fromEntries(Object.keys(ORG_COMMANDS).map((id) => [id, editable && format === "org"])),
       "tab-focus": Boolean(view),
     };
+  }
+
+  // A failed compiler-backed Visual mount is a transient document error, not
+  // a permanent format capability decision. The View menu uses this hook to
+  // clear the per-file guard and let ProseMirror retry on its next mount.
+  export function retryCompilerVisual() {
+    compilerVisualUnavailableFor = null;
   }
 
   // The format of the open file for the markup commands, or "" with no session.

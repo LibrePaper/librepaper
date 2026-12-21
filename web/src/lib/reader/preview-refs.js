@@ -16,10 +16,52 @@ const GROUP_LIMIT = 10000;
 const CITE_TEXT_LIMIT = 200;
 
 const CROSSREF_ID = /^(?:fig|tbl|eq|sec|lst|thm|lem|cor|prp|cnj|def|exm|exr|rem|alg)-[\p{L}\p{N}_:.-]+$/u;
-const ANCHOR = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
-const SPAN = /<span\b([^>]*)>([\s\S]*?)<\/span\s*>/gi;
 const ID_ATTR = /\sid\s*=\s*"([^"]*)"/g;
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: "\u00a0" };
+
+/**
+ * Yields anchor elements without asking a lazy regexp to backtrack through
+ * the rest of a malformed document. Preview HTML is trusted to be ordinary
+ * HTML, but an unclosed anchor can otherwise make every viewer spend
+ * quadratic time searching for a closing tag.
+ * @param {string} html
+ */
+function* elementsIn(html, name) {
+  const tags = new RegExp(`<\\/?${name}\\b[^<>]*>`, "gi");
+  /** @type {{ attrs: string, index: number, inner: number } | null} */
+  let open = null;
+  let depth = 0;
+  let tag;
+  while ((tag = tags.exec(html))) {
+    if (tag[0][1] === "/") {
+      if (name === "span" && depth > 1) {
+        depth--;
+        continue;
+      }
+      const start = open;
+      open = null;
+      depth = 0;
+      if (!start) continue;
+      yield [
+        html.slice(start.index, tag.index + tag[0].length),
+        start.attrs,
+        html.slice(start.inner, tag.index),
+      ];
+    } else if (!tag[0].endsWith("/>") && !tag[0].endsWith(" />")) {
+      if (name === "span" && open) {
+        depth++;
+      } else {
+        // Anchors are not nested. A new opening tag invalidates an unclosed
+        // prior one, keeping that scan disjoint and linear on malformed input.
+        open = { attrs: tag[0].slice(name.length + 1, -1), index: tag.index, inner: tag.index + tag[0].length };
+        depth = 1;
+      }
+    }
+  }
+}
+
+function* anchorsIn(html) { yield* elementsIn(html, "a"); }
+function* spansIn(html) { yield* elementsIn(html, "span"); }
 
 /** @returns {Resolved} */
 export function emptyRefs() {
@@ -120,7 +162,7 @@ function innerOf(html, start, name) {
 /** Link texts per Quarto crossref id: the longest one seen for each href. */
 function linkTexts(html) {
   const links = new Map();
-  for (const match of html.matchAll(ANCHOR)) {
+  for (const match of anchorsIn(html)) {
     const classes = classList(match[1]);
     if (!classes.some(name => name === "crossref" || name === "quarto-crossref")) continue;
     const href = attr(match[1], "href");
@@ -168,7 +210,7 @@ function targetTexts(html) {
 
 /** The short text of a single-key citation from its one bibliography anchor, locator removed, or null. */
 function singleCitationText(inner) {
-  const anchors = [...inner.matchAll(ANCHOR)].filter(anchor => attr(anchor[1], "role") === "doc-biblioref");
+  const anchors = [...anchorsIn(inner)].filter(anchor => attr(anchor[1], "role") === "doc-biblioref");
   if (anchors.length !== 1) return null;
   let text = plain(anchors[0][2]);
   // Strip only a wrapping pair: narrative "Smith (2020)" keeps its parentheses.
@@ -208,7 +250,7 @@ function referenceText(html, key) {
 }
 
 function collectCitations(html, cites, commands) {
-  for (const match of html.matchAll(SPAN)) {
+  for (const match of spansIn(html)) {
     if (!classList(match[1]).includes("citation")) continue;
     const keys = (attr(match[1], "data-cites") ?? "").split(/\s+/).filter(Boolean);
     if (!keys.length) continue;
@@ -298,7 +340,7 @@ export function refsFromTypstHtml(html, texts, sources) {
   try {
     const refs = new Map();
     const lines = new Map();
-    for (const match of html.matchAll(ANCHOR)) {
+    for (const match of anchorsIn(html)) {
       const sourcepos = attr(match[1], "data-sourcepos");
       const position = sourcepos ? TYPST_POSITION.exec(sourcepos) : null;
       if (!position || position[1] !== position[4] || position[2] !== position[5]) continue;
@@ -320,7 +362,6 @@ const LATEXML_POSITION = /^(\d+):(\d+):(\d+)-(\d+):(\d+):(\d+)$/;
 const LATEX_COMMAND_AT_END = /\\(ref|eqref|autoref|cref|Cref|crefrange|Crefrange|cite|citep|citet|parencite|textcite|autocite|citeauthor|citeyear)\*?(\[[^\]]*\]){0,2}\{([^{}]*)\}$/;
 const LATEX_LINKED_COMMANDS = new Set(["autoref", "cref", "Cref", "crefrange", "Crefrange"]);
 const LATEX_AUTHOR_YEAR = new Set(["citet", "textcite", "citeauthor", "citeyear"]);
-const LATEX_TAG_SPAN = /<span\b([^>]*)>([\s\S]*?)<\/span\s*>/gi;
 
 /**
  * The LaTeXML reference and cite elements that carry a source position, in document
@@ -352,7 +393,7 @@ function latexmlGroups(html) {
 /** The number a LaTeXML reference shows: the last word of its last ltx_ref_tag, parentheses dropped; or null. */
 function refNumber(inner) {
   let value = null;
-  for (const tag of inner.matchAll(LATEX_TAG_SPAN)) {
+  for (const tag of spansIn(inner)) {
     if (classList(tag[1]).includes("ltx_ref_tag")) value = tag[2];
   }
   if (value === null) return null;
@@ -454,7 +495,7 @@ function readCite(items, { name, keys, source, html, cites, commandMap }) {
   if (/\bltx_missing_citation\b/.test(cite.inner)) return;
   const text = plain(cite.inner);
   if (!text) return;
-  const anchors = [...cite.inner.matchAll(ANCHOR)]
+  const anchors = [...anchorsIn(cite.inner)]
     .map(match => ({ id: (attr(match[1], "href") ?? "").replace(/^#/, ""), text: plain(match[2]) }))
     .filter(anchor => anchor.id.startsWith("bib."));
   // One bibliography anchor per key, in order. A cite without anchors keeps its text but adds no keys.

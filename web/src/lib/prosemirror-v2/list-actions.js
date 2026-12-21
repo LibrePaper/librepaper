@@ -55,7 +55,9 @@ export function listDepth(source, format, range, lift) {
   const start = source.lastIndexOf("\n", at - 1) + 1;
   const end = source.indexOf("\n", at);
   const line = source.slice(start, end < 0 ? source.length : end);
-  const prior = source.slice(source.lastIndexOf("\n", start - 2) + 1, start - 1);
+  // There is no previous item before a list at byte zero. Treating the
+  // current line as `prior` made Tab indent the first item into nowhere.
+  const prior = start === 0 ? "" : source.slice(source.lastIndexOf("\n", start - 2) + 1, start - 1);
   const next = end < 0 ? "" : source.slice(end + 1).split("\n", 1)[0];
   if (format === "latex") {
     if (!/^\\item /.test(line) || at < start + 6 || end < 0 || /\\(?:begin|end|item)\b/.test(line.slice(6))) return null;
@@ -78,16 +80,65 @@ export function listDepth(source, format, range, lift) {
   const current = marker.exec(line), previous = marker.exec(prior);
   if (!current || !previous || at < start + current[0].length) return null;
   const width = current[1].length;
-  if (next.trim() && (!marker.test(next) || marker.exec(next)[1].length > width)) return null;
   if (lift) {
     if (!width) return null;
     const parent = source.slice(0, start - 1).split("\n").reverse()
       .map(s => marker.exec(s)).find(m => !m || m[1].length < width);
     if (!parent) return null;
-    const delta = width - parent[1].length;
-    return atCaret(source, [edit(source, start, start + delta, "")], at - delta);
+    const indentDelta = width - parent[1].length;
+    const changes = [edit(source, start, start + indentDelta, "")];
+    let numberDelta = 0;
+    const currentOrdered = /^( *)\d+([.)]) /.exec(line);
+    if (currentOrdered && (format === "markdown" || format === "quarto")) {
+      const parentNumber = /\d+/.exec(parent[0]);
+      if (parentNumber) {
+        const restored = Number(parentNumber[0]) + 1;
+        const numberAt = start + currentOrdered[1].length;
+        const digits = /^\d+/.exec(line.slice(currentOrdered[1].length))[0];
+        changes.push(edit(source, numberAt, numberAt + digits.length, String(restored)));
+        numberDelta = String(restored).length - digits.length;
+      }
+    }
+    return atCaret(source, continuationEdits(source, start, end, width, -indentDelta, changes), at - indentDelta + numberDelta);
   }
   if (width !== previous[1].length) return null;
   const indent = " ".repeat(previous[0].length - width);
-  return atCaret(source, [edit(source, start, start, indent)], at + indent.length);
+  const changes = [edit(source, start, start, indent)];
+  const currentOrdered = /^( *)(\d+)([.)]) /.exec(line);
+  let caretDelta = indent.length;
+  if (currentOrdered && (format === "markdown" || format === "quarto") && currentOrdered[2] !== "1") {
+    const numberAt = start + currentOrdered[1].length;
+    changes.push(edit(source, numberAt, numberAt + currentOrdered[2].length, "1"));
+    caretDelta += 1 - currentOrdered[2].length;
+  }
+  return atCaret(source, continuationEdits(source, start, end, width, indent.length, changes), at + caretDelta);
+}
+
+// Move the complete visual item, including non-marker continuation lines and
+// nested children. Stop at the next marker at this item's indentation.
+function continuationEdits(source, start, end, width, delta, changes) {
+  for (let lineStart = end < 0 ? source.length : end + 1;
+       lineStart < source.length;) {
+    const lineEnd = source.indexOf("\n", lineStart);
+    const finish = lineEnd < 0 ? source.length : lineEnd;
+    const text = source.slice(lineStart, finish);
+    if (!text.trim()) {
+      if (lineEnd < 0) break;
+      lineStart = lineEnd + 1;
+      continue;
+    }
+    if (markerIndent(text) <= width) break;
+    if (delta > 0) changes.push(edit(source, lineStart, lineStart, " ".repeat(delta)));
+    else {
+      const remove = Math.min(-delta, (/^ */.exec(text)?.[0].length ?? 0));
+      if (remove) changes.push(edit(source, lineStart, lineStart + remove, ""));
+    }
+    if (lineEnd < 0) break;
+    lineStart = lineEnd + 1;
+  }
+  return changes;
+}
+
+function markerIndent(line) {
+  return (/^ */.exec(line)?.[0].length ?? 0);
 }

@@ -4,6 +4,15 @@ import { sha256Hex } from "../digest.js";
 
 const LIMIT = 16 * 1024 * 1024;
 const encoder = new TextEncoder();
+// A deployment without the optional server-side cache should not pay a
+// failed GET/PUT (and its timeout) for every preview.  This is deliberately a
+// process-local capability: a reload is the natural point at which to probe
+// again after the server has been upgraded.
+let sharedCacheAvailable = true;
+
+export function renderCacheAvailable() {
+  return sharedCacheAvailable;
+}
 
 function stable(value) {
   if (value === null || typeof value !== "object") {
@@ -42,8 +51,9 @@ export async function writeArtifact(scope, key, page) {
 const validKey = (key) => /^[a-f0-9]{64}$/.test(key);
 export async function fetchShared(scope, key) {
   try {
-    if (localDataForgotten() || !scope?.slug || !validKey(key)) return null;
+    if (!sharedCacheAvailable || localDataForgotten() || !scope?.slug || !validKey(key)) return null;
     const response = await fetch(`/api/documents/${encodeURIComponent(scope.slug)}/render-cache?key=${key}`, { headers: scope.headers?.() || {}, ...(globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(2000) } : {}) });
+    if (response.headers?.get("x-librepaper-render-cache") === "disabled") sharedCacheAvailable = false;
     if (!response.ok) return null;
     const html = await response.text();
     return encoder.encode(html).byteLength <= LIMIT ? html : null;
@@ -51,11 +61,12 @@ export async function fetchShared(scope, key) {
 }
 export async function publishShared(scope, key, page) {
   try {
-    if (localDataForgotten() || !scope?.slug || !validKey(key) || !scope.canShare?.()) return null;
+    if (!sharedCacheAvailable || localDataForgotten() || !scope?.slug || !validKey(key) || !scope.canShare?.()) return null;
     const html = typeof page === "string" ? page : page?.html;
     if (typeof html !== "string" || encoder.encode(html).byteLength > LIMIT) return null;
     if (!scope.canShare?.()) return null;
     const response = await fetch(`/api/documents/${encodeURIComponent(scope.slug)}/render-cache?key=${key}`, { method: "PUT", headers: { ...(scope.headers?.() || {}), "Content-Type": "application/octet-stream", "x-librepaper-client": "1" }, body: html, ...(globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(10_000) } : {}) });
+    if (response.status === 404) sharedCacheAvailable = false;
     return response.ok ? html : null;
   } catch { return null; }
 }

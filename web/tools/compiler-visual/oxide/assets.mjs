@@ -32,7 +32,7 @@ export function oxideAssets(directory, stage) {
       !controller.includes("provenance: readText(moduleInstance._provenance_ptr(), provenanceLength)")) {
     throw Error("LP_OXIDE_WASM needs the worker with guarded provenance replies");
   }
-  const root = stage("oxide", assets);
+  const root = stage("oxide", assets, ["README.md", "wasm-latex-MIT.txt", "oxide/LICENSE", "oxide/THIRD-PARTY-NOTICES", "oxide/LGPL-2.1.txt", "oxide/LGPL-3.0.txt", "oxide/GPL-3.0.txt"]);
   const files = {};
   for (const [path, bytes] of assets) {
     files[path.slice(1)] = {

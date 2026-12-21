@@ -186,10 +186,15 @@ export function validate(doc, map, project, options = {}) {
       const markSpace = source != null && source.file === active && /\.typ$/i.test(active) &&
         !output.source.conflict && !output.hasInvocation && output.origin === "transformed" &&
         node.data.slice(span.from, span.to) === " " && /^ {2,}$/.test(project.texts[active].slice(source.from, source.to));
+      const glyphEdit = source != null && source.file === active && !output.source.conflict &&
+        !output.hasInvocation && output.origin === "transformed"
+        ? transformedGlyphEdit(project.texts[source.file].slice(source.from, source.to), node.data.slice(span.from, span.to), source)
+        : null;
       const origin = editable && output.origin === "definition" ? "argument" : output.origin;
       list.push({ start: span.from, end: span.to, ...(source ?? jump), origin, editable, jump,
         ...(invocation ? { invocation } : {}),
         ...(markSpace ? { markSpace: true } : {}),
+        ...(glyphEdit ? { glyphEdit } : {}),
         ...((origin === "argument" || title) && editable ? { protectEmpty: true } : {}),
         ...(inlineCode && editable ? { inlineCode: true } : {}) });
       stats.associatedBytes += output.hi - output.lo;
@@ -202,6 +207,19 @@ export function validate(doc, map, project, options = {}) {
     if (list.length) runs.set(node, list);
   }
   return { runs, stats };
+}
+
+// Only permit deletion when the compiler's transformed glyph has one exact,
+// invocation-free source spelling. Never infer an origin from a text search.
+const knownGlyphs = new Map([
+    ["\\%", "%"], ["\\&", "&"], ["\\#", "#"], ["\\_", "_"], ["\\$", "$"],
+    ["--", "–"], ["---", "—"], ["``", "“"], ["''", "”"], ["...", "…"],
+  ]);
+function transformedGlyphEdit(raw, rendered, source) {
+  if (knownGlyphs.get(raw) !== rendered &&
+      !(raw === "'" && /^[‘’]$/.test(rendered)) &&
+      !(raw === '"' && /^[“”]$/.test(rendered))) return null;
+  return { file: source.file, from: source.from, to: source.to, insert: "", expected: raw, rendered };
 }
 
 function codeSource(project, source, node, span) {

@@ -792,6 +792,30 @@ async function stress(page, exercise) {
       await release();
       await paper.locator("h3").getByText(title, { exact: true }).waitFor();
       await verify(changed, titleAt + 1, "reconciled undo and redo");
+    } else if (exercise === "locked-input") {
+      await clickText(paper.getByText(paragraph, { exact: true }), paragraph, offset);
+      const caret = paragraphAt;
+      // Changing the active run forces a lock. A new peer paragraph
+      // outside it can be rebased immediately and wouldn't exercise this path.
+      await page.evaluate(at => window.remoteInsert("peer", at), caret + 2);
+      await waitPending();
+      const queued = await page.evaluate(() => {
+        const editor = document.querySelector(".compiler-visual");
+        if (!editor) return { canceled: false };
+        const event = new InputEvent("beforeinput", {
+          bubbles: true, cancelable: true, inputType: "insertText", data: "queued",
+        });
+        return { canceled: !editor.dispatchEvent(event) || event.defaultPrevented };
+      });
+      await release();
+      await paper.getByText("peerle target", { exact: false }).waitFor();
+      const without = splice(original, caret + 2, "peer");
+      const withQueued = splice(without, caret, "queued");
+      const actual = await read(page);
+      assert.equal(queued.canceled, true, "locked text input is intercepted before ProseMirror mutates");
+      assert.equal(actual, withQueued, "replay text at the verified caret after the peer edit");
+      assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0,
+        "locked input must not eject Visual");
     } else {
       await clickText(paper.getByText(paragraph, { exact: true }), paragraph, offset);
       await page.keyboard.type("ab");
@@ -1141,10 +1165,10 @@ export async function checkQ2Visual(page, mode) {
   page.setDefaultTimeout(8_000);
   if (mode === "stress") {
     const failures = [];
-    const exercises = ["heading", "history", "peer", "title"];
+    const exercises = ["heading", "history", "peer", "locked-input", "title"];
     const selected = process.env.LIBREPAPER_Q2_STRESS_CASE;
     assert.ok(selected === undefined || exercises.includes(selected),
-      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, or title");
+      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, locked-input, or title");
     for (const exercise of selected === undefined ? exercises : [selected]) {
       try {
         await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : () => stress(page, exercise));

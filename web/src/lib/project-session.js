@@ -1325,6 +1325,9 @@ export function createProjectSession({
       if (!text) throw new Error(m.project_session_file_changed());
       text.update(toLf(body));
       doc.commit();
+      // Keep the session-wide comment index aligned with replacements made
+      // outside an editor binding before a later bound edit uses it.
+      anchors.load(id);
     },
 
     /// Removes a file, its name with it. Empty projects are valid.

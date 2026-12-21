@@ -40,6 +40,8 @@ import { codeBlockTargets, verifiedQuartoCode } from "./code-block.js";
 import { embeddedProjectHtml } from "./shared-html.js";
 import { q2IncludeJumps } from "./q2-include.js";
 import { iconElement } from "../icons.js";
+import { parseDocument } from "../prosemirror-v2/parse.js";
+import { planReplaceRange } from "../prosemirror-v2/replace-range.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
 const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
@@ -258,7 +260,8 @@ function projectBody(doc, runs, project, edges) {
         const include = run?.origin === "literal" && text.trim() && includeJumps
           ? includeJumps.get(run.file) : null;
         if (include) includeJumps.delete(run.file);
-        const jump = latex ? null : include ?? run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
+        const jump = run?.glyphEdit ? { ...run.glyphEdit, glyphEdit: run.glyphEdit } : (latex ? null : include ?? run?.jump ??
+          (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null));
         const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
         const leaf = schema.node("locked", { id, text, jump: !!jump }, null, marks);
         if (!run && !el.closest("pre") && /^[\t\n\f\r ]+$/.test(text)) indentation.add(leaf);
@@ -529,7 +532,7 @@ function isVisualTextblock($pos) {
   return $pos.depth === 1 || ($pos.depth === 2 && $pos.node(1).type === schema.nodes.visualWindow);
 }
 
-export function surface(host, { onEdit, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null }) {
+export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null }) {
   let localCaret, lastEscape, partial = false;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
@@ -551,6 +554,14 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     if (from === to && r?.hi === from && edge?.lo === from && localCaret) {
       if (localCaret.file === r.file && localCaret.offset === r.to) return r;
       if (localCaret.file === edge.file && localCaret.offset === edge.from) return edge;
+    }
+    // At a formatting seam, only choose the plain owner when the source gap
+    // is made entirely of delimiters. This keeps typing at `**word**|` out of
+    // the closing markers while refusing ambiguous transformed boundaries.
+    if (from === to && r?.hi === from && edge?.lo === from && edge.from > r.to && edge.file === r.file && r.to !== edge.from) {
+      const gap = snapshot?.texts[r.file]?.slice(Math.min(r.to, edge.from), Math.max(r.to, edge.from));
+      const plain = owner => owner.origin === "literal" && owner.marks?.every(mark => mark.type.name === "run");
+      if (gap && /^[*_~`\[\](){}<>]+$/.test(gap) && plain(r) !== plain(edge)) return plain(r) ? r : edge;
     }
     if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from && intervals[lo + 1].from !== r.to)) return null;
     return r;
@@ -810,6 +821,18 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     localCaret = { file, offset: caret };
     view.updateState(view.state.apply(tr.scrollIntoView()));
   }
+  function deleteTransformedGlyph() {
+    const selection = view.state.selection, head = selection.$head;
+    if (locked || partial || disposed || view.composing || !snapshot || !selection.empty ||
+        !head.nodeBefore || head.nodeBefore.type !== schema.nodes.locked) return false;
+    const jump = jumps[head.nodeBefore.attrs.id], change = jump?.glyphEdit;
+    const file = snapshot?.active || snapshot?.main;
+    if (!change || jump.duplicate || change.file !== file || head.nodeBefore.attrs.text !== change.rendered ||
+        snapshot.texts[file].slice(change.from, change.to) !== change.expected) return false;
+    if (onEdit({ file, from: change.from, to: change.to, insert: "", isolateUndo: true }, false) !== true) return true;
+    lock();
+    return true;
+  }
   function unwrapVisualWindows(from, to) {
     const doc = view.state.doc, windows = [];
     doc.forEach((node, pos) => {
@@ -890,7 +913,32 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     view.updateState(view.state.apply(tr.scrollIntoView()));
     return true;
   }
-  function applyEdit(from, to, text, input, direct) {
+  // Hand a verified multi-run selection to the existing native replacement
+  // planner. The source is submitted as one structural change and the next
+  // compiler projection rebuilds all intervals; Visual does not guess how
+  // formatting delimiters should be rewritten.
+  function replaceWithNativePlan(from, to, text) {
+    const selection = getSelection(true);
+    const file = snapshot.active || snapshot.main;
+    if (partial || view.state.selection.from !== from || view.state.selection.to !== to || !selection || selection.file !== file || selection.anchor === selection.head) return false;
+    const a = Math.min(selection.anchor, selection.head), b = Math.max(selection.anchor, selection.head);
+    try {
+      if (selection.markSpans.some((span, i, spans) =>
+          span.from < (i ? spans[i - 1].to : a) || span.to > b)) return false;
+      const parsed = parseDocument(snapshot.texts[file], formatFor(snapshot, file));
+      const fields = parsed.fields.filter(field => field.id && field.from < b && field.to > a);
+      const pieces = fields.map(field => ({ id: field.id,
+        from: Math.max(0, a - field.from), to: Math.min(field.to, b) - field.from }));
+      const plan = planReplaceRange(parsed, { pieces, from: a, to: b, text });
+      if (!plan || onEdit({ file, changes: plan.changes, isolateUndo: true,
+        clipboardCaret: { from: plan.caret, to: plan.caret } }, false) !== true) return false;
+      lock();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function applyEditInternal(from, to, text, input, direct) {
     if (disposed || locked || !Number.isInteger(from) || !Number.isInteger(to) || from > to || typeof text !== "string") return false;
     if (from < to && !partial && !hit(from, to)) {
       const file = snapshot.active || snapshot.main;
@@ -912,7 +960,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       view.state.selection.empty && view.state.selection.head === to ? lastEscape : null;
     const r = undo ? undo.range : hit(from, to) ??
       (!partial && from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
-    if (!r) return false;
+    if (!r) return from < to && replaceWithNativePlan(from, to, text);
     const old = snapshot.texts[r.file];
     const { $head } = view.state.selection;
     const replacementEnd = from + text.length;
@@ -1014,6 +1062,11 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     view.updateState(view.state.apply(tr));
     if ((insert !== text && !split) || (!literal && r.hi === r.lo)) lock();
     return true;
+  }
+  function applyEdit(from, to, text, input, direct) {
+    const accepted = applyEditInternal(from, to, text, input, direct);
+    if (!accepted) onEditRejected?.({ reason: "pm_edit_not_applied", from, to, text, direct });
+    return accepted;
   }
   function edit(from, to, text, input = null) {
     return applyEdit(from, to, text, input, false);
@@ -1266,6 +1319,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       const cluster = empty && key === "backspace" && compoundBefore($head);
       if (cluster) edit($head.pos - cluster, $head.pos, "");
       else if (key === "enter") boundaryEdit("split");
+      else if (empty && key === "backspace" && deleteTransformedGlyph()) return true;
       else if (empty && key === "backspace" && !$head.parentOffset) boundaryEdit("join");
       else if (empty && key === "delete" && $head.pos === $head.end()) boundaryEdit("next");
       else return false;
@@ -1312,7 +1366,8 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
   const view = new EditorView(host, {
     createSelectionBetween: equationSelection,
     state: EditorState.create({ schema, plugins: [landing.plugin, annotations.plugin, input] }),
-    attributes: () => ({ role: "textbox", spellcheck: "false", "aria-multiline": "true",
+    // Do not override the host/editor spellcheck preference in Visual.
+    attributes: () => ({ role: "textbox", "aria-multiline": "true",
       "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
     editable: () => Boolean(snapshot),
     dispatchTransaction(tr) {
@@ -1342,8 +1397,17 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     event.stopPropagation();
     onHistory?.(event.inputType === "historyUndo" ? -1 : 1);
   }
+  function lockedInput(event) {
+    if (!locked || event.isComposing || event.inputType !== "insertText" || typeof event.data !== "string" ||
+        !event.data || /[\r\n]/.test(event.data)) return;
+    const selection = getSelection();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    onLockedInput?.(event.data, selection);
+  }
   view.dom.addEventListener("keydown", historyKey, true);
   view.dom.addEventListener("beforeinput", historyInput, true);
+  view.dom.addEventListener("beforeinput", lockedInput, true);
   function lock() {
     if (disposed) return;
     localCaret = lastEscape = null;
@@ -1483,6 +1547,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       intervals = jumps = [];
       view.dom.removeEventListener("keydown", historyKey, true);
       view.dom.removeEventListener("beforeinput", historyInput, true);
+      view.dom.removeEventListener("beforeinput", lockedInput, true);
       view.destroy();
     } };
 }

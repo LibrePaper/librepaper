@@ -49,3 +49,18 @@ Maintenance (compaction, archiving, deletion) runs on a bounded in-process queue
 The project session tracks two things separately. Has the browser saved the latest edits locally? Has the server confirmed that it has stored them? Before a controlled reload, the reader stops accepting edits and tries to save outstanding work. If the edits still depend on a local save and that save fails, the reader offers a retry. Closing the browser can interrupt a save.
 
 The browser stores pending suggestions separately from ordinary edits. A suggester can reload and send only the suggestions saved under the project's unique identifier. This prevents a browser that previously had editor access from replaying ordinary edits as suggestions. After promotion to editor, the session can recover both sets of changes.
+
+### Upgrading an offline copy
+
+Offline persistence is local to a browser profile and is tied to the document
+identity and the access role that created it. A pending suggestion is not a
+portable backup: it is replayed only from the role-scoped suggester cache.
+Do not clear site data or sign out before it has reconnected.
+
+Caches made by v0.0.105 before this role scope was introduced are unscoped.
+They are deliberately not eligible for suggester recovery after an upgrade;
+an old prepared offline suggester project may therefore open without its
+pending text, and its unsent suggestions are not uploaded automatically.
+Reconnect the old browser before upgrading when possible. To preserve
+server-saved source, use the project's ZIP backup/download and import it as a
+new project. A ZIP does not contain unsent suggestions, comments or history.

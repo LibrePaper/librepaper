@@ -3568,6 +3568,7 @@
   }
 
   function setVisual(on) {
+    if (on) editor?.retryCompilerVisual?.();
     visual = on;
   }
 
@@ -3912,7 +3913,7 @@
     [["cut", labelOf("cut")], ["copy", labelOf("copy")], ["paste", labelOf("paste")], ["paste-plain", labelOf("paste-plain")]],
     [["select-all", labelOf("select-all")]],
     [["find", labelOf("find")], ["replace", labelOf("replace")], ["word-count", labelOf("word-count")]],
-    [["bold", labelOf("bold")], ["italic", labelOf("italic")]],
+    [["bold", labelOf("bold")], ["italic", labelOf("italic")], ["link", labelOf("link")]],
     [["comment", labelOf("comment")]],
   ];
 
@@ -3929,6 +3930,13 @@
 
   function chooseEditCommand(command) {
     if (command === "word-count") return openWordCount();
+    if (command === "link" && visual) {
+      // Link insertion is a dialog action, not a compiler-visual formatting
+      // command. Reuse the mounted InsertMenu so its target snapshot and
+      // source-safe transaction guard apply to Visual selections too.
+      insertMenu?.insertAction("link");
+      return;
+    }
     arrangement.showMobileView("source");
     const target = editor;
     // Restore source focus after the menu finishes closing.

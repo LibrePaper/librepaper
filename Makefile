@@ -51,7 +51,8 @@ PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(H
 # landing page recompiled the whole crate. The site builds on its own: see the
 # site target at the bottom of this file.
 WEB_BUILD := web/bun.lock web/tools/vendor-katex.mjs web/tools/vendor-mermaid.mjs web/tools/compress-shell.mjs web/tests/unit/vocabulary.js
-WEB_BUILD += $(addprefix web/tools/compiler-visual/,vite.mjs prepare.mjs build.sh stage.sh wasm-probe.rs oxide/oxide.ref oxide/assets.mjs) \
+WEB_BUILD += $(addprefix web/tools/compiler-visual/,vite.mjs prepare.mjs build.sh stage.sh wasm-probe.rs THIRD_PARTY_NOTICES.md oxide-THIRD_PARTY_NOTICES.md q2-THIRD_PARTY_NOTICES.md oxide/oxide.ref oxide/assets.mjs) \
+             $(wildcard web/tools/compiler-visual/LICENSES/* web/tools/compiler-visual/LICENSES/typst/* web/tools/compiler-visual/LICENSES/oxide/* web/tools/compiler-visual/LICENSES/q2/*) \
              $(wildcard web/tools/compiler-visual/markdown/* web/tools/compiler-visual/typst/* web/tools/compiler-visual/citations/* web/tools/compiler-visual/org/observer.patch web/tools/compiler-visual/oxide/wasm/* web/tools/compiler-visual/oxide/latexml-provenance/src/*)
 WEB_BUILD += web/tools/q2/assets.mjs web/tools/q2/build.sh web/tools/q2/source.sha256 web/tools/q2/q2-text-provenance.patch web/tools/q2/q2-preview-worker.js web/tools/q2/csl-aliases.js
 WEB     := $(shell find web/src web/public web/messages web/project.inlang -type f -not -path 'web/src/site/*' -not -path 'web/src/lib/paraglide/*') $(wildcard web/pages/*.html web/package.json web/vite.config.js web/vite.frame.config.js) $(WEB_BUILD)

@@ -172,6 +172,7 @@ export function createHtmlCompiler({
   let pinnedRequest = null;
   let queued = [];
   let running = false;
+  let activeJob = null;
   let cancelActive = null;
   let activeProtected = false;
   let epoch = 0;
@@ -385,6 +386,7 @@ export function createHtmlCompiler({
     running = true;
     while (queued.length) {
       const job = queued.shift();
+      activeJob = job;
       activeProtected = Boolean(job.options.protected);
       const current = epoch;
       let timer;
@@ -411,6 +413,7 @@ export function createHtmlCompiler({
         clearTimeout(timer);
         cancelActive = null;
         activeProtected = false;
+        activeJob = null;
       }
     }
     running = false;
@@ -445,6 +448,13 @@ export function createHtmlCompiler({
       const abort = () => {
         const index = queued.indexOf(job);
         if (index >= 0) queued.splice(index, 1);
+        else if (activeJob === job) {
+          // Aborting the caller must stop an active LaTeXML/Oxide compile too;
+          // otherwise its worker remains occupied until the long deadline.
+          epoch++;
+          retire();
+          cancelActive?.(new DOMException("The operation was aborted", "AbortError"));
+        }
         job.reject(new DOMException("The operation was aborted", "AbortError"));
       };
       options.signal?.addEventListener("abort", abort, { once: true });

@@ -33,3 +33,8 @@ test("refuse offsets inside unfinished markup or a different file", () => {
   assert.equal(type("a.md", "Text| more"), null);
   assert.equal(paragraphAfter({ main: "a.tex", texts: { "b.tex": "Text" } }, "b.tex", 4), null);
 });
+
+test("does not open prose after LaTeX title or author metadata", () => {
+  assert.equal(type("a.tex", "\\title{Title|}"), null);
+  assert.equal(type("a.tex", "\\author{Ada|}"), null);
+});

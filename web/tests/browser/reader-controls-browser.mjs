@@ -18,6 +18,9 @@ const temp = mkdtempSync(join(tmpdir(), "librepaper-reader-controls-"));
 const entry = join(temp, "entry.js");
 const room = join(temp, "room.js");
 const out = join(temp, "build");
+const compilerRoot = process.env.LP_COMPILER_VISUAL || join(root, "web/wasm/compiler-visual");
+const markdownProbe = join(compilerRoot, "markdown-probe.wasm");
+const markdownProbeBytes = readFileSync(markdownProbe);
 writeFileSync(room, `
 import { LoroDoc, LoroText } from "loro-crdt";
 const encode = b => btoa(String.fromCharCode(...b));
@@ -59,12 +62,17 @@ mount(Reader, {target:document.body});
 let serverHttp;
 before(async () => {
   await build({
-    configFile: false, define: KATEX_DEFINE, root: join(root, "web"), resolve: { alias: loroAlias },
+    configFile: false, define: { ...KATEX_DEFINE, "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify("/compiler-visual") }, root: join(root, "web"), resolve: { alias: loroAlias },
     plugins: [tailwindcss(), svelte(), { name: "mock-room", enforce: "pre", resolveId(id) { if (id === "../lib/room.js" || id === "../room.js" || id.endsWith("/src/lib/room.js")) return room; } }],
     build: { outDir: out, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "check.js" } }, logLevel: "error",
   });
   serverHttp = createServer((req, res) => {
     if (serveKatex(req, res)) return;
+    if (req.url === "/compiler-visual/markdown-probe.wasm") {
+      res.setHeader("content-type", "application/wasm");
+      res.end(markdownProbeBytes);
+      return;
+    }
     if (req.url === "/docs/paper") {
       res.setHeader("content-type", "text/html");
       res.end('<!doctype html><html data-theme="librepaper"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/librepaper-web.css"></head><body><script type="module" src="/check.js"></script></body></html>');
@@ -144,7 +152,7 @@ readerScenario("visual-toolbar-overflow", 23000, async (b, flush) => {
   await clickAtSelector(b, ".pm-paper .ProseMirror p", flush);
   await clickAtSelector(b, ".pm-app-toolbar .band-more-slot button[aria-label=More]", flush);
   await clickAtSelector(b, '.explorer-menu [role="menuitem"]', flush, "Bulleted list");
-  assert.equal(await b.evaluate('document.querySelector(".pm-paper").pmV2.getSource()'), "- a line of source", "the overflow command formats the paragraph as a list");
+  assert.equal(await b.evaluate('document.querySelector(".pm-paper").visualEditor.getSource()'), "- a line of source", "the overflow command formats the paragraph as a list");
   assert.equal(await b.evaluate('document.activeElement?.closest(".pm-paper .ProseMirror") !== null'), true, "the list command returns focus to the editor");
 
   await clickAtSelector(b, ".pm-app-toolbar .band-more-slot button[aria-label=More]", flush);

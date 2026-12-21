@@ -1,6 +1,7 @@
 {
   "overlay_source_changed": "Le texte source a changé. Vous pouvez copier votre texte ici, mais vous ne pouvez pas l’appliquer.",
   "pm_edit_not_applied": "Cette modification n’a pas été appliquée. Essayez de modifier le texte source.",
+  "pm_compile_failed_retained": "Impossible de mettre à jour le mode visuel. Le dernier rendu réussi est affiché.",
   "pm_format_unavailable": "Cette mise en forme ne peut pas être appliquée ici sans modifier la structure du document. Essayez une sélection plus courte ou modifiez le texte source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Cette modification traverse un commentaire masqué. Votre source reste inchangée. Ouvrez le mode Source pour modifier autour du commentaire.",

@@ -5,11 +5,14 @@ import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planEdit } from "../prosemirror-v2/model.js";
 import { escapeParagraphStart } from "../prosemirror-shared/native.js";
 import { escapeInlineText } from "../prosemirror-shared/escapes.js";
+import { markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
 
 // The edit owns only [from,to). Refuse a new block marker if disarming it
 // would require rewriting a neighbouring character outside that interval.
 export function encode(project, file, from, to, text, run) {
-  if (/[\r\n\t\0]/.test(text) || !text.isWellFormed()) return null;
+  // Newlines are structural, but tabs are valid literal input (notably when
+  // pasting plain text).  Keep the latter local to the owned source span.
+  if (/[\r\n\0]/.test(text) || !text.isWellFormed()) return null;
   if (run?.origin === "q2-title") return q2TitleEdit(project.texts[file], from, to, text, run);
   if (formatFor(project, file) === "org") return orgLiteral(project.texts[file], from, to, text);
   if (run?.inlineCode) {
@@ -24,8 +27,10 @@ export function encode(project, file, from, to, text, run) {
   }
   const format = formatFor(project, file);
   let encoded = literalText(text, format);
+  if (encoded == null) return null;
+  const source = sourceText(project, file);
+  encoded = seamGuard(source, from, to, encoded, format);
   if (encoded == null || format === "latex" || format === "html") return encoded;
-  const source = project.texts[file];
   const left = source.slice(source.lastIndexOf("\n", from - 1) + 1, from);
   const right = /^[^\r\n]*/.exec(source.slice(to))[0];
   if (format === "quarto") {
@@ -38,6 +43,31 @@ export function encode(project, file, from, to, text, run) {
       left + source.slice(from, to) + right) return encoded;
   if (!escaped.startsWith(left) || !escaped.endsWith(right) || !encoded) return null;
   return escaped.slice(left.length, escaped.length - right.length);
+}
+
+function sourceText(project, file) {
+  return typeof project.texts[file] === "string" ? project.texts[file] : "";
+}
+
+// Keep edits from changing the meaning of syntax immediately outside the
+// owned run. These are the same local seams guarded by the native editor.
+function seamGuard(source, from, to, insert, format) {
+  const lineStart = source.lastIndexOf("\n", from - 1) + 1;
+  const lineBefore = source.slice(lineStart, from);
+  const tail = source.slice(to);
+  const next = insert || tail;
+  if (format === "latex" && /^[A-Za-z]/.test(next) &&
+      /(?<!\\)(?:\\\\)*\\[A-Za-z@]+$/.test(lineBefore)) return insert ? "{}" + insert : null;
+  if (format === "typst" && /^[\p{L}\p{N}_]/u.test(next)) {
+    const sigil = /(?<!\\)(?:#[\p{L}_][\p{L}\p{N}_.-]*|(?<![\p{L}\p{N}])@[\p{L}\p{N}_:.-]+)$/u.exec(lineBefore);
+    if (sigil && !insert) return null;
+    if (sigil) return (sigil[0][0] === "#" ? ";" : "\\") + insert;
+  }
+  if (insert && format === "typst" && /^\(/.test(insert) && /#[A-Za-z_][\w.-]*(?:\[[^\]]*\])?$/.test(lineBefore)) return "\\(" + insert.slice(1);
+  if ((format === "markdown" || format === "quarto") && /!$/.test(insert) && source[to] === "[" &&
+      markdownInlineAt(source, to, source.length)?.bodyFrom != null) return insert.slice(0, -1) + "\\!";
+  if (format === "latex" && /\\item[ \t]*$/.test(lineBefore) && /^\[/.test(insert)) return null;
+  return insert;
 }
 
 // Scan from the last ampersand before the edit. A reference can cross
@@ -100,6 +130,10 @@ function literalText(text, format) {
 // can add one backslash to an otherwise literal punctuation character.
 export function literalGaps(project, file, text, insert) {
   const format = formatFor(project, file);
+  const literal = literalText(text, format);
+  if (text === literal && format === "latex" && insert === "{}" + literal) return [{ at: 0, source: 0, length: 3 }];
+  if (text === literal && format === "typst" && (insert === ";" + literal || insert === "\\" + literal))
+    return [{ at: 0, source: 0, length: 2 }];
   const guarded = format === "typst" || format === "markdown" || format === "quarto";
   const gaps = [];
   let source = 0;
@@ -111,7 +145,7 @@ export function literalGaps(project, file, text, insert) {
     const char = text[at];
     let encoded = literalText(char, format);
     if (format === "quarto" && insert[source] === "\\" && /[&;]/.test(char)) encoded = "\\" + char;
-    if (guarded && encoded === char && insert[source] === "\\" && /[-+*=.:~/)]/.test(char)) encoded = "\\" + char;
+    if (guarded && encoded === char && insert[source] === "\\" && /[-+*=.:~/)!]/.test(char)) encoded = "\\" + char;
     if (encoded == null || !insert.startsWith(encoded, source)) return null;
     if (encoded !== char) gaps.push({ at, source, length: encoded.length });
     source += encoded.length;

@@ -12,6 +12,10 @@ export function structure(project, file, offset, action) {
   if (/\.html?$/i.test(file)) return htmlStructure(project, file, offset, action);
   const format = ({ md: "markdown", markdown: "markdown", qmd: "quarto", typ: "typst", tex: "latex", org: "org" })[file.split(".").pop().toLowerCase()];
   if (!format) return null;
+  if (format === "latex" && action === "split") {
+    const line = source.slice(source.lastIndexOf("\n", offset) + 1, offset);
+    if (/^\s*\\(?:title|author)\b/i.test(line)) return null;
+  }
   const snapshot = parseDocument(source, format, { caret: offset });
   const fields = snapshot.fields.filter(f => f.from <= offset && f.to >= offset &&
     (action !== "join" || f.from === offset) && (action !== "next" || f.to === offset));

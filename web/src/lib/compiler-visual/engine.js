@@ -1,7 +1,7 @@
 import { needsBibliography } from "../bibliography-engine.js";
 import { sha256Hex } from "../digest.js";
 import { formatOf } from "../formats.js";
-import { artifactKey, fetchShared, publishShared, readArtifact, writeArtifact } from "./artifacts.js";
+import { artifactKey, fetchShared, publishShared, readArtifact, renderCacheAvailable, writeArtifact } from "./artifacts.js";
 import { q2Page, q2VisualFormat } from "./q2.js";
 import { snapshot } from "./contract.js";
 
@@ -14,29 +14,45 @@ export function compilerEnabled(format) {
 let client;
 let sequence = 0;
 const pending = new Map();
+const WORKER_TIMEOUT_MS = 120_000;
 
 function request(input) {
   if (!client) {
     const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => {
-      pending.get(data.id)?.(data.page);
-      pending.delete(data.id);
-    };
-    worker.onerror = worker.onmessageerror = () => {
+    const failWorker = () => {
+      if (client !== worker) return;
       worker.terminate();
       client = null;
-      for (const finish of pending.values()) finish(null);
+      for (const { finish, timer } of pending.values()) {
+        clearTimeout(timer);
+        finish(null);
+      }
       pending.clear();
     };
+    worker.onmessage = ({ data }) => {
+      const entry = pending.get(data.id);
+      if (!entry) return;
+      clearTimeout(entry.timer);
+      pending.delete(data.id);
+      entry.finish(data.page);
+    };
+    worker.onerror = worker.onmessageerror = failWorker;
     client = worker;
   }
   const id = ++sequence;
   return new Promise(resolve => {
-    pending.set(id, resolve);
+    const timer = setTimeout(() => {
+      // A compiler can trap or loop without yielding a message. Terminating
+      // the worker also releases its WASM heap and unblocks queued formats.
+      if (!pending.has(id)) return;
+      client?.onerror?.();
+    }, WORKER_TIMEOUT_MS);
+    pending.set(id, { finish: resolve, timer });
     try {
       client.postMessage({ ...input, id, root }, Object.values(input.assets).map(bytes => bytes.buffer));
     } catch {
       pending.delete(id);
+      clearTimeout(timer);
       resolve(null);
     }
   });
@@ -54,6 +70,10 @@ let session;
 let volatileScope;
 const REPUBLISH_MS = 5 * 60_000;
 let oxideCompiler;
+
+export function cancelOxidePreview(options) {
+  oxideCompiler?.cancel({ ...options, previewOnly: true });
+}
 
 function resetDraft() {
   volatileScope = null;
@@ -141,7 +161,12 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
   };
   // A foreground caller with its own lifetime can still use an older
   // generation. Only the newest input may update the document cache.
-  const independent = options.retain && !options.background;
+  // A foreground Visual request has its own consumer lifetime. A Preview or
+  // background warm-up may supersede the shared cache generation, but it must
+  // not turn the in-flight Visual result into a compile failure (the host
+  // would otherwise eject the pane to Source). Preview callers remain tied to
+  // the newest generation because they can safely retry from their own path.
+  const independent = !options.background && (options.retain || !options.preview);
   const current = independent ? callerCurrent : newest;
   if (!await current()) return null;
   if (!key) {
@@ -158,7 +183,7 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
   const background = options.background;
   const lookup = !options.private && (options.preview || (background && (installed.firstKey === key || installed.peer?.key === key)));
   if (background && installed.peer?.key === key && installed.peer.hit) return null;
-  if (!page && !pending.has(key) && lookup) {
+  if (!page && !pending.has(key) && lookup && renderCacheAvailable()) {
     if (installed.peer?.key !== key) {
       installed.peer = { key, response: fetchShared(scope, key), hit: false };
     }
@@ -189,7 +214,7 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
     }
   }
   const last = installed.lastPublished;
-  if (!options.private && options.background && await newest() && scope.canShare?.() &&
+  if (!options.private && options.background && await newest() && renderCacheAvailable() && scope.canShare?.() &&
       (last?.key !== key || Date.now() - last.at >= REPUBLISH_MS)) {
     const publication = { key, at: Date.now() };
     installed.lastPublished = publication;
@@ -250,7 +275,7 @@ export async function compilerPage(tree, title = "", options = {}) {
       let entry = latest;
       if (entry?.key !== key) {
         const work = route === "latex"
-          ? oxideCompiler.compile({ main, texts, assets }, configuration)
+          ? oxideCompiler.compile({ main, texts, assets }, configuration, { signal: options.signal, protected: !options.preview && !options.background })
           : requestDraft({ main, texts, title, assets, route });
         entry = { key, page: work.catch(() => null) };
         if (inScope()) latest = entry;

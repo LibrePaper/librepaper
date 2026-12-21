@@ -26,6 +26,9 @@ export function paragraphAfter(project, file, offset) {
     if (!latex && !/\.(?:md|markdown|qmd|typ)$/i.test(file)) return null;
     const close = latex ? /^\}*[ \t]*(?:%[^\r\n]*)?/ : /^[*_~`]*[ \t]*/;
     at = offset + close.exec(suffix)[0].length;
+    // Title/author metadata belongs to the preamble. Enter must not create a
+    // normal prose paragraph there (which would render before \begin{document}).
+    if (latex && /^\s*\\(?:title|author)\b/i.test(source.slice(source.lastIndexOf("\n", offset) + 1))) return null;
   }
   const tail = source.slice(at);
   if (tail && !/^[\r\n]/.test(tail) && !(latex && tail.startsWith("\\end{document}"))) return null;

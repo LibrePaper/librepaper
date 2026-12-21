@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { sha256Hex } from "../../src/lib/digest.js";
 import { resolveImageAssets } from "../../src/lib/compiler-visual/image-assets.js";
 import { imagePositions } from "../../src/lib/compiler-visual/image-position.js";
 import { mathPositions } from "../../src/lib/compiler-visual/math.js";
@@ -78,4 +79,26 @@ test("Quarto figure overlays resolve the exact source line from the active capti
   images = [el];
   run.editable = false;
   assert.equal(locate(el), false);
+});
+
+test("verified image bytes are encoded once across redraws", async () => {
+  const calls = [];
+  const makeDoc = () => {
+    const attrs = { src: "wave.png" };
+    const el = image(attrs);
+    el.setAttribute = (name, value) => { attrs[name] = value; };
+    return { body: { querySelectorAll: () => [el] }, attrs };
+  };
+  const first = makeDoc();
+  const bytes = Uint8Array.of(1, 2, 3);
+  const assets = async wanted => {
+    calls.push(wanted);
+    return { assets: { "wave.png": bytes } };
+  };
+  const digest = await sha256Hex(bytes);
+  await resolveImageAssets(first, "main.md", { "wave.png": digest }, assets);
+  const second = makeDoc();
+  await resolveImageAssets(second, "main.md", { "wave.png": digest }, assets);
+  assert.equal(calls.length, 1);
+  assert.equal(second.attrs.src, first.attrs.src);
 });

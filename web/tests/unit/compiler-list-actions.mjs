@@ -35,3 +35,28 @@ test("Quarto list type switch preserves selection", () => {
   assert.equal(plan.source, "1. Alpha");
   assert.deepEqual(plan.caret, caret(5));
 });
+
+test("Tab does not indent the first list item", () => {
+  const source = "1. Alpha\n2. Beta";
+  assert.equal(listDepth(source, "markdown", caret(source.indexOf("Alpha")), false), null);
+});
+
+test("numbered items and their continuation lines move together", () => {
+  const source = "1. Alpha\n2. Beta\n  continuation\n3. Gamma";
+  const range = caret(source.indexOf("Beta"));
+  const nested = listDepth(source, "markdown", range, false);
+  assert.equal(compileSourceEdits(source, nested.changes).source,
+    "1. Alpha\n   1. Beta\n     continuation\n3. Gamma");
+  const lifted = listDepth(compileSourceEdits(source, nested.changes).source, "markdown",
+    caret(source.indexOf("Beta") + 3), true);
+  assert.equal(compileSourceEdits(compileSourceEdits(source, nested.changes).source, lifted.changes).source, source);
+});
+
+test("normalizes multi-digit nested markers and leaves blank-line headings alone", () => {
+  const source = "9. Parent\n12. Child\n\n# Heading";
+  const nested = listDepth(source, "markdown", caret(source.indexOf("Child")), false);
+  const indented = compileSourceEdits(source, nested.changes).source;
+  assert.equal(indented, "9. Parent\n   1. Child\n\n# Heading");
+  const lifted = listDepth(indented, "markdown", caret(indented.indexOf("Child")), true);
+  assert.equal(compileSourceEdits(indented, lifted.changes).source, "9. Parent\n10. Child\n\n# Heading");
+});

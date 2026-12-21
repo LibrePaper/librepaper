@@ -38,6 +38,12 @@ test("unresolved crossrefs and ids that are not crossref ids are ignored", () =>
   assert.equal(cites.size, 0);
 });
 
+test("an unclosed anchor does not hide later links or scan quadratically", () => {
+  const html = '<a class="broken">' + "x".repeat(120_000)
+    + '<a class="quarto-crossref crossref" href="#fig-a">Figure 1</a>';
+  assert.equal(refsFromQuartoHtml(html).refs.get("fig-a"), "Figure 1");
+});
+
 test("a single-key citation uses its bibliography anchor text without the locator", () => {
   const { cites } = refsFromQuartoHtml(
     '<span class="citation" data-cites="smith2020">(<a href="#ref-smith2020" role="doc-biblioref">Smith 2020, p. 3</a>)</span>',

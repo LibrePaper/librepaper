@@ -66,9 +66,11 @@ assert.equal(closed, true);
   const id = replacement.addText("paper.md", "before\n");
   const history = createEditHistory(replacement.doc);
   try {
+    replacement.anchors.load(id);
     replacement.replaceText(id, "after\r\nsecond\rline");
     assert.equal(replacement.list().find((file) => file.path === "paper.md").id, id);
     assert.equal(replacement.textOf(id).toString(), "after\nsecond\nline");
+    assert.equal(replacement.anchors.get(id).text, "after\nsecond\nline", "replacement refreshes the anchor source cache");
     assert.equal(history.undo(), true);
     assert.equal(replacement.textOf(id).toString(), "before\n");
   } finally {
@@ -2169,5 +2171,75 @@ test("a terminal short requests server-first retry only for a healthy, durable c
     } finally {
       session.leave();
     }
+  }
+});
+
+test("standalone hydration settles the joined state", async () => {
+  const session = createProjectSession({
+    send() {},
+    standalone: true,
+    presenceId: () => "standalone-test",
+    persistence: {
+      open(_doc, events) {
+        events.hydrated();
+        return { hydration: Promise.resolve(), close() {} };
+      },
+    },
+  });
+  try {
+    assert.equal(session.joined, false);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(session.joined, true);
+  } finally {
+    session.leave();
+  }
+});
+
+test("a current referenced-base failure is rethrown", async () => {
+  const { head } = sourceLog();
+  const joiner = createProjectSession({
+    send() {},
+    presenceId: () => "current-reference-error",
+    fetchReference: async () => { throw new Error("reference unavailable"); },
+  });
+  try {
+    await assert.rejects(
+      joiner.start({
+        protocol: "librepaper.room.v3", vector: encode(head.encode()),
+        ref: "https://example.test/base", digest: "0".repeat(64), updates: [],
+      }),
+      /reference unavailable/,
+    );
+  } finally {
+    joiner.leave();
+  }
+});
+
+test("rename before announcement and heartbeat lifecycle cover connected and disconnected states", async () => {
+  let heartbeat;
+  let cleared = 0;
+  const session = createProjectSession({
+    send() {},
+    name: "Initial",
+    accountId: "initial-account",
+    presenceId: () => "rename-lifecycle",
+    presenceColour: () => "blue",
+    setRepeat(callback) {
+      heartbeat = callback;
+      return 1;
+    },
+    clearRepeat() { cleared++; },
+  });
+  try {
+    session.rename("", "");
+    await session.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    session.rename("Signed in", "account-2");
+    heartbeat();
+    session.disconnected();
+    assert.ok(cleared >= 1, "disconnect stops the heartbeat");
+    heartbeat();
+  } finally {
+    session.leave();
   }
 });

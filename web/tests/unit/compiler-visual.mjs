@@ -60,6 +60,16 @@ test("Typst collapsed spaces have mark-only provenance for an unambiguous source
   assert.equal(read().runs.get(node)[1].markSpace, undefined);
 });
 
+test("single transformed glyphs carry a guarded deletion seam", () => {
+  const { node, map, read } = fixture("\\%", "%", [
+    { output: [0, 1], source: { file: 0, range: [0, 2] }, origin: "transformed" },
+  ]);
+  const run = read().runs.get(node)[0];
+  assert.deepEqual(run.glyphEdit, { file: main, from: 0, to: 2, insert: "", expected: "\\%", rendered: "%" });
+  map.nodes[0].runs[0].invocation = { file: 0, range: [0, 2] };
+  assert.equal(read().runs.get(node)[0].glyphEdit, undefined);
+});
+
 test("an include-only entry displays foreign literals but editing belongs to the included file", () => {
   const { node, map, project, read } = fixture("Body", "Body", [literal([0, 4], [0, 4], 1)]);
   project.texts[main] = '#include "other.typ"';

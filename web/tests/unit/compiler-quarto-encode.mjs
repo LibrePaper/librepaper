@@ -22,3 +22,21 @@ test("Quarto keeps ordinary ampersands and respects existing escapes", () => {
   assert.equal(edit("\\&am;", 4, 4, "p"), "p");
   assert.equal(edit("&amp; word", 6, 10, "text"), "text");
 });
+
+test("plain-text tabs remain editable literal input", () => {
+  assert.equal(edit("text", 4, 4, "\tmore"), "\tmore");
+});
+
+test("refuses to extend adjacent commands, references, or list labels", () => {
+  assert.equal(encode({ texts: { "main.tex": "\\LaTeX" } }, "main.tex", 6, 6, "s"), "{}s");
+  assert.equal(encode({ texts: { "main.typ": "@fig-one" } }, "main.typ", 8, 8, "a"), "\\a");
+  assert.equal(encode({ texts: { "main.typ": "#name" } }, "main.typ", 5, 5, "x"), ";x");
+  assert.equal(encode({ texts: { "main.tex": "\\item " } }, "main.tex", 6, 6, "["), null);
+});
+
+test("protects Markdown links and Typst calls at a seam", () => {
+  assert.equal(edit("[](x)", 0, 0, "!"), "\\!");
+  assert.equal(encode({ texts: { "main.typ": "#call" } }, "main.typ", 5, 5, "("), "\\(");
+  assert.equal(encode({ texts: { "main.typ": "#call[..](" } }, "main.typ", 9, 9, ""), "");
+  assert.equal(encode({ texts: { "main.typ": "#call[..]" } }, "main.typ", 9, 9, "("), "\\(");
+});

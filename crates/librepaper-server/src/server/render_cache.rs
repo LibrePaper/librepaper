@@ -7,6 +7,15 @@ use super::*;
 const MAX_UPLOAD: usize = 16 * 1024 * 1024;
 const CAPACITY: usize = 4 * MAX_UPLOAD;
 const TTL: Duration = Duration::from_secs(300);
+pub(super) const CAPABILITY_HEADER: &str = "x-librepaper-render-cache";
+
+fn disabled_response() -> Reply {
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(CAPABILITY_HEADER, "disabled")
+        .body(Body::empty())
+        .expect("static render-cache response is valid")
+}
 
 struct Entry {
     storage_id: String,
@@ -58,7 +67,7 @@ impl Server {
         slug: &str,
     ) -> Reply {
         let Some(cache) = &self.render_cache else {
-            return StatusCode::NOT_FOUND.into_response();
+            return disabled_response();
         };
         let headers = request.headers();
         if cross_site_refused(headers, &context.arrival) {
@@ -125,6 +134,13 @@ mod tests {
         assert_eq!(cache_key(&format!("key={}", key.to_uppercase())), None);
         assert_eq!(cache_key("key=123"), None);
         assert_eq!(cache_key(""), None);
+    }
+
+    #[test]
+    fn disabled_cache_advertises_capability() {
+        let response = disabled_response();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.headers()[CAPABILITY_HEADER], "disabled");
     }
 
     #[test]

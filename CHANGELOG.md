@@ -5,6 +5,20 @@ User-facing changes in each LibrePaper release, newest first. Internal work
 no entry (v0.0.4, v0.0.48, v0.0.55, v0.0.80) were never tagged; their changes
 are in the next release.
 
+## Unreleased (development branch)
+
+### Changed
+
+- Compiler-backed Visual and Preview paths now cover Markdown, Typst, Org,
+  authored HTML, LaTeX and the patched Q2 Quarto worker, with source-range
+  validation before an edit is written.
+- Visual keeps the last rendered page visible during compilation errors.
+  Repeated previews can reuse verified images and skip disabled server caches.
+- Offline project persistence keeps ordinary edits and suggester edits in
+  separate role-scoped stores. Caches from v0.0.105 are not eligible for
+  suggester recovery after upgrade. Reconnect before upgrading to send pending suggestions.
+  ZIP downloads preserve server-saved source only.
+
 ## v0.0.105 (2026-12-18)
 
 ### Added
