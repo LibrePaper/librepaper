@@ -1,4 +1,5 @@
 import { ChangeSet } from "@codemirror/state";
+import { AllSelection } from "prosemirror-state";
 import { presentationMathML } from "./mathml.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
@@ -59,6 +60,12 @@ export function createCompilerEditor(host, {
         return false;
       }
       typing = format === "typst" && direct && from === to ? typedCall(typing, from, insert) : null;
+      if (change.clipboardCaret) {
+        if (!applyLocalSource(accepted.source, plan)) return false;
+        const { to } = change.clipboardCaret;
+        restore = { anchor: to, head: to, focus: true, clipboard: change.clipboardCaret };
+        return true;
+      }
       updateSource(accepted.source);
       refresh(120);
       return true;
@@ -224,8 +231,12 @@ export function createCompilerEditor(host, {
       locked = false;
       // A new block or mark can leave the numeric selection unchanged.
       // The PM selection listener won't fire in that case.
-      if (restore && !pane.selectSource(restore.anchor, restore.head, restore.focus) && restore.focus)
-        pane.view.focus();
+      if (restore) {
+        const selected = restore.clipboard
+          ? pane.selectClipboard(restore.clipboard.from, restore.clipboard.to)
+          : pane.selectSource(restore.anchor, restore.head, restore.focus);
+        if (!selected && restore.focus) pane.view.focus();
+      }
       restore = null;
       publishSelection();
     } catch {
@@ -250,6 +261,9 @@ export function createCompilerEditor(host, {
   }
 
   function interrupt() { typing = null; }
+  function canRunCommands() {
+    return !disposed && !locked && !pane.locked && !pane.composing && active() && !retained;
+  }
   host.addEventListener("focusout", interrupt);
   host.addEventListener("paste", interrupt, true);
   const stop = subscribeProject?.(() => { interrupt(); refresh(); });
@@ -281,9 +295,22 @@ export function createCompilerEditor(host, {
       if (!range || range.file !== file || target.selection?.anchor !== range.anchor || target.selection.head !== range.head) return false;
       return insert(range, key);
     },
-    canRunCommands: () => false,
+    canRunCommands,
+    clipboardType: null,
+    clipboardSelection: () => canRunCommands() ? pane.clipboardSelection() : null,
+    prepareCut: () => canRunCommands() ? pane.prepareCut() : null,
+    pasteClipboard(clip) {
+      if (canRunCommands()) pane.pasteClipboard(clip);
+    },
     command(name) {
       if (disposed || locked || pane.composing || !active() || retained) return false;
+      if (name === "undo") return onUndo() === true;
+      if (name === "redo") return onRedo() === true;
+      if (name === "select-all") {
+        const { state } = pane.view;
+        pane.view.dispatch(state.tr.setSelection(new AllSelection(state.doc)));
+        return true;
+      }
       const range = pane.getSelection(format === "typst" && isMarkCommand(name));
       if (!range || range.file !== file) return false;
       if (name === "displayMath") return insert(range);

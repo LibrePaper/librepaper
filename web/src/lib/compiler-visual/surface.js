@@ -1,11 +1,13 @@
 import { objectPaste } from "./object-clipboard.js";
+import { importClipboard } from "../clipboard-import.js";
+import { clipboardSource } from "../clipboard-write.js";
 import { compoundBefore } from "../prosemirror-v2/graphemes.js";
 import { emptyList } from "../prosemirror-v2/list-actions.js";
 import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
 import { mathmlPositions } from "./mathml.js";
 import { htmlElements } from "./html-elements.js";
 import { m } from "../paraglide/messages.js";
-import { Schema } from "prosemirror-model";
+import { DOMSerializer, Schema } from "prosemirror-model";
 import { EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
@@ -100,11 +102,15 @@ const schema = new Schema({
       toDOM: m => ["span", { "data-editable": m.attrs.id, "data-collapse-lines": m.attrs.multiline ? "" : null }, 0] },
     cite: { toDOM: () => ["cite", { class: "ltx_cite" }, 0] },
     bibblock: { toDOM: () => ["span", { class: "ltx_bibblock" }, 0] },
-    a: { attrs: { reference: { default: false } },
+    a: { attrs: { reference: { default: false }, href: { default: null } },
       toDOM: mark => ["a", { class: mark.attrs.reference ? "ltx_ref" : null }, 0] },
     ...Object.fromEntries(["strong","em","u","s","sup","sub","code"].map(tag =>
       [tag, /** @type {import("prosemirror-model").MarkSpec} */ ({ toDOM: () => [tag, 0] })])),
   },
+});
+const clipboardSerializer = new DOMSerializer(DOMSerializer.nodesFromSchema(schema), {
+  ...DOMSerializer.marksFromSchema(schema),
+  a: mark => ["a", { href: mark.attrs.href }, 0],
 });
 
 const omitted = "script,style,head,template,noscript,iframe,object,embed,input,textarea,select,button,[hidden],[inert],[aria-hidden=true]";
@@ -177,7 +183,11 @@ function projectBody(doc, runs, project, edges) {
     const baseMarks = styles.filter(([key, sel]) => !(pre && key === "code") && el.closest(sel))
       .map(([key]) => schema.mark(key));
     const anchor = el.closest("a");
-    if (anchor) baseMarks.push(schema.mark("a", { reference: anchor.classList.contains("ltx_ref") }));
+    if (anchor) {
+      const href = anchor.getAttribute("href");
+      baseMarks.push(schema.mark("a", { reference: anchor.classList.contains("ltx_ref"),
+        href: href && /^(?:https?:|mailto:|#)/i.test(href) ? href : null }));
+    }
     let enclosing;
     for (let parent = el; parent && !enclosing; parent = parent.parentElement)
       enclosing = sourceObjects.get(parent)?.[0];
@@ -881,27 +891,94 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
     return true;
   }
+  function pasteRich(current, blocks) {
+    const { from, to, $from, $to } = current.state.selection;
+    const r = hit(from, to);
+    if (!r || !snapshot || current.composing || locked || disposed ||
+        r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
+        r.callEdge || r.inlineCode || r.marks.length !== 1 ||
+        !$from.sameParent($to) || $from.parent.type !== schema.nodes.p) return false;
+    const file = r.file, source = snapshot.texts[file];
+    if (source.slice(r.from, r.to) !== current.state.doc.textBetween(r.lo, r.hi)) return false;
+    let a = r.from + from - r.lo, b = r.from + to - r.lo;
+    if ([a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return false;
+    const format = formatFor(snapshot, file);
+    const whole = $from.depth === 1 && !$from.parentOffset && $to.pos === $from.end() &&
+      r.lo === from && r.hi === to &&
+      (format === "html"
+        ? source.slice(a - 3, a) === "<p>" && source.startsWith("</p>", b)
+        : /(?:^|\n[ \t]*\r?\n)$/.test(source.slice(0, a)) &&
+          /^(?:$|\r?\n(?:[ \t]*\r?\n|$))/.test(source.slice(b)));
+    const insert = clipboardSource(format, blocks, { whole });
+    if (!insert) return false;
+    if (whole && format === "html") {
+      a -= 3;
+      b += 4;
+    }
+    const native = insert.replace(/\r\n?/g, "\n");
+    const change = { from: a, to: b, insert: native, expected: source.slice(a, b) };
+    return onEdit({ file, changes: [change], isolateUndo: true,
+      clipboardCaret: { from: a, to: a + native.length } }, false) === true;
+  }
+  let plainPaste = false;
+  function handleClipboard(current, event, plain) {
+    event.preventDefault();
+    if (!plain && pasteEquation(current, event)) return true;
+    if (current.composing || locked || disposed) return true;
+    const content = !plain && event.clipboardData ? importClipboard(event.clipboardData) : null;
+    if (content?.blocks && pasteRich(current, content.blocks)) return true;
+    const text = content?.plain || event.clipboardData?.getData("text/plain");
+    if (text) edit(current.state.selection.from, current.state.selection.to, text);
+    return true;
+  }
+  function paste(current, event) {
+    const plain = plainPaste;
+    plainPaste = false;
+    return handleClipboard(current, event, plain);
+  }
+  function pasteClipboard({ html, text, rtf, plain }) {
+    const clipboardData = new DataTransfer();
+    if (text) clipboardData.setData("text/plain", text);
+    if (html) clipboardData.setData("text/html", html);
+    if (rtf) clipboardData.setData("text/rtf", rtf);
+    handleClipboard(view, { clipboardData, preventDefault() {} }, plain);
+  }
+  function clipboardSelection() {
+    const { selection } = view.state;
+    if (selection.empty) return null;
+    const { dom, text } = view.serializeForClipboard(selection.content());
+    return { text, html: dom.innerHTML, remember() {} };
+  }
+  function prepareCut() {
+    const state = view.state;
+    const { empty, from, to, $from, $to } = state.selection;
+    const r = hit(from, to);
+    if (!snapshot || locked || disposed || view.composing || empty || !$from.sameParent($to) ||
+        !r || r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
+        r.inlineCode || r.callEdge || (from === r.lo && to === r.hi && (r.marks.length > 1 || r.protectEmpty))) return null;
+    const source = snapshot.texts[r.file];
+    const a = r.from + from - r.lo, b = r.from + to - r.lo;
+    if (source.slice(r.from, r.to) !== state.doc.textBetween(r.lo, r.hi) ||
+        [a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return null;
+    return () => view.state === state && edit(from, to, "");
+  }
   const input = new Plugin({
     view: () => ({ update(current, previous) {
       if (!current.state.selection.eq(previous.selection) || current.state.storedMarks !== previous.storedMarks) onSelect?.();
     } }),
     props: {
     decorations: pencilDecorations,
+    clipboardSerializer,
     handleTextInput(current, from, to, text, defaultTransaction) {
       const direct = from === to && !current.composing && [...text].length === 1;
       const replacement = from < to || !current.state.selection.empty;
       applyEdit(from, to, text, replacement ? defaultTransaction?.() : null, direct);
       return true;
     },
-    handlePaste(_, event) {
-      const { from, to } = view.state.selection;
-      const value = event.clipboardData?.getData("text/plain");
-      if (value) edit(from, to, value);
-      return true;
-    },
     handleDrop() { return true; },
     handleKeyDown(_, e) {
       const key = e.key.toLowerCase();
+      plainPaste = key === "v" && e.shiftKey && (e.ctrlKey || e.metaKey);
       if (e.isComposing || view.composing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
       const { empty, $head } = view.state.selection;
       if (!empty && (key === "backspace" || key === "delete") &&
@@ -918,7 +995,12 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
       return true;
     },
     handleDOMEvents: {
-      copy: copyEquation, cut: copyEquation, paste: pasteEquation,
+      copy: copyEquation, cut: copyEquation, paste,
+      keyup(_, event) {
+        if (event.key.toLowerCase() === "v") plainPaste = false;
+        return false;
+      },
+      blur() { plainPaste = false; return false; },
       click(_, e) {
         const button = e.target instanceof Element && e.target.closest("[data-compiler-task]");
         if (button) {
@@ -1081,7 +1163,18 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
   function focusSource(file, offset) {
     return file === (snapshot?.active || snapshot?.main) && selectSource(offset);
   }
-  return { view, edit, startList, reconcile, focusSource, selectSource, getSelection, lock, locate,
+  function selectClipboard(from, to) {
+    const file = snapshot.active || snapshot.main;
+    for (let i = intervals.length - 1; i >= 0; i--) {
+      const r = intervals[i];
+      if (r.file === file && r.from < to && r.to >= from &&
+          selectSource(Math.min(to, r.to))) return true;
+    }
+    return selectSource(to);
+  }
+  return { view, edit, startList, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
+    clipboardSelection, prepareCut, pasteClipboard,
+    get locked() { return locked; },
     get composing() { return view.composing; },
     destroy() {
       if (disposed) return;

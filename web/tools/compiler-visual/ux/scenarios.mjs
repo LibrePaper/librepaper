@@ -367,3 +367,27 @@ journey("qualify-evidence", "Qualify a pilot result and clarify its evidence",
   "Change “establishes” to “suggests” and check both panes. Replace “one batch” with “independently prepared batches”. Check that both revisions appear in Visual and Preview.");
 journey("analysis-amendment", "Amend the analysis plan",
   "Replace “arithmetic mean” with “sample median”. Rename “A small scientific example” to “Analysis and sensitivity checks”. Change “the standard error of a mean is” to “the standard error of the sample mean is”. Check each edit in both panes.");
+
+const clipboard = group("journey-clipboard");
+clipboard("google-docs", "Paste bold italic text from Google Docs", "Select “Replace this” and paste the Google Docs span for “Coastal survey”. Check both formats apply to the same text.");
+clipboard("word", "Paste a formatted Word paragraph", "Select “Replace this” and paste the Word paragraph “Wind register”. Check its bold formatting.");
+clipboard("link", "Paste a link", "Select “Replace this” and paste the “Field guide” link. Check its destination in Preview.");
+clipboard("rtf-only", "Paste bold RTF with no plain text", "Select “Replace this” and paste the RTF for bold “Harbour”. Check its bold formatting.");
+clipboard("rtf-fallback", "Use plain text when RTF is invalid", "Select “Replace this” and paste invalid RTF with “Harbour log” as its plain text alternative.");
+clipboard("html-only", "Paste formatted HTML with no plain text", "Select “Replace this” and paste italic “Survey copy” as HTML. Check its italic formatting.");
+clipboard("mismatched-text", "Use plain text when the clipboard formats disagree", "Select “Replace this” and paste HTML “Superseded” with plain text “Approved”. Check that “Approved” appears.");
+clipboard("dangerous-html", "Paste text from unsafe HTML", "Select “Replace this” and paste “Safe label” from HTML containing a script and an unsafe link. Check that only the label appears.");
+clipboard("hidden-content", "Keep visible formatting and drop hidden text", "Select “Replace this” and paste bold “Visible log” alongside hidden spans. Check that the visible text stays bold.");
+clipboard("html-table", "Paste an HTML table", "Select “Replace this” and paste the two-row HTML table. Check the cell order.");
+clipboard("tsv", "Paste tab-separated cells", "Select “Replace this” and paste the Area/Count and North/7 rows as tab-separated text. Check the cell order.");
+clipboard("list", "Paste a bullet list", "Select “Replace this” and paste a list containing “Check tide” and “Log wind”. Check both items in Visual and Preview.");
+clipboard("heading", "Paste a heading", "Select “Replace this” and paste “Survey notes” as a second-level heading. Check the heading in Preview.");
+clipboard("undo-redo", "Undo and redo a rich paste", "Select “Replace this” backward and paste bold “Revised log”. Undo and check that the original text returns. Redo and check the bold text.");
+clipboard("continue-typing", "Continue typing immediately after a rich paste", "Select “Replace this” and paste “Updated field log” with “field” bold. Type “ today.” without moving the caret.");
+clipboard("plain-fallback", "Paste plain text with accented letters and emoji", "Select “Replace this” and paste “Résumé 🌊” as plain text.");
+clipboard("captured-google-docs-chrome", "Paste a complete Google Docs application", "Select “Replace this” and paste the captured Tidewater grant application from Google Docs. Check the prose, bold claim, table, and surrounding paragraphs in both panes.");
+clipboard("captured-libreoffice-writer", "Paste a complete LibreOffice Writer application", "Select “Replace this” and paste the captured Tidewater grant application from LibreOffice Writer. Check the prose, bold claim, table, and surrounding paragraphs in both panes.");
+journey("clipboard-cross-format", "Paste bold text from a project in another format", "Select “bold” in the donor project's Visual editor and press Ctrl+C. Select “placeholder” in the destination project's Visual editor and press Ctrl+V. Verify the word is bold and the saved source uses the destination format.");
+clipboard("inline", "Paste styled text inside a sentence", "Select “pending” in the report sentence and paste bold “verified”. Check that the surrounding words stay in the same paragraph.");
+clipboard("plain-override", "Paste styled text as plain text", "Select “pending” in the report sentence and press Ctrl+Shift+V with bold “verified” on the clipboard. Check that the new word is plain.");
+clipboard("blank-paragraph", "Paste styled text into a new paragraph", "Press Enter after “Report follows.” and paste bold “verified”. Check that it appears on its own between the report introduction and the archive.");

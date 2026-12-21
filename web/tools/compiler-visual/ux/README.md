@@ -48,13 +48,19 @@ Click the case result to see numbered recorded steps alongside the original, exp
 
 ## Run the workflow audit
 
-Run the 13 workflows and 25 additional journeys across all five formats in Chromium. The following command creates a new directory with both logs and an interactive report. It exits unsuccessfully on failed, missing, unexpected or duplicate results.
+Run the 13 workflows and 47 additional journeys across all five formats in Chromium. The following command creates a new directory with both logs and an interactive report. It exits unsuccessfully on failed, missing, unexpected or duplicate results.
 
 ```sh
 node "$ux/matrix.mjs" "$audit/matrix"
 ```
 
-Use `node "$ux/matrix.mjs" --report-only "$audit/matrix"` to check the logs and rebuild the report. A dagger identifies a variation. For example, the Markdown fixture checks the caption and nearby prose without changing image width. The collaboration cases use two tabs in one session. Paste cases dispatch a page-local clipboard event.
+Use `node "$ux/matrix.mjs" --report-only "$audit/matrix"` to check the logs and rebuild the report. A dagger identifies a variation. For example, the Markdown fixture checks the caption and nearby prose without changing image width. The collaboration cases use two tabs in one session. Most paste cases dispatch a page-local clipboard event. The five cross-format cases use Ctrl+C and Ctrl+V between two projects in the same Chromium session.
+
+### Clipboard coverage
+
+Run `CASES='^journey-clipboard-' node "$ux/run.mjs" > "$audit/clipboard.jsonl"` to exercise all 22 clipboard journeys in each format. The short cases compare exact saved source. The full Google Docs and LibreOffice Writer cases use captured HTML and text from `web/tests/fixtures/paste/captured`. They check source boundaries, prose order, native formatting, and the table, then inspect both Visual and Preview. These tests replay captured payloads without opening the original applications.
+
+Structural imports need a complete ordinary paragraph. For a partial selection the editor tries inline formatting, then its usual plain-text insertion. HTML input is parsed without mounting it. Only supported content is serialized into document syntax. Images, arbitrary CSS, embedded objects and RTF fields are outside this importer. RTF support covers styled prose with Unicode or Windows-1252 escapes when the browser exposes an RTF type. Mismatched rich and plain payloads fall back to the plain text. Paste as plain text bypasses conversion, including automatic detection of rectangular tab-separated data.
 
 To run the two selections separately, use the commands below. The normal run includes focused single-file fixtures and live workflows. The deep run uses full tutorial projects.
 

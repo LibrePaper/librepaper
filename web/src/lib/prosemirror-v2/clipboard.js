@@ -166,7 +166,7 @@ function inlineSelection(snapshot, pieces, range) {
   const native = first.extents.map(extent => source.slice(extent.from, extent.bodyFrom)).join("") +
     source.slice(from, to) +
     [...last.extents].reverse().map(extent => source.slice(extent.bodyTo, extent.to)).join("");
-  return { clipped, text, runs, native };
+  return { clipped, text, runs, native, prose: blocks.every(ordinaryProse) };
 }
 
 /** If a balanced source range includes unselected text, use the visible selection. */
@@ -203,15 +203,20 @@ export function createRichClipboard() {
   let saved;
   const matches = (text, token) => saved && saved.token === token && saved.clipboardText === text;
   return {
-    copy(snapshot, pieces, text, range = undefined) {
+    copy(snapshot, pieces, text, range = undefined, portable = false) {
       saved = null;
       if (!Array.isArray(pieces) || !pieces.length) return null;
       if (range === undefined) range = sourceRange(snapshot, pieces);
       const fragment = inlineSelection(snapshot, pieces, range);
       if (!fragment?.runs.some(run => run.marks.length) ||
           text !== (fragment.clipped ? fragment.text : snapshot.source.slice(range.from, range.to))) return null;
-      saved = { ...fragment, token: crypto.randomUUID(), format: snapshot.format, clipboardText: text };
+      const rendered = portable && fragment.prose && fragment.runs.every(run =>
+        run.marks.every(mark => ["strong", "em", "subscript", "superscript"].includes(mark))) ? fragment.text : null;
+      saved = { ...fragment, token: crypto.randomUUID(), format: snapshot.format, clipboardText: rendered ?? text, rendered };
       return saved.token;
+    },
+    portableText(token) {
+      return saved && saved.token === token ? saved.rendered : null;
     },
     plain(text, token) {
       return matches(text, token) ? saved.text : text;

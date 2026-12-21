@@ -18,6 +18,7 @@ import moves from "./moves.mjs";
 import parity from "./parity.mjs";
 import structures from "./structures.mjs";
 import liveWorkflows from "./live-workflows.mjs";
+import clipboardWorkflows from "./clipboard-workflows.mjs";
 import matrixProse from "./matrix-prose.mjs";
 import matrixObjects from "./matrix-objects.mjs";
 import matrixExtra from "./matrix-extra.mjs";
@@ -36,7 +37,7 @@ const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows", "matrix-science"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, matrixProse, matrixObjects, matrixExtra, recordings });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     capture || replayPath || filter.test(format + "/" + id) || filter.test(id));
@@ -245,12 +246,19 @@ async function exercise(context, test) {
       if (row.errors.length < 3) row.errors.push(error.message.slice(0, 200));
     });
   };
-  const openWithPeer = async tab => ({ ...await open(tab, slug, format), openPeer });
-  async function openPeer() {
+  const openWithPeer = async tab => ({ ...await open(tab, slug, format), openPeer, openDonor });
+  async function newPeer() {
     const peer = await context.newPage();
     peers.push(peer);
     monitor(peer);
-    return openWithPeer(peer);
+    return peer;
+  }
+  async function openPeer() {
+    return openWithPeer(await newPeer());
+  }
+  async function openDonor(donorFormat, donorBody) {
+    const donor = await publish(donorFormat, wrap(donorFormat, donorBody), null, []);
+    return open(await newPeer(), donor.slug, donorFormat);
   }
   const snapshot = () => deployment.snapshot(slug, AbortSignal.timeout(5000));
   const read = async () => {
@@ -328,7 +336,7 @@ async function exercise(context, test) {
 }
 
 try {
-  if (runnable.some(test => test.format === "latex"))
+  if (runnable.some(test => test.format === "latex" || test.donorFormat === "latex"))
     mirror = await ephemeralMirror(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
   browser = await chromium.launch({ headless: !capture,
     executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });

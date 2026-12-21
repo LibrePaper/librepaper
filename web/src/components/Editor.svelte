@@ -1597,31 +1597,48 @@
   // The Edit menu's paste reads the clipboard itself, so it can reach the HTML
   // the browser holds. Where read() is missing or refused, readText() gives the
   // plain text as before, and a refusal of that is left to the caller.
-  async function readClipboard(type = null) {
+  async function readClipboard(type = null, visual = false) {
     let items;
     try {
       items = await navigator.clipboard.read();
     } catch {
       return { html: "", text: await navigator.clipboard.readText() };
     }
-    const item = items.find(entry => entry.types.includes("text/html")) ??
-      (type && items.find(entry => entry.types.includes("text/plain")));
+    const rtfType = entry => entry.types.find(kind => ["text/rtf", "application/rtf"].includes(kind));
+    const item = (type && items.find(entry => entry.types.includes(type))) ??
+      items.find(entry => entry.types.includes("text/html")) ??
+      (visual && items.find(entry => rtfType(entry))) ??
+      (visual && items.find(entry => entry.types.includes("text/plain")));
     if (!item) return { html: "", text: await navigator.clipboard.readText() };
     const html = item.types.includes("text/html") ? await (await item.getType("text/html")).text() : "";
     const text = item.types.includes("text/plain") ? await (await item.getType("text/plain")).text() : "";
     const token = type && item.types.includes(type) ? await (await item.getType(type)).text() : "";
-    return { html, text, token };
+    const rtfKind = visual && !html && rtfType(item);
+    let rtf = "";
+    if (rtfKind) {
+      try { rtf = await (await item.getType(rtfKind)).text(); }
+      catch { if (!text) return { html: "", text: await navigator.clipboard.readText() }; }
+    }
+    return { html, text, token, rtf };
   }
 
-  async function writeVisualClipboard(type, { text, token }) {
-    if (token && typeof ClipboardItem === "function" && navigator.clipboard.write) {
+  async function writeVisualClipboard(type, { text, html, token }) {
+    if ((html || token) && typeof ClipboardItem === "function" && navigator.clipboard.write) {
+      const data = { "text/plain": new Blob([text], { type: "text/plain" }) };
+      if (html) data["text/html"] = new Blob([html], { type: "text/html" });
       try {
-        await navigator.clipboard.write([new ClipboardItem({
-          "text/plain": new Blob([text], { type: "text/plain" }),
-          [type]: new Blob([token], { type: type.slice(4) }),
-        })]);
+        await navigator.clipboard.write([new ClipboardItem(token ? {
+          ...data, [type]: new Blob([token], { type: type.slice(4) }),
+        } : data)]);
         return;
-      } catch { /* Fall back to plain clipboard data. */ }
+      } catch {
+        if (token && html) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem(data)]);
+            return;
+          } catch { /* Fall back to plain clipboard data. */ }
+        }
+      }
     }
     await navigator.clipboard.writeText(text);
   }
@@ -1654,7 +1671,7 @@
     } else if (command === "paste" || command === "paste-plain") {
       let clip;
       try {
-        clip = command === "paste" ? await readClipboard(target.type) : { html: "", text: await navigator.clipboard.readText() };
+        clip = command === "paste" ? await readClipboard(target.type, true) : { html: "", text: await navigator.clipboard.readText(), plain: true };
       } catch (error) {
         pasteReadable = false;
         throw error;

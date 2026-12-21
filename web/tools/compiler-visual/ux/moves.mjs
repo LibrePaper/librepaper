@@ -97,3 +97,42 @@ cases.push({
     await generated(paper).waitFor({ state: "visible" });
   },
 });
+
+const clipboardBold = {
+  html: "<strong>bold</strong>",
+  quarto: "**bold**",
+  latex: "\\textbf{bold}",
+  typst: "#strong[bold]",
+  markdown: "**bold**",
+};
+const clipboardFormats = Object.keys(clipboardBold);
+const clipboardParagraph = (format, text) => format === "html" ? "<p>" + text + "</p>" : text;
+const visibleBold = paper => paper.locator("strong, b").filter({ hasText: /^bold$/ });
+
+for (const [index, donorFormat] of clipboardFormats.entries()) {
+  const format = clipboardFormats[(index + 1) % clipboardFormats.length];
+  cases.push({
+    id: "journey-clipboard-cross-format",
+    format,
+    donorFormat,
+    body: clipboardParagraph(format, "Target placeholder here."),
+    expected: clipboardParagraph(format, "Target " + clipboardBold[format] + " here."),
+    async run({ page, openDonor, select, key }) {
+      const donor = await openDonor(donorFormat,
+        clipboardParagraph(donorFormat, "Copy " + clipboardBold[donorFormat] + " from here."));
+      await visibleBold(donor.paper).waitFor({ state: "visible" });
+      await donor.page.bringToFront();
+      await donor.select("bold");
+      await donor.key("Control+c");
+
+      await page.bringToFront();
+      await select("placeholder");
+      await key("Control+v");
+    },
+    async check({ paper }) {
+      const bold = visibleBold(paper);
+      await bold.waitFor({ state: "visible" });
+      assert.equal(await bold.evaluate(el => el.closest("p").textContent), "Target bold here.");
+    },
+  });
+}
