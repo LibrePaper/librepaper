@@ -1,3 +1,4 @@
+import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
 import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
 import { q2Draft, q2Worker } from "./compiler-visual/q2.js";
 import { needsBibliography } from "./bibliography-engine.js";
@@ -202,19 +203,29 @@ async function localHtml(format, artifact) {
 async function compilerDraft(format, tree, project) {
   if (format === "quarto") {
     if (tree.quartoResults) return null;
-    const html = await q2Draft(project, tree);
+    let shared = false;
+    const html = await q2Draft(project, tree, {
+      preview: true,
+      sanitize(raw) {
+        shared = true;
+        return sharedPreviewHtml(raw);
+      },
+    });
     if (!html) return null;
     const styled = quartoWithHouseStyle(html, await houseStyleCss());
+    if (shared) return { html: styled, diagnostics: [], shared: true };
     return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
   }
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
   if (format === "latex" && Object.keys(tree.assets || {}).length) return null;
-  const page = await compilerPage(tree);
+  const page = await compilerPage(tree, "", { preview: true });
   if (!page?.html) return null;
-  let html = page.html;
+  let html = page.shared ? sharedPreviewHtml(page.html) : page.html;
+  if (!html) return null;
   if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());
   if (format === "latex") html = latexmlWithHouseStyle(html, await houseStyleCss());
   if (format === "markdown") html = withHouseStyle(html);
+  if (page.shared) return { html, diagnostics: [], shared: true };
   if (format === "markdown" || format === "html") html = resolveHtmlAssetUrls(html, tree);
   return { diagnostics: [], ...page, html };
 }

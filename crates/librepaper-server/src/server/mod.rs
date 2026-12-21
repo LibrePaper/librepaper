@@ -97,6 +97,7 @@ pub mod origins;
 mod pages;
 mod quota;
 mod refusal;
+mod render_cache;
 mod reply;
 #[cfg(test)]
 mod restore_http_tests;
@@ -258,6 +259,7 @@ pub struct ProviderInfo {
 }
 
 pub struct Server {
+    render_cache: Option<std::sync::Mutex<render_cache::Cache>>,
     documents: DocumentService,
     /// Dedicated PostgreSQL ownership session. Production installs this before
     /// the router becomes reachable; test servers that never accept durable
@@ -898,6 +900,8 @@ impl Server {
         let socket_budget = socket_budget::SocketBudget::new(config.sockets);
         let mcp_capacity = mcp::Capacity::default();
         Server {
+            render_cache: (std::env::var("LP_RENDER_CACHE").as_deref() == Ok("1"))
+                .then(Default::default),
             documents,
             writer: None,
             writer_lost: std::sync::atomic::AtomicBool::new(false),

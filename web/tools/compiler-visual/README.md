@@ -4,6 +4,7 @@ Production builds leave these flags unset and keep the pinned renderers. The fla
 
 - `LP_COMPILER_VISUAL` enables the Markdown, Typst and authored HTML trial. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write.
 - `LP_Q2=1` independently enables Q2 for browser Quarto HTML drafts. Full source locations are off. Quarto Visual, local execution, saved results and PDF retain their existing paths. Unsupported drafts can fall back, so check which worker replied.
+- `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. It uses the existing `LP_COMPILER_VISUAL` build and the optional `LP_Q2` worker. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 - `LP_OXIDE` adds the [native LaTeXML demo](oxide/README.md) to the compiler trial on loopback. The unsandboxed compiler accepts a trusted fixture with reviewed prose slots. Each changed input triggers a full conversion. This gives no evidence about WASM performance.
 
 ## Build locally
@@ -58,3 +59,17 @@ The isolated Chromium trial measured these medians in milliseconds over 20 edits
 Local timing covers `editor.edit` only. Keystroke-to-paint latency was unmeasured. Q2 supplied Preview only. Seven separate changed conversions of the small native LaTeX fixture took a median 1,605 ms including process startup.
 
 The trial adds no formatting commands. Authored HTML keeps document structure without reproducing arbitrary CSS in Visual. No production code was retired.
+
+## Render-cache trial
+
+The local cache stores compiler payloads with exact input identities. Provenance stays local and is never uploaded. The server holds untrusted HTML bytes. Readers sanitize these before display, dropping scripts, styling, links and images. Only local compilation can authorize edits or supply an export. Quarto executed results remain separate and use their existing paths.
+
+Shared entries have a five-minute TTL, a 16 MiB entry limit and a 64 MiB total limit per server process. The cache holds one entry per document. Two clients can compile concurrently.
+
+Run these checks from `web/`. The Reader test needs the experimental binary and a test PostgreSQL server as above.
+
+```sh
+node tools/compiler-visual/artifact-browser.mjs
+node tools/compiler-visual/artifact-sanitize.mjs
+node tools/compiler-visual/artifact-reader.mjs
+```

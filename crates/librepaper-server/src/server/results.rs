@@ -135,7 +135,7 @@ fn validate_inlines(inlines: &[ResultsInline]) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn is_fingerprint(fingerprint: &str) -> bool {
+pub(super) fn is_fingerprint(fingerprint: &str) -> bool {
     fingerprint.len() == 64
         && fingerprint
             .bytes()

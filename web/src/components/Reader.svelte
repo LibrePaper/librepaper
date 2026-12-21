@@ -7,6 +7,9 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
+  import { createCompilerBackground } from "../lib/compiler-visual/background.js";
+  import { compilerEnabled, compilerPage, installArtifactScope } from "../lib/compiler-visual/engine.js";
+  import { q2Draft, q2Worker } from "../lib/compiler-visual/q2.js";
   import { previewScope } from "../lib/reader/render-identity.js";
   import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
   import { createRunPreview, savedRunResultsFor } from "../lib/reader/run-preview.svelte.js";
@@ -2672,6 +2675,51 @@
   function setAgentRun(on) {
     agentRunAllowed = writeAgentRun(buildScope(), SLUG, on);
   }
+  // Only the mounted live editor can offer drafts to collaborators. Check
+  // the current save and permission state again when the compiler returns.
+  const liveCompiler = $derived(Boolean((import.meta.env.LP_COMPILER_VISUAL || q2Worker)
+    && session && connected && persistence.joined && mayEdit && !suggestOnly
+    && !DEMO && !openedLocally && !comparing && !historySelectedSha));
+  let releaseCompilerScope;
+
+  // Share the Visual host's draft and any simultaneous Preview paint.
+  const warmCompiler = (import.meta.env.LP_COMPILER_VISUAL || q2Worker)
+    ? createCompilerBackground(async current => {
+      const tree = treeNow();
+      const format = sourceFormat;
+      if (!tree.texts[previewPath]?.trim()) return;
+      if (format === "typst" && usesCalepin(tree.texts)) return;
+      const options = { background: true, current: () => !readerDisposed && current() };
+      if (Object.keys(tree.digests).length) {
+        if (format === "latex") return;
+        if (format === "typst" || format === "quarto") {
+          const { held, missing } = await gatherFigures(tree.digests, { urls: false });
+          if (!options.current() || missing.length) return;
+          tree.assets = held.assets;
+        }
+      }
+      if (format === "quarto") await q2Draft(SLUG, tree, options);
+      else await compilerPage(tree, "", options);
+    }) : null;
+
+  $effect(() => {
+    if (!warmCompiler || !liveCompiler || hidden || !shown.source
+      || shownFigure || !previewPath || !compilesHere || localExecution
+      || runResults || quartoOutputMode || previewPreferences.backend === "local") return;
+    if (sourceFormat === "quarto" ? !q2Worker : !compilerEnabled(sourceFormat)) return;
+    if (sourceFormat === "latex" && !readLiveCompile(buildScope(), "latex")) return;
+    // A completed save can publish a draft already held locally. Visual
+    // itself warms its own entry, but never publishes it.
+    const publish = shareResults && !persistence.pending;
+    const visualEntry = editorFormat === "typst" || editorFormat === "latex" ? previewPath : openTextPath;
+    if (!publish && visual && showEditorPaneControls && editorFormat === sourceFormat
+      && sourceFormat !== "quarto" && visualEntry === previewPath) return;
+    // filesChanged increments this for nested text edits and directory changes.
+    void searchRevision;
+    warmCompiler.schedule();
+    return warmCompiler.cancel;
+  });
+
   function setShareResults(on) {
     shareResults = writeShareResults(buildScope(), SLUG, on);
   }
@@ -4728,6 +4776,17 @@
   // A document is shown once the server has answered for it.
   function showDocument(found) {
     doc = found;
+    // Install before prepare can paint the initial projection. Readers
+    // without an editor session can also consume shared Preview HTML.
+    if ((import.meta.env.LP_COMPILER_VISUAL || q2Worker) && !DEMO && !found.local_copy) {
+      releaseCompilerScope?.();
+      releaseCompilerScope = installArtifactScope({
+        id: SLUG + ":" + (found.created_at || "unknown"),
+        slug: SLUG,
+        headers: () => authHeaders(KEY),
+        canShare: () => !readerDisposed && liveCompiler && shareResults && !persistence.pending,
+      });
+    }
     document.title = `${found.title} · LibrePaper`;
     // The server refuses a documents host equal to the app host, so the
     // page only has to refuse to invent one: falling back to the app's own
@@ -4802,6 +4861,7 @@
       // disconnects, which the socket closing does on its own; this is only
       // this browser letting go of its half.
       readerDisposed = true;
+      releaseCompilerScope?.();
       runLifecycle.stop();
       // A page compiled in the last few seconds is still waiting out its
       // settling pause. Leaving is the moment it is worth most: it is the

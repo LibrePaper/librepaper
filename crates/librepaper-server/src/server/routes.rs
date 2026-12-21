@@ -38,6 +38,10 @@ pub(super) fn api_router(server: Arc<Server>) -> Router {
         .route("/api/documents/{slug}/restore", post(restore))
         .route("/api/documents/{slug}/history/trim", post(history_trim))
         .route("/api/documents/{slug}/results", any(results))
+        .route(
+            "/api/documents/{slug}/render-cache",
+            any(render_cache_reply),
+        )
         .route("/api/documents/{slug}/compile/{id}", post(compile_reply))
         .route("/api/documents/{slug}/authors", get(document_authors))
         .route("/api/documents/{slug}/rename", post(rename))
@@ -355,6 +359,17 @@ async fn history_trim(
     request: Request<Body>,
 ) -> Reply {
     server.handle_history_trim(request, &ctx, &slug).await
+}
+
+async fn render_cache_reply(
+    State(server): State<Arc<Server>>,
+    Extension(ctx): Extension<RequestContext>,
+    Path(slug): Path<String>,
+    request: Request<Body>,
+) -> Reply {
+    let mut reply = server.handle_render_cache(request, &ctx, &slug).await;
+    set(&mut reply, "cache-control", "private, no-store");
+    reply
 }
 
 async fn results(

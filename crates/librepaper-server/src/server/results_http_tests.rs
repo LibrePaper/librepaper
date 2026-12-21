@@ -736,3 +736,56 @@ async fn the_compile_reply_route_refuses_strangers_and_unknown_requests() {
         "no request is pending under that id"
     );
 }
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn render_cache_shares_editor_bytes_with_readers_only_for_the_requested_key() {
+    let Some(mut deployment) = deployment("render-cache").await else {
+        return;
+    };
+    deployment.server.render_cache = Some(Default::default());
+    // The fixture limits editing to owners unless the guest policy also permits it.
+    // Both guest accounts have that ceiling, but only one has an editor grant.
+    deployment.server.editors = librepaper_base::auth::Policy::allowing("github", &["guest"]);
+    let served = serve(deployment).await;
+    let editor = served.bearer_with(Role::Editor).await;
+    let reader = served.bearer_with(Role::Reader).await;
+    let client = reqwest::Client::new();
+    let url = |seed| {
+        format!(
+            "{}/api/documents/{}/render-cache?key={}",
+            served.base,
+            served.deployment_slug,
+            fingerprint(seed)
+        )
+    };
+    let put = |bearer: &str, body: &'static str| {
+        client
+            .put(url('a'))
+            .header("host", "paper.example")
+            .header("authorization", bearer)
+            .header("content-type", "application/octet-stream")
+            .body(body)
+            .send()
+    };
+    let get = |seed| {
+        client
+            .get(url(seed))
+            .header("host", "paper.example")
+            .header("authorization", &reader)
+            .send()
+    };
+
+    let html = "<script>untrusted()</script>";
+    assert_eq!(put(&editor, html).await.unwrap().status(), 204);
+    assert_eq!(put(&reader, "replacement").await.unwrap().status(), 404);
+    assert_eq!(get('b').await.unwrap().status(), 404);
+    let response = get('a').await.unwrap();
+    assert_eq!(response.status(), 200);
+    let headers = response.headers();
+    assert_eq!(headers["content-type"], "application/octet-stream");
+    assert_eq!(headers["cache-control"], "private, no-store");
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(response.bytes().await.unwrap().as_ref(), html.as_bytes());
+    assert_eq!(served.call("GET", &served.owner, None).await.0, 404);
+}
