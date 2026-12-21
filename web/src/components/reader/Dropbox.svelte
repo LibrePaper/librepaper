@@ -6,6 +6,7 @@
   import Icon from "../Icon.svelte";
   import IconButton from "../IconButton.svelte";
   import DropboxChanges from "./DropboxChanges.svelte";
+  import DropboxFolderPicker from "./DropboxFolderPicker.svelte";
   import DropboxDiff from "./DropboxDiff.svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { configured as apiConfigured, connect } from "../../lib/dropbox/api.js";
@@ -22,8 +23,6 @@
   let accountName = $state("");
   let folder = $state("");
   let hasFolder = $state(false);
-  let draftFolder = $state("");
-  let folders = $state([]);
   let choosing = $state(false);
   let rows = $state([]);
   let loading = $state(false);
@@ -31,7 +30,6 @@
   let error = $state("");
   let completedBeforeFailure = $state(0);
   let failedPath = $state("");
-  let folderError = $state(null);
   let diff = $state(null);
   let diffBusy = $state(false);
   let lastSync = $state("");
@@ -85,7 +83,7 @@
       client = await connect();
       account = client.accountId || "";
       accountName = client.displayName || "";
-      choosing = false; folderError = null; rows = []; previewed = false;
+      choosing = false; rows = []; previewed = false;
       try {
         const remembered = localStorage.getItem(cacheKey("folder", account));
         hasFolder = remembered !== null;
@@ -99,7 +97,7 @@
       } else {
         selectTab("settings");
         busy = false;
-        await openPicker();
+        choosing = true;
       }
     } catch (failure) {
       client = null; account = ""; accountName = "";
@@ -109,24 +107,16 @@
 
   async function openPicker() {
     if (!client || loading || busy || diffBusy) return;
-    choosing = true; loading = true; folderError = null;
-    draftFolder = hasFolder && error !== m.dropbox_missing() ? folder : "";
-    await browse(draftFolder);
+    choosing = true;
   }
 
-  async function browse(path) {
-    draftFolder = path;
-    folderError = null; loading = true;
-    try { folders = await client.listFolders(path); }
-    catch (failure) {
-      folderError = failure; folders = [];
-      if (failure?.tag === "expired") {
-        previewed = false;
-        error = m.dropbox_expired();
-        if (hasFolder) selectTab("sync");
-      }
-    }
-    finally { loading = false; }
+  function folderExpired() {
+    choosing = false;
+    rows = [];
+    previewed = false;
+    previewedRevision = null;
+    error = m.dropbox_expired();
+    selectTab("settings");
   }
 
   async function chooseFolder(path) {
@@ -135,6 +125,7 @@
       localStorage.setItem(cacheKey("folder", account), folder);
       lastSync = localStorage.getItem(cacheKey(`last-sync:${folder}`, account)) || "";
     } catch { lastSync = ""; }
+    error = "";
     selectTab("sync");
     await loadPreview();
   }
@@ -144,7 +135,7 @@
     busy = true;
     try { await client?.disconnect(); } catch { /* the remote session may already be gone */ }
     busy = false; client = null; account = ""; accountName = ""; rows = []; choosing = false;
-    folders = []; folderError = null; error = ""; completedBeforeFailure = 0; failedPath = ""; loading = false;
+    error = ""; completedBeforeFailure = 0; failedPath = ""; loading = false;
     diff = null; previewed = false; previewedRevision = null;
   }
 
@@ -241,16 +232,16 @@
     } finally { busy = false; }
   }
 
-  function folderName(item) { return item.name || item.path.split("/").filter(Boolean).at(-1) || item.path; }
-  function parentPath(path) { const parts = path.split("/").filter(Boolean).slice(0, -1); return parts.length ? `/${parts.join("/")}` : ""; }
 </script>
 
 
 <section class="panel panel-tabbed dropbox-panel" aria-label={m.dropbox_title()}>
   <header class="dropbox-header">
     <h2>{m.dropbox_title()}</h2>
-    {#if client && selectedTab === "sync" && hasFolder}<IconButton icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveSkips: true })}
-      disabled={loading || diffBusy || busy || pending} />{/if}
+    <span class="dropbox-header-action">
+      {#if client && hasFolder}<IconButton icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveSkips: true })}
+        disabled={loading || diffBusy || busy || pending} />{/if}
+    </span>
   </header>
   {#if !client}
     <div class="dropbox-disconnected">
@@ -308,38 +299,38 @@
       </Tabs.Content>
       <Tabs.Content value="settings">
         <section class="dropbox-settings" aria-label={m.common_settings()}>
-          {#if accountName}<p class="dropbox-account"><strong>{accountName}</strong></p>{/if}
-          <p>{error === m.dropbox_expired() ? error : m.dropbox_connected()}</p>
-          <h3 class="panel-section-title">{m.dropbox_folder_label()}</h3>
-          {#if !choosing}
-          <div class="dropbox-folder-picker">
-            <span class="dropbox-folder-icon" aria-hidden="true"><Icon name="folder" /></span>
-            <span class="dropbox-folder-name" title={folder || m.dropbox_folder_root()}>{folder || m.dropbox_folder_root()}</span>
-            <button class="btn btn-sm lp-control-tonal-brand" onclick={openPicker} disabled={busy || loading}>{hasFolder ? m.dropbox_change_folder() : m.dropbox_choose_folder()}</button>
-          </div>
-          {:else}
-            <section class="dropbox-picker" aria-label={m.dropbox_choose_folder()}>
-              <p class="dropbox-picker-path">{draftFolder || m.dropbox_folder_root()}</p>
-              {#if draftFolder}<button class="btn btn-sm lp-control-tonal-brand" onclick={() => browse(parentPath(draftFolder))} disabled={loading}>{m.dropbox_folder_up()}</button>{/if}
-              {#if loading}<p aria-live="polite">{m.dropbox_preview_loading()}</p>
-              {:else if folderError}
-                <p role="alert">{folderError?.tag === "missing_scope" ? m.dropbox_folder_scope_error({ scope: folderError.requiredScope || "files.metadata.read" }) : folderError?.status === 401 ? m.dropbox_expired() : m.dropbox_folder_failed()}</p>
-                {#if folderError?.tag === "expired"}
-                  <button class="btn btn-sm lp-control-brand" onclick={connectAccount} disabled={busy}>{m.dropbox_reconnect()}</button>
-                {:else}
-                  <button class="btn btn-sm lp-control-brand" onclick={() => browse(draftFolder)}>{m.common_retry()}</button>
-                {/if}
-              {:else if folders.length}
-                <ul>{#each folders as item (item.path)}<li><button class="btn btn-sm lp-control-tonal-brand" onclick={() => browse(item.path)}>{folderName(item)}</button></li>{/each}</ul>
-              {:else}<p>{m.dropbox_folder_empty()}</p>{/if}
-              <button class="btn btn-sm lp-control-brand" disabled={loading || Boolean(folderError)} onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
-              {#if hasFolder}<button class="btn btn-sm lp-control-tonal-brand" onclick={() => choosing = false} disabled={loading}>{m.common_cancel()}</button>{/if}
-            </section>
-          {/if}
-          <button class="btn btn-sm dropbox-disconnect" onclick={() => confirmingDisconnect = true} disabled={busy || loading}>{m.dropbox_disconnect()}</button>
+          <section class="dropbox-setting-region" aria-label={m.registry_account()}>
+            <h3>{m.registry_account()}</h3>
+            {#if accountName}<p class="dropbox-account">{accountName}</p>{/if}
+            {#if error === m.dropbox_expired()}
+              <p class="dropbox-expired" role="alert">{error}</p>
+              <button class="btn btn-sm lp-control-tonal-brand" onclick={connectAccount} disabled={busy}>{m.dropbox_reconnect()}</button>
+            {:else}
+              <p class="dropbox-connected"><Icon name="circle-check" size="calc(var(--spacing) * 3.5)" />{m.remotesettings_status_connected()}</p>
+            {/if}
+          </section>
+          <section class="dropbox-setting-region" aria-label={m.dropbox_folder_label()}>
+            <h3>{m.dropbox_folder_label()}</h3>
+            <div class="dropbox-folder-picker">
+              {#if hasFolder}
+                <span class="dropbox-folder-icon" aria-hidden="true"><Icon name="folder" size="calc(var(--spacing) * 4)" /></span>
+                <span class="dropbox-folder-name" title={folder || m.dropbox_folder_root()}>{folder || m.dropbox_folder_root()}</span>
+              {/if}
+              <button class="btn btn-sm dropbox-change" onclick={openPicker} disabled={busy || loading}>{hasFolder ? m.dropbox_change() : m.dropbox_choose_folder()}</button>
+            </div>
+          </section>
+          <section class="dropbox-setting-region dropbox-disconnect-region">
+            <button class="btn btn-sm dropbox-disconnect" onclick={() => confirmingDisconnect = true} disabled={busy || loading}>
+              <Icon name="link-off" size="calc(var(--spacing) * 4)" />{m.dropbox_disconnect()}
+            </button>
+          </section>
         </section>
       </Tabs.Content>
     </PanelTabs>
+    {#if choosing}
+      <DropboxFolderPicker {client} initial={hasFolder && error !== m.dropbox_missing() ? folder : ""}
+        onchoose={chooseFolder} oncancel={() => choosing = false} onexpired={folderExpired} />
+    {/if}
     <Modal bind:open={confirmingDisconnect} title={m.dropbox_disconnect_title()}
       confirm={{ label: m.dropbox_disconnect(), tone: "error", onclick: disconnectAccount }}>
       <p>{m.dropbox_disconnect_body()}</p>
@@ -360,7 +351,8 @@
 
 <style>
   .dropbox-disconnected { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--spacing) * 3); padding: var(--panel-padding); }
-  .dropbox-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); padding: var(--panel-padding); }
+  .dropbox-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); padding-inline: var(--panel-padding); }
+  .dropbox-header-action { display: flex; flex: none; align-items: center; justify-content: flex-end; min-width: calc(var(--spacing) * 8); }
   .dropbox-header h2 { min-width: 0; margin: 0; font: inherit; font-weight: var(--panel-title-weight); }
   .dropbox-sync, .dropbox-settings { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: calc(var(--spacing) * 3); }
   .dropbox-sync { overflow: hidden; }
@@ -372,12 +364,20 @@
   .dropbox-folder-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
   .dropbox-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dropbox-last-sync, .dropbox-never-synced { color: var(--panel-muted); font-size: var(--panel-meta-size); }
-  .dropbox-account { overflow-wrap: anywhere; }
-  .dropbox-disconnect { align-self: flex-start; margin-top: auto; color: var(--color-error-text); }
-  .dropbox-picker { display: flex; flex-direction: column; gap: calc(var(--spacing) * 2); min-height: 0; border-top: 1px solid var(--color-divider); padding-top: calc(var(--spacing) * 3); }
-  .dropbox-picker-path { font-weight: var(--panel-title-weight); overflow-wrap: anywhere; }
-  .dropbox-picker ul { display: flex; flex-direction: column; gap: var(--spacing); min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
-  .dropbox-picker li button { width: 100%; justify-content: flex-start; }
+  .dropbox-settings { gap: 0; }
+  .dropbox-setting-region { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: var(--spacing); padding-block: calc(var(--spacing) * 2); }
+  .dropbox-setting-region + .dropbox-setting-region { border-top: 1px solid var(--color-divider); }
+  .dropbox-setting-region h3 { margin: 0; color: var(--panel-muted); font-size: var(--panel-meta-size); font-weight: 400; }
+  .dropbox-account { margin: 0; overflow-wrap: anywhere; }
+  .dropbox-connected { display: inline-flex; align-items: center; gap: var(--spacing); margin: 0; color: var(--panel-muted); font-size: var(--panel-meta-size); }
+  .dropbox-connected :global(svg) { flex: none; color: var(--color-success-text); }
+  .dropbox-expired { margin: 0; color: var(--color-error-text); }
+  .dropbox-folder-picker { width: 100%; }
+  .dropbox-change { flex: none; margin-inline-start: auto; padding-inline: calc(var(--spacing) * 1.5); color: var(--panel-muted); }
+  .dropbox-change:hover { color: var(--color-text); }
+  .dropbox-disconnect-region { padding-top: calc(var(--spacing) * 2); }
+  .dropbox-disconnect { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-inline: 0; color: var(--color-error-text); }
+  .dropbox-disconnect :global(svg) { flex: none; }
   .dropbox-stale-message { color: var(--color-warning-text); }
   .dropbox-error { color: var(--color-error-text); overflow-wrap: anywhere; }
   .dropbox-loading { color: var(--panel-muted); }
