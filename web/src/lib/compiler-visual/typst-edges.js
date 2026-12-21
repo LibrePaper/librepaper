@@ -16,8 +16,9 @@ export function typstCallRange(jump, project) {
   return source && callAt(source, from)?.to === jump.to ? { ...jump, from } : jump;
 }
 
-// The result of a call stays locked. The insertion point after the closing
-// parenthesis belongs to the surrounding markup, not to the generated text.
+// Only the two outer edges of a verified call belong to the surrounding
+// markup. Its generated text stays locked. Empty calls have one caret
+// position, which remains after the call.
 export function typstEdges(doc, runs, project) {
   const edges = new Map();
   const file = project.active ?? project.main;
@@ -25,7 +26,23 @@ export function typstEdges(doc, runs, project) {
   const source = project.texts[file];
   const position = mathPositions(project);
   const seen = new Map();
+  const starts = new Map();
+  for (const entries of runs.values()) {
+    for (const run of entries) {
+      if (run.file === file && run.origin === "transformed")
+        starts.set(run.from, starts.has(run.from) ? null : run);
+    }
+  }
   for (const p of doc.querySelectorAll("body > p")) {
+    let first = p.firstChild;
+    while (first?.nodeName === "SPAN") first = first.firstChild;
+    const leading = runs.get(first)?.[0];
+    if (leading?.start === 0 && starts.get(leading.from) === leading) {
+      const before = leading.from - 1;
+      if (callAt(source, before)?.to === leading.to &&
+          !source.slice(source.lastIndexOf("\n", before - 1) + 1, before).trim())
+        edges.set(p, { before });
+    }
     let node = p.lastChild;
     while (node?.nodeName === "SPAN") node = node.lastChild;
     const last = runs.get(node)?.at(-1);
@@ -51,7 +68,7 @@ export function typstEdges(doc, runs, project) {
     if (seen.has(start)) edges.delete(seen.get(start));
     else {
       seen.set(start, p);
-      edges.set(p, token.to);
+      edges.set(p, { ...edges.get(p), after: token.to });
     }
   }
   return edges;

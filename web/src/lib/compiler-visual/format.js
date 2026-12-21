@@ -61,7 +61,7 @@ function listFormat(snapshot, range, kind) {
   const direct = planList(snapshot, range, kind);
   if (direct) return direct;
   const plain = planList(snapshot, range, kind === "ordered" ? "bullet" : "ordered");
-  if (!plain || plain.changes.some(change => change.insert)) return null;
+  if (!plain || plain.changes.some(change => change.insert.trim())) return null;
   const next = planList(parseDocument(plain.source, snapshot.format), plain.caret, kind);
   if (!next || next.changes.length !== plain.changes.length) return null;
   const changes = plain.changes.map((change, index) => ({ ...change, insert: next.changes[index].insert }));

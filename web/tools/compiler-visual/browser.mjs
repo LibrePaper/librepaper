@@ -59,6 +59,8 @@ const cases = [
   { name: "typst-inline", format: "typst", equation: "$x^2 + 7$", inline: true },
   { name: "markdown-shortcuts", format: "markdown" },
   { name: "markdown-inline", format: "markdown", equation: "$x^2 + 7$", inline: true },
+  ...["markdown", "typst", "quarto"].map(format => ({ name: format + "-tight", format })),
+  { name: "typst-before-call", format: "typst" },
   { name: "typst-after-call", format: "typst" },
   { name: "typst-empty-call", format: "typst" },
   { name: "typst-delete", format: "typst" },
@@ -97,6 +99,11 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
+  const tight = name.endsWith("-tight");
+  if (tight) {
+    await page.setViewportSize({ width: 2200, height: 950 });
+    source += "\nAlpha\n\nOmega\n";
+  }
   const formatting = name.endsWith("-format");
   if (formatting) {
     await page.setViewportSize({ width: 2200, height: 950 });
@@ -239,6 +246,23 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
           text.split(/\s+/).length === words + 2;
       });
     }
+    if (name === "typst-before-call") {
+      const last = paper.locator("p").last();
+      const generated = await last.textContent();
+      await page.keyboard.press("Home");
+      await page.keyboard.type("Before ");
+      source = source.replace(call, "Before " + call);
+      await exact(source);
+      await preview.locator("p").filter({ hasText: /^Before / }).waitFor();
+      await page.keyboard.type("more ");
+      source = source.replace(call, "more " + call);
+      await exact(source);
+      for (const pane of [paper, preview]) {
+        await until(name + " preserved generated text", async () =>
+          await pane.locator("p").last().textContent() === "Before more " + generated);
+      }
+      await page.keyboard.press("Control+End");
+    }
     await page.keyboard.type("Aftercall");
     await exact(source + "Aftercall");
     await until(name + " mapped worker reply", () => page.evaluate(() => window.compiledEdits.includes("mapped")));
@@ -323,6 +347,31 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
       }
       throw Error("Cannot select toolbar test word");
     }, word);
+  }
+  if (tight) {
+    const button = page.locator(".pm-app-toolbar .band-items:visible")
+      .getByRole("button", { name: "Bulleted list", exact: true });
+    const items = paper.locator(format === "quarto" ? 'p[data-kind="item"]' : "ul li");
+    for (const text of ["Alpha", "Omega"]) {
+      await paper.locator("p").filter({ hasText: text }).click();
+      await button.click();
+      await items.filter({ hasText: text }).waitFor();
+    }
+    await selectWord(items.first(), "Alpha");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Beta");
+    const expectedList = source.replace("Alpha\n\nOmega", "- Alpha\n- Beta\n- Omega");
+    await until(name + " saved contiguous markers", async () =>
+      Object.values((await deployment.snapshot(slug)).texts).includes(expectedList));
+    assert.deepEqual(await items.allTextContents(), ["Alpha", "Beta", "Omega"]);
+    const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+    await preview.locator("ul li").filter({ hasText: "Beta" }).waitFor();
+    const lists = preview.locator("ul").filter({ hasText: "Alpha" });
+    assert.deepEqual(await lists.locator("li").allTextContents().then(rows => rows.map(t => t.trim())),
+      ["Alpha", "Beta", "Omega"]);
+    console.log(name + " converted two paragraphs and inserted a tight list item");
+    return;
   }
   if (formatting) {
     const toolbar = page.locator(".pm-app-toolbar .band-items:visible");

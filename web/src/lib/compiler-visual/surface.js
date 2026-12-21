@@ -208,11 +208,15 @@ function projectBody(doc, runs, project, edges) {
   boundary(null);
   if (landings.size) {
     model.forEach((node, pos) => {
-      const offset = landings.get(node);
-      if (offset == null) return;
-      const end = pos + 1 + node.content.size;
-      intervals.push({ file: active, from: offset, to: offset, lo: end, hi: end,
-        origin: "literal", callEdge: true, marks: [schema.mark("run", { id: node.childCount })] });
+      const edge = landings.get(node);
+      if (!edge) return;
+      function landing(offset, at, id) {
+        intervals.push({ file: active, from: offset, to: offset, lo: at, hi: at,
+          origin: "literal", callEdge: true, marks: [schema.mark("run", { id })] });
+      }
+      if (edge.before != null && node.firstChild?.type === schema.nodes.locked)
+        landing(edge.before, pos + 1, 0);
+      if (edge.after != null) landing(edge.after, pos + 1 + node.content.size, node.childCount);
     });
     intervals.sort((a, b) => a.lo - b.lo);
   }

@@ -6,7 +6,7 @@ import { projectComments } from "../prosemirror-shared/comments.js";
 /** Wrap ordinary sibling paragraphs with native list markers, without rendering inline text. */
 export const planList = (snapshot, selection, kind) => plan(snapshot, selection, kind, true);
 
-function plan(snapshot, selection, kind, allowUnwrap) {
+function plan(snapshot, selection, kind, allowUnwrap, gaps = null) {
   if (!snapshot || !selection || !["bullet", "ordered"].includes(kind) ||
       !supportsFormat(snapshot.format)) return null;
   const { source, format } = snapshot;
@@ -31,6 +31,7 @@ function plan(snapshot, selection, kind, allowUnwrap) {
   const found = find(snapshot.blocks);
   if (!found) return null;
   const { blocks, parent, siblings, first, last } = found;
+  const compact = ["markdown", "quarto", "typst"].includes(format);
   if (allowUnwrap && blocks.length && blocks.every(block => block.kind === "item")) {
     if (siblings[first - 1]?.kind === "item" || siblings[last + 1]?.kind === "item" ||
         parent && parent.children.length !== blocks.length || blocks.some(block => block.task || !block.marker || !block.inline?.length || block.inline.some(field => !nativeField(field)))) return null;
@@ -39,7 +40,13 @@ function plan(snapshot, selection, kind, allowUnwrap) {
       return (field.extents || []).reduce((end, extent) => Math.max(end, extent.to), field.to);
     };
     if (from < blocks[0].from + blocks[0].marker.length || to > bodyEnd(blocks.at(-1))) return null;
-    const changes = blocks.map(block => ({ from: block.from, to: block.from + block.marker.length, expected: block.marker, insert: "" }));
+    // Tight items need a paragraph separator when their markers disappear.
+    // Keep existing loose gaps intact and replay the same spacing for proof.
+    const changes = blocks.map((block, index) => ({
+      from: block.from, to: block.from + block.marker.length, expected: block.marker,
+      insert: compact && index && blocks[index - 1].to === block.from
+        ? (source[block.from - 2] === "\r" ? "\r\n" : "\n") : "",
+    }));
     if (format === "latex") {
       if (!parent) return null;
       changes[0].from = parent.from;
@@ -48,22 +55,29 @@ function plan(snapshot, selection, kind, allowUnwrap) {
       changes.push({ from: end, to: parent.to, expected: source.slice(end, parent.to), insert: "" });
     }
     let next = source;
-    for (const change of [...changes].reverse()) next = next.slice(0, change.from) + next.slice(change.to);
-    const map = offset => offset - changes.reduce((sum, change) => sum + Math.max(0, Math.min(offset, change.to) - change.from), 0);
+    for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
+    const map = offset => offset - changes.reduce((sum, change) => sum + (offset >= change.to ? change.expected.length - change.insert.length : 0), 0);
     const caret = { anchor: map(anchor), head: map(head) };
-    const proof = plan(parseDocument(next, format), caret, kind, false);
+    const proof = plan(parseDocument(next, format), caret, kind, false, changes);
     return proof?.source === source ? { source: next, changes, caret } : null;
   }
-  return wrapParagraphs(snapshot, selection, kind, blocks);
+  return wrapParagraphs(snapshot, selection, kind, blocks, compact, siblings[first - 1], siblings[last + 1], gaps);
 }
 
-function wrapParagraphs(snapshot, selection, kind, blocks) {
+function wrapParagraphs(snapshot, selection, kind, blocks, compact, previous, following, gaps) {
   const { source, format } = snapshot, { anchor, head } = selection;
   if (!blocks?.length || blocks.some(block => block.kind !== "prose" || block.caption || !block.inline?.length ||
       block.inline.some(field => !nativeField(field)))) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n", changes = [];
   const environment = kind === "bullet" ? "itemize" : "enumerate";
-  const add = (at, insert) => changes.push({ from: at, to: at, expected: "", insert });
+  // Consume only one blank line between compatible, top-level items.
+  // Never absorb a hidden comment, an indented child or another list kind.
+  const compatible = b => compact && b?.kind === "item" && !b.task && !b.role &&
+    (kind === "bullet" ? b.marker === "- " : format === "typst" ? b.marker === "+ " : /^\d+\. $/.test(b.marker));
+  const gap = (left, right) => left && right && /^\r?\n$/.test(source.slice(left.to, right.from));
+  const extend = compatible(previous) && gap(previous, blocks[0]);
+  const firstNumber = extend && kind === "ordered" && format !== "typst" ? parseInt(previous.marker, 10) + 1 : 1;
+  const add = (at, insert, from = at) => changes.push({ from, to: at, expected: source.slice(from, at), insert });
   for (let index = 0; index < blocks.length; index++) {
     const block = blocks[index], raw = source.slice(block.from, block.to);
     const tail = /\r?\n$/.exec(raw)?.[0].length || 0;
@@ -73,13 +87,17 @@ function wrapParagraphs(snapshot, selection, kind, blocks) {
     if (!body || /^\s/.test(body) || /[\r\n]/.test(body) || projectComments(body, format).spans.length) return null;
     if (index && (source.slice(blocks[index - 1].to, block.from).trim() ||
         !/\r?\n[ \t]*\r?\n/.test(source.slice(blocks[index - 1].to - 2, block.from)))) return null;
-    const marker = format === "latex" ? "\\item " : kind === "bullet" ? "- " : format === "typst" ? "+ " : `${index + 1}. `;
-    add(block.from, (format === "latex" && index === 0 ? `\\begin{${environment}}${newline}` : "") + marker);
+    const marker = format === "latex" ? "\\item " : kind === "bullet" ? "- " : format === "typst" ? "+ " : `${firstNumber + index}. `;
+    const left = index ? blocks[index - 1] : previous;
+    const tight = compact && (index ? !gaps || gaps[index]?.insert : extend) && gap(left, block);
+    add(block.from, (format === "latex" && index === 0 ? `\\begin{${environment}}${newline}` : "") + marker,
+      tight ? left.to : block.from);
     if (format === "latex" && index === blocks.length - 1) add(block.to - tail, `${newline}\\end{${environment}}`);
   }
+  if (compatible(following) && gap(blocks.at(-1), following)) add(following.from, "", blocks.at(-1).to);
   let next = source;
   for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
-  const map = offset => offset + changes.reduce((total, change) => total + (change.from < offset || change.from === offset && !change.insert.startsWith(`${newline}\\end{`) ? change.insert.length : 0), 0);
+  const map = offset => offset + changes.reduce((total, change) => total + (change.to < offset || change.to === offset && !change.insert.startsWith(`${newline}\\end{`) ? change.insert.length - change.expected.length : 0), 0);
   if (format === "org") {
     const fresh = parseDocument(next, format);
     if (blocks.some(block => {

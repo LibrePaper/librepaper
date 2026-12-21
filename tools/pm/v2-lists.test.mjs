@@ -17,7 +17,7 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
         const marker = format === "latex" ? "\\item " : kind === "bullet" ? "- " : format === "typst" ? "+ " : "1. ";
         const second = format === "markdown" || format === "quarto" ? kind === "ordered" ? "2. " : marker : marker;
         const environment = kind === "bullet" ? "itemize" : "enumerate";
-        const expected = (format === "latex" ? `\\begin{${environment}}${newline}` : "") + marker + body + newline + newline + second + "Second." +
+        const expected = (format === "latex" ? `\\begin{${environment}}${newline}` : "") + marker + body + newline + (format === "latex" ? newline : "") + second + "Second." +
           (format === "latex" ? `${newline}\\end{${environment}}` : "") + newline + newline + "Outside.";
         assert.equal(plan?.source, expected);
         assert.equal(plan.caret.anchor, expected.indexOf("Second.") + 7);
@@ -87,7 +87,7 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
         let written = wrapped.source;
         for (const change of [...unwrapped.changes].reverse()) {
           assert.equal(written.slice(change.from, change.to), change.expected);
-          assert.equal(change.insert, "", "unwrap only removes list syntax");
+          assert.ok(change.insert === "" || change.insert === newline, "unwrap only restores paragraph separators");
           assert.equal(/First|Second|Same|Other|Earlier|Outside/.test(change.expected), false, "retained prose is outside every splice");
           written = written.slice(0, change.from) + change.insert + written.slice(change.to);
         }
@@ -100,6 +100,24 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
       const from = wrapped.source.indexOf("First"), to = from + "First.".length;
       for (const selection of [{ anchor: from, head: to }, { anchor: to, head: from }])
         assert.equal(planList(parseDocument(wrapped.source, format), selection, kind) === null, true);
+    });
+  }
+}
+
+for (const format of ["markdown", "quarto", "typst"]) {
+  for (const kind of ["bullet", "ordered"]) {
+    test(format + "/" + kind + ": toolbar joins adjacent entries without extra blank lines", () => {
+      const marker = n => kind === "bullet" ? "- " : format === "typst" ? "+ " : n + ". ";
+      const apply = (source, word) => {
+        const at = source.indexOf(word) + 1;
+        return planList(parseDocument(source, format), { anchor: at, head: at }, kind);
+      };
+      const start = "Before\n\nOne\n\nTwo\n\nThree\n\nAfter";
+      const first = apply(start, "One"), second = apply(first.source, "Two"), third = apply(second.source, "Three");
+      assert.equal(third.source, "Before\n\n" + marker(1) + "One\n" + marker(2) + "Two\n" + marker(3) + "Three\n\nAfter");
+      assert.equal(third.caret.anchor, third.source.indexOf("Three") + 1);
+      const between = apply(marker(1) + "One\n\nTwo\n\n" + marker(3) + "Three", "Two");
+      assert.equal(between.source, marker(1) + "One\n" + marker(2) + "Two\n" + marker(3) + "Three");
     });
   }
 }
