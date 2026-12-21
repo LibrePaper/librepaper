@@ -18,7 +18,11 @@
   let busy = $state(false);
   let error = $state("");
   let folderError = $state(null);
-  let folderFailureText = $derived(folderError?.tag === "missing_scope" ? m.dropbox_folder_scope_error() : folderError?.status || folderError?.tag ? m.dropbox_folder_error_detail({ status: String(folderError.status || "unknown"), tag: String(folderError.tag || "unknown") }) : m.dropbox_folder_failed());
+  const folderFailureText = $derived.by(() => {
+    if (folderError?.tag === "missing_scope") return m.dropbox_folder_scope_error();
+    if (!folderError?.status) return m.dropbox_folder_failed();
+    return m.dropbox_folder_error_detail({ status: String(folderError.status), tag: folderError.tag || "—" });
+  });
   let result = $state(null);
   let diff = $state(null);
   let diffBusy = $state(false);
@@ -49,10 +53,8 @@
   }
 
   async function openPicker() {
-    previewed = false; error = ""; choosing = true; loading = true; rows = []; diff = null; result = null; confirming = false; draftFolder = folder;
-    try { folders = await client.listFolders(draftFolder); folderError = null; }
-    catch (failure) { folders = []; folderError = failure; }
-    finally { loading = false; }
+    previewed = false; error = ""; choosing = true; loading = true; rows = []; diff = null; result = null; confirming = false;
+    await browse(folder);
   }
 
   async function browse(path) {
@@ -181,7 +183,7 @@
         <ul>{#each folders as item (item.path)}<li><button class="btn btn-sm lp-control-tonal-brand" onclick={() => browse(item.path)}>{folderName(item)}</button></li>{/each}</ul>
       {:else}<p>{m.dropbox_folder_empty()}</p>{/if}
       <button class="btn btn-sm lp-control-brand" disabled={loading || Boolean(folderError)} onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
-      <button class="btn btn-sm lp-control-tonal-brand" onclick={() => hasFolder ? (choosing = false) : disconnectAccount()} disabled={loading}>{hasFolder ? m.common_cancel() : m.dropbox_disconnect()}</button>
+      {#if hasFolder}<button class="btn btn-sm lp-control-tonal-brand" onclick={() => choosing = false} disabled={loading}>{m.common_cancel()}</button>{/if}
     </section>
   {/if}
 
