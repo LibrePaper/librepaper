@@ -1,7 +1,8 @@
 // Run with Node against a server built with the experimental reader embedded.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -9,18 +10,40 @@ import { ephemeralMirror } from "../../tests/helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, startDeployment, until } from "../../tests/helpers/deployment.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
-const oxide = join(import.meta.dirname, "oxide");
+const entry = "survey-notes.tex";
+const chapter = "Observations from Montréal.\n";
+
+// Same 1x1 PNG as the LaTeXML HTML browser fixture.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJXcAAAAASUVORK5CYII=", "base64");
 const inputs = {
   markdown: "# Trial\n\nHello world.\n",
   typst: "= Trial\n\nHello world.\n",
   html: "<!doctype html><html><body><h1>Trial</h1><p>Hello world.</p></body></html>\n",
   quarto: "---\ntitle: Trial\nformat: html\n---\n\nHello world.\n",
-  latex: readFileSync(join(oxide, "demo.tex"), "utf8"),
+  latex: String.raw`\documentclass{article}
+\newcommand{\regionname}{Canada}
+\begin{document}
+\regionname{} and \regionname{}.
+
+\section{Survey methods}
+
+Café à Québec, hello world.
+
+\begin{tabular}{lr}
+Region & Count \\
+Western coast & 73
+\end{tabular}
+\end{document}
+`,
 };
 const cases = [
   ...Object.keys(inputs).map(format => ({ name: format, format })),
   { name: "typst-lorem", format: "typst", typed: " #lorem(10) ", lorem: true },
   { name: "html-escape", format: "html", typed: "<&", native: "&lt;&amp;" },
+  { name: "latex-unicode", format: "latex", word: "Québec", typed: "é" },
+  { name: "latex-escape", format: "latex", typed: "%", native: "\\%" },
+  { name: "latex-figure", format: "latex", figure: true },
+  { name: "latex-chapter", format: "latex", word: "Observations", included: true },
   { name: "latex-heading", format: "latex", word: "methods" },
   { name: "latex-table", format: "latex", word: "coast" },
 ];
@@ -28,52 +51,64 @@ const selected = cases.filter(test =>
   (!process.env.FORMATS || process.env.FORMATS.split(",").includes(test.format)) &&
   (!process.env.CASES || process.env.CASES.split(",").includes(test.name)));
 assert.ok(selected.length, "No matching browser cases");
-let mirror, deployment, browser, bridge;
+let mirror, deployment, browser;
 
-async function publish(format, source) {
+async function publish(format, source, included, figure) {
   if (format !== "latex") return deployment.publish({ title: "Compiler " + format, source_format: format, source });
-  // Preserve the operator-approved filename in the trusted LaTeX manifest.
   const body = new FormData();
   body.append("title", "Compiler LaTeX");
-  body.append("file", new Blob([source]), "demo.tex");
+  body.append("file", new Blob([source]), entry);
+  if (figure) body.append("file", new Blob([png], { type: "image/png" }), "pixel.png");
+  if (included) body.append("file", new Blob([chapter]), "chapter.tex");
   const result = await fetch(deployment.base + "/api/documents", { method: "POST", body,
     headers: { cookie: deployment.cookie, "x-librepaper-client": "1" } });
   assert.equal(result.status, 201);
   return result.json();
 }
 
-async function exercise(page, { name, format, word = "world", typed = "x", native = typed, lorem = false }) {
+async function exercise(page, { name, format, word = "world", typed = "x", native = typed, lorem = false, included = false, figure = false }) {
   const insert = text => word.slice(0, 2) + text + word.slice(2);
   const expected = insert(native);
   const marker = lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
-  const source = inputs[format];
-  const { slug } = await publish(format, source);
+  let source = inputs[format];
+  if (included) source = source.replace("\\end{document}", "\\input{chapter}\n\\end{document}");
+  if (figure) source = source.replace("\\begin{document}", String.raw`\usepackage{graphicx}
+\begin{document}
+\begin{figure}
+\includegraphics[width=0.12\linewidth]{pixel.png}
+\end{figure}
+`);
+  const active = included ? "chapter.tex" : entry;
+  const { slug } = await publish(format, source, included, figure);
   // Observe actual replies so the stock renderer fallback cannot pass the test.
-  await page.addInitScript(({ marker, lorem }) => {
+  await page.addInitScript(({ marker, lorem, active }) => {
     window.compiledEdits = [];
+    window.unmappedLatex = 0;
     window.Worker = class extends Worker {
       constructor(url, options) {
         super(url, options);
         this.addEventListener("message", ({ data }) => {
-          const html = data?.page?.html ?? data?.result?.html ?? data?.result;
+          const html = data?.html ?? data?.page?.html ?? data?.result?.html ?? data?.result;
           if (typeof html === "string") {
             const text = new DOMParser().parseFromString(html, "text/html").body.textContent;
             if (lorem ? !/wo\s+(?:\S+\s+){10}rld/.test(text) : !text.includes(marker)) return;
+            if (data.cmd === "compile" && !data.provenance) window.unmappedLatex++;
+            if (data.cmd === "compile" && typeof data.provenance === "string") {
+              const rows = JSON.parse(data.provenance);
+              // An escaped glyph may have a separate transformed run.
+              if (rows.some(row => row.text.includes(marker.split("%")[0]) && row.runs.some(run =>
+                ["Literal", "MacroArgument"].includes(run.origin) && run.source?.file.split("/").at(-1) === active))) {
+                window.compiledEdits.push("latex");
+              }
+            }
             if (data.page?.map) window.compiledEdits.push("mapped");
             if (/q2/i.test(new URL(url, location.href).pathname)) window.compiledEdits.push("q2");
           }
         });
       }
     };
-  }, { marker, lorem });
-  let oxideEdit = false;
-  page.on("response", async response => {
-    if (response.url().endsWith("/compile") && response.request().method() === "POST" && response.ok()) {
-      const result = await response.json().catch(() => null);
-      if (result?.html?.includes(marker) && result.nodes?.length) oxideEdit = true;
-    }
-  });
+  }, { marker, lorem, active });
   await page.goto(deployment.browserBase + "/docs/" + slug);
   const split = page.locator('.layout-picker button[data-layout="split"]');
   await split.waitFor();
@@ -92,11 +127,21 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     await html.click();
     await page.keyboard.press("Escape");
   }
+  if (included) {
+    if (!await page.locator(".filelist.explorer").isVisible())
+      await page.locator('.sidebar-activity button[aria-controls="sidebar-panel-files"]').click();
+    await page.locator('.filelist [role="treeitem"]').filter({ hasText: active }).click();
+  }
   if (await picker("visual").getAttribute("aria-pressed") !== "true") await picker("visual").click();
   // Quarto deliberately exercises the existing Visual path.
   const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
     ".compiler-visual[contenteditable=true]:visible");
-  await paper.waitFor();
+  await paper.waitFor({ timeout: 60000 });
+  if (format === "latex") {
+    const locked = await paper.locator('[data-locked][contenteditable="false"]').allTextContents();
+    assert.equal(locked.join("").match(/Canada/g)?.length, 2, "Both macro expansions must be locked");
+    assert.equal(await paper.locator("[data-editable]").filter({ hasText: "Canada" }).count(), 0);
+  }
   const target = format === "quarto" ? paper : paper.locator("[data-editable]").filter({ hasText: word }).first();
   await target.waitFor();
   await target.evaluate((element, word) => {
@@ -110,26 +155,48 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     }
     throw Error("No editable word");
   }, word);
-  await page.keyboard.type(typed);
-  const edited = source.replace(word, expected);
-  await until(format + " exact Visual edit", async () => {
+  if (format === "latex") await page.keyboard.insertText(typed);
+  else await page.keyboard.type(typed);
+  const edited = (included ? chapter : source).replace(word, expected);
+  const saved = await until(format + " exact Visual edit", async () => {
     const snapshot = await deployment.snapshot(slug);
-    return Object.values(snapshot.texts).includes(edited);
+    if (format !== "latex") return Object.values(snapshot.texts).includes(edited);
+    return snapshot.texts[active] === edited && snapshot;
   });
+  if (format === "latex") {
+    assert.deepEqual(saved.texts, included ? { [entry]: source, [active]: edited } : { [entry]: edited });
+    if (figure) assert.equal(saved.files["pixel.png"].digest, createHash("sha256").update(png).digest("hex"));
+  }
   const preview = page.locator('iframe[src*="/raw/"]:visible').first();
   await preview.waitFor();
   await until(format + " visible edited Preview", async () => {
     const text = await preview.contentFrame().locator("body").innerText({ timeout: 1500 });
     return rendered ? rendered.test(text) : text.includes(marker);
   });
-  if (format === "latex") await until("observer response for edited source", () => oxideEdit);
-  else {
-    const route = format === "quarto" ? "q2" : "mapped";
-    assert.ok(await page.evaluate(key => window.compiledEdits.includes(key), route),
-      format + " requires an edited " + route + " worker reply");
+  const route = format === "quarto" ? "q2" : format === "latex" ? "latex" : "mapped";
+  await until(format + " edited " + route + " worker reply", () =>
+    page.evaluate(key => window.compiledEdits.includes(key), route));
+  if (format === "latex") {
+    assert.equal(await page.evaluate(() => window.unmappedLatex), 0, "Stock worker compiled the edited document");
+    await paper.waitFor();
+    if (figure) {
+      for (const pane of [paper, preview.contentFrame()]) {
+        const image = pane.locator("img[src]").first();
+        await image.waitFor();
+        await until("decoded LaTeXML figure", () => image.evaluate(el =>
+          el.complete && el.naturalWidth === 1 && el.naturalHeight === 1));
+      }
+    }
   }
   await picker("source").click();
   await page.locator(".cm-content .cm-line").filter({ hasText: expected }).waitFor();
+  if (format === "latex") {
+    const caret = edited.indexOf(expected) + 2 + native.length;
+    await until(name + " Source caret", () => page.locator(".cm-content:visible").evaluate((element, caret) => {
+      const selection = element.cmTile.root.view.state.selection.main;
+      return selection.anchor === caret && selection.head === caret;
+    }, caret));
+  }
   console.log(name + " persisted exact source, updated HTML Preview and returned to Source mode");
 }
 
@@ -140,18 +207,6 @@ try {
   deployment = await startDeployment({ label: "compiler_visual", binary: process.argv[2] || deploymentBinary(),
     advanced: mirror ? "[assets]\nmirror = " + JSON.stringify(mirror.url) + "\n" : null });
   if (!deployment?.browserBase) throw Error(deployment?.unavailable || "Missing test binary");
-  if (mirror) {
-    bridge = spawn("bun", ["server.mjs", "demo.json"], {
-      cwd: oxide, stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, PORT: new URL(process.env.LP_OXIDE || "http://127.0.0.1:4195").port,
-        LP_OXIDE_ORIGIN: deployment.browserBase },
-    });
-    await new Promise((ready, fail) => {
-      bridge.stdout.once("data", ready);
-      bridge.once("error", fail);
-      bridge.once("exit", code => fail(Error("LaTeXML bridge exited " + code)));
-    });
-  }
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });
   const context = await browser.newContext({ viewport: { width: 1400, height: 950 }, ignoreHTTPSErrors: true, serviceWorkers: "block" });
   await context.addCookies([{ name: "librepaper_session", value: deployment.cookie.split("=").slice(1).join("="), url: deployment.browserBase }]);
@@ -172,7 +227,6 @@ try {
   }
   assert.deepEqual(failures, []);
 } finally {
-  bridge?.kill();
   await browser?.close();
   await deployment?.stop?.();
   if (mirror) {

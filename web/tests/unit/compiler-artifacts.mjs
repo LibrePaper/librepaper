@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { artifactKey, publishShared, fetchShared, writeArtifact, readArtifact } from "../../src/lib/compiler-visual/artifacts.js";
+import { cachedDraft, installArtifactScope } from "../../src/lib/compiler-visual/engine.js";
 import { flushAll } from "../../src/lib/reader/preview-cache.js";
 
 test("artifact keys sort plain object keys and retain array order", async () => {
@@ -33,4 +34,91 @@ test("local artifact slot separates scopes and replaces changed identities", asy
   assert.deepEqual(await readArtifact({ id: "one" }, "b".repeat(64)), { html: "second" });
   assert.deepEqual(await readArtifact({ id: "two" }, "a".repeat(64)), { html: "other" });
   await flushAll();
+});
+
+function draftScope(t, fetch) {
+  const original = globalThis.fetch;
+  globalThis.fetch = fetch;
+  const scope = { id: t.name, slug: "trial", canShare: () => true };
+  const dispose = installArtifactScope(scope);
+  t.after(async () => {
+    globalThis.fetch = original;
+    dispose();
+    await flushAll();
+  });
+  return scope;
+}
+
+const preview = { preview: true };
+const background = { background: true };
+const peerPage = "<p>peer</p>";
+const fields = { source: "private source" };
+
+test("Preview and background share a peer lookup while the newer key is unresolved", async t => {
+  const calls = [];
+  const scope = draftScope(t, async (url, options) => {
+    calls.push([url, options.method, options.body]);
+    return new Response(peerPage);
+  });
+  const local = { html: "<p>local</p>", map: { nodes: [] } };
+  let compiles = 0;
+  const compile = () => { compiles++; return local; };
+  const newer = Promise.withResolvers();
+  const paint = cachedDraft(fields, compile, preview);
+  const warm = cachedDraft(() => newer.promise, compile, background);
+  const key = await artifactKey({ version: 1, fields });
+  newer.resolve(fields);
+  assert.deepEqual(await paint, { html: peerPage, shared: true });
+  assert.equal(await warm, null);
+  assert.equal(await cachedDraft(fields, compile, background), null);
+  assert.equal(compiles, 0);
+  assert.equal(await readArtifact(scope, key), null);
+  assert.deepEqual(await cachedDraft(fields, compile), local);
+  assert.equal(compiles, 1);
+  assert.equal(await cachedDraft(fields, compile, background), null);
+  assert.deepEqual(calls, [[`/api/documents/trial/render-cache?key=${key}`, undefined, undefined]]);
+
+  await cachedDraft({ source: "edit" }, compile, background);
+  assert.equal(compiles, 2);
+  assert.deepEqual(calls.map(([, method, body]) => [method, body]), [[undefined, undefined], ["PUT", local.html]]);
+});
+
+test("background opening first shares the in-flight GET with Preview", async t => {
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  let calls = 0;
+  draftScope(t, async () => {
+    calls++;
+    started.resolve();
+    return response.promise;
+  });
+  const compile = () => assert.fail("peer hit should skip local compilation");
+  const warm = cachedDraft(fields, compile, background);
+  await started.promise;
+  const paint = cachedDraft(fields, compile, preview);
+  response.resolve(new Response(peerPage));
+  assert.equal(await warm, null);
+  assert.deepEqual(await paint, { html: peerPage, shared: true });
+  assert.equal(calls, 1);
+});
+
+test("a stale peer lookup cannot displace an edited local draft", async t => {
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const calls = [];
+  const scope = draftScope(t, async (_, options) => {
+    calls.push(options.method || "GET");
+    if (options.method === "PUT") return new Response();
+    started.resolve();
+    return response.promise;
+  });
+  const paint = cachedDraft(fields, () => assert.fail("stale compile"), preview);
+  await started.promise;
+  const edited = { source: "newer" };
+  const local = { html: "<p>edited</p>" };
+  await cachedDraft(edited, () => local, background);
+  response.resolve(new Response(peerPage));
+  assert.equal(await paint, null);
+  assert.deepEqual(calls, ["GET", "PUT"]);
+  assert.deepEqual(await readArtifact(scope, await artifactKey({ version: 1, fields: edited })), local);
 });

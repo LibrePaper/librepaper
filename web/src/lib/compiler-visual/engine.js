@@ -7,9 +7,8 @@ import { snapshot } from "./contract.js";
 const root = import.meta.env?.LP_COMPILER_VISUAL;
 
 export function compilerEnabled(format) {
+  if (format === "latex") return Boolean(import.meta.env?.LP_OXIDE?.root);
   if (!root) return false;
-  if (format === "latex") return Boolean(import.meta.env?.LP_OXIDE) &&
-    ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname);
   return format === "markdown" || format === "typst" || format === "html";
 }
 
@@ -46,17 +45,22 @@ function request(input) {
 
 let session;
 const REPUBLISH_MS = 5 * 60_000;
-// Keep in sync with web/tools/compiler-visual/oxide/oxide.ref.
-const OXIDE_REVISION = "26fcd8480527cb3f749af6cd8f022f4eb3ebcd5a";
+let oxideCompiler;
+
+function resetDraft() {
+  latest = null;
+  oxideCompiler?.cancel();
+  oxideCompiler = null;
+}
 
 export function installArtifactScope(scope) {
-  const installed = { scope, pending: new Map(), newest: null, lastPublished: null };
-  latest = null;
+  const installed = { scope, pending: new Map(), newest: null, lastPublished: null, firstKey: null, peer: null };
+  resetDraft();
   session = installed;
   return () => {
     if (session === installed) {
       session = null;
-      latest = null;
+      resetDraft();
     }
   };
 }
@@ -64,7 +68,8 @@ export function installArtifactScope(scope) {
 // Reserve the generation before any asynchronous asset checks or hashing.
 function beginDraft() {
   if (!session) return null;
-  const generation = { key: null };
+  const generation = { key: undefined, ready: null, finish: null };
+  generation.ready = new Promise(resolve => { generation.finish = resolve; });
   session.newest = generation;
   return { installed: session, generation };
 }
@@ -77,31 +82,61 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
   if (!job) return compile();
   const { installed, generation } = job;
   const { scope, pending } = installed;
-  const fields = typeof input === "function" ? await input() : input;
-  const key = fields && await artifactKey({ version: 1, fields });
-  generation.key = key;
-  const current = () => session === installed && (options.current?.() ?? true) &&
-    (installed.newest === generation || (key && installed.newest.key === key));
-  if (!current()) return options.background ? null : compile();
+  try {
+    const fields = typeof input === "function" ? await input() : input;
+    generation.key = fields && await artifactKey({ version: 1, fields });
+  } finally {
+    generation.key ??= null;
+    generation.finish();
+  }
+  const { key } = generation;
+  const current = async () => {
+    // A newer request may still be hashing exactly the same tree.
+    while (session === installed && installed.newest.key === undefined) {
+      await installed.newest.ready;
+    }
+    return session === installed && (options.current?.() ?? true) &&
+      (installed.newest === generation || (key && installed.newest.key === key));
+  };
+  if (!await current()) return null;
   if (!key) return compile();
+  installed.firstKey ??= key;
   let page = await readArtifact(scope, key);
-  if (options.background && !current()) return null;
-  if (!page && !pending.has(key) && options.preview && !options.background && current()) {
-    const html = await fetchShared(scope, key);
-    // Visual may have started or completed its own compile in the meantime.
+  if (!await current()) return null;
+  // On first open the background job may reach the cache before Preview.
+  // Subsequent edits warm locally without waiting for a network round trip.
+  const background = options.background;
+  const lookup = options.preview || (background && (installed.firstKey === key || installed.peer?.key === key));
+  if (background && installed.peer?.key === key && installed.peer.hit) return null;
+  if (!page && !pending.has(key) && lookup) {
+    if (installed.peer?.key !== key) {
+      installed.peer = { key, response: fetchShared(scope, key), hit: false };
+    }
+    const peer = installed.peer;
+    const html = await peer.response;
+    if (!await current()) return null;
+    if (html) {
+      peer.hit = true;
+      return background ? null : { html, shared: true };
+    }
+    if (installed.peer === peer) installed.peer = null;
+    // Visual may have completed its own compile in the meantime.
     page = await readArtifact(scope, key);
-    if (!page && !pending.has(key) && html && current()) return { html, shared: true };
+    if (!await current()) return null;
   }
   if (!page) {
     if (!pending.has(key)) {
       pending.set(key, Promise.resolve().then(compile).finally(() => pending.delete(key)));
     }
     page = await pending.get(key);
-    if (!page || !current()) return options.background ? null : page;
-    await writeArtifact(scope, key, page);
+    if (!page || !await current()) return null;
+    if (page.ok === false) return page;
+    // Keep the full compiler log and worker timings on the live result only.
+    const stored = page.log != null ? { ...page, log: undefined, timings: undefined } : page;
+    await writeArtifact(scope, key, stored);
   }
   const last = installed.lastPublished;
-  if (options.background && current() && scope.canShare?.() &&
+  if (options.background && await current() && scope.canShare?.() &&
       (last?.key !== key || Date.now() - last.at >= REPUBLISH_MS)) {
     const publication = { key, at: Date.now() };
     installed.lastPublished = publication;
@@ -121,46 +156,61 @@ export async function compilerPage(tree, title = "", options = {}) {
   const format = formatOf(main);
   if (!compilerEnabled(format) || typeof tree.texts?.[main] !== "string") return null;
   if (options.background && options.current?.() === false) return null;
-  const job = beginDraft();
   const texts = { ...tree.texts };
   const project = { main, active, texts };
   const route = format === "markdown" && needsBibliography({ source: texts[main] }) ? "citations" : format;
   const assets = Object.create(null);
   const digests = {};
-  if (format === "typst") {
+  if (format === "typst" || format === "latex") {
     for (const [path, bytes] of Object.entries(tree.assets ?? {})) {
       if (!(bytes instanceof Uint8Array) || !tree.digests?.[path] || Object.hasOwn(texts, path)) return null;
       assets[path] = bytes.slice();
       digests[path] = tree.digests[path];
     }
   }
+  const job = beginDraft();
   try {
     for (const path of Object.keys(assets)) {
       if (await sha256Hex(assets[path]) !== digests[path]) return null;
     }
-    const oxide = route === "latex" ? [import.meta.env?.LP_OXIDE, OXIDE_REVISION] : "";
-    const input = { root, route, main, texts, title, digests, oxide };
+    const inScope = () => (job?.installed ?? null) === (session ?? null);
+    let configuration;
+    let oxide = "";
+    if (route === "latex") {
+      const { createOxide } = await import("./oxide.js");
+      if (!inScope()) return null;
+      oxideCompiler ??= createOxide();
+      configuration = await oxideCompiler.configuration();
+      if (!configuration || !inScope()) return null;
+      oxide = configuration.identity;
+    }
+    const input = { root: route === "latex" ? import.meta.env?.LP_OXIDE?.root : root,
+      route, main, texts, title, digests, oxide };
     const page = await cachedDraft(input, async () => {
+      if (route === "latex" && !inScope()) return null;
       const key = JSON.stringify(input);
       let entry = latest;
       if (entry?.key !== key) {
         const work = route === "latex"
-          ? import("./oxide.js").then(({ oxidePage }) => oxidePage(project))
+          ? oxideCompiler.compile({ main, texts, assets }, configuration)
           : request({ main, texts, title, assets, route });
         entry = { key, page: work.catch(() => null) };
-        if ((job?.installed ?? null) === (session ?? null)) latest = entry;
+        if (inScope()) latest = entry;
       }
       const result = await entry.page;
-      if (!result && latest === entry) latest = null;
-      // Oxide's snapshot contains the complete source. Recreate it below.
-      if (!result?.map?.snapshot) return result;
-      const map = { ...result.map };
-      delete map.snapshot;
-      return { ...result, map };
+      if ((!result || result.ok === false) && latest === entry) latest = null;
+      return result;
     }, options, job);
-    if (!page || page.shared) return page;
+    if (route === "latex" && !inScope()) return null;
+    if (!page || page.shared || !page.map) return page;
     return { ...page, route, map: { ...page.map, snapshot: snapshot(project) } };
   } catch {
     return null;
+  } finally {
+    // Asset checks or compiler setup may exit before cachedDraft has a key.
+    if (job && job.generation.key === undefined) {
+      job.generation.key = null;
+      job.generation.finish();
+    }
   }
 }

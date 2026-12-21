@@ -2,33 +2,28 @@
 
 This scratch experiment leaves production pins unchanged. The compiler observer is based on `26fcd8480`, with a scratch provenance ABI (`_provenance_ptr` / `_provenance_len`). Preamble snapshots reuse compiler state. Every body is still compiled in full. This does not establish incremental body rendering.
 
-## Stage the sources
+## Build the browser worker
 
-Run from LibrePaper’s `web/` directory. Keep the three source trees side by side so Cargo can resolve the path dependencies. Apply the warm observer changes to a scratch copy of the adapter.
+Run from LibrePaper’s `web/` directory with Bash, Git, GNU sed, tar, Docker and network access. Use a fresh scratch directory outside the repository.
 
 ```sh
-oxide="$PWD/tools/compiler-visual/oxide"
 trial=$(mktemp -d)
-git clone https://github.com/LibrePaper/wasm-latex.git "$trial/wasm-latex"
-git -C "$trial/wasm-latex" checkout --detach 551da9a80a43bb056a598a59a0bffd8828a0ffa0
-git -C "$trial/wasm-latex" apply "$oxide/wasm/wasm-latex.patch"
-git clone --branch compiler-observers "$(sed -n 's/^repository=//p' "$oxide/oxide.ref")" "$trial/latexml-oxide"
-git -C "$trial/latexml-oxide" checkout --detach "$(sed -n 's/^commit=//p' "$oxide/oxide.ref")"
-mkdir "$trial/latexml-provenance"
-cp -R "$oxide/latexml-provenance/src" "$trial/latexml-provenance/"
-cp "$oxide/wasm/Cargo.wasm.toml" "$trial/latexml-provenance/Cargo.toml"
-patch -d "$trial" -p5 < "$oxide/wasm/warm-origins.patch"
+bash tools/compiler-visual/oxide/wasm/build.sh "$trial"
+export LP_OXIDE_WASM="$trial/dist"
 ```
 
-The patches stage source only. Cross-building is a separate manual step. Use the staged compiler and adapter in the wasm-latex Emscripten build environment. Adapt `wasm-build/build-latexml.sh` to use this source tree and add `_provenance_ptr,_provenance_len` to the linker’s `EXPORTED_FUNCTIONS`. The local cross-build used Rust 1.100.1, Emscripten 6.0.9, existing TL2023 kernel dumps, opt-level 2, 16 codegen units and no LTO. The build environment and dumps are not bundled here.
+For the [reader trial](README.md), set this absolute path alongside `LP_COMPILER_VISUAL` before building the reader and server. The app runs LaTeXML in a browser worker without a native bridge. A prebuilt instrumented directory can be reused by setting `LP_OXIDE_WASM=/absolute/path/to/dist`.
+
+The script stages the fork pinned in `oxide/oxide.ref`, wasm-latex at `551da9a80a43bb056a598a59a0bffd8828a0ffa0` and a copy of the local adapter. Set `OXIDE` and `WASM_LATEX` to local Git clones containing those commits to avoid fetching them. Pass `--stage-only` after the scratch directory to inspect the patched sources without Docker.
+
+The scratch wrapper uses its locked Cargo dependencies, Emscripten 6.0.9 and Rust 1.100.1 with opt-level 2, 16 codegen units and no LTO. It generates kernel dumps in the container and exports the provenance functions. The original measurements reused TeX Live 2023 dumps. The container resolves distribution packages and native dump generator dependencies at build time, so this recipe does not guarantee byte-identical binaries. The scratch output omits production release receipts.
 
 ## Run the harnesses
 
-With the web dependencies installed and Chromium available, set `DIST` to the instrumented build output containing `latexml.js`, `latexml.wasm`, CSS and worker support scripts. Both harnesses load `$DIST/latexml-worker.js` by default. The following commands select the patched worker directly.
+With the web dependencies installed and Chromium available, set `DIST` to the instrumented build output containing `latexml.js`, `latexml.wasm`, CSS and worker support scripts. Both harnesses load `$DIST/latexml-worker.js` by default.
 
 ```sh
-export DIST="$trial/wasm-latex/wasm-build/dist"
-export WORKER="$trial/wasm-latex/wasm-build/latexml-worker.js"
+export DIST="$LP_OXIDE_WASM"
 EDITS=20 node tools/compiler-visual/wasm-typing.mjs > "$trial/typing.ndjson"
 FRESH=4 RUNS=20 MEMORY=1 OUT="$trial/bench.json" \
   node tools/compiler-visual/wasm-bench.mjs \

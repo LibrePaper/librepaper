@@ -5,7 +5,7 @@ Production builds leave these flags unset and keep the pinned renderers. The fla
 - `LP_COMPILER_VISUAL` enables the Markdown, Typst and authored HTML trial. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write.
 - `LP_Q2=1` independently enables Q2 for browser Quarto HTML drafts. Full source locations are off. Quarto Visual, local execution, saved results and PDF retain their existing paths. Unsupported drafts can fall back, so check which worker replied.
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. It uses the existing `LP_COMPILER_VISUAL` build and the optional `LP_Q2` worker. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
-- `LP_OXIDE` adds the [native LaTeXML demo](oxide/README.md) to the compiler trial on loopback. The unsandboxed compiler accepts a trusted fixture with reviewed prose slots. Each changed input triggers a full conversion. The [standalone WASM trial](WASM-NOTES.md) measures browser compilation separately.
+- `LP_OXIDE_WASM` points to an absolute [experimental LaTeXML build directory](WASM-NOTES.md). LaTeX runs in a browser worker. The reader needs no native compiler or loopback bridge.
 
 ## Build locally
 
@@ -22,12 +22,14 @@ curl -fL https://github.com/quarto-dev/q2/releases/download/v2.0.54/quarto-hub-c
 echo "a2aa147291626f27bde5fe287b960890ef1cb1e6418bf9aa119edfedc5a37436  $scratch/q2.tar.gz" | sha256sum -c -
 tar -xzf "$scratch/q2.tar.gz" -C "$scratch"
 
+bash tools/compiler-visual/oxide/wasm/build.sh "$scratch/oxide"
+export LP_OXIDE_WASM="$scratch/oxide/dist"
 export VITE_VISUAL_TRIAL_FORMATS=markdown,quarto,typst,latex,html
 bun run build
 (cd .. && cargo build -p librepaper)
 ```
 
-For the LaTeX cases, follow the linked native build instructions and export `LP_OXIDE=http://127.0.0.1:4195/` before building the reader. The browser test starts the bridge itself and needs the local LaTeX asset mirror (`MIRROR`).
+If you already have the instrumented worker, skip the Docker build and set `LP_OXIDE_WASM=/absolute/path/to/dist` before building the reader. Leave it unset and omit `latex` from the format list to skip this trial.
 
 ## Exercise the routes
 
@@ -37,15 +39,24 @@ Use an administrative URL for a local test PostgreSQL server. Use Node and Chrom
 export LIBREPAPER_TEST_POSTGRES_URL="postgresql://user:password@localhost/postgres"
 FORMATS=markdown,typst,html,quarto node tools/compiler-visual/browser.mjs
 EDITS=20 WORDS=30000 node tools/compiler-visual/parity.mjs
+FORMATS=latex node tools/compiler-visual/browser.mjs
+LP_RENDER_CACHE=1 FORMATS=latex node tools/compiler-visual/artifact-reader.mjs
+TEX=/path/to/project/main.tex node tools/compiler-visual/oxide-corpus.mjs
 ```
 
-Omit `FORMATS` for the reader test with the native demo configured. Separately, `node tools/compiler-visual/quarto-local.mjs` runs trusted R and Python fixtures through installed Quarto and exercises saved output matching. It requires local execution dependencies.
+Omit `FORMATS` for the reader test including LaTeX with the WASM build configured. Separately, `node tools/compiler-visual/quarto-local.mjs` runs trusted R and Python fixtures through installed Quarto and exercises saved output matching. It requires local execution dependencies.
 
 Before retiring a renderer, compare matched edits, unchanged surrounding bytes, caret recovery, output and diagnostics on real projects. Require zero wrong-source writes. Count fallback cases separately and measure cold and warm latency, memory and net code removed. Verify execution results, exports and redistribution requirements before replacing those paths.
 
 ## Measured results and limits
 
-The embedded reader persisted the expected source, refreshed HTML Preview and returned to Source in nine cases across five formats. These included HTML escaping, Typst syntax and the native LaTeX demo’s heading and table cell. The local Quarto fixtures for R and Python detected stale output, refreshed it and preserved it across a prose edit. Saved results still require the existing renderer.
+For the LaTeX checks, set `MIRROR` to a local wasm-latex mirror if it is outside the default sibling checkout. The corpus runner sends the entry directory to a temporary local deployment, skipping hidden files, logs, symbolic links and the archive metadata file `00README.XXX`. Use a dedicated project directory. It inserts one character in a compiler-mapped word and compares the saved files with the expected project.
+
+The embedded WASM build passed 13 cases across five formats. The seven LaTeX cases covered ordinary prose, Unicode, escaped percent, a PNG, an included chapter, a heading and a table cell. A repeated macro expansion stayed locked. Switching to Visual on the prewarmed small LaTeX fixture took 276 ms and started no new conversion. A second browser displayed shared Preview HTML without compiling before first paint.
+
+In separate Chromium runs on two local papers (72,021 and 76,983 main-file bytes, one and 13 files), navigation to the first editable span took 8.6 and 11.9 seconds. One browser input call took 25 and 27 ms respectively. The server snapshot matched the intended insertion after 64 and 72 ms, including input time. These are single observations, excluding subsequent reconciliation. A third project needed a prebuilt bibliography. The server excludes `.bbl` files and the compiler reported missing bibliography errors without usable provenance on a copy that omitted it.
+
+In the earlier native bridge trial, the embedded reader persisted the expected source, refreshed HTML Preview and returned to Source in nine cases across five formats. These included HTML escaping, Typst syntax and the native LaTeX demo’s heading and table cell. The local Quarto fixtures for R and Python detected stale output, refreshed it and preserved it across a prose edit. Saved results still require the existing renderer.
 
 The isolated Chromium trial measured these medians in milliseconds over 20 edits to synthetic 30,000-word documents.
 

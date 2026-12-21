@@ -2677,13 +2677,14 @@
   }
   // Only the mounted live editor can offer drafts to collaborators. Check
   // the current save and permission state again when the compiler returns.
-  const liveCompiler = $derived(Boolean((import.meta.env.LP_COMPILER_VISUAL || q2Worker)
+  const compilerAvailable = import.meta.env.LP_COMPILER_VISUAL || import.meta.env.LP_OXIDE || q2Worker;
+  const liveCompiler = $derived(Boolean(compilerAvailable
     && session && connected && persistence.joined && mayEdit && !suggestOnly
     && !DEMO && !openedLocally && !comparing && !historySelectedSha));
   let releaseCompilerScope;
 
   // Share the Visual host's draft and any simultaneous Preview paint.
-  const warmCompiler = (import.meta.env.LP_COMPILER_VISUAL || q2Worker)
+  const warmCompiler = compilerAvailable
     ? createCompilerBackground(async current => {
       const tree = treeNow();
       const format = sourceFormat;
@@ -2691,8 +2692,7 @@
       if (format === "typst" && usesCalepin(tree.texts)) return;
       const options = { background: true, current: () => !readerDisposed && current() };
       if (Object.keys(tree.digests).length) {
-        if (format === "latex") return;
-        if (format === "typst" || format === "quarto") {
+        if (format === "latex" || format === "typst" || format === "quarto") {
           const { held, missing } = await gatherFigures(tree.digests, { urls: false });
           if (!options.current() || missing.length) return;
           tree.assets = held.assets;
@@ -4778,7 +4778,7 @@
     doc = found;
     // Install before prepare can paint the initial projection. Readers
     // without an editor session can also consume shared Preview HTML.
-    if ((import.meta.env.LP_COMPILER_VISUAL || q2Worker) && !DEMO && !found.local_copy) {
+    if (compilerAvailable && !DEMO && !found.local_copy) {
       releaseCompilerScope?.();
       releaseCompilerScope = installArtifactScope({
         id: SLUG + ":" + (found.created_at || "unknown"),

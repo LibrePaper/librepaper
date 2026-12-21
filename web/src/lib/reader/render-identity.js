@@ -10,7 +10,7 @@ export function previewScope(path) {
   if (format === "quarto") return q2Worker ? q2Worker + "|" : "";
   if (!compilerEnabled(format)) return "";
   const root = import.meta.env?.LP_COMPILER_VISUAL;
-  return format === "latex" ? `${root}|${import.meta.env?.LP_OXIDE}|` : `${root}|`;
+  return format === "latex" ? `${import.meta.env?.LP_OXIDE?.root}|` : `${root}|`;
 }
 
 // Capture before asynchronous figure collection. Keep binary assets shared.

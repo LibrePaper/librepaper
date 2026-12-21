@@ -1,5 +1,6 @@
 // The driver against a faked Worker: bundle-capable engines load a stored
 // working set after the bundle index and export a changed one after a compile.
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 
@@ -37,7 +38,7 @@ class FakeWorker {
       case "loadworkingset": return reply({ result: "ok", files: 2 });
       // Every compile command answers tagged `compile`, as the controllers do.
       case "compilelatex":
-        return reply({ cmd: "compile", result: "ok", status: 0, log: "done", phaseTimings: { total: 5 } });
+        return reply({ cmd: "compile", result: "ok", status: 0, ...FakeWorker.output, log: "done", phaseTimings: { total: 5 } });
       case "workingset":
         return reply(this.changed
           ? { result: "ok", changed: true, resolutions: [[26, "a.sty", "a.sty"]], files: Uint8Array.of(9, 8).buffer, stats: { memoHits: 1 } }
@@ -102,5 +103,53 @@ const otherRun = await other.run("compilelatex");
 assert.equal(otherRun.bundleStats, null);
 assert.equal(cmds(workers[2]).includes("workingset"), false);
 assert.equal(cmds(workers[2]).includes("loadworkingset"), false);
+
+// Only the local compiler uses the build's controller and its text sidecar.
+const { createHtmlCompiler } = await import("../../src/lib/latex/html.js");
+const { _testing: auth } = await import("../../src/lib/latex/release-auth.js");
+const digest = (body) => createHash("sha256").update(body).digest("hex");
+const file = (url) => ({ url, size: 2, sha256: digest("{}") });
+const body = JSON.stringify({
+  format: 2, id: "fixture", digest: release.digest,
+  engines: { latexml: { worker: "stock.js" } },
+  files: { "stock.js": file("stock.js"), index: file("tex/index") },
+  bundles: { index: "tex/index", sha256: digest("{}") },
+});
+auth.inject({ digest: digest(body) });
+const base = "https://mirror.example/latex/";
+const root = "/assets/oxide-0123456789abcdef";
+const oxide = { root, worker: "local.js", files: { "local.js": file(root + "/local.js") } };
+globalThis.location = new URL("https://app.example/editor/");
+const reads = [];
+globalThis.fetch = async (url) => {
+  reads.push(String(url));
+  return new Response(String(url) === base + "release.json" ? body : "{}");
+};
+const html = '<p>Test</p><footer class="ltx_page_footer">Generated</footer>';
+const tree = { main: "main.tex", texts: { "main.tex": "Test" } };
+const keys = [];
+for (const local of [true, false]) {
+  const compiler = createHtmlCompiler({
+    oxide: local ? oxide : null,
+    makeEngine(options) {
+      const engine = createEngine(options);
+      keys.push(engine.workingSetKey);
+      FakeWorker.output = { html, provenance: "[]" };
+      return engine;
+    },
+  });
+  const configuration = await compiler.configuration(base);
+  assert.equal(configuration.identity.includes(root), local);
+  const result = await compiler.compile(tree, { configuration });
+  assert.equal(result.html, local ? html : "<p>Test</p>");
+  assert.equal(result.provenance, local ? "[]" : undefined);
+  compiler.cancel();
+}
+assert.notEqual(keys[0], keys[1]);
+assert.equal(keys[1], "latexml");
+assert.ok(reads.includes("https://app.example" + root + "/local.js"));
+assert.ok(reads.includes(base + "tex/index"));
+assert.ok(reads.includes(base + "stock.js"));
+auth.reset();
 
 console.log("latex-driver: working sets load after the index and export after a compile");

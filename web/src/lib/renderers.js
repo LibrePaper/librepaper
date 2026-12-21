@@ -217,9 +217,8 @@ async function compilerDraft(format, tree, project) {
     return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
   }
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
-  if (format === "latex" && Object.keys(tree.assets || {}).length) return null;
   const page = await compilerPage(tree, "", { preview: true });
-  if (!page?.html) return null;
+  if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
   let html = page.shared ? sharedPreviewHtml(page.html) : page.html;
   if (!html) return null;
   if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());

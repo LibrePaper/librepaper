@@ -1,23 +1,34 @@
-import { snapshot } from "./contract.js";
+import * as latex from "../latex.js";
+import { createHtmlCompiler } from "../latex/html.js";
+import { latexNodes } from "./latex-nodes.js";
 
-// Enable only in a local test build with an explicitly configured loopback bridge.
-export async function oxidePage(project) {
-  const endpoint = import.meta.env?.LP_OXIDE;
-  if (!endpoint || !["localhost", "127.0.0.1"].includes(globalThis.location?.hostname)) return null;
-  try {
-    const url = new URL(endpoint);
-    if (url.protocol !== "http:" || url.hostname !== "127.0.0.1") return null;
-    const { main, active = main, texts } = project;
-    const response = await fetch(new URL("/compile", url), {
-      method: "POST", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ main, active, texts }),
-    });
-    if (!response.ok) return null;
-    const { html, files, nodes, oxideRanges } = await response.json();
-    if (typeof html !== "string" || !Array.isArray(files) || !Array.isArray(nodes)) return null;
-    return { html, oxideRanges, map: { version: 1, snapshot: snapshot({ main, active, texts }), files, nodes } };
-  } catch {
-    return null;
-  }
+export function createOxide() {
+  const compiler = createHtmlCompiler({ oxide: import.meta.env?.LP_OXIDE });
+  return {
+    cancel: compiler.cancel,
+    configuration() {
+      const base = latex.at();
+      return base ? compiler.configuration(base, latex.settings()) : null;
+    },
+    async compile(tree, configuration) {
+      const { base, settings } = configuration;
+      const { provenance, ...page } = await compiler.compile(tree, { base, settings, configuration, warm: true });
+      // A partial document can still explain a compiler error in Preview.
+      // Neither that HTML nor malformed metadata can authorize an edit.
+      if (!page.ok || ![0, 1].includes(page.status) ||
+          page.diagnostics.some(item => item.severity === "error")) {
+        return { ...page, ok: false };
+      }
+      if (provenance) {
+        try {
+          const files = Object.keys(tree.texts);
+          const nodes = latexNodes(JSON.parse(provenance), files, tree.texts, "/work");
+          return { ...page, map: { version: 1, files, nodes } };
+        } catch {
+          // The page is still usable as a read-only preview.
+        }
+      }
+      return page;
+    },
+  };
 }

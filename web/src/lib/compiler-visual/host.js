@@ -3,7 +3,6 @@ import { usesCalepin } from "../calepin-results.js";
 import { formatOf } from "../formats.js";
 import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
-import { oxideEdit } from "./oxide-policy.js";
 import { validate } from "./contract.js";
 import { surface } from "./surface.js";
 import "./host.css";
@@ -20,25 +19,6 @@ function typedCall(previous, from, insert) {
   return { ...previous, next: from + 1, body, complete: /\(\d+\)$/.test(body) };
 }
 
-// Intersect literal runs with the loopback bridge's approved prose slots.
-// A single compiler run may include both a slot and its locked surroundings.
-// The original phrase mask still gates each individual change in oxideEdit.
-function restrictProse(runs, ranges) {
-  for (const [node, entries] of runs) {
-    runs.set(node, entries.flatMap(run => {
-      if (!run.editable) return [run];
-      const parts = [];
-      for (const slot of ranges) {
-        if (slot.file !== run.file || !slot.allowed?.some(Boolean)) continue;
-        const from = Math.max(run.from, slot.from), to = Math.min(run.to, slot.to);
-        if (from < to) parts.push({ ...run, from, to,
-          start: run.start + from - run.from, end: run.start + to - run.from });
-      }
-      return parts;
-    }));
-  }
-}
-
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
@@ -47,15 +27,12 @@ export function createCompilerEditor(host, {
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
-  let oxideRanges = [];
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
   const file = project().main;
   host.setAttribute("aria-label", labels.document);
   const pane = surface(host, {
     onEdit(change, direct) {
       if (locked || disposed || change.file !== file || !active()) return false;
-      const nextRanges = format === "latex" ? oxideEdit(oxideRanges, source, change) : oxideRanges;
-      if (!nextRanges) return false;
       const { from, to, insert } = change;
       const plan = compileSourceEdits(source, [{ from, to, insert, expected: source.slice(from, to) }]);
       if (!plan) return false;
@@ -65,7 +42,6 @@ export function createCompilerEditor(host, {
         setSource(accepted.source);
         return false;
       }
-      oxideRanges = nextRanges;
       typing = format === "typst" && direct && from === to ? typedCall(typing, from, insert) : null;
       source = accepted.source;
       refresh(120);
@@ -106,6 +82,14 @@ export function createCompilerEditor(host, {
     clearTimeout(timer);
     timer = setTimeout(draw, delay);
   }
+  function fallback() {
+    if (format === "latex") {
+      locked = true;
+      pane.lock();
+    }
+    onSource();
+  }
+
   async function draw() {
     if (disposed || running || !active()) return;
     running = true;
@@ -118,10 +102,10 @@ export function createCompilerEditor(host, {
       const input = { main, active: file, texts: { ...texts, [file]: source } };
       if (format === "typst" && usesCalepin(input.texts)) return onSource();
       let assets;
-      if (format === "typst" && Object.keys(digests).length) {
+      if ((format === "typst" || format === "latex") && Object.keys(digests).length) {
         const held = await compilerAssets?.(digests);
         if (!current()) return;
-        if (!held || held.missing?.length) return onSource();
+        if (!held || held.missing?.length) return fallback();
         assets = held.assets;
       }
       const call = typing?.complete && typing;
@@ -153,17 +137,13 @@ export function createCompilerEditor(host, {
       }
       const page = await compilerPage({ ...input, assets, digests });
       if (!current()) return;
-      if (!page) return onSource();
+      if (!page) return fallback();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
-      if (format === "latex") {
-        oxideRanges = page.oxideRanges ?? [];
-        restrictProse(runs, oxideRanges);
-      }
       if (!stats.editableBytes) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
-        if (locked) onSource();
+        if (locked || format === "latex") fallback();
         return;
       }
       pane.reconcile(doc, runs, input);
@@ -171,7 +151,7 @@ export function createCompilerEditor(host, {
       if (restore) pane.selectSource(restore.anchor, restore.head, restore.focus);
       restore = null;
     } catch {
-      if (current()) onSource();
+      if (current()) fallback();
     } finally {
       running = false;
       if (!disposed && ticket !== generation) refresh();

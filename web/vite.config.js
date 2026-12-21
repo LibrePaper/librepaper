@@ -15,6 +15,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { KATEX_PATH } from "./tools/katex-path.mjs";
 import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
+import { oxideAssets } from "./tools/compiler-visual/oxide/assets.mjs";
 
 // Keep experimental compilers separate from the pinned renderer URLs.
 // Group worker assets under one digest so relative imports stay valid.
@@ -56,7 +57,7 @@ const compilerAssets = {
     return { define: {
       "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
       "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
-      "import.meta.env.LP_OXIDE": JSON.stringify(process.env.LP_OXIDE || ""),
+      "import.meta.env.LP_OXIDE": JSON.stringify(oxideAssets(process.env.LP_OXIDE_WASM, stage)),
     } };
   },
   buildStart() {

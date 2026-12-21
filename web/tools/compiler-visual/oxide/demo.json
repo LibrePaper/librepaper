@@ -1,9 +1,0 @@
-{
-  "main": "demo.tex",
-  "files": ["demo.tex"],
-  "editable": [
-    {"file":"demo.tex", "line":6, "prose":"Measurement methods"},
-    {"file":"demo.tex", "line":8, "prose":"Hello world."},
-    {"file":"demo.tex", "line":12, "prose":"Southern coast"}
-  ]
-}
