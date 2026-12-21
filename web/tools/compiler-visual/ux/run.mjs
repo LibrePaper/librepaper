@@ -23,6 +23,7 @@ import clipboardWorkflows from "./clipboard-workflows.mjs";
 import matrixProse from "./matrix-prose.mjs";
 import matrixObjects from "./matrix-objects.mjs";
 import matrixExtra from "./matrix-extra.mjs";
+import orgWorkflows from "./org-workflows.mjs";
 import { record } from "./record.mjs";
 import { replay, validateId, validateRecording } from "./replay.mjs";
 
@@ -39,7 +40,7 @@ const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows", "matrix-science"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, recordings });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, orgWorkflows, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     (!q2Run || format === "quarto") &&

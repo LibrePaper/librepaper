@@ -1,7 +1,11 @@
 import { orgSyntax } from "../org-language/syntax.js";
 
 function description(source, from, to) {
-  let node = orgSyntax()?.parse(source).resolveInner(from, 1);
+  // A collapsed caret at the end of a description resolves to the closing
+  // bracket. Resolve from the preceding character so continued typing stays
+  // owned by the link label.
+  const probe = from === to && from > 0 ? from - 1 : from;
+  let node = orgSyntax()?.parse(source).resolveInner(probe, 1);
   while (node && node.name !== "LinkDescription") node = node.parent;
   if (!node || node.to < to || node.parent?.name !== "Link") return null;
   return node;
