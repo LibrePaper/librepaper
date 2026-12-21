@@ -113,7 +113,7 @@ async function syncTask(slug, client, folder, rows, linkKey, state) {
   // Project changes are one checked source-change transaction. If it fails,
   // no baseline is advanced; successful Dropbox writes are discoverable on retry.
   if (selected.length) {
-    state.failedPath = selected[0].path;
+    state.failedPath = selected.length === 1 ? selected[0].path : null;
     await applyChanges(slug, selected, linkKey);
     state.completed += selected.length;
     state.failedPath = null;

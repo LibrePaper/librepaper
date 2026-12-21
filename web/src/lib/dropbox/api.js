@@ -62,6 +62,21 @@ function popupResult(channel, state) {
   });
 }
 
+function failureFor(response, details) {
+  const tag = details?.error?.['.tag'];
+  const nestedTag = details?.error?.path?.['.tag'] || details?.error?.path?.reason?.['.tag'];
+  const summaryTag = typeof details?.error_summary === 'string' ? details.error_summary.split('/')[0] : '';
+  const safeTag = typeof tag === 'string' && /^[a-z_]+$/.test(tag) ? tag : /^[a-z_]+$/.test(summaryTag) ? summaryTag : undefined;
+  const requiredScope = details?.error?.required_scope;
+  const missingScope = safeTag === 'missing_scope' || ['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(requiredScope);
+  const stale = response.status === 409 || nestedTag === 'not_found';
+  return Object.assign(new Error(`Dropbox request failed (${response.status})`), {
+    status: response.status,
+    ...(missingScope ? { tag: 'missing_scope' } : response.status === 401 ? { tag: 'expired' } : nestedTag === 'not_found' ? { tag: 'not_found' } : stale ? { tag: 'stale', stale: true } : safeTag ? { tag: safeTag } : {}),
+    ...(requiredScope ? { requiredScope } : {}),
+  });
+}
+
 async function request(url, token, body, headers = {}) {
   const response = await fetch(url, {
     method: 'POST',
@@ -71,16 +86,7 @@ async function request(url, token, body, headers = {}) {
   if (!response.ok) {
     let details;
     try { details = await response.json(); } catch { details = null; }
-    const tag = details?.error?.['.tag'];
-    const nestedTag = details?.error?.path?.['.tag'] || details?.error?.path?.reason?.['.tag'];
-    const summaryTag = typeof details?.error_summary === 'string' ? details.error_summary.split('/')[0] : '';
-    const safeTag = typeof tag === 'string' && /^[a-z_]+$/.test(tag) ? tag : /^[a-z_]+$/.test(summaryTag) ? summaryTag : undefined;
-    const requiredScope = details?.error?.required_scope;
-    throw Object.assign(new Error(`Dropbox request failed (${response.status})`), {
-      status: response.status,
-      ...(response.status === 401 ? { tag: 'expired' } : nestedTag === 'not_found' ? { tag: 'not_found' } : safeTag ? { tag: safeTag } : {}),
-      ...(['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(requiredScope) ? { requiredScope } : {}),
-    });
+    throw failureFor(response, details);
   }
   return response;
 }
@@ -175,9 +181,15 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
     },
     async download(path, rev) {
       check();
-      const response = await request(`${CONTENT}/files/download`, token, null, { 'Dropbox-API-Arg': apiArg({ path }) });
+      let response;
+      try {
+        response = await request(`${CONTENT}/files/download`, token, null, { 'Dropbox-API-Arg': apiArg({ path }) });
+      } catch (error) {
+        if (error.tag === 'not_found') Object.assign(error, { tag: 'stale', stale: true });
+        throw error;
+      }
       const metadata = JSON.parse(response.headers.get('Dropbox-API-Result') ?? '{}');
-      if (!rev || metadata.rev !== rev) throw new Error('Dropbox file revision changed');
+      if (!rev || metadata.rev !== rev) throw Object.assign(new Error('Dropbox file revision changed'), { status: 409, tag: 'stale', stale: true });
       return new Uint8Array(await response.arrayBuffer());
     },
     async upload(path, bytes, revOrNull) {
@@ -187,7 +199,11 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': apiArg({ path, mode, autorename: false, strict_conflict: true, mute: true }) },
         body: bytes,
       });
-      if (!response.ok) throw new Error(`Dropbox upload failed (${response.status})`);
+      if (!response.ok) {
+        let details;
+        try { details = await response.json(); } catch { details = null; }
+        throw failureFor(response, details);
+      }
       const metadata = await response.json();
       if (!metadata.rev || !metadata.content_hash) throw new Error('Dropbox returned incomplete upload metadata');
       if (revOrNull != null && metadata.rev === revOrNull) throw new Error('Dropbox upload did not create a new revision');
@@ -196,7 +212,12 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
     async remove(path, rev) {
       check();
       if (!path || !rev) throw new Error('A Dropbox file path and revision are required');
-      await request(`${API}/files/delete_v2`, token, { path, parent_rev: rev });
+      try {
+        await request(`${API}/files/delete_v2`, token, { path, parent_rev: rev });
+      } catch (error) {
+        if (error.tag === 'not_found') Object.assign(error, { tag: 'stale', stale: true });
+        throw error;
+      }
     },
     async disconnect() {
       if (disconnected) return;

@@ -93,3 +93,30 @@ test("blocked skipped rows do not prevent an explicit export", async () => {
   assert.equal(result.exported, 1);
   assert.equal(result.skipped, 1);
 });
+
+test("multi-file checked import failures do not blame the first path", async () => {
+  storage();
+  const first = await file("a.md", "old a");
+  const second = await file("b.md", "old b");
+  globalThis.fetch = async (url) => {
+    if (url.includes("/project?")) return projectFetch([first, second])(url);
+    if (url.includes("/source-change")) return Response.json({ error: "stale" }, { status: 409 });
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  const remoteFirst = await file("a.md", "new a");
+  const remoteSecond = await file("b.md", "new b");
+  const remoteEntries = [remoteFirst, remoteSecond].map((file, index) => ({ path: file.path, hash: file.hash, rev: `r${index}`, kind: "text" }));
+  const client = {
+    accountId: "acct", listFiles: async () => remoteEntries,
+    download: async (path) => path.endsWith("a.md") ? remoteFirst.bytes : remoteSecond.bytes,
+  };
+  await assert.rejects(sync("paper", client, "/folder", [
+    { path: "a.md", kind: "import", action: "import", local: first, remote: remoteEntries[0] },
+    { path: "b.md", kind: "import", action: "import", local: second, remote: remoteEntries[1] },
+  ]), (error) => {
+    assert.equal(error.status, 409);
+    assert.equal(error.completed, 0);
+    assert.equal(error.failedPath, undefined);
+    return true;
+  });
+});

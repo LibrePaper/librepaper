@@ -99,3 +99,19 @@ test('expired and missing Dropbox paths keep safe status tags', async (context) 
   await assert.rejects(client.listFiles('/gone'), (error) => error.status === 409 && error.tag === 'not_found');
   assert.equal(client.displayName, null);
 });
+
+test('Dropbox preserves missing-scope 401 and tags stale upload conflicts', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  globalThis.fetch = async () => Response.json({ error: { '.tag': 'missing_scope', required_scope: 'files.content.write' } }, { status: 401 });
+  await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), null), (error) => {
+    assert.equal(error.status, 401);
+    assert.equal(error.tag, 'missing_scope');
+    assert.equal(error.requiredScope, 'files.content.write');
+    return true;
+  });
+
+  globalThis.fetch = async () => Response.json({ error: { '.tag': 'conflict' } }, { status: 409 });
+  await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), 'r1'), (error) => error.status === 409 && error.tag === 'stale' && error.stale === true);
+});
