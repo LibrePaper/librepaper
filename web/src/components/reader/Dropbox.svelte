@@ -105,7 +105,7 @@
     } finally { busy = false; }
   }
 
-  async function openPicker() {
+  function openPicker() {
     if (!client || loading || busy || diffBusy) return;
     choosing = true;
   }
@@ -239,7 +239,7 @@
   <header class="dropbox-header">
     <h2>{m.dropbox_title()}</h2>
     <span class="dropbox-header-action">
-      {#if client && hasFolder}<IconButton icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveSkips: true })}
+      {#if client && hasFolder && selectedTab === "sync"}<IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveSkips: true })}
         disabled={loading || diffBusy || busy || pending} />{/if}
     </span>
   </header>
@@ -316,11 +316,11 @@
                 <span class="dropbox-folder-icon" aria-hidden="true"><Icon name="folder" size="calc(var(--spacing) * 4)" /></span>
                 <span class="dropbox-folder-name" title={folder || m.dropbox_folder_root()}>{folder || m.dropbox_folder_root()}</span>
               {/if}
-              <button class="btn btn-sm dropbox-change" onclick={openPicker} disabled={busy || loading}>{hasFolder ? m.dropbox_change() : m.dropbox_choose_folder()}</button>
+              <button class="btn btn-sm dropbox-change" onclick={openPicker} disabled={busy || loading || diffBusy || error === m.dropbox_expired()}>{hasFolder ? m.dropbox_change() : m.dropbox_choose_folder()}</button>
             </div>
           </section>
-          <section class="dropbox-setting-region dropbox-disconnect-region">
-            <button class="btn btn-sm dropbox-disconnect" onclick={() => confirmingDisconnect = true} disabled={busy || loading}>
+          <section class="dropbox-setting-region">
+            <button class="btn btn-sm lp-text-error dropbox-disconnect" onclick={() => confirmingDisconnect = true} disabled={busy || loading}>
               <Icon name="link-off" size="calc(var(--spacing) * 4)" />{m.dropbox_disconnect()}
             </button>
           </section>
@@ -352,11 +352,11 @@
 <style>
   .dropbox-disconnected { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--spacing) * 3); padding: var(--panel-padding); }
   .dropbox-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); padding-inline: var(--panel-padding); }
-  .dropbox-header-action { display: flex; flex: none; align-items: center; justify-content: flex-end; min-width: calc(var(--spacing) * 8); }
+  .dropbox-header-action { display: flex; flex: none; align-items: center; justify-content: flex-end; min-height: calc(var(--spacing) * 9); }
   .dropbox-header h2 { min-width: 0; margin: 0; font: inherit; font-weight: var(--panel-title-weight); }
   .dropbox-sync, .dropbox-settings { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: calc(var(--spacing) * 3); }
   .dropbox-sync { overflow: hidden; }
-  .dropbox-settings { overflow-y: auto; }
+  .dropbox-settings { overflow-y: auto; gap: 0; }
   .dropbox-sync-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: calc(var(--spacing) * 3); }
   .dropbox-sync-context, .dropbox-folder-picker { display: flex; flex: none; align-items: center; min-width: 0; gap: calc(var(--spacing) * 2); }
   .dropbox-sync-details { display: flex; min-width: 0; flex-direction: column; gap: var(--spacing); }
@@ -364,7 +364,7 @@
   .dropbox-folder-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
   .dropbox-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dropbox-last-sync, .dropbox-never-synced { color: var(--panel-muted); font-size: var(--panel-meta-size); }
-  .dropbox-settings { gap: 0; }
+  .dropbox-setting-region:first-child { padding-top: 0; }
   .dropbox-setting-region { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: var(--spacing); padding-block: calc(var(--spacing) * 2); }
   .dropbox-setting-region + .dropbox-setting-region { border-top: 1px solid var(--color-divider); }
   .dropbox-setting-region h3 { margin: 0; color: var(--panel-muted); font-size: var(--panel-meta-size); font-weight: 400; }
@@ -373,10 +373,10 @@
   .dropbox-connected :global(svg) { flex: none; color: var(--color-success-text); }
   .dropbox-expired { margin: 0; color: var(--color-error-text); }
   .dropbox-folder-picker { width: 100%; }
-  .dropbox-change { flex: none; margin-inline-start: auto; padding-inline: calc(var(--spacing) * 1.5); color: var(--panel-muted); }
-  .dropbox-change:hover { color: var(--color-text); }
-  .dropbox-disconnect-region { padding-top: calc(var(--spacing) * 2); }
-  .dropbox-disconnect { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-inline: 0; color: var(--color-error-text); }
+  .dropbox-change { flex: none; padding-inline: 0; color: var(--color-link); }
+  .dropbox-folder-name + .dropbox-change { margin-inline-start: auto; }
+  .dropbox-change:hover, .dropbox-disconnect:hover { text-decoration: underline; }
+  .dropbox-disconnect { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-inline: 0; }
   .dropbox-disconnect :global(svg) { flex: none; }
   .dropbox-stale-message { color: var(--color-warning-text); }
   .dropbox-error { color: var(--color-error-text); overflow-wrap: anywhere; }

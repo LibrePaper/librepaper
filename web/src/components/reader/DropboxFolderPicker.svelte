@@ -20,7 +20,8 @@
     { label: m.dropbox_folder_root(), path: "" },
     ...parts.map((name, index) => ({ label: name, path: `/${parts.slice(0, index + 1).join("/")}` })),
   ]);
-  const visibleFolders = $derived(folders.filter((item) => item.name.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())));
+  const query = $derived(filter.trim().toLocaleLowerCase(locale()));
+  const visibleFolders = $derived(query ? folders.filter((item) => item.name.toLocaleLowerCase(locale()).includes(query)) : folders);
 
   onMount(() => { void browse(initial || ""); });
 
@@ -60,6 +61,7 @@
   }
 
   function close() {
+    requestId++;
     open = false;
     oncancel?.();
   }
@@ -92,7 +94,7 @@
       <p class="picker-state" role="alert">{m.dropbox_missing()}</p>
     {:else if error}
       <p class="picker-state" role="alert">{m.dropbox_folder_failed()}</p>
-      <button class="ancestor" type="button" onclick={() => browse(path)}>{m.common_retry()}</button>
+      <button class="btn btn-sm lp-control-tonal self-center" type="button" onclick={() => browse(path)}>{m.common_retry()}</button>
     {:else if !folders.length}
       <p class="picker-state">{m.dropbox_folder_empty()}</p>
     {:else if !visibleFolders.length}
@@ -114,14 +116,14 @@
   .breadcrumbs { display: flex; flex: none; min-width: 0; align-items: center; gap: var(--spacing); overflow-x: auto; scrollbar-width: thin; }
   .breadcrumbs button { flex: none; max-width: 100%; overflow: hidden; border: 0; border-radius: var(--radius-base); padding: var(--spacing); background: transparent; color: var(--color-text-secondary); text-overflow: ellipsis; white-space: nowrap; }
   .breadcrumbs button:hover, .breadcrumbs button:focus-visible { background: var(--color-row-hover); color: var(--color-text); }
-  .breadcrumbs button.current { color: var(--color-text); font-weight: 600; }
+  .breadcrumbs button.current { color: var(--color-text); font-weight: var(--panel-title-weight); }
   .breadcrumbs :global(svg) { flex: none; width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); color: var(--color-text-secondary); }
   .folder-filter { display: flex; flex: none; align-items: center; gap: calc(var(--spacing) * 2); color: var(--color-text-secondary); }
   .folder-filter :global(svg) { flex: none; width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); }
   .folder-filter input { min-width: 0; flex: 1; }
-  .folder-list { display: grid; min-height: 0; flex: 1 1 auto; overflow: auto; margin: 0; padding: 0; list-style: none; }
-  .folder-row { gap: calc(var(--spacing) * 2); border: 0; border-radius: var(--radius-base); padding: calc(var(--spacing) * 2); background: transparent; color: var(--color-text); }
+  .folder-list { display: block; min-height: 0; flex: 1 1 auto; overflow: auto; margin: 0; padding: 0; list-style: none; }
+  .folder-row { border-radius: var(--radius-base); color: var(--color-text); }
   .folder-row:hover, .folder-row:focus-visible { background: var(--color-row-hover); }
-  .folder-row :global(svg) { flex: none; width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); color: var(--color-text-secondary); }
-  .picker-state { margin: auto; color: var(--color-text-secondary); text-align: center; }
+  .folder-row :global(svg) { color: var(--color-text-secondary); }
+  .picker-state { padding-block: var(--panel-section-gap); margin: auto; color: var(--color-text-secondary); text-align: center; }
 </style>

@@ -27,7 +27,7 @@ try {
     window.projectChanges = [];
     window.remoteUploads = [];
     window.expireRemote = false;
-    window.remoteFiles = [{'.tag':'folder',name:'Nested',path_display:'/Projects/Nested'}];
+    window.remoteFiles = ['Archive','Books','Conference notes','Data','Figures','Grants','Literature','Projects','Teaching','Templates'].map(name=>({'.tag':'folder',name,path_display:'/'+name}));
     window.folderFailures = 1;
     window.nestedFiles = [
       {'.tag':'file',name:'remote.md',path_display:'/Projects/Nested/remote.md',rev:'remote-rev',content_hash:''},
@@ -52,7 +52,7 @@ try {
         const args=JSON.parse(init.body);
         if (window.expireRemote) return json({error:{'.tag':'invalid_access_token'}},401);
         if (window.folderFailures-- > 0) return json({error:{'.tag':'temporary'}},503);
-        return json({entries:args.path==='/Projects/Nested' ? window.nestedFiles : window.remoteFiles, has_more:false});
+        return json({entries:args.path==='/Projects/Nested' ? window.nestedFiles : args.path==='/Projects' ? [{'.tag':'folder',name:'Nested',path_display:'/Projects/Nested'}] : window.remoteFiles, has_more:false});
       }
       if (path === 'https://content.dropboxapi.com/2/files/upload') {
         const arg=JSON.parse(init.headers['Dropbox-API-Arg']);
@@ -113,13 +113,19 @@ try {
   await until('folder load error',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open] [role=alert]"))'));
   assert.equal(await q('[...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].find(button=>button.textContent.trim()==="Use this folder").disabled'),true,'folder errors cannot be confirmed');
   await clickText('Retry');
-  await until('folder picker retry',()=>q('[...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].some(button=>button.textContent.trim()==="Nested")'));
+  await until('folder picker retry',()=>q('[...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].some(button=>button.textContent.trim()==="Projects")'));
   assert.deepEqual(await q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim())'),['Dropbox root']);
-  await clickText('Nested');
+  await q(`(() => { const filter=document.querySelector('.folder-filter input'); filter.value='proJ'; filter.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  assert.equal(await q('document.querySelectorAll(".folder-list li").length'),1,'filter narrows the current directory');
+  await clickOpenDialogText('Projects');
+  await until('Projects contents',()=>q('document.querySelector(".folder-list")?.textContent.includes("Nested")'));
+  await clickOpenDialogText('Nested');
   await until('nested folder breadcrumb',()=>q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim()).join(",")==="Dropbox root,Projects,Nested"'));
   await clickText('Dropbox root');
-  await until('folder root returned',()=>q('[...document.querySelectorAll(".breadcrumbs button")].length===1 && [...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].some(button=>button.textContent.trim()==="Nested")'));
-  await clickText('Nested');
+  await until('folder root returned',()=>q('[...document.querySelectorAll(".breadcrumbs button")].length===1 && [...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].some(button=>button.textContent.trim()==="Projects")'));
+  await clickOpenDialogText('Projects');
+  await until('Projects contents',()=>q('document.querySelector(".folder-list")?.textContent.includes("Nested")'));
+  await clickOpenDialogText('Nested');
   await until('nested folder selected',()=>q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim()).join(",")==="Dropbox root,Projects,Nested"'));
   await clickOpenDialogText('Use this folder');
   await until('automatic folder preview',()=>q('document.querySelectorAll(".dropbox-changes li").length===14'));
@@ -130,7 +136,7 @@ try {
   assert.equal(await q('document.querySelector(".dropbox-account")?.textContent.trim()'),'researcher@example.org','Settings shows the Dropbox email as regular account text');
   assert.equal(await q('document.querySelector(".dropbox-connected")?.textContent.includes("Connected")'),true,'Settings shows the connected status');
   assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),false,'healthy Settings has no reconnect action');
-  await q('document.querySelector(".dropbox-folder-picker button").click()');
+  await clickText('Change…');
   await until('change folder modal',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open] .breadcrumbs"))'));
   assert.deepEqual(await q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim())'),['Dropbox root','Projects','Nested']);
   await clickText('Dropbox root');
@@ -142,10 +148,10 @@ try {
   assert.equal(await q('document.querySelector(\'select[id="dropbox-action-conflict.md"]\').value'),'skip','cancel preserves the reviewed plan');
   await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.selectedIndex=0; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await clickText('Settings');
-  await q('document.querySelector(".dropbox-disconnect-region button").click()');
+  await q('document.querySelector(".dropbox-disconnect").click()');
   await until('Dropbox disconnect confirmation',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'));
   assert.match(await q('document.querySelector("[role=dialog]").textContent'),/Dropbox/);
-  await clickOpenDialogText('Disconnect');
+  await clickOpenDialogText('Disconnect Dropbox');
   await until('Dropbox disconnected',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox")'));
   await clickText('Connect Dropbox');
   await until('automatic preview after reauthorization',()=>q('document.querySelectorAll(".dropbox-changes li").length===14'));
