@@ -3925,19 +3925,159 @@
   "dropbox_reconnect": "Volver a conectar Dropbox",
   "dropbox_missing": "La carpeta vinculada no está disponible.",
   "dropbox_stale": "Los archivos cambiaron. Revisa el plan actualizado.",
-  "dropbox_partial": "{count} archivos sincronizados antes de detenerse",
-  "dropbox_uploads": "{count} subidas",
-  "dropbox_downloads": "{count} descargas",
-  "dropbox_skipped": "{count} omitidos",
-  "dropbox_deletions": "{count} eliminaciones",
-  "dropbox_unresolved": "Resuelve {count} conflictos para continuar.",
-  "dropbox_sync_files": "Sincronizar {count} archivos",
-  "dropbox_delete_here": "¿Eliminar {count} archivos de LibrePaper?",
-  "dropbox_delete_there": "¿Eliminar {count} archivos de Dropbox?",
+  "dropbox_partial": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} archivo sincronizado antes de detenerse",
+        "countPlural=*": "{count} archivos sincronizados antes de detenerse"
+      }
+    }
+  ],
+  "dropbox_uploads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} subida",
+        "countPlural=*": "{count} subidas"
+      }
+    }
+  ],
+  "dropbox_downloads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} descarga",
+        "countPlural=*": "{count} descargas"
+      }
+    }
+  ],
+  "dropbox_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} omitido",
+        "countPlural=*": "{count} omitidos"
+      }
+    }
+  ],
+  "dropbox_deletions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} eliminación",
+        "countPlural=*": "{count} eliminaciones"
+      }
+    }
+  ],
+  "dropbox_unresolved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Resuelve {count} conflicto para continuar.",
+        "countPlural=*": "Resuelve {count} conflictos para continuar."
+      }
+    }
+  ],
+  "dropbox_sync_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Sincronizar {count} archivo",
+        "countPlural=*": "Sincronizar {count} archivos"
+      }
+    }
+  ],
+  "dropbox_delete_here": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "¿Eliminar {count} archivo de LibrePaper?",
+        "countPlural=*": "¿Eliminar {count} archivos de LibrePaper?"
+      }
+    }
+  ],
+  "dropbox_delete_there": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "¿Eliminar {count} archivo de Dropbox?",
+        "countPlural=*": "¿Eliminar {count} archivos de Dropbox?"
+      }
+    }
+  ],
   "dropbox_pending": "Cambios pendientes",
   "dropbox_conflicts": "Conflictos",
   "dropbox_other": "Otros cambios",
-  "dropbox_files": "{count} archivos",
+  "dropbox_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} archivo",
+        "countPlural=*": "{count} archivos"
+      }
+    }
+  ],
   "dropbox_upload": "Subir",
   "dropbox_download": "Descargar",
   "dropbox_resolve": "Resolver",

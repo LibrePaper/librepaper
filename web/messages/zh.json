@@ -3910,19 +3910,149 @@
   "dropbox_reconnect": "重新连接 Dropbox",
   "dropbox_missing": "关联的文件夹不可用。",
   "dropbox_stale": "文件已更改。请查看更新后的计划。",
-  "dropbox_partial": "停止前已同步 {count} 个文件",
-  "dropbox_uploads": "上传 {count} 项",
-  "dropbox_downloads": "下载 {count} 项",
-  "dropbox_skipped": "跳过 {count} 项",
-  "dropbox_deletions": "删除 {count} 项",
-  "dropbox_unresolved": "请解决 {count} 个冲突以继续。",
-  "dropbox_sync_files": "同步 {count} 个文件",
-  "dropbox_delete_here": "从 LibrePaper 删除 {count} 个文件？",
-  "dropbox_delete_there": "从 Dropbox 删除 {count} 个文件？",
+  "dropbox_partial": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "停止前已同步 {count} 个文件"
+      }
+    }
+  ],
+  "dropbox_uploads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "上传 {count} 项"
+      }
+    }
+  ],
+  "dropbox_downloads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "下载 {count} 项"
+      }
+    }
+  ],
+  "dropbox_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "跳过 {count} 项"
+      }
+    }
+  ],
+  "dropbox_deletions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "删除 {count} 项"
+      }
+    }
+  ],
+  "dropbox_unresolved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "请解决 {count} 个冲突以继续。"
+      }
+    }
+  ],
+  "dropbox_sync_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "同步 {count} 个文件"
+      }
+    }
+  ],
+  "dropbox_delete_here": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "从 LibrePaper 删除 {count} 个文件？"
+      }
+    }
+  ],
+  "dropbox_delete_there": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "从 Dropbox 删除 {count} 个文件？"
+      }
+    }
+  ],
   "dropbox_pending": "待处理更改",
   "dropbox_conflicts": "冲突",
   "dropbox_other": "其他更改",
-  "dropbox_files": "{count} 个文件",
+  "dropbox_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "{count} 个文件"
+      }
+    }
+  ],
   "dropbox_upload": "上传",
   "dropbox_download": "下载",
   "dropbox_resolve": "解决",
