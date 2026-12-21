@@ -6,6 +6,7 @@
   import ExplorerMenu from "../ExplorerMenu.svelte";
 
   let { rows = $bindable([]), disabled = false, onDiff = undefined, failedPath = "" } = $props();
+  let expanded = $state("");
   const conflicts = $derived(rows.filter((row) => ["conflict", "deletedLocal", "deletedRemote"].includes(row.kind)));
   const ordinary = $derived(rows.filter((row) => !["conflict", "deletedLocal", "deletedRemote", "same"].includes(row.kind)));
   const eligible = $derived(rows.filter((row) => ["import", "export"].includes(row.kind)));
@@ -66,17 +67,13 @@
 {#snippet rowItem(row)}
   <li class:failed={failedPath === row.path}>
     <div class="row-main">
-      <Icon name={iconFor(row)} />
-      {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
-        <details class="row-help">
-          <summary title={row.path}><Icon name="triangle-alert" /><span class="path">{row.path}</span></summary>
-          <div>
-            <strong>{disclosureLabel(row)}</strong>
-            <p>{m.dropbox_choose_resolution()}</p>
-            {#if row.kind === "conflict" && row.local && row.remote}<button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>{/if}
-          </div>
-        </details>
+      {#if ["conflict", "deletedLocal", "deletedRemote"].includes(row.kind)}
+        <button class="row-help" title={row.path} aria-expanded={expanded === row.path}
+          onclick={() => expanded = expanded === row.path ? "" : row.path}>
+          <Icon name="chevron-right" /><span class="path">{row.path}</span>
+        </button>
       {:else}
+        <Icon name={iconFor(row)} />
         <span class="path" title={row.path}>{row.path}</span>
       {/if}
       {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}><Icon name="x" /></span>{/if}
@@ -86,7 +83,7 @@
     {:else}
       <div class="row-choice">
         <label class="sr-only" for={`dropbox-action-${row.path}`}>{label(row)}: {row.path}</label>
-        <span class="choice-face"><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
+        <span class="choice-face" title={currentText(row)} class:unresolved={row.action == null} class:deleting={row.action === "deleteLocal" || row.action === "deleteRemote"}><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
         <select id={`dropbox-action-${row.path}`} bind:value={row.action} disabled={disabled}>
           {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
             <option value={null}>{m.gitconflicts_resolve_row()}</option>
@@ -109,6 +106,18 @@
         </select>
       </div>
     {/if}
+    {#if expanded === row.path}
+      <div class="explanation panel-meta">
+        <p>{disclosureLabel(row)}</p>
+        {#if row.local && row.remote}
+          {#if row.local.kind === "asset" || row.remote.kind === "asset"}
+            <p>{m.dropbox_diff_binary()}</p>
+          {:else}
+            <button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>
+          {/if}
+        {/if}
+      </div>
+    {/if}
   </li>
 {/snippet}
 
@@ -117,7 +126,7 @@
     <h3>{m.dropbox_pending()}</h3>
     <span class="change-count">{m.dropbox_files({ count: rows.length })}</span>
     <Menu onSelect={(chosen) => bulkSelect(chosen.value)} positioning={{ placement: "bottom-end", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }}>
-      <MenuIconButton icon="ellipsis" label={m.dropbox_bulk()} disabled={disabled} />
+      <MenuIconButton icon="ellipsis" buttonSize="btn-icon-sm" label={m.dropbox_bulk()} disabled={disabled} />
       <ExplorerMenu>
         <Menu.Item value="upload" class="menuitem" disabled={!eligible.some((row) => row.kind === "export")}><Icon name="arrow-up" />{m.dropbox_upload_all()}</Menu.Item>
         <Menu.Item value="download" class="menuitem" disabled={!eligible.some((row) => row.kind === "import")}><Icon name="arrow-down" />{m.dropbox_download_all()}</Menu.Item>
@@ -137,7 +146,7 @@
   {/if}
 
   {#if ordinary.length}
-    <section class="change-group" aria-labelledby="dropbox-other-heading">
+    <section class="change-group" aria-labelledby={conflicts.length ? "dropbox-other-heading" : undefined}>
       {#if conflicts.length}<h4 id="dropbox-other-heading">{m.dropbox_other()} <span>{m.dropbox_files({ count: ordinary.length })}</span></h4>{/if}
       <ul>
         {#each ordinary as row (row.path)}{@render rowItem(row)}{/each}
@@ -150,33 +159,31 @@
   .dropbox-changes { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: calc(var(--spacing) * 1.5); overflow: auto; }
   .dropbox-changes :global(svg) { width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); }
   .changes-heading { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-block: var(--spacing); background: var(--color-sidebar); }
-  h3, h4 { min-width: 0; margin: 0; font-size: var(--panel-meta-size); font-weight: 600; }
+  h3, h4 { min-width: 0; margin: 0; font-size: var(--panel-meta-size); font-weight: var(--panel-title-weight); }
   .changes-heading h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .change-count, h4 span { color: var(--color-text-secondary); font-size: var(--panel-meta-size); font-weight: 400; white-space: nowrap; }
   .change-count { margin-inline-start: auto; }
-  .change-group { display: grid; flex: none; min-width: 0; gap: var(--spacing); }
-  .change-group > h4 { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--color-border); padding-block-end: var(--spacing); }
-  ul { display: grid; gap: var(--spacing); margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; border-radius: var(--radius-base); padding: var(--spacing); }
+  .change-group { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; min-width: 0; gap: var(--spacing); }
+  .change-group > h4 { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--color-divider); padding-block-end: var(--spacing); }
+  ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing); margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(70%); align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; border-radius: var(--radius-base); padding: var(--spacing); }
   li:hover { background: var(--color-row-hover); }
-  li.failed { box-shadow: inset .2rem 0 var(--color-error-solid); }
+  li.failed { color: var(--color-error-text); }
   .row-main, .row-choice { display: flex; min-width: 0; align-items: center; gap: var(--spacing); }
   .row-main > :global(svg) { flex: none; color: var(--color-text-secondary); }
   .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-choice { position: relative; min-width: 0; }
-  .choice-face { display: flex; min-width: 0; align-items: center; gap: var(--spacing); border: 1px solid transparent; border-radius: var(--radius-base); padding-inline: var(--spacing); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
+  .choice-face { display: flex; min-width: 0; align-items: center; gap: var(--spacing); border: 1px solid transparent; border-radius: var(--radius-base); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
   .choice-face > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .choice-face :global(svg) { flex: none; }
   .row-choice select { position: absolute; inset: 0; width: 100%; min-width: 0; opacity: 0; cursor: pointer; }
   .row-choice:focus-within .choice-face { border-color: var(--color-brand); outline: 2px solid var(--color-brand); outline-offset: 1px; }
   .blocked-choice { display: flex; align-items: center; gap: var(--spacing); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
-  .row-help { min-width: 0; color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
-  .row-help summary { display: flex; min-width: 0; align-items: center; gap: var(--spacing); cursor: pointer; list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-help summary::-webkit-details-marker { display: none; }
-  .row-help summary :global(svg) { flex: none; color: var(--color-error-text); }
-  .row-help > div { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); padding: var(--spacing) 0 0 calc(var(--spacing) * 5); }
-  .row-help p { margin: 0; }
-  .row-help strong { color: var(--color-text); }
+  .row-help { display: flex; min-width: 0; align-items: center; gap: var(--spacing); cursor: pointer; }
+  .row-help[aria-expanded="true"] :global(svg) { transform: rotate(90deg); }
+  .unresolved { color: var(--color-warning-text); }
+  .deleting { color: var(--color-error-text); }
+  .explanation { grid-column: 1 / -1; padding-inline-start: calc(var(--spacing) * 5); }
   .failure { display: inline-flex; flex: none; color: var(--color-error-text); }
   .diff-button { border: 0; padding: 0; background: transparent; color: var(--color-link); font: inherit; text-decoration: underline; }
 </style>

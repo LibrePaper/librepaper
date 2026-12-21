@@ -3891,7 +3891,7 @@
   "dropbox_choose_resolution": "选择如何解决此差异。",
   "dropbox_connected": "已连接到 Dropbox",
   "dropbox_diff_binary": "此文件不包含可比较的文本。",
-  "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 files.metadata.read，然后断开连接并重新连接。",
+  "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 {scope}，然后断开连接并重新连接。",
   "dropbox_folder_error_detail": "无法加载文件夹（状态 {status}，{tag}）。",
   "dropbox_check": "检查更改",
   "dropbox_intro": "将项目文件与 Dropbox 中的文件夹同步。",

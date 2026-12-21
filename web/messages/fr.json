@@ -3906,7 +3906,7 @@
   "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
   "dropbox_connected": "Connecté à Dropbox",
   "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
-  "dropbox_folder_scope_error": "Activez files.metadata.read dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
+  "dropbox_folder_scope_error": "Activez {scope} dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
   "dropbox_folder_error_detail": "Chargement des dossiers impossible (statut {status}, {tag}).",
   "dropbox_check": "Vérifier les changements",
   "dropbox_intro": "Synchronisez les fichiers de votre projet avec un dossier Dropbox.",

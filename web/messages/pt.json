@@ -3906,7 +3906,7 @@
   "dropbox_choose_resolution": "Escolha como resolver esta diferença.",
   "dropbox_connected": "Conectado ao Dropbox",
   "dropbox_diff_binary": "Este arquivo não contém texto para comparar.",
-  "dropbox_folder_scope_error": "Ative files.metadata.read nas configurações do app do Dropbox e desconecte-se e conecte-se novamente.",
+  "dropbox_folder_scope_error": "Ative {scope} nas configurações do app do Dropbox e desconecte-se e conecte-se novamente.",
   "dropbox_folder_error_detail": "Não foi possível carregar as pastas (status {status}, {tag}).",
   "dropbox_check": "Verificar alterações",
   "dropbox_intro": "Sincronize os arquivos do projeto com uma pasta no Dropbox.",

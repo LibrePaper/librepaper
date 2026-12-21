@@ -3906,7 +3906,7 @@
   "common_project_storage_full": "The project owner doesn’t have enough storage for this file. Free up space or choose a smaller file.",
   "common_server_storage_full": "The server doesn’t have enough storage for this upload. Try again later.",
   "common_upload_check_failed": "Could not check the available storage. Please try again.",
-  "dropbox_folder_scope_error": "Enable files.metadata.read in your Dropbox app settings, then disconnect and connect again.",
+  "dropbox_folder_scope_error": "Enable {scope} in your Dropbox app settings, then disconnect and connect again.",
   "dropbox_folder_error_detail": "Could not load folders (status {status}, {tag}).",
   "dropbox_check": "Check for changes",
   "dropbox_intro": "Sync your project files with a folder in Dropbox.",
