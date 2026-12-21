@@ -34,10 +34,12 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-content .ProseMirror-selectednode { outline: 2px solid Highlight; }
 .pmv2-content .pmv2-search-match { background: Highlight; color: HighlightText; scroll-margin-block: 5rem; }
 .pmv2-opaque[role="button"] { cursor: pointer; }
-.pmv2-source-overlay { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(52rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, GrayText); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
+.pmv2-source-overlay { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(80rem, max(80vw, 52rem), calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, GrayText); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
+.pmv2-source-overlay[open] { display: flex; flex-direction: column; }
+.pmv2-source-overlay--compact { width: min(48rem, calc(100vw - 2rem)); }
 .pmv2-source-overlay::backdrop { background: color-mix(in srgb, var(--color-text, CanvasText) 16%, transparent); }
 .pmv2-source-overlay h2 { font-size: 1rem; margin: 0 0 .75rem; }
-.pmv2-object-source { display: block; width: 100%; min-height: min(10rem, 35dvh); max-height: 50dvh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
+.pmv2-object-source { display: block; width: 100%; field-sizing: content; height: var(--source-height, auto); min-height: min(8rem, 28dvh); max-height: 70dvh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
 .pmv2-source-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; justify-content: flex-end; }
 .pmv2-source-actions button { min-width: 44px; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--color-border, GrayText); border-radius: .3rem; color: inherit; background: var(--color-background, Canvas); }
 .pmv2-source-actions [data-pmv2-object="apply"] { background: var(--color-brand, Highlight); border-color: var(--color-brand, Highlight); color: var(--color-on-brand, HighlightText); }

@@ -18,6 +18,20 @@ export function createSourceOverlay({ host, readSource, replace, onClose, writeC
   const actions = document.createElement("div");
   actions.className = "pmv2-source-actions";
   let owner = null, committing = false;
+  const nativeFit = CSS.supports("field-sizing", "content");
+  function fitInput() {
+    if (!dialog.open) return;
+    dialog.classList.toggle("pmv2-source-overlay--compact", input.value.length <= 80 && !input.value.includes("\n"));
+    // Older webviews lack field-sizing. A manual resize sets an inline height
+    // and takes precedence until the next opening.
+    if (nativeFit || input.style.height) return;
+    const scroll = input.scrollTop;
+    input.style.removeProperty("--source-height");
+    input.style.setProperty("--source-height", `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`);
+    input.scrollTop = scroll;
+  }
+  input.addEventListener("input", fitInput);
+  if (!nativeFit) window.addEventListener("resize", fitInput);
   const retain = () => {
     if (!owner || input.value === owner.expected.replace(/\r\n?/g, "\n")) return;
     const stale = owner.stale || readSource() !== owner.baseSource;
@@ -107,11 +121,13 @@ export function createSourceOverlay({ host, readSource, replace, onClose, writeC
         cut.hidden = block === null || (!block && /[\r\n]/.test(owner.expected));
         cut.disabled = false;
       }
+      input.style.removeProperty("height");
       input.value = owner.expected;
       status.textContent = "";
       apply.disabled = remove.disabled = false;
       cancel.textContent = m.pm_cancel();
       if (!dialog.open) dialog.showModal();
+      fitInput();
       input.focus();
       input.setSelectionRange(0, 0);
       return true;
@@ -121,10 +137,11 @@ export function createSourceOverlay({ host, readSource, replace, onClose, writeC
           record.baseSource !== readSource() || record.originalValue !== readSource().slice(record.from, record.to)) return false;
       if (!this.open(record.from, record.to)) return false;
       input.value = record.draft;
+      fitInput();
       input.setSelectionRange(record.selectionStart ?? input.value.length, record.selectionEnd ?? input.value.length);
       return true;
     },
     sourceChanged,
-    destroy() { retain(); dialog.remove(); owner = null; },
+    destroy() { retain(); window.removeEventListener("resize", fitInput); dialog.remove(); owner = null; },
   };
 }

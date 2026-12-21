@@ -259,6 +259,56 @@ async function quartoPreambleHost(page) {
     "a document without YAML has no host preamble pencil");
 }
 
+async function preambleOverlaySizing(page) {
+  const originalViewport = page.viewportSize();
+  const comments = Array.from({ length: 28 }, (_, index) =>
+    `# This deliberately long YAML comment line ${index + 1} keeps the preamble wide.`).join("\n");
+  const longPreamble = `---\ntitle: "Wide overlay fixture"\n${comments}\nformat: html\n---`;
+  const body = "Body for the overlay sizing fixture.\n";
+  try {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await open(page, "quarto", longPreamble + "\n\n" + body);
+    const pencil = page.locator('[data-source-object="preamble"] button');
+    await pencil.click();
+    const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+    const textarea = dialog.locator("textarea");
+    const box = await textarea.boundingBox();
+    assert.ok(box && box.width > 950 && box.height > 500,
+      `wide YAML overlay is too small: ${JSON.stringify(box)}`);
+    const actionBoxes = await dialog.locator("button:not([hidden])").evaluateAll(buttons => buttons.map(button => {
+      const rect = button.getBoundingClientRect();
+      return { bottom: rect.bottom, visible: rect.width > 0 && rect.height > 0 };
+    }));
+    assert.ok(actionBoxes.length > 0 && actionBoxes.every(({ bottom, visible }) => visible && bottom <= 1000),
+      "wide YAML overlay actions remain in the viewport");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await pencil.click();
+    await dialog.waitFor({ state: "visible" });
+    const mobileBox = await textarea.boundingBox();
+    assert.ok(mobileBox && mobileBox.x >= 0 && mobileBox.x + mobileBox.width <= 390 &&
+      mobileBox.y + mobileBox.height <= 844,
+      "YAML overlay fits the mobile viewport");
+    const mobileAction = await dialog.locator('[data-pmv2-object="apply"]').boundingBox();
+    assert.ok(mobileAction && mobileAction.y + mobileAction.height <= 844);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+
+    const shortPreamble = '---\ntitle: "Short overlay fixture"\n---';
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await open(page, "quarto", shortPreamble + "\n\n" + body);
+    await pencil.click();
+    await dialog.waitFor({ state: "visible" });
+    const shortBox = await textarea.boundingBox();
+    assert.ok(shortBox && shortBox.height < 250, `short YAML overlay is not compact: ${JSON.stringify(shortBox)}`);
+    await page.keyboard.press("Escape");
+  } finally {
+    if (originalViewport) await page.setViewportSize(originalViewport);
+  }
+}
+
 async function sourceFallback(page) {
   const source = "## Fallback fixture\n\nPlain stable prose.\n\n**outer *inner prose***\n";
   const before = await page.evaluate(() => window.q2WorkerPosts);
@@ -790,6 +840,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "Vim keys", vimKeys);
     await scenario(page, "Source fallback", sourceFallback);
     await scenario(page, "Quarto preamble host", quartoPreambleHost);
+    await scenario(page, "preamble overlay sizing", preambleOverlaySizing);
     await scenario(page, "tutorial figure and include pencils", tutorialFigureAndInclude);
     await scenario(page, "includes and saved results", includedAndSaved);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
