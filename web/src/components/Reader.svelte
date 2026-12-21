@@ -167,6 +167,8 @@
   import Collaboration from "./reader/Collaboration.svelte";
   import Changes from "./reader/Changes.svelte";
   import Share from "./reader/Share.svelte";
+  import Dropbox from "./reader/Dropbox.svelte";
+  import { configured as dropboxConfigured } from "../lib/dropbox/api.js";
   import Diagnostics from "./reader/Diagnostics.svelte";
   import { liveBuild } from "../lib/build-steps.js";
   import PendingAnnotations from "./reader/PendingAnnotations.svelte";
@@ -3705,7 +3707,7 @@
   // The tabs this browser is offered. Which reader may see which panel is
   // written with the panels, in lib/panels.js; this only says who is asking.
   const tabs = $derived(
-    tabsFor({ role: doc.role, mayEdit, suggestOnly, editing, canSeeSharing: DEMO || canSeeSharing, canPublish, desktop: hasDesktop, agents: hostAgents })
+    tabsFor({ role: doc.role, mayEdit, suggestOnly, editing, canSeeSharing: DEMO || canSeeSharing, canPublish, desktop: hasDesktop, agents: hostAgents, dropboxConfigured })
       .map((tab) => (DEMO && DEMO_OFF.includes(tab.id) ? { ...tab, disabled: true } : tab)),
   );
   // The robot buttons hand work to the agent. The agent runs only in the
@@ -5428,6 +5430,12 @@
     </PanelBoundary>
   {/snippet}
 
+  {#snippet dropboxPanel()}
+    <PanelBoundary name="the Dropbox panel">
+    <Dropbox slug={SLUG} configured={dropboxConfigured} />
+    </PanelBoundary>
+  {/snippet}
+
   {#snippet gitPanel()}
     <PanelBoundary name="the git panel">
     {#if lazy.git.component}
@@ -5503,7 +5511,7 @@
     label={m.common_document()}
     panels={{ files: filesPanel, outline: outlinePanel, search: searchPanel, agent: agentPanel,
               collaboration: collaborationPanel, changes: changesPanel,
-              share: sharePanel, git: gitPanel, diagnostics: diagnosticsPanel, history: historyPanel }}
+              share: sharePanel, dropbox: dropboxPanel, git: gitPanel, diagnostics: diagnosticsPanel, history: historyPanel }}
     panes={panes} sidebarPane={PANES.sidebar}
     onselectpanel={(name) => arrangement.selectPanel(name)} ondrop={dropped}
     onsize={(size) => setSize(PANES.sidebar, size)} onguide={(where) => (guide = where)}
