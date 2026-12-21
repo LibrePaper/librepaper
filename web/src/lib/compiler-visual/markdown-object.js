@@ -1,3 +1,4 @@
+import { parseDocument } from "../prosemirror-v2/parse.js";
 import { bracketEnd, markdownCitationEnd, markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
 
 export function linkEnvelope(source, from, to) {
@@ -33,11 +34,30 @@ export function citationEnvelope(source, from, to, keys) {
   return { from: start, to: end };
 }
 
+// Resolve only the source gap bracketed by independently verified adjacent
+// DOM text. Generated content or a discontinuity gives no editable envelope.
+export function adjacentLiterals(element, file, source, runs, allowPadding = false) {
+  const left = element.previousSibling, right = element.nextSibling;
+  const before = runs.get(left)?.at(-1), after = runs.get(right)?.[0];
+  function exact(node, run) {
+    return node?.nodeType === 3 && run?.editable && run.file === file &&
+      source.slice(run.from, run.to) === node.data.slice(run.start, run.end);
+  }
+  if (!exact(left, before) || !exact(right, after) || before.to >= after.from) return null;
+  const suffix = left.data.slice(before.end), prefix = right.data.slice(0, after.start);
+  if ((suffix || prefix) && (!allowPadding || !/^[ \t]*$/.test(suffix + prefix) ||
+      source.slice(before.to, before.to + suffix.length) !== suffix ||
+      source.slice(after.from - prefix.length, after.from) !== prefix)) return null;
+  const from = before.to + suffix.length, to = after.from - prefix.length;
+  return from < to ? { from, to } : null;
+}
+
 export function markdownObjects(doc, runs, project, position) {
   const targets = new Map();
   const file = project.active || project.main;
   const source = project.texts[file];
-  if (file !== project.main || !/\.(md|markdown)$/i.test(file) || typeof source !== "string") return targets;
+  const quarto = /\.qmd$/i.test(file);
+  if ((!quarto && file !== project.main) || !/\.(md|markdown|qmd)$/i.test(file) || typeof source !== "string") return targets;
 
   function exact(node, run) {
     return node?.nodeType === 3 && run?.editable && run.file === file &&
@@ -52,8 +72,26 @@ export function markdownObjects(doc, runs, project, position) {
     claims.set(key, jump);
     targets.set(element, jump);
   }
-  for (const link of doc.querySelectorAll("a[data-sourcepos][href]")) {
-    const stamp = position(link);
+  let fields;
+  function quartoLink(link) {
+    if (link.matches(".quarto-xref,.anchorjs-link,[role=doc-noteref]") ||
+        link.closest(".citation,.references,.cell-output,.lp-cell-output,.lp-inline-output")) return null;
+    const walker = doc.createTreeWalker(link, 4);
+    let from = Infinity, to = -1;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const entries = runs.get(node);
+      if (entries?.length !== 1 || !exact(node, entries[0]) ||
+          entries[0].start !== 0 || entries[0].end !== node.length || entries[0].from < to) return null;
+      from = Math.min(from, entries[0].from);
+      to = entries[0].to;
+    }
+    if (to <= from) return null;
+    fields ??= parseDocument(source, "quarto").fields;
+    const field = fields.find(f => f.from <= from && f.to > from);
+    return field?.extents?.find(e => "link" in e && e.link && e.bodyFrom <= from && e.bodyTo >= to);
+  }
+  for (const link of doc.querySelectorAll(quarto ? "a[href]" : "a[data-sourcepos][href]")) {
+    const stamp = quarto ? quartoLink(link) : position(link);
     if (!stamp) continue;
     const { from, to } = stamp;
     const label = linkEnvelope(source, from, to);
@@ -71,11 +109,10 @@ export function markdownObjects(doc, runs, project, position) {
   for (const citation of doc.querySelectorAll("span.citation[data-cites]")) {
     // Citeproc creates this span after Comrak and gives it no location.
     // Both sides must be exact, adjacent text in this same DOM parent.
-    const left = citation.previousSibling, right = citation.nextSibling;
-    const before = runs.get(left)?.at(-1), after = runs.get(right)?.[0];
-    if (!exact(left, before) || before.end !== left.length || !exact(right, after) || after.start !== 0) continue;
+    const gap = adjacentLiterals(citation, file, source, runs, quarto);
+    if (!gap) continue;
     const keys = citation.getAttribute("data-cites").trim().split(/\s+/).filter(Boolean);
-    const range = citationEnvelope(source, before.to, after.from, keys);
+    const range = citationEnvelope(source, gap.from, gap.to, keys);
     if (range) add(citation, "citation", range.from, range.to);
   }
   return targets;

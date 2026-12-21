@@ -2,12 +2,13 @@ import { needsBibliography } from "../bibliography-engine.js";
 import { sha256Hex } from "../digest.js";
 import { formatOf } from "../formats.js";
 import { artifactKey, fetchShared, publishShared, readArtifact, writeArtifact } from "./artifacts.js";
+import { q2Page, q2VisualFormat } from "./q2.js";
 import { snapshot } from "./contract.js";
 
 const root = import.meta.env?.LP_COMPILER_VISUAL;
 
 export function compilerEnabled(format) {
-  return format === "org" || format === "markdown" || format === "typst" || format === "html" || format === "latex";
+  return q2VisualFormat(format) || format === "org" || format === "markdown" || format === "typst" || format === "html" || format === "latex";
 }
 
 let client;
@@ -50,10 +51,12 @@ async function requestDraft(input) {
 }
 
 let session;
+let volatileScope;
 const REPUBLISH_MS = 5 * 60_000;
 let oxideCompiler;
 
 function resetDraft() {
+  volatileScope = null;
   latest = null;
   oxideCompiler?.cancel();
   oxideCompiler = null;
@@ -73,21 +76,51 @@ export function installArtifactScope(scope) {
 
 // Reserve the generation before any asynchronous asset checks or hashing.
 function beginDraft() {
-  if (!session) return null;
+  const installed = session;
+  if (!installed) return null;
   const generation = { key: undefined, ready: null, finish: null };
   generation.ready = new Promise(resolve => { generation.finish = resolve; });
-  session.newest = generation;
-  return { installed: session, generation };
+  installed.newest = generation;
+  return { installed, generation };
+}
+
+// Callers without a document scope have independent lifetimes. Share
+// compilation by input while each caller decides whether its result is current.
+async function cachedVolatileDraft(input, compile, options) {
+  const cache = volatileScope ??= { pending: new Map(), retained: null };
+  const current = () => volatileScope === cache && (options.current?.() ?? true);
+  if (!current()) return null;
+  const fields = typeof input === "function" ? await input() : input;
+  const key = fields && await artifactKey({ version: 1, fields });
+  if (!current()) return null;
+  if (key && cache.retained?.key === key) return cache.retained.page;
+  let work = key && cache.pending.get(key);
+  if (!work) {
+    work = Promise.resolve().then(compile);
+    if (key) {
+      work = work.then(page => {
+        if (page && page.ok !== false) cache.retained = { key, page };
+        return page;
+      }).finally(() => cache.pending.delete(key));
+      cache.pending.set(key, work);
+    }
+  }
+  const page = await work;
+  return current() ? page : null;
 }
 
 // Only locally compiled pages carry trusted source associations. A peer
 // response ends here, before either local storage or publication.
 export async function cachedDraft(input, compile, options = {}, job = undefined) {
   if (options.background && options.current?.() === false) return null;
-  if (job === undefined) job = beginDraft();
+  if (job === undefined) {
+    if (!session && options.retain) return cachedVolatileDraft(input, compile, options);
+    job = beginDraft();
+  }
   if (!job) return compile();
   const { installed, generation } = job;
   const { scope, pending } = installed;
+  const inScope = () => installed === session;
   try {
     const fields = typeof input === "function" ? await input() : input;
     generation.key = fields && await artifactKey({ version: 1, fields });
@@ -98,21 +131,23 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
   const { key } = generation;
   const current = async () => {
     // A newer request may still be hashing exactly the same tree.
-    while (session === installed && installed.newest.key === undefined) {
+    while (inScope() && installed.newest.key === undefined) {
       await installed.newest.ready;
     }
-    return session === installed && (options.current?.() ?? true) &&
+    return inScope() && (options.current?.() ?? true) &&
       (installed.newest === generation || (key && installed.newest.key === key));
   };
   if (!await current()) return null;
   if (!key) return compile();
   installed.firstKey ??= key;
-  let page = await readArtifact(scope, key);
+  const read = () => options.retain && installed.retained?.key === key ? installed.retained.page
+    : options.private ? null : readArtifact(scope, key);
+  let page = await read();
   if (!await current()) return null;
   // On first open the background job may reach the cache before Preview.
   // Subsequent edits warm locally without waiting for a network round trip.
   const background = options.background;
-  const lookup = options.preview || (background && (installed.firstKey === key || installed.peer?.key === key));
+  const lookup = !options.private && (options.preview || (background && (installed.firstKey === key || installed.peer?.key === key)));
   if (background && installed.peer?.key === key && installed.peer.hit) return null;
   if (!page && !pending.has(key) && lookup) {
     if (installed.peer?.key !== key) {
@@ -127,22 +162,28 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
     }
     if (installed.peer === peer) installed.peer = null;
     // Visual may have completed its own compile in the meantime.
-    page = await readArtifact(scope, key);
+    page = await read();
     if (!await current()) return null;
   }
   if (!page) {
     if (!pending.has(key)) {
-      pending.set(key, Promise.resolve().then(compile).finally(() => pending.delete(key)));
+      pending.set(key, Promise.resolve().then(async () => {
+        const result = await compile();
+        if (options.retain && result && result.ok !== false && await current()) {
+          installed.retained = { key, page: result };
+        }
+        return result;
+      }).finally(() => pending.delete(key)));
     }
     page = await pending.get(key);
     if (!page || !await current()) return null;
     if (page.ok === false) return page;
     // Keep the full compiler log and worker timings on the live result only.
     const stored = page.log != null ? { ...page, log: undefined, timings: undefined } : page;
-    await writeArtifact(scope, key, stored);
+    if (!options.private) await writeArtifact(scope, key, stored);
   }
   const last = installed.lastPublished;
-  if (options.background && await current() && scope.canShare?.() &&
+  if (!options.private && options.background && await current() && scope.canShare?.() &&
       (last?.key !== key || Date.now() - last.at >= REPUBLISH_MS)) {
     const publication = { key, at: Date.now() };
     installed.lastPublished = publication;
@@ -164,6 +205,11 @@ export async function compilerPage(tree, title = "", options = {}) {
   if (options.background && options.current?.() === false) return null;
   const texts = { ...tree.texts };
   const project = { main, active, texts };
+  if (q2VisualFormat(format)) {
+    const page = await q2Page(options.project ?? session?.scope.slug ?? tree.project ?? "", tree, options);
+    if (page?.map) return { ...page, map: { ...page.map, snapshot: snapshot(project) } };
+    return page;
+  }
   const route = format === "markdown" && needsBibliography({ source: texts[main] }) ? "citations" : format;
   const assets = Object.create(null);
   const digests = {};

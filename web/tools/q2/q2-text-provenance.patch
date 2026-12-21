@@ -1,0 +1,397 @@
+diff --git a/crates/pampa/Cargo.toml b/crates/pampa/Cargo.toml
+index 5a3e6cf7..404eeedc 100644
+--- a/crates/pampa/Cargo.toml
++++ b/crates/pampa/Cargo.toml
+@@ -28,6 +28,7 @@ required-features = ["terminal-support"]
+ cargo-fuzz = true
+
+ [features]
++text-provenance = []
+ # Consumers that disable defaults (the wasm crates) are checked under their
+ # exact feature sets by `cargo xtask check-feature-sets` (bd-yt3x1gwk).
+ default = ["terminal-support", "json-filter", "lua-filter", "template-fs"]
+diff --git a/crates/pampa/src/writers/html.rs b/crates/pampa/src/writers/html.rs
+index f99231b0..c3aa9d83 100644
+--- a/crates/pampa/src/writers/html.rs
++++ b/crates/pampa/src/writers/html.rs
+@@ -13,6 +13,9 @@ use std::io::Write;
+ use std::marker::PhantomData;
+ use std::sync::Arc;
+
++#[cfg(feature = "text-provenance")]
++pub mod text_provenance;
++
+ // =============================================================================
+ // Configuration and Context
+ // =============================================================================
+@@ -125,13 +128,20 @@ pub struct HtmlWriterContext<'ast, W: Write> {
+     /// `.incremental` / `.nonincremental` Divs during traversal; when true (and
+     /// `config.incremental_lists`), list items get `class="fragment"`.
+     incremental: bool,
++    #[cfg(feature = "text-provenance")]
++    provenance: Option<text_provenance::Capture<'ast>>,
+     /// Lifetime marker
+     _phantom: PhantomData<&'ast ()>,
+ }
+
+ impl<'ast, W: Write> Write for HtmlWriterContext<'ast, W> {
+     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+-        self.writer.write(buf)
++        let written = self.writer.write(buf)?;
++        #[cfg(feature = "text-provenance")]
++        if let Some(capture) = self.provenance.as_mut() {
++            capture.html.extend_from_slice(&buf[..written]);
++        }
++        Ok(written)
+     }
+
+     fn flush(&mut self) -> std::io::Result<()> {
+@@ -147,6 +157,8 @@ impl<'ast, W: Write> HtmlWriterContext<'ast, W> {
+             source_map: HashMap::new(),
+             config: HtmlConfig::default(),
+             incremental: false,
++            #[cfg(feature = "text-provenance")]
++            provenance: None,
+             _phantom: PhantomData,
+         }
+     }
+@@ -159,6 +171,8 @@ impl<'ast, W: Write> HtmlWriterContext<'ast, W> {
+             source_map: HashMap::new(),
+             config,
+             incremental,
++            #[cfg(feature = "text-provenance")]
++            provenance: None,
+             _phantom: PhantomData,
+         }
+     }
+@@ -1092,6 +1106,18 @@ fn write_attribution_attrs<W: Write>(
+     )
+ }
+
++fn write_str<W: Write>(
++    s: &crate::pandoc::Str,
++    ctx: &mut HtmlWriterContext<'_, W>,
++) -> std::io::Result<()> {
++    let escaped = escape_html_text(&s.text);
++    #[cfg(feature = "text-provenance")]
++    if let Some(capture) = ctx.provenance.as_mut() {
++        capture.record(&s.source_info, &s.text, escaped.len());
++    }
++    write!(ctx, "{}", escaped)
++}
++
+ /// Write inline elements
+ fn write_inline<W: Write>(
+     inline: &Inline,
+@@ -1110,7 +1136,7 @@ fn write_inline<W: Write>(
+                 write_inline_source_attrs(inline, ctx)?;
+                 write!(ctx, ">{}</span>", escape_html_text(&s.text))?;
+             } else {
+-                write!(ctx, "{}", escape_html_text(&s.text))?;
++                write_str(s, ctx)?;
+             }
+         }
+         Inline::Space(_) => {
+@@ -1468,7 +1494,7 @@ fn emit_attribution_run<W: Write>(
+                     write_inline_locations_only_attrs(x, ctx)?;
+                     write!(ctx, ">{}</span>", escape_html_text(&s.text))?;
+                 } else {
+-                    write!(ctx, "{}", escape_html_text(&s.text))?;
++                    write_str(s, ctx)?;
+                 }
+             }
+             Inline::Space(_) => write!(ctx, " ")?,
+@@ -2464,6 +2490,11 @@ pub fn write_with_options<W: Write>(
+     let meta_config = extract_config_from_metadata(&pandoc.meta);
+     config.include_source_locations |= meta_config.include_source_locations;
+
++    #[cfg(feature = "text-provenance")]
++    if !config.include_source_locations && text_provenance::armed() {
++        return text_provenance::write_captured(pandoc, writer, config, &ast_context.source_context);
++    }
++
+     if config.include_source_locations {
+         write_with_source_tracking_and_config(pandoc, ast_context, writer, config)
+     } else {
+diff --git a/crates/pampa/src/writers/html/text_provenance.rs b/crates/pampa/src/writers/html/text_provenance.rs
+new file mode 100644
+index 00000000..acd1c0ad
+--- /dev/null
++++ b/crates/pampa/src/writers/html/text_provenance.rs
+@@ -0,0 +1,163 @@
++//! Opt-in literal Str provenance for the next main HTML writer call.
++
++use super::{HtmlConfig, HtmlWriterContext, write_blocks};
++use crate::pandoc::Pandoc;
++use quarto_source_map::{FileId, SourceContext, SourceInfo};
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::io::{self, Write};
++
++type Sidecar = (String, Vec<String>, Vec<u32>);
++
++enum State {
++    Idle,
++    Armed,
++    Complete(Sidecar),
++}
++
++thread_local! {
++    static STATE: RefCell<State> = const { RefCell::new(State::Idle) };
++}
++
++/// Enable collection for the next main HTML writer call on this thread.
++pub fn begin() {
++    STATE.replace(State::Armed);
++}
++
++/// Return the HTML fragment, source paths and flat five-field records.
++/// All positions are UTF-8 byte offsets with exclusive ends. Consumers must
++/// validate candidate ranges against their actual source bytes before use.
++pub fn finish() -> (String, Vec<String>, Vec<u32>) {
++    match STATE.replace(State::Idle) {
++        State::Complete(sidecar) => sidecar,
++        _ => Sidecar::default(),
++    }
++}
++
++pub(super) struct Capture<'a> {
++    sources: &'a SourceContext,
++    pub(super) html: Vec<u8>,
++    file_indexes: HashMap<usize, u32>,
++    paths: Vec<String>,
++    records: Vec<u32>,
++}
++
++impl Capture<'_> {
++    pub(super) fn record(&mut self, info: &SourceInfo, text: &str, escaped_len: usize) {
++        if text.is_empty() || info.length() != text.len() {
++            return;
++        }
++        let Some((file_id, start, end)) = literal_range(info, 0, text.len()) else {
++            return;
++        };
++        let Some(file) = self.sources.get_file(file_id) else {
++            return;
++        };
++        if file.metadata.origin.is_some() || file.path.starts_with('<') {
++            return;
++        }
++        if let Some(content) = file.content.as_deref() {
++            if content.get(start..end) != Some(text) {
++                return;
++            }
++        } else if file
++            .file_info
++            .as_ref()
++            .is_some_and(|info| end > info.total_length())
++        {
++            return;
++        }
++        let (Ok(html_start), Ok(html_end), Ok(source_start), Ok(source_end)) = (
++            u32::try_from(self.html.len()),
++            u32::try_from(self.html.len() + escaped_len),
++            u32::try_from(start),
++            u32::try_from(end),
++        ) else {
++            return;
++        };
++        let index = *self.file_indexes.entry(file_id.0).or_insert_with(|| {
++            let index = self.paths.len() as u32;
++            self.paths.push(file.path.clone());
++            index
++        });
++        self.records
++            .extend_from_slice(&[html_start, html_end, index, source_start, source_end]);
++    }
++}
++
++// Accept only runs mapping to consecutive original bytes in one source file.
++fn literal_range(info: &SourceInfo, start: usize, end: usize) -> Option<(FileId, usize, usize)> {
++    if end > info.length() {
++        return None;
++    }
++    match info {
++        SourceInfo::Original {
++            file_id,
++            start_offset,
++            ..
++        } => Some((*file_id, start_offset + start, start_offset + end)),
++        SourceInfo::Substring {
++            parent,
++            start_offset,
++            ..
++        } => literal_range(parent, start_offset + start, start_offset + end),
++        SourceInfo::Concat { pieces } => {
++            let mut cursor = start;
++            let mut combined = None;
++            for piece in pieces {
++                let offset = piece.offset_in_concat;
++                let piece_end = offset + piece.length;
++                if piece_end <= cursor {
++                    continue;
++                }
++                if offset > cursor || piece.source_info.length() != piece.length {
++                    return None;
++                }
++                let next = end.min(piece_end);
++                let (file, lo, hi) =
++                    literal_range(&piece.source_info, cursor - offset, next - offset)?;
++                combined = match combined {
++                    None => Some((file, lo, hi)),
++                    Some((previous_file, first, last)) if file == previous_file && lo == last => {
++                        Some((file, first, hi))
++                    }
++                    _ => return None,
++                };
++                if next == end {
++                    return combined;
++                }
++                cursor = next;
++            }
++            None
++        }
++        _ => None,
++    }
++}
++
++pub(super) fn armed() -> bool {
++    STATE.with_borrow(|state| matches!(state, State::Armed))
++}
++
++pub(super) fn write_captured<W: Write>(
++    pandoc: &Pandoc,
++    writer: W,
++    config: HtmlConfig,
++    sources: &SourceContext,
++) -> io::Result<()> {
++    STATE.replace(State::Idle);
++    let mut ctx = HtmlWriterContext::with_config(writer, config);
++    ctx.provenance = Some(Capture {
++        sources,
++        html: Vec::new(),
++        file_indexes: HashMap::new(),
++        paths: Vec::new(),
++        records: Vec::new(),
++    });
++    write_blocks(&pandoc.blocks, &mut ctx)?;
++    if let Some(capture) = ctx.provenance.take()
++        && let Ok(fragment) = String::from_utf8(capture.html)
++    {
++        STATE.replace(State::Complete((fragment, capture.paths, capture.records)));
++    }
++    Ok(())
++}
+diff --git a/crates/wasm-quarto-hub-client/Cargo.toml b/crates/wasm-quarto-hub-client/Cargo.toml
+index e2ad71ba..e1a189cc 100644
+--- a/crates/wasm-quarto-hub-client/Cargo.toml
++++ b/crates/wasm-quarto-hub-client/Cargo.toml
+@@ -9,6 +9,9 @@ description = "WASM client for quarto-hub web frontend"
+ [lib]
+ crate-type = ["cdylib"]
+
++[features]
++text-provenance = ["pampa/text-provenance"]
++
+ [dependencies]
+ pampa = { path = "../pampa", default-features = false, features = ["lua-filter"] }
+ wasm-c-shim = { path = "../wasm-c-shim" }
+diff --git a/crates/wasm-quarto-hub-client/src/lib.rs b/crates/wasm-quarto-hub-client/src/lib.rs
+index 9677d573..dde1f47c 100644
+--- a/crates/wasm-quarto-hub-client/src/lib.rs
++++ b/crates/wasm-quarto-hub-client/src/lib.rs
+@@ -1224,6 +1224,9 @@ pub async fn render_qmd_content(
+     .await
+ }
+
++#[cfg(feature = "text-provenance")]
++mod provenance;
++
+ /// Render a single page **in the context of its surrounding project**.
+ ///
+ /// Phase 9 entry point used by the hub-client live preview.
+@@ -2692,6 +2695,8 @@ async fn render_single_doc_to_response(
+     // bd-0rsk07il: the profile was bridged onto the RenderContext by
+     // `run_pipeline` (via the `UnwrapProfileStage` stash).
+     let comments = comments_to_json(ctx.document_profile.as_ref(), &source_context);
++    #[cfg(feature = "text-provenance")]
++    provenance::complete_render(html.as_deref());
+     serde_json::to_string(&RenderResponse {
+         success: true,
+         error: None,
+@@ -3010,6 +3015,8 @@ async fn render_project_active_page_to_response(
+             String::from_utf8(buf).ok()
+         });
+
++    #[cfg(feature = "text-provenance")]
++    provenance::complete_render(html.as_deref());
+     serde_json::to_string(&RenderResponse {
+         success: true,
+         error: None,
+diff --git a/crates/wasm-quarto-hub-client/src/provenance.rs b/crates/wasm-quarto-hub-client/src/provenance.rs
+new file mode 100644
+index 00000000..12c3d0a0
+--- /dev/null
++++ b/crates/wasm-quarto-hub-client/src/provenance.rs
+@@ -0,0 +1,61 @@
++use pampa::writers::html::text_provenance;
++use std::cell::RefCell;
++use wasm_bindgen::prelude::*;
++
++thread_local! {
++    static SIDECAR: RefCell<(Vec<String>, Vec<u32>)> = RefCell::default();
++}
++
++/// Request a sidecar for the next project render on this worker.
++/// Await the render and call `provenance_finish` in a finally block
++/// before starting another render.
++#[wasm_bindgen]
++pub fn provenance_begin() {
++    text_provenance::begin();
++    SIDECAR.replace(Default::default());
++}
++
++/// Take the flat sidecar records in groups of five u32 values.
++#[wasm_bindgen]
++pub fn provenance_finish() -> js_sys::Uint32Array {
++    // Early render failures can leave the writer capture open.
++    drop(text_provenance::finish());
++    SIDECAR.with_borrow_mut(|(_, records)| {
++        js_sys::Uint32Array::from(std::mem::take(records).as_slice())
++    })
++}
++
++/// Return the JSON array indexed by the third column of the records.
++#[wasm_bindgen]
++pub fn provenance_paths() -> String {
++    SIDECAR.with_borrow(|(paths, _)| serde_json::to_string(paths).unwrap())
++}
++
++pub(super) fn complete_render(html: Option<&str>) {
++    let (fragment, paths, mut records) = text_provenance::finish();
++    let Some(html) = html.filter(|_| !fragment.is_empty() && !records.is_empty()) else {
++        return;
++    };
++
++    // Translate writer offsets only when the final template preserves
++    // the entire writer stream verbatim in exactly one place.
++    let Some(start) = html.find(&fragment) else {
++        return;
++    };
++    if html.rfind(&fragment) != Some(start)
++        || u32::try_from(html.len()).is_err()
++        || records.len() % 5 != 0
++    {
++        return;
++    }
++    let offset = start as u32;
++    for record in records.chunks_exact_mut(5) {
++        if record[0] >= record[1] || record[1] as usize > fragment.len() {
++            return;
++        }
++        record[0] += offset;
++        record[1] += offset;
++    }
++
++    SIDECAR.replace((paths, records));
++}

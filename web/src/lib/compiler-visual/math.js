@@ -6,8 +6,8 @@ import { parseDocument } from "../prosemirror-v2/parse.js";
 // MathML descendants are presentation, never editable runs. Only examine
 // the native gap adjacent to verified prose when the user opens the dialog.
 // Require one complete formula and one drawing in that gap.
-export function mathRange({ file, from, to, left, right }, project) {
-  const format = ({ tex: "latex", org: "org", md: "markdown", markdown: "markdown", typ: "typst" })[file.split(".").pop().toLowerCase()];
+export function mathRange({ file, from, to, left, right, tex = undefined }, project) {
+  const format = ({ tex: "latex", org: "org", md: "markdown", markdown: "markdown", qmd: "quarto", typ: "typst" })[file.split(".").pop().toLowerCase()];
   if (!format || from >= to || !(left || right)) return null;
   const gap = project.texts[file].slice(from, to);
   const text = gap.trim();
@@ -47,6 +47,10 @@ export function mathRange({ file, from, to, left, right }, project) {
   if (candidates.length !== 1) return null;
   const [{ start, end }] = candidates;
   if ((left && start !== 0) || (right && end !== text.length)) return null;
+  if (format === "quarto") {
+    const formula = /^(\$\$?)([\s\S]*)\1$/.exec(text.slice(start, end).trim());
+    if (!left || !right || !formula || formula[2] !== tex) return null;
+  }
   return { file, from: offset + start, to: offset + end };
 }
 

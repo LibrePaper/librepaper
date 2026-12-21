@@ -124,15 +124,23 @@ const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
 const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
   s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp" });
 
-function richAtom(element, kind, jumps, position, images) {
+function richAtom(element, kind, jumps, position, images, quarto) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
   // Strip navigation metadata from the copy only, leaving Preview intact.
   const copy = element.cloneNode(true);
   copy.removeAttribute("data-sourcepos");
   for (const child of copy.querySelectorAll("[data-sourcepos]")) child.removeAttribute("data-sourcepos");
-  const math = element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
+  const q2Tex = quarto && element.matches("span.math.inline,span.math.display")
+    ? /^\\(?:\(([\s\S]*)\\\)|\[([\s\S]*)\\\])$/.exec(element.textContent)
+    : null;
+  const tex = q2Tex && (q2Tex[1] ?? q2Tex[2]);
+  if (tex != null) {
+    copy.setAttribute("data-math-style", element.classList.contains("display") ? "display" : "inline");
+    copy.textContent = tex;
+  }
+  const math = q2Tex || element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
   const target = math ? position(element) : images.get(element) ?? false;
-  const jump = target === false ? null : jumps.push(target) - 1;
+  const jump = target === false ? null : jumps.push(target ?? (tex != null ? { tex } : null)) - 1;
   return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
 }
 
@@ -141,6 +149,7 @@ function projectBody(doc, runs, project, edges) {
   const owners = new Map(), intervals = [], jumps = [];
   const imageAtoms = new WeakSet(), indentation = new WeakSet();
   const active = project.active || project.main;
+  const quarto = /\.qmd$/i.test(project.main);
   const authoredHtml = /\.html?$/i.test(active);
   const org = /\.org$/i.test(active);
   const locateHtml = htmlElements(project.texts[active]);
@@ -148,7 +157,7 @@ function projectBody(doc, runs, project, edges) {
   const position = authoredHtml ? mathmlPositions(project.texts[active], active, locateHtml) : mathPositions(project);
   const images = typstImageTargets(doc, project);
   if (!/\.typ$/i.test(project.main)) {
-    const locateImage = /\.tex$/i.test(project.main) ? latexFigures(project, runs) : imagePositions(project, position, locateHtml);
+    const locateImage = /\.tex$/i.test(project.main) ? latexFigures(project, runs) : imagePositions(project, position, locateHtml, runs);
     for (const element of doc.querySelectorAll("img")) {
       const target = locateImage(element);
       if (target) images.set(element, target);
@@ -300,7 +309,7 @@ function projectBody(doc, runs, project, edges) {
       if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
       const kind = editable.has(child) ? null : richKind(child);
       if (kind === "inline") {
-        const atom = richAtom(child, kind, jumps, position, images);
+        const atom = richAtom(child, kind, jumps, position, images, quarto);
         if (child.localName === "img") imageAtoms.add(atom);
         pending.push(atom);
         return;
@@ -311,7 +320,7 @@ function projectBody(doc, runs, project, edges) {
         // edit at its visual end cannot consume that indentation.
         if (authoredHtml && textBlock !== "pre") trimLiteralTail(/[\t\f ]*[\r\n][\t\n\f\r ]*$/);
         flush(textBlock);
-        out.push(richAtom(child, kind, jumps, position, images));
+        out.push(richAtom(child, kind, jumps, position, images, quarto));
         return;
       }
       const tag = child.localName;
@@ -391,7 +400,7 @@ function projectBody(doc, runs, project, edges) {
   let left = null, formula = null;
   function boundary(right) {
     if (formula != null && formula >= 0 && (left || right)) {
-      jumps[formula] = { math: true, file: active, from: left?.to ?? 0,
+      jumps[formula] = { ...jumps[formula], math: true, file: active, from: left?.to ?? 0,
         to: right?.from ?? project.texts[active].length, left: !!left, right: !!right };
     }
     left = right;
@@ -403,7 +412,7 @@ function projectBody(doc, runs, project, edges) {
       // Its opening is a right boundary, not a second possible equation.
       const target = jumps[n.attrs.jump];
       if (latex && imageAtoms.has(n) && target?.file === active) boundary(target);
-      else formula = formula == null && !target ? n.attrs.jump : -1;
+      else formula = formula == null && (!target || "tex" in target) ? n.attrs.jump : -1;
     }
     const owner = owners.get(n);
     if (owner) boundary(owner);

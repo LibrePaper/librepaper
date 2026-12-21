@@ -23,7 +23,7 @@ export function paragraphAfter(project, file, offset) {
     if (!block) return null;
     at = block.to - (/\r?\n$/.exec(source.slice(block.from, block.to))?.[0].length ?? 0);
   } else {
-    if (!latex && !/\.(?:md|markdown|typ)$/i.test(file)) return null;
+    if (!latex && !/\.(?:md|markdown|qmd|typ)$/i.test(file)) return null;
     const close = latex ? /^\}*[ \t]*(?:%[^\r\n]*)?/ : /^[*_~`]*[ \t]*/;
     at = offset + close.exec(suffix)[0].length;
   }

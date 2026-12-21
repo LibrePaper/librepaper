@@ -1,0 +1,342 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { q2BridgeAssets } from "../../tools/q2/assets.mjs";
+
+// The local, patched WASM package intentionally differs from the stock pins.
+export async function q2VisualAssets() {
+  const root = process.env.Q2_ROOT;
+  assert.ok(root, "Set Q2_ROOT to the patched Q2 distribution containing pkg/");
+  const assets = q2BridgeAssets();
+  for (const file of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
+    assets.set("/pkg/" + file, await readFile(join(root, "pkg", file)));
+  }
+  assets.set("/q2-preview-worker.js", await readFile(new URL("../../tools/q2/q2-preview-worker.js", import.meta.url)));
+  return assets;
+}
+
+const project = { "_quarto.yml": 'project:\n  render: ["**/*.md", "**/*.qmd"]\nformat:\n  html:\n    theme: none\n' };
+const open = async (page, format, source, testFiles = project, options = {}) => {
+  await page.evaluate(({ format, source, testFiles, options }) =>
+    window.mountCustomPaper(format, source, "default", { ...options, testFiles }), { format, source, testFiles, options });
+  const paper = page.locator(".compiler-visual[aria-readonly=false]");
+  await paper.waitFor({ state: "visible", timeout: 8_000 });
+  return paper;
+};
+
+const read = page => page.evaluate(() => window.currentText());
+
+async function clickText(locator, marker, offset) {
+  await locator.scrollIntoViewIfNeeded();
+  const point = await locator.evaluate((element, { marker, offset }) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      const at = node.data.indexOf(marker);
+      if (at < 0) continue;
+      const range = new Range();
+      range.setStart(node, at + offset);
+      range.collapse(true);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+    }
+    throw Error(`Missing text run ${marker}`);
+  }, { marker, offset });
+  await locator.page().mouse.click(point.x, point.y);
+}
+
+async function edit(page, paper, source, selector, marker, offset) {
+  const target = paper.locator(selector).filter({ hasText: marker });
+  await clickText(target, marker, offset);
+  const at = source.indexOf(marker) + offset;
+  assert.equal(await page.evaluate(() => window.editorComponent().activeSelection().head), at, marker);
+  await page.keyboard.type("X");
+  const next = source.slice(0, at) + "X" + source.slice(at);
+  assert.equal(await read(page), next, marker);
+  await paper.getByText(marker.slice(0, offset) + "X" + marker.slice(offset), { exact: false }).first().waitFor();
+  assert.equal(await page.evaluate(() => window.editorComponent().activeSelection().head), at + 1, marker);
+  return next;
+}
+
+async function interactions(page) {
+  const format = "quarto";
+  const fence = "```text\nprobe <- 1\n```";
+  let source = [
+    "## Élan title", "Plain 😀 words and **outer *inner prose* end**.",
+    "A [linked phrase](https://example.org/manual) and $x^2$.",
+    "- Listed item\n- Second item",
+    "| Key | Value |\n| --- | --- |\n| Named cell | 12 |",
+    "Before code.", fence, "After code.",
+  ].join("\n\n") + "\n";
+  const paper = await open(page, format, source);
+  assert.ok(await page.evaluate(() => window.q2WorkerPosts > 0), "real Visual host requested Q2");
+  for (const [selector, marker, offset] of [
+    ["h2", "Élan title", 2],
+    ["p", "words and", 3],
+    ["strong em, em strong", "inner prose", 4],
+    ["li", "Listed item", 4],
+    ["td", "Named cell", 4],
+  ]) {
+    source = await edit(page, paper, source, selector, marker, offset);
+  }
+  await paper.getByText("linked phrase", { exact: true }).first().waitFor();
+  await paper.locator("math, .math, .katex").first().waitFor();
+  source = await editOverlay(page, paper.locator('[data-source-object="code-block"] button'), source, fence, fence.replace("1", "9"));
+  const link = "[linked phrase](https://example.org/manual)";
+  source = await editOverlay(page, paper.locator('[data-source-object="md-link"] button'), source, link, link.replace("/manual", "/guide"));
+  const formula = "$x^2$";
+  source = await editOverlay(page, paper.locator('p').filter({ hasText: "linked phrase" })
+    .locator('.compiler-source-inline:not([data-source-object]) button'), source, formula, "$x^3$");
+  const remoteStart = performance.now();
+  await page.evaluate(() => window.remoteInsert("Peer prefix.\n\n", 0));
+  source = "Peer prefix.\n\n" + source;
+  await paper.getByText("Peer prefix.").waitFor();
+  assert.equal(await read(page), source);
+  console.log(JSON.stringify({ q2RemoteMainMs: performance.now() - remoteStart }));
+}
+
+async function editOverlay(page, pencil, source, before, after) {
+  await pencil.click();
+  const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+  assert.equal(await dialog.locator("textarea").inputValue(), before);
+  await dialog.locator("textarea").fill(after);
+  await dialog.locator('[data-pmv2-object="apply"]').click();
+  await dialog.waitFor({ state: "hidden" });
+  const expected = source.replace(before, after);
+  assert.equal(await read(page), expected);
+  return expected;
+}
+
+async function legacyFallback(page) {
+  const source = "## Fallback fixture\n\nPlain stable prose.\n\n**outer *inner prose***\n";
+  const before = await page.evaluate(() => window.q2WorkerPosts);
+  await page.evaluate(({ source, testFiles }) =>
+    window.mountCustomPaper("quarto", source, "default", { testFiles }), { source, testFiles: project });
+  const legacy = page.locator(".pmv2-content:not(.compiler-visual)");
+  await legacy.waitFor({ state: "visible" });
+  assert.ok(await page.evaluate(before => window.q2WorkerPosts > before, before), "Q2 tried the unsupported input");
+  assert.equal(await read(page), source, "the legacy fallback preserves every source byte");
+  await legacy.locator("p").filter({ hasText: "inner prose" }).waitFor();
+  await edit(page, legacy, source, "p", "Plain stable prose.", 5);
+}
+
+async function includedAndSaved(page) {
+  const chapterPath = "_chapter.qmd";
+  const chapter = "Included chapter prose.\n";
+  let source = [
+    "---\nbibliography: refs.bib\n---",
+    "## Native bibliography",
+    "The result agrees with [@smith2020].",
+    "![Paper figure](figure.png){#fig-paper}",
+    "Reference to @fig-paper.",
+    "{{< include _chapter.qmd >}}",
+    "```{r}\n#| label: example-cell\ncat(42)\n```",
+  ].join("\n\n") + "\n";
+  const files = { ...project, [chapterPath]: chapter, "refs.bib":
+    "@article{smith2020, author={Jane Smith}, title={Relevant study}, journal={Journal}, year={2020}}",
+  };
+  const saved = { version: 1, path: "paper.qmd", cells: [
+    { label: "example-cell", fingerprint: "previous-run", html: "<pre>Saved result sentinel</pre>" },
+  ] };
+  await page.evaluate(record => window.saveQuartoResults("paper.qmd", record), saved);
+  assert.deepEqual(await page.evaluate(() => window.readQuartoResults("paper.qmd")), saved);
+  const base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHsQAAAAASUVORK5CYII=";
+  const digest = createHash("sha256").update(Buffer.from(base64, "base64")).digest("hex");
+  const paper = await open(page, "quarto", source, files, {
+    savedQuarto: true, testAssets: { "figure.png": { base64, digest } },
+  });
+  await paper.getByText("Included chapter prose.", { exact: true }).waitFor();
+  await paper.locator("figcaption").getByText("Paper figure", { exact: true }).waitFor();
+  await paper.locator('img[alt="Paper figure"]:not(.ProseMirror-separator)').waitFor();
+  await paper.getByText(/Smith.*2020/).first().waitFor();
+  await paper.locator("p").filter({ hasText: /Reference to\s+Figure\s+1/ }).waitFor();
+
+  const chapterId = await page.evaluate(path => window.testFileId(path), chapterPath);
+  assert.ok(chapterId, "included chapter has its own collaborative file");
+  assert.equal(await page.evaluate(file => window.fileText(file), chapterId), chapter);
+  const remoteStart = performance.now();
+  await page.evaluate(file => window.remoteInsert("Peer ", 0, file), chapterId);
+  await paper.getByText("Peer Included chapter prose.", { exact: true }).waitFor();
+  assert.equal(await read(page), source, "remote include changes do not write the main document");
+  assert.equal(await page.evaluate(file => window.fileText(file), chapterId), "Peer " + chapter);
+  console.log(JSON.stringify({ q2RemoteIncludeMs: performance.now() - remoteStart }));
+
+  await paper.getByText("Saved result sentinel", { exact: true }).waitFor();
+  assert.equal(await read(page), source);
+  const citation = paper.locator('[data-source-object="md-citation"] button');
+  await editOverlay(page, citation, source, "[@smith2020]", "[@smith2020, p. 12]");
+}
+
+async function artifact(page) {
+  const published = [];
+  const paired = await page.evaluate(async () => {
+    const project = "q2-concurrent-browser";
+    const tree = { main: "paired.qmd", texts: { "paired.qmd": "Simultaneous Visual and Preview marker.\n" } };
+    const before = window.q2WorkerPosts;
+    const start = performance.now();
+    const [preview, visual] = await Promise.all([
+      window.q2Draft(project, tree, { preview: true }),
+      window.compilerPage(tree, "", { project }),
+    ]);
+    return { requests: window.q2WorkerPosts - before, preview: preview?.includes("Simultaneous Visual and Preview marker"),
+      visual: Boolean(visual?.map && visual.html.includes("Simultaneous Visual and Preview marker")),
+      coldMs: performance.now() - start };
+  });
+  const { coldMs, ...sharing } = paired;
+  assert.deepEqual(sharing, { requests: 1, preview: true, visual: true });
+  await page.route("**/api/documents/q2-cache/render-cache?*", async route => {
+    if (route.request().method() === "PUT") {
+      published.push({ at: performance.now(), body: route.request().postData() });
+      await route.fulfill({ status: 204 });
+    } else await route.fulfill({ status: 404 });
+  });
+  const publishStart = performance.now();
+  const report = await page.evaluate(async () => {
+    const source = "## Reopen fixture\n\nExact cached prose.\n";
+    const tree = { main: "paper.qmd", texts: { "paper.qmd": source } };
+    const scope = { id: "q2-browser-cache", slug: "q2-cache", canShare: () => true };
+    const disposeFirst = window.installArtifactScope(scope);
+    const first = await window.compilerPage(tree, "", { background: true });
+    disposeFirst();
+    const before = window.q2WorkerPosts;
+    const disposeSecond = window.installArtifactScope(scope);
+    try {
+      const reopenStart = performance.now();
+      const restored = await window.compilerPage(tree);
+      const cachedReopenMs = performance.now() - reopenStart;
+      const cacheRequests = window.q2WorkerPosts - before;
+      const changed = await window.compilerPage({ ...tree, texts: { "paper.qmd": source.replace("Exact", "New") } });
+      return {
+        saved: Boolean(first?.html && first?.map),
+        restored: Boolean(restored?.html === first?.html && restored?.map),
+        cacheRequests,
+        refreshed: changed?.html?.includes("New cached prose"),
+        cachedReopenMs,
+      };
+    } finally { disposeSecond(); }
+  });
+  const { cachedReopenMs, ...cache } = report;
+  assert.deepEqual(cache, { saved: true, restored: true, cacheRequests: 0, refreshed: true });
+  assert.equal(published.length, 1);
+  assert.match(published[0].body, /Exact cached prose/);
+  assert.doesNotMatch(published[0].body, /"snapshot":|"runs":/);
+  console.log(JSON.stringify({ q2Artifacts: { coldPairedMs: coldMs, cachedReopenMs, publicationMs: published[0].at - publishStart } }));
+
+  const privateRender = await page.evaluate(async () => {
+    const dispose = window.installArtifactScope({ id: "q2-private", slug: "q2-cache", canShare: () => true });
+    try {
+      const main = "paper.qmd";
+      const texts = { [main]: "Private result fixture.\n\n```{r}\n#| label: private-cell\ncat(42)\n```\n" };
+      const quartoResults = { version: 1, path: main, cells: [
+        { label: "private-cell", fingerprint: "previous-run", html: "<pre>Private result sentinel</pre>" },
+      ] };
+      const page = await window.compilerPage({ main, texts, quartoResults }, "", { background: true });
+      return Boolean(page?.html.includes("Private result sentinel"));
+    } finally { dispose(); }
+  });
+  assert.equal(privateRender, true);
+  assert.equal(published.length, 1, "the saved-results background render did not publish HTML");
+  await page.unroute("**/api/documents/q2-cache/render-cache?*");
+
+  await page.route("**/api/documents/q2-peer/render-cache?*", route =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<p>Peer Preview marker</p>" }));
+  const peer = await page.evaluate(async () => {
+    const dispose = window.installArtifactScope({ id: "q2-peer-local", slug: "q2-peer", canShare: () => false });
+    try {
+      const tree = { main: "peer.qmd", texts: { "peer.qmd": "Local provenance marker.\n" } };
+      const read = await window.compilerPage(tree, "", { preview: true });
+      const editable = await window.compilerPage(tree);
+      return {
+        sharedPreview: read?.shared && read?.html.includes("Peer Preview marker") && !read?.map,
+        localEditable: Boolean(editable?.html.includes("Local provenance marker") && editable?.map && !editable.shared),
+      };
+    } finally { dispose(); }
+  });
+  assert.deepEqual(peer, { sharedPreview: true, localEditable: true });
+  await page.unroute("**/api/documents/q2-peer/render-cache?*");
+}
+
+const quantiles = values => {
+  const sorted = values.toSorted((a, b) => a - b);
+  return { count: sorted.length, median: sorted[Math.floor(sorted.length / 2)], p95: sorted[Math.ceil(sorted.length * 0.95) - 1] };
+};
+
+async function benchmark(page) {
+  const samples = Number(process.env.LIBREPAPER_Q2_SAMPLES || 100);
+  assert.ok(Number.isSafeInteger(samples) && samples >= 1);
+  const format = "quarto";
+  for (const bytes of [10_000, 50_000]) {
+    let source = "# Warm timing\n\nEditable target.\n\n";
+    for (let i = 0; source.length < bytes; i++) source += `Paragraph ${i}. Ordinary prose with **emphasis** and a second sentence.\n\n`;
+    const start = performance.now();
+    const paper = await open(page, format, source);
+    const visualOpenMs = performance.now() - start;
+    await clickText(paper.getByText("Editable target.", { exact: true }), "Editable target.", 4);
+    await page.evaluate(() => {
+      window.q2LocalInput = [];
+      document.querySelector(".compiler-visual").addEventListener("keydown", event => {
+        if (event.key !== "x") return;
+        const start = performance.now();
+        requestAnimationFrame(() => window.q2LocalInput.push(performance.now() - start));
+      }, { capture: true });
+    });
+    const at = source.indexOf("Editable target.") + 4;
+    for (let i = 0; i < samples; i++) {
+      await page.keyboard.type("x");
+      const expected = source.slice(0, at) + "x".repeat(i + 1) + source.slice(at);
+      assert.equal(await read(page), expected);
+      assert.equal(await page.evaluate(() => window.editorComponent().activeSelection().head), at + i + 1);
+    }
+    await page.waitForFunction(count => window.q2LocalInput.length === count, samples);
+    const typing = await page.evaluate(() => window.q2LocalInput);
+    assert.equal(typing.length, samples);
+    await page.evaluate(() => window.switchSource(false));
+    const compile = await page.evaluate(async ({ source, samples, project }) => {
+      const main = "bench.qmd";
+      const warm = [];
+      let first;
+      for (let i = 0; i <= samples; i++) {
+        const marker = `Compile run ${i}.`;
+        const start = performance.now();
+        const result = await window.compilerPage({ main, texts: { ...project, [main]: source + "\n" + marker + "\n" } });
+        const elapsed = performance.now() - start;
+        if (!result?.map || !result.html.includes(marker)) throw Error("Missing or stale compiler result");
+        if (i) warm.push(elapsed);
+        else first = elapsed;
+      }
+      return { first, warm, pageHeapBytes: performance.memory?.usedJSHeapSize ?? null };
+    }, { source, samples, project });
+    console.log(JSON.stringify({ q2Visual: { format, bytes: source.length, visualOpenMs,
+      keydownToFrameMs: quantiles(typing), firstCompilerPageMs: compile.first,
+      warmCompilerPageMs: quantiles(compile.warm), pageHeapBytes: compile.pageHeapBytes } }));
+  }
+}
+
+async function scenario(page, name, run) {
+  try {
+    await run(page);
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      panes: Array.from(document.querySelectorAll(".pmv2-content, .cm-content")).map(element => ({
+        className: element.className,
+        locked: element.getAttribute("aria-readonly"),
+        text: element.innerText.slice(0, 1500),
+      })),
+      source: window.currentText?.()?.slice(0, 1500),
+      workerPosts: window.q2WorkerPosts,
+    })).catch(() => null);
+    throw new Error(`Q2 ${name}: ${error.message}\n${JSON.stringify(diagnostic)}`, { cause: error });
+  }
+}
+
+export async function checkQ2Visual(page, mode) {
+  assert.ok(["matrix", "bench", "both"].includes(mode), "LIBREPAPER_Q2_VISUAL must be matrix, bench, or both");
+  page.setDefaultTimeout(8_000);
+  if (mode !== "bench") {
+    await scenario(page, "artifact", artifact);
+    await scenario(page, "editing", interactions);
+    await scenario(page, "legacy fallback", legacyFallback);
+    await scenario(page, "includes and saved results", includedAndSaved);
+  }
+  if (mode !== "matrix") await scenario(page, "benchmark", benchmark);
+}

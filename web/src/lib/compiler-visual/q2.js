@@ -1,5 +1,6 @@
 import { dirname, relativePath } from "../completion/paths.js";
 
+import { locale } from "../locale.js";
 import { sha256Hex } from "../digest.js";
 import { cachedDraft } from "./engine.js";
 import { q2ResultsDraft } from "./q2-results.js";
@@ -8,16 +9,33 @@ import { rendererRequest } from "../renderer-client.js";
 // The worker and its pinned package ship only in LP_Q2 builds.
 export const q2Worker = import.meta.env?.LP_Q2_WORKER || "";
 
+export const q2Visual = Boolean(q2Worker && import.meta.env?.LP_Q2_VISUAL);
+
+export function q2VisualFormat(format) {
+  return q2Visual && format === "quarto";
+}
+
 export async function q2Draft(project, tree, options = {}) {
-  const { main, assets, digests } = tree;
-  if (tree.quartoResults) {
-    // Preview's figure collector can add run output to assets. Only files
-    // from the project snapshot belong in Q2's virtual filesystem.
-    const projectAssets = Object.fromEntries(Object.entries(assets ?? {})
-      .filter(([path]) => Object.hasOwn(digests ?? {}, path)));
-    return q2ResultsDraft(tree, (renderTree) => render(project, { ...renderTree, assets: projectAssets }));
-  }
+  const page = await q2Page(project, tree, {
+    ...options, preview: Boolean(options.preview && options.sanitize),
+  });
+  const html = q2PreviewHtml(page, tree);
+  return html && page?.shared ? options.sanitize(html) : html;
+}
+
+export async function q2Page(project, tree, options = {}) {
+  if (!q2Worker) return null;
+  const { main, digests, quartoResults } = tree;
   const texts = { ...tree.texts };
+  // Preview can add run figures to assets. Only project files belong in Q2's VFS.
+  const assets = q2Visual || quartoResults
+    ? Object.fromEntries(Object.entries(tree.assets ?? {}).filter(([path]) => Object.hasOwn(digests ?? {}, path)))
+    : tree.assets;
+  const results = quartoResults?.cells ? {
+    cells: quartoResults.cells,
+    inlines: quartoResults.inlines ?? null,
+    note: quartoResults.note ?? "",
+  } : null;
   const input = async () => {
     const verified = {};
     try {
@@ -27,24 +45,34 @@ export async function q2Draft(project, tree, options = {}) {
         verified[path] = digest;
       }
     } catch { return null; }
-    return { worker: q2Worker, main, texts, digests: verified };
+    return { worker: q2Worker, provenance: q2Visual, project, main, texts, digests: verified, results, resultLocale: results ? locale() : "" };
   };
-  const page = await cachedDraft(input, async () => {
-    const html = await render(project, { main, texts, assets });
-    return html ? { html } : null;
-  }, { ...options, preview: Boolean(options.preview && options.sanitize) });
-  return page?.shared ? options.sanitize(page.html) : page?.html ?? null;
+  return cachedDraft(input, async () => {
+    const draft = { main, texts, assets };
+    const page = results
+      ? await q2ResultsDraft({ ...draft, quartoResults: results }, renderTree => render(project, renderTree))
+      : await render(project, draft);
+    if (!page) return null;
+    if (typeof page === "string") return { html: page };
+    if (typeof page.html !== "string") return null;
+    const { q2Map } = await import("./q2-map.js");
+    const map = q2Map(page, draft);
+    return { html: page.html, map: map ?? null, route: "markdown" };
+  }, { ...options, private: Boolean(results), retain: true });
 }
 
 async function render(project, { main, texts, assets }) {
   const url = new URL(q2Worker, globalThis.location.href);
   if (url.origin !== globalThis.location.origin) return null;
-  const html = await rendererRequest(url.href, "render", { tree: { main, texts, assets }, project },
+  return rendererRequest(url.href, "render", { tree: { main, texts, assets }, project },
     (href) => new Worker(href, { type: "module" }));
-  if (!html || typeof html !== "string") return null;
+}
+
+export function q2PreviewHtml(page, tree) {
+  if (!page?.html) return null;
   // The generated theme exists only in the worker VFS. Use the house CSS.
-  const page = html.replace(/<link\b[^>]*href="\/\.quarto\/project-artifacts\/quarto\/quarto-theme-[^"]+\.css"[^>]*>/gi, "");
-  return q2ProjectLinks(page, { main, texts });
+  const html = page.html.replace(/<link\b[^>]*href="\/\.quarto\/project-artifacts\/quarto\/quarto-theme-[^"]+\.css"[^>]*>/gi, "");
+  return q2ProjectLinks(html, tree);
 }
 
 // Q2's generated HTML pages only exist in its virtual filesystem. A sibling

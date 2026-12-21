@@ -24,11 +24,11 @@ export function toolbarState({ selection, doc, storedMarks }, format, source, he
   }
   let level = Number(/^h([1-6])$/.exec($from.parent.type.name)?.[1] || 0);
   // A compiler may reserve h1 for the title or clamp deeper levels to h6.
-  if (level && $from.parent.content.size && (format === "typst" || format === "latex" || format === "org")) {
+  if (level && $from.parent.content.size && (format === "typst" || format === "latex" || format === "org" || format === "quarto")) {
     const line = source.slice(source.lastIndexOf("\n", head - 1) + 1, head).trimStart();
     const native = format === "org" ? /^(\*+)[ \t]/.exec(line)?.[1].length
-      : format === "typst" ? /^(=+)[ \t]/.exec(line)?.[1].length : latexHeadingStart(line)?.level;
-    level = native ?? Math.max(1, level - 1);
+      : format === "typst" ? /^(=+)[ \t]/.exec(line)?.[1].length : format === "quarto" ? /^(#{1,6})[ \t]/.exec(line)?.[1].length : latexHeadingStart(line)?.level;
+    level = native ?? (format === "quarto" ? level : Math.max(1, level - 1));
   }
   return { activeMarks, mixedMarks, maxHeading: maxHeadingLevel(format), level };
 }

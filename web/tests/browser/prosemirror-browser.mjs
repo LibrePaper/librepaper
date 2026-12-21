@@ -1,3 +1,4 @@
+import { checkQ2Visual, q2VisualAssets } from "./q2-visual-matrix.mjs";
 import { checkV2TableNavigation } from "../../../tools/pm/v2-table-navigation-browser.mjs";
 import { checkV2Explore } from "../../../tools/pm/v2-explore-browser.mjs";
 import { checkWriting } from "../../../tools/pm/v2-writing-browser.mjs";
@@ -575,6 +576,7 @@ const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"))
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
 const katexDist = join(root, "web/node_modules/katex/dist");
+const q2Visual = process.env.LIBREPAPER_Q2_VISUAL;
 const exploreV2 = process.env.LIBREPAPER_PM_V2_EXPLORE === "1";
 const profileV2 = process.env.LIBREPAPER_PM_V2_BENCH === "1" && Boolean(process.env.LIBREPAPER_PM_V2_FILES);
 const projectionFile = join(root, "web/src/lib/projection.js");
@@ -609,6 +611,11 @@ const pageSource = [
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
+  ...(q2Visual ? [
+    `import { compilerPage, installArtifactScope } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/engine.js"))};`,
+    `import { q2Draft } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/q2.js"))};`,
+    `Object.assign(window, { compilerPage, q2Draft, installArtifactScope, fileText: id => current.session.textOf(id).toString(), testFileId: path => current.session.idOf(path) });`,
+  ] : []),
   ...(profileV2 ? [
     `import { projectDirectory } from ${JSON.stringify(projectionFile)};`,
     `const projectionSample = { directoryProjections: 0 };
@@ -635,7 +642,10 @@ const pageSource = [
       session.addText(path, ("Section "+index+" records observations from the study.\\n\\n").repeat(20));
     }
     window.__v2ActiveTextId=session.textOf(file).id;
-  } if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
+  } if (props.testAssets) { const fixtures = props.testAssets; delete props.testAssets;
+      for (const [path, { digest }] of Object.entries(fixtures)) session.putAsset(path, digest);
+      props.compilerAssets = async digests => ({ assets: Object.fromEntries(Object.keys(digests).filter(path => path in fixtures).map(path => [path, Uint8Array.fromBase64(fixtures[path].base64)])), missing: [] });
+    } if (props.savedQuarto) { props.quartoResults = window.readQuartoResults; delete props.savedQuarto; } if (props.testFiles) { for (const [path, text] of Object.entries(props.testFiles)) session.addText(path, text); delete props.testFiles; } if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
   `window.editorComponent = () => current.component;`,
   `window.renderTypstDocument = async () => {
     const source = current.session.textOf(current.file).toString();
@@ -794,21 +804,31 @@ const v2Fixtures = {
   name: "v2-fixtures",
   enforce: "pre",
   resolveId(id, importer) {
-    if (id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
-    if (id === "./view.js" && importer?.endsWith("/prosemirror-v2/host.js")) return join(root, "tools/pm/v2-view.js");
+    if (!q2Visual && id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
+    if (!q2Visual && id === "./view.js" && importer?.endsWith("/prosemirror-v2/host.js")) return join(root, "tools/pm/v2-view.js");
   },
 };
 
 let server, browser, desktopTrial;
 try {
+  const q2Assets = q2Visual ? await q2VisualAssets() : new Map();
   await build({
     configFile: false, root: join(root, "web"),
-    define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
+    define: { __KATEX__: JSON.stringify("/katex/"), ...(q2Visual ? {
+      "import.meta.env.LP_Q2_VISUAL": "true",
+      "import.meta.env.LP_Q2_WORKER": JSON.stringify("/q2-preview-worker.js"),
+    } : {}) }, resolve: { alias: loroAlias },
     plugins: [v2Fixtures, tailwindcss(), svelte(), ...(profileV2 ? [projectionProbe] : [])], logLevel: "error",
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "prosemirror-check.js", cssFileName: "prosemirror-check" } },
   });
   server = createServer((request, response) => {
     const path = decodeURIComponent(request.url.split("?")[0]);
+    const q2Asset = q2Assets.get(path);
+    if (q2Asset) {
+      response.setHeader("Content-Type", contentType(path));
+      response.end(q2Asset);
+      return;
+    }
     if (path.startsWith("/wasm/")) {
       const name = path.split("/").at(-1).replace(/\.wasm$/, "");
       if (wasm[name]) { response.setHeader("Content-Type", "application/wasm"); response.end(wasm[name].bytes); return; }
@@ -852,9 +872,27 @@ try {
     page.on("pageerror", error => { console.error(error); errors.push(error.message); });
     const address = server.address();
     const origin = `http://127.0.0.1:${address.port}`;
+    if (q2Visual) {
+      await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+      await page.addInitScript(() => {
+        window.q2WorkerPosts = 0;
+        const WorkerClass = window.Worker;
+        window.Worker = class extends WorkerClass {
+          constructor(url, options) {
+            super(url, options);
+            this.q2 = new URL(url, location.href).pathname === "/q2-preview-worker.js";
+          }
+          postMessage(...args) {
+            if (this.q2) window.q2WorkerPosts++;
+            return super.postMessage(...args);
+          }
+        };
+      });
+    }
     await page.goto(origin);
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
-    if (exploreV2) await checkV2Explore(page, process.env.LIBREPAPER_PM_V2_EXPLORE_SCREENSHOTS);
+    if (q2Visual) await checkQ2Visual(page, q2Visual);
+    else if (exploreV2) await checkV2Explore(page, process.env.LIBREPAPER_PM_V2_EXPLORE_SCREENSHOTS);
     else if (process.env.LIBREPAPER_PM_V2_WRITING) {
       const root = process.env.LIBREPAPER_PM_V2_WRITING;
       await checkWriting(page, root); await checkStructure(page, root); await checkWritingPeers(page, root);

@@ -37,7 +37,7 @@ export function blankCellOffset(source, format, anchors, index) {
   if (matches.length !== 1) return null;
   const { from, to } = matches[0][index];
   if (format === "typst") return from + 1;
-  if (format === "markdown") return from + Number(to - from > 1);
+  if (format === "markdown" || format === "quarto") return from + Number(to - from > 1);
   // The tabular parser skips whitespace up to the ampersand. Keep the
   // separator padding on the right of the new value.
   if (format === "latex" && source[from] === "&" && source[from - 1] === " ") return from - 1;

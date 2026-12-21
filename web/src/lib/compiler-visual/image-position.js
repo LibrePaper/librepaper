@@ -1,3 +1,4 @@
+import { adjacentLiterals } from "./markdown-object.js";
 import { htmlElements } from "./html-elements.js";
 import { bracketEnd, markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
 
@@ -15,11 +16,12 @@ function authoredPositions(source, file, locate) {
   };
 }
 
-export function imagePositions(project, position, locateHtml = htmlElements(project.texts[project.active || project.main])) {
+export function imagePositions(project, position, locateHtml = htmlElements(project.texts[project.active || project.main]), runs = new Map()) {
   const file = project.active || project.main;
   const source = project.texts[file];
   const authored = /\.html?$/i.test(file) && typeof source === "string";
   const markdown = /\.(?:md|markdown)$/i.test(file) && file === project.main && typeof source === "string";
+  const quarto = /\.qmd$/i.test(file) && typeof source === "string";
   let locateAuthored;
   return element => {
     if (element.localName !== "img" || element.namespaceURI !== htmlNamespace) return false;
@@ -27,8 +29,22 @@ export function imagePositions(project, position, locateHtml = htmlElements(proj
       locateAuthored ??= authoredPositions(source, file, locateHtml);
       return locateAuthored(element);
     }
-    if (!markdown) return false;
-    const jump = position(element);
+    if (!markdown && !quarto) return false;
+    let jump = position(element);
+    if (quarto) {
+      const gap = adjacentLiterals(element, file, source, runs, true);
+      if (!gap) return false;
+      const raw = source.slice(gap.from, gap.to);
+      const trimmed = raw.trim();
+      const from = gap.from + raw.length - raw.trimStart().length;
+      const to = from + trimmed.length;
+      // Restrict the unstamped path to a literal inline image with the
+      // same alt text and destination. Rewritten URLs need element origins.
+      const literal = /^!\[([^\[\]\r\n]*)\]\(([^\s()<>"']+)\)$/.exec(trimmed);
+      if (!literal || literal[1] !== element.getAttribute("alt") ||
+          literal[2] !== element.getAttribute("src")) return false;
+      jump = { file, from, to, sourceObject: "md-image", raw: trimmed };
+    }
     if (!jump || jump.file !== file) return false;
     const { from, to } = jump;
     if (!source.startsWith("![", from)) return false;

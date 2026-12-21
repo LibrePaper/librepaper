@@ -1,3 +1,4 @@
+import { parseQuarto } from "../engines/quarto.js";
 import { orgSourceBlock } from "./org-objects.js";
 import { mathPositions } from "./math.js";
 
@@ -51,26 +52,64 @@ function latexVerbatim(block, file, source, runs) {
   return { from, to: from + match[2].length };
 }
 
+function quartoFence(block, file, source, runs) {
+  if (block.closest(".cell-output,.cell-outputs,.lp-cell-output,.lp-inline-output")) return null;
+  const outer = block.closest(".cell") ?? block.closest(".code-copy-outer-scaffold") ??
+    block.closest("div.sourceCode") ?? block;
+  if (outer !== block && outer.querySelectorAll("pre").length !== 1) return null;
+
+  // Only a single fence filling the gap between two verified siblings
+  // can authorize a source overlay without block-level compiler locations.
+  function edge(element, last) {
+    if (!element?.matches("p,h1,h2,h3,h4,h5,h6")) return null;
+    const walker = element.ownerDocument.createTreeWalker(element, 4);
+    let node = walker.nextNode();
+    if (last && node) while (walker.nextNode()) node = walker.currentNode;
+    const run = runs.get(node)?.at(last ? -1 : 0);
+    if (!run?.editable || run.origin !== "literal" || run.file !== file ||
+        (last ? run.end !== node.length : run.start !== 0)) return null;
+    return last ? run.to : run.from;
+  }
+
+  const lo = edge(outer.previousElementSibling, true);
+  const hi = edge(outer.nextElementSibling, false);
+  if (lo == null || hi == null || lo >= hi) return null;
+  const gap = source.slice(lo, hi);
+  const match = /^([ \t]*(?:\r?\n[ \t]*){2,})((`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?\r?\n\3)[ \t]*(?:\r?\n[ \t]*){2,}$/.exec(gap);
+  if (!match) return null;
+  const raw = match[2];
+  const output = block.textContent;
+  if (!fenced(raw, false, output)) {
+    const [cell, extra] = parseQuarto(raw, { path: file }).cells;
+    if (!cell || extra || cell.sourceStart !== 0 || cell.sourceEnd !== raw.length ||
+        (output !== cell.code && output !== cell.code + "\n")) return null;
+  }
+  const from = lo + match[1].length;
+  return { from, to: from + raw.length };
+}
+
 export function codeBlockTargets(doc, project, runs, locateHtml = htmlElements(project.texts[project.active || project.main])) {
   const targets = new Map();
   const file = project.active || project.main;
   const source = project.texts[file];
-  if (file !== project.main || typeof source !== "string") return targets;
+  const quarto = /\.qmd$/i.test(file);
+  if ((!quarto && file !== project.main) || typeof source !== "string") return targets;
   const html = /\.html?$/i.test(file);
   const typst = /\.typ$/i.test(file);
   const markdown = /\.(?:md|markdown)$/i.test(file);
   const latex = /\.tex$/i.test(file);
   const org = /\.org$/i.test(file);
-  if (!org && !html && !typst && !markdown && !latex) return targets;
+  if (!org && !html && !typst && !markdown && !latex && !quarto) return targets;
 
   const blocks = [...doc.querySelectorAll("pre")];
   if (!blocks.length) return targets;
   const stamp = mathPositions(project);
   const pending = new Map();
   for (const block of blocks) {
-    if (html || latex || org) {
+    if (html || latex || org || quarto) {
       const location = org ? orgSourceBlock(block, file, source, runs)
-        : html ? htmlBlock(block, locateHtml) : latexVerbatim(block, file, source, runs);
+        : html ? htmlBlock(block, locateHtml)
+          : quarto ? quartoFence(block, file, source, runs) : latexVerbatim(block, file, source, runs);
       if (location) pending.set(block, location);
       continue;
     }

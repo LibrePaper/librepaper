@@ -3,6 +3,7 @@
   import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
+  import { q2VisualFormat } from "../lib/compiler-visual/q2.js";
   import { compilerEnabled } from "../lib/compiler-visual/engine.js";
   import { maxHeadingLevel } from "../lib/prosemirror-v2/headings.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
@@ -216,12 +217,16 @@
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
     editor?.setReview?.(data);
   });
+  function resultsFor(path) {
+    return typeof quartoResults === "function" ? quartoResults(path) : quartoResults;
+  }
   function currentQuartoResults() {
     const main = (sourcePath ?? project?.()?.main) || "main.qmd";
-    return typeof quartoResults === "function" ? quartoResults(main) : quartoResults;
+    return resultsFor(main);
   }
   $effect(() => {
     const results = currentQuartoResults();
+    editor?.refreshQuartoResults?.();
     editor?.setQuartoResults?.(results);
   });
   // Track paths even before the asynchronous editor mount. A later Run may
@@ -267,10 +272,10 @@
   }
 
   onMount(() => {
-    let disposed = false;
+    let disposed = false, switching = false;
     const paper = host;
-    async function start() {
-      const appHost = compiler ? null : await import("../lib/prosemirror-v2/host.js");
+    async function start(legacy = false) {
+      const appHost = compiler && !legacy ? null : await import("../lib/prosemirror-v2/host.js");
       const create = appHost ? appHost.createAppEditor : (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
@@ -289,12 +294,17 @@
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
-      const selection = readSourceSelection(currentSource);
+      const previous = legacy ? editor : null;
+      const focus = previous?.view.hasFocus();
+      const selection = previous?.getSource() === currentSource
+        ? previous.getSourceSelection() ?? readSourceSelection(currentSource)
+        : readSourceSelection(currentSource);
       annotationDismissedFor = null;
       searchOpen = false;
       const options = {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resolved,
+        ...(q2VisualFormat(format) && { getQuartoResults: resultsFor }),
         review, recoveryDraft,
         initialSourceSelection: selection,
         labels, onChange: plan => {
@@ -328,10 +338,22 @@
         onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       };
+      if (previous) {
+        editor = null;
+        previous.destroy();
+      }
       editor = create(host, { ...options,
         active: () => !disposed && isActive(token),
         onSource: () => {
-          if (!disposed && isActive(token)) onvisual?.(false);
+          if (disposed || !isActive(token) || switching) return;
+          if (q2VisualFormat(format) && !legacy) {
+            switching = true;
+            void start(true).catch(() => {
+              if (!disposed && isActive(token)) onvisual?.(false);
+            });
+          } else {
+            onvisual?.(false);
+          }
         },
       });
       // Browser fixtures inspect both editors through the same mounted binding.
@@ -345,7 +367,7 @@
       const document = host.ownerDocument;
       // A rename replaces a focused editor node. Another control may have
       // taken focus while the new format was loading.
-      if (restoreVisualFocus && document.activeElement === document.body && isActive(token)) {
+      if (focus || (restoreVisualFocus && document.activeElement === document.body && isActive(token))) {
         editor.focus();
       }
       updateNativeCopyAvailability();

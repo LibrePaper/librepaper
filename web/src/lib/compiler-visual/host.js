@@ -5,10 +5,12 @@ import { presentationMathML } from "./mathml.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
 import { usesCalepin } from "../calepin-results.js";
+import { includesOf } from "../opening.js";
 import { formatOf } from "../formats.js";
 import { createSourceOverlay } from "../prosemirror-shared/overlay.js";
 import { createImeHost } from "../prosemirror-shared/ime.js";
 import { mapHostSelection } from "../prosemirror-shared/host-selection.js";
+import { q2VisualFormat } from "./q2.js";
 import { compilerPage } from "./engine.js";
 import { resolveImageAssets } from "./image-assets.js";
 import { validate } from "./contract.js";
@@ -25,17 +27,27 @@ import "../prosemirror-v2/render.css";
 import "../prosemirror-v2/view.css";
 import "./host.css";
 
+function includesFile(entry, file, texts) {
+  const pending = new Set([entry]);
+  for (const path of pending) {
+    if (path === file) return true;
+    for (const child of includesOf(path, texts)) pending.add(child);
+  }
+  return false;
+}
+
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
   source, format, project, subscribeProject, labels, initialSourceSelection, review,
-  onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft,
+  onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft, quartoResults = null, getQuartoResults = null,
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
   let readPendingSelection = null;
   const file = project().main;
+  const q2 = q2VisualFormat(format);
   installEditorDocumentCss(host.ownerDocument);
   host.setAttribute("aria-label", labels.document);
   let retained = recoveryDraft;
@@ -198,7 +210,7 @@ export function createCompilerEditor(host, {
     timer = setTimeout(draw, delay);
   }
   function fallback() {
-    if (format === "latex") {
+    if (format === "latex" || q2) {
       locked = true;
       pane.lock();
     }
@@ -211,13 +223,14 @@ export function createCompilerEditor(host, {
     const ticket = generation;
     const current = () => !disposed && ticket === generation && active();
     try {
-      const { entry, texts, assets: digests = {}, compilerAssets } = project();
-      const main = (format === "latex" || format === "typst") &&
-        entry && formatOf(entry) === format && Object.hasOwn(texts, entry) ? entry : file;
+      const { entry, texts, assets: digests = {}, compilerAssets, compilerProject } = project();
+      const main = (format === "latex" || format === "typst" || q2) &&
+        entry && formatOf(entry) === format && Object.hasOwn(texts, entry) &&
+        (!q2 || includesFile(entry, file, texts)) ? entry : file;
       const input = { main, active: file, texts: { ...texts, [file]: source } };
       if (format === "typst" && usesCalepin(input.texts)) return onSource();
       let assets;
-      if ((format === "typst" || format === "latex") && Object.keys(digests).length) {
+      if ((format === "typst" || format === "latex" || q2) && Object.keys(digests).length) {
         const held = await compilerAssets?.(digests);
         if (!current()) return;
         if (!held || held.missing?.length) return fallback();
@@ -252,19 +265,23 @@ export function createCompilerEditor(host, {
           typing = null;
         }
       }
-      const page = await compilerPage({ ...input, assets, digests });
+      const tree = {
+        ...input, assets, digests,
+        ...(q2 && { quartoResults: getQuartoResults ? getQuartoResults(main) : quartoResults }),
+      };
+      const page = await compilerPage(tree, "", q2 ? { project: compilerProject || undefined, current } : {});
       if (!current()) return;
-      if (!page || page.ok === false) return fallback();
+      if (!page || page.ok === false || (q2 && !page.map)) return fallback();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
       const edges = page.map && typstEdges(doc, runs, input);
       if (!stats.editableBytes && !stats.includedBytes && !edges?.size) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
-        if (locked || format === "latex") fallback();
+        if (locked || format === "latex" || q2) fallback();
         return;
       }
-      if ((format === "markdown" || format === "html" || format === "org") && compilerAssets && Object.keys(digests).length) {
+      if ((format === "markdown" || format === "html" || format === "org" || q2) && compilerAssets && Object.keys(digests).length) {
         await resolveImageAssets(doc, main, digests, compilerAssets);
         if (!current()) return;
       }
@@ -316,6 +333,7 @@ export function createCompilerEditor(host, {
   const editor = {
     find: createSearch(pane.view),
     setReview: ime.setReview, setPresence: pane.setPresence,
+    refreshQuartoResults() { if (q2) refresh(); },
     view: pane.view, getSource: () => ime.active ? ime.getSource() : source,
     getSourceSelection: ime.getSourceSelection,
     setSource(next, changes) {

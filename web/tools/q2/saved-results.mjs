@@ -1,4 +1,5 @@
 // From web/ run Q2_ROOT=/path/containing/pkg node tools/q2/saved-results.mjs.
+// Set LP_Q2_VISUAL=1 and use the provenance-enabled Q2 pkg to test Visual edits.
 // Requires Chromium, Quarto CLI, R with knitr, and Jupyter with matplotlib.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,6 +19,7 @@ const chapter = "_chapter.qmd";
 const root = process.env.Q2_ROOT;
 assert.ok(root, "Set Q2_ROOT to the directory containing the Q2 pkg folder");
 const pkg = join(root, "pkg");
+const visual = process.env.LP_Q2_VISUAL === "1";
 const worker = "/q2-preview-worker.js";
 const assets = q2BridgeAssets();
 assets.set(worker, await readFile(new URL("./q2-preview-worker.js", import.meta.url)));
@@ -32,7 +34,10 @@ const bundle = await build({
   resolve: { alias: loroAlias },
   publicDir: false,
   logLevel: "warn",
-  define: { "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker) },
+  define: {
+    "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
+    "import.meta.env.LP_Q2_VISUAL": JSON.stringify(visual),
+  },
   build: {
     write: false,
     target: "es2022",
@@ -64,7 +69,7 @@ function fixture(language) {
   const intro = [
     "---", "title: Q2 saved-results trial", ...(r ? ["engine: knitr"] : ["jupyter: python3"]),
     "format: html", "---", "", "## Native Q2 heading", "",
-    "Original prose. Inline value is `" + (r ? "r" : "{python}") + " 31 * 17`.",
+    "Original prose. Café 🚲. Inline value is `" + (r ? "r" : "{python}") + " 31 * 17`. Inline trailing prose.",
   ].join("\n");
   const before = "Before the chapter.";
   const after = "After the chapter.";
@@ -73,7 +78,7 @@ function fixture(language) {
   return {
     texts: {
       [main]: [intro, cell, plot, tail, ""].join("\n\n"),
-      ...(r ? { [chapter]: ["Included chapter prose.", table, ""].join("\n\n") } : {}),
+      ...(r ? { [chapter]: ["Café 🚲. Included chapter prose.", table, "Chapter closing prose.", ""].join("\n\n") } : {}),
     },
     reordered: [intro, plot, cell, tail, ""].join("\n\n"),
   };
@@ -146,6 +151,33 @@ try {
     assert.equal(fresh.png, 1);
     assert.equal(fresh.table, true);
     assert.equal(fresh.stale, 0);
+
+    if (visual) {
+      const expected = [
+        "Inline value is",
+        "Inline trailing prose",
+        "Before the chapter",
+        "After the chapter",
+      ];
+      const probes = [{ active: main, expected }];
+      if (language === "r") {
+        probes.push({ active: chapter, expected: ["Included chapter prose", "Chapter closing prose"] });
+      }
+      for (const probe of probes) {
+        const edits = await page.evaluate(async input => {
+          const { visualEdits } = await import("/client.js");
+          return visualEdits(input);
+        }, { main, texts, record, ...probe });
+        for (const [index, original] of probe.expected.entries()) {
+          const from = texts[probe.active].indexOf(original);
+          assert.ok(from >= 0);
+          assert.deepEqual(edits[index], {
+            file: probe.active, from, to: from + original.length,
+            text: texts[probe.active].slice(0, from) + "Edited" + texts[probe.active].slice(from + original.length),
+          });
+        }
+      }
+    }
 
     const revised = source.replace("Original prose.", "Revised prose.");
     const prose = await render(revised, record);

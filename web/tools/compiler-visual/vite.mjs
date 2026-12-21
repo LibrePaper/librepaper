@@ -22,11 +22,12 @@ export const compilerAssets = {
     const { visual: root, oxide } = prepare(resolve(import.meta.dirname, "../.."));
     const visual = stage("compiler-visual", probes.map(file => ["/" + file, readFileSync(resolve(root, file))]));
     let worker = "";
-    if (process.env.LP_Q2 === "1") {
+    const q2Visual = process.env.LP_Q2_VISUAL === "1";
+    if (process.env.LP_Q2 === "1" || q2Visual) {
       // Import outside Vite's config bundle to keep paths relative to the helper.
       const file = resolve(import.meta.dirname, "../q2/assets.mjs");
       const { q2Assets } = await import(pathToFileURL(file).href);
-      const files = await q2Assets();
+      const files = await q2Assets({ visual: q2Visual });
       for (const [path, bytes] of files) {
         if (!path.endsWith(".js")) continue;
         // Preserve the absolute keys in wasm-bindgen's import dictionary.
@@ -37,6 +38,7 @@ export const compilerAssets = {
     }
     return { define: {
       "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
+      "import.meta.env.LP_Q2_VISUAL": JSON.stringify(q2Visual),
       "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
       "import.meta.env.LP_OXIDE": JSON.stringify(oxideAssets(oxide, stage)),
     } };

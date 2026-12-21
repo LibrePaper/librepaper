@@ -5596,7 +5596,7 @@
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
-        <Editor bind:this={editor} compilerAssets={digests => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false })}
+        <Editor bind:this={editor} compilerProject={SLUG} compilerAssets={digests => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false })}
           editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} previewRefs={previewRefsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}

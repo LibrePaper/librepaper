@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { htmlElements } from "./html-elements.js";
 import { quartoResultsDocument } from "../engines/quarto.js";
 
 const ANCHOR = "data-lp-q2-result";
@@ -48,6 +49,70 @@ function makeOutput(doc, { inline, entry, fragment }, strings) {
   }
   node.append(fragment);
   return node;
+}
+
+const encoder = new TextEncoder();
+const bytes = value => encoder.encode(value).length;
+
+// Apply UTF-16 edits while recording the changed intervals in UTF-8 bytes.
+function applyPatches(input, patches) {
+  let cursor = 0;
+  let offset = 0;
+  let delta = 0;
+  const chunks = [];
+  const ranges = [];
+  for (const { from, to, replacement } of patches.sort((a, b) => a.from - b.from || a.to - b.to)) {
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < cursor || to < from || to > input.length) return null;
+    const unchanged = input.slice(cursor, from);
+    const start = offset + bytes(unchanged);
+    const end = start + bytes(input.slice(from, to));
+    const outputStart = start + delta;
+    const outputEnd = outputStart + bytes(replacement);
+    delta = outputEnd - end;
+    ranges.push({ start, end, outputStart, outputEnd, delta });
+    chunks.push(unchanged, replacement);
+    cursor = to;
+    offset = end;
+  }
+  chunks.push(input.slice(cursor));
+  return { text: chunks.join(""), ranges };
+}
+
+function rangeDelta(ranges, start, end, reverse = false) {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const patch = ranges[mid];
+    if ((reverse ? patch.outputEnd : patch.end) <= start) low = mid + 1;
+    else high = mid;
+  }
+  const next = ranges[low];
+  if (next && (reverse ? next.outputStart : next.start) < end) return null;
+  const delta = ranges[low - 1]?.delta ?? 0;
+  return reverse ? -delta : delta;
+}
+
+function rebase(rendered, html, htmlRanges, sourceRanges) {
+  if (typeof rendered === "string") return html;
+  const { records, paths } = rendered;
+  const files = paths.map(path => sourceRanges.get(path) ?? []);
+  const rebased = new Uint32Array(records.length);
+  let length = 0;
+  for (let i = 0; i + 4 < records.length; i += 5) {
+    const htmlStart = records[i], htmlEnd = records[i + 1], file = records[i + 2];
+    const sourceStart = records[i + 3], sourceEnd = records[i + 4];
+    if (htmlStart >= htmlEnd || sourceStart >= sourceEnd || !files[file]) continue;
+    const htmlDelta = rangeDelta(htmlRanges, htmlStart, htmlEnd);
+    const sourceDelta = rangeDelta(files[file], sourceStart, sourceEnd, true);
+    if (htmlDelta == null || sourceDelta == null) continue;
+    rebased[length++] = htmlStart + htmlDelta;
+    rebased[length++] = htmlEnd + htmlDelta;
+    rebased[length++] = file;
+    rebased[length++] = sourceStart + sourceDelta;
+    rebased[length++] = sourceEnd + sourceDelta;
+  }
+  return { ...rendered, html, records: rebased.subarray(0, length) };
 }
 
 /** Render a disposable Quarto preview and place saved results at verified anchors. */
@@ -103,24 +168,26 @@ export async function q2ResultsDraft(tree, render) {
     if (outputs.size || inlines.size) return null;
 
     const draft = { ...texts };
+    const sourceRanges = new Map();
     for (const [file, patches] of edits) {
-      let end = texts[file].length;
-      for (const { from, to, replacement } of patches.sort((a, b) => b.from - a.from || b.to - a.to)) {
-        if (!Number.isInteger(from) || from < 0 || to < from || to > end) return null;
-        draft[file] = draft[file].slice(0, from) + replacement + draft[file].slice(to);
-        end = from;
-      }
+      const patched = applyPatches(texts[file], patches);
+      if (!patched) return null;
+      draft[file] = patched.text;
+      sourceRanges.set(`/${file}`, patched.ranges);
     }
 
-    const html = await render({ main, texts: draft, assets });
+    const rendered = await render({ main, texts: draft, assets });
+    const html = typeof rendered === "string" ? rendered : rendered?.html;
     if (typeof html !== "string" || !html) return null;
-    if (!placements.size && !sidecar.note) return html;
+    if (!placements.size && !sidecar.note) return rendered;
 
     const doc = new DOMParser().parseFromString(html, "text/html");
     const content = doc.querySelector("#quarto-document-content") ?? doc.body;
     if (content.querySelector(".cell-output, .lp-cell-output, .lp-inline-output")) return null;
     const anchors = [...doc.querySelectorAll(`[${ANCHOR}]`)];
     if (anchors.length !== placements.size) return null;
+    const authored = htmlElements(html);
+    const patches = [];
     for (const anchor of anchors) {
       const key = anchor.getAttribute(ANCHOR);
       const placement = placements.get(key);
@@ -128,20 +195,25 @@ export async function q2ResultsDraft(tree, render) {
           anchor.attributes.length !== 1 || anchor.childNodes.length !== 1 ||
           anchor.firstChild?.nodeType !== Node.TEXT_NODE || anchor.textContent.trim() !== key ||
           anchor.closest("pre, code, script, style, textarea, template")) return null;
+      const loc = authored(anchor)?.sourceCodeLocation;
+      if (!loc?.startTag || !loc.endTag || !html.slice(loc.startTag.startOffset, loc.startTag.endOffset).includes(key)) return null;
       placements.delete(key);
-      if (placement.entry) anchor.replaceWith(makeOutput(doc, placement, sidecar.strings));
-      else anchor.remove();
+      const replacement = placement.entry ? makeOutput(doc, placement, sidecar.strings).outerHTML : "";
+      patches.push({ from: loc.startTag.startOffset, to: loc.endTag.endOffset, replacement });
     }
 
     if (sidecar.note) {
+      const loc = authored(content)?.sourceCodeLocation;
+      if (!loc?.startTag) return null;
       const note = doc.createElement("p");
       note.className = "lp-results-note";
       note.textContent = sidecar.note;
-      content.prepend(note);
+      const at = loc.startTag.endOffset;
+      patches.push({ from: at, to: at, replacement: note.outerHTML });
     }
-    const rendered = doc.documentElement.outerHTML;
-    // A token surviving elsewhere (e.g. in generated navigation) means the
-    // renderer moved or copied an anchor beyond the verified DOM position.
-    return rendered.includes(nonce) ? null : `<!DOCTYPE html>\n${rendered}`;
+    const patched = applyPatches(html, patches);
+    // A token surviving elsewhere means the renderer copied or moved an anchor.
+    if (!patched || patched.text.includes(nonce)) return null;
+    return rebase(rendered, patched.text, patched.ranges, sourceRanges);
   } catch { return null; }
 }

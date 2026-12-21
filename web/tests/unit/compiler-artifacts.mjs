@@ -122,3 +122,47 @@ test("a stale peer lookup cannot displace an edited local draft", async t => {
   assert.deepEqual(calls, ["GET", "PUT"]);
   assert.deepEqual(await readArtifact(scope, await artifactKey({ version: 1, fields: edited })), local);
 });
+
+test("unscoped Q2 drafts for different inputs complete independently", async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const first = { html: "<p>first</p>" };
+  const other = { html: "<p>other</p>" };
+  const draft = cachedDraft({ source: "unscoped first" }, () => {
+    started.resolve();
+    return release.promise;
+  }, { retain: true });
+  await started.promise;
+  try {
+    assert.equal(await cachedDraft({ source: "unscoped other" }, () => other, { retain: true }), other);
+  } finally {
+    release.resolve(first);
+  }
+  assert.equal(await draft, first);
+});
+
+test("unscoped Q2 callers share pending work and discard results independently", async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const joined = Promise.withResolvers();
+  const input = { source: "unscoped shared" };
+  const page = { html: "<p>shared work</p>" };
+  let current = true;
+  const visual = cachedDraft(input, () => {
+    started.resolve();
+    return release.promise;
+  }, { retain: true, current: () => current });
+  await started.promise;
+  let checks = 0;
+  const noCompile = () => assert.fail("expected shared work");
+  const paint = cachedDraft(input, noCompile, { retain: true, preview: true, current() {
+    if (++checks === 2) joined.resolve();
+    return true;
+  } });
+  await joined.promise;
+  current = false;
+  release.resolve(page);
+  assert.equal(await visual, null);
+  assert.equal(await paint, page);
+  assert.equal(await cachedDraft(input, noCompile, { retain: true }), page);
+});

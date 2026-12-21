@@ -2,9 +2,14 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const pins = {
+const stockPins = {
   "wasm_quarto_hub_client.js": "fa075deb539c454466e6bf4eae180ea0e3f28cec5b932fc272d767f500195724",
   "wasm_quarto_hub_client_bg.wasm": "f0b41383decccdc3ac347ebdf8e4d5bef1e506b06d4cdcb4bb02175b5ad051eb",
+};
+
+const visualPins = {
+  "wasm_quarto_hub_client.js": "74b04ade8f4d3e7d726b9bb35e630296ed4b08db0c93a57d879c44510e8662ad",
+  "wasm_quarto_hub_client_bg.wasm": "cea2f62f87594b4b467c2858d5fb66b929b83868343f8e823d111afca0df12a0",
 };
 
 // The stock glue imports these module names even for a purely local render.
@@ -35,10 +40,14 @@ export function q2BridgeAssets() {
   ]);
 }
 
-// Serve the stock WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets() {
+// Serve the selected WASM package and its absolute JS imports on the worker origin.
+export async function q2Assets({ visual = process.env.LP_Q2_VISUAL === "1" } = {}) {
   const root = process.env.Q2_ROOT;
-  if (!root) throw Error("Set Q2_ROOT to the directory containing the Q2 2.0.54 pkg folder for LP_Q2 builds.");
+  if (!root) {
+    const build = visual ? "LP_Q2_VISUAL" : "LP_Q2";
+    throw Error(`Set Q2_ROOT to the directory containing the Q2 pkg folder for ${build} builds.`);
+  }
+  const pins = visual ? visualPins : stockPins;
   const assets = q2BridgeAssets();
   for (const [name, digest] of Object.entries(pins)) {
     assets.set("/pkg/" + name, await verified(join(root, "pkg", name), digest));

@@ -66,7 +66,7 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
   const html = /\.html?$/i.test(file) && file === project.main;
   const latex = /\.tex$/i.test(file);
   const org = /\.org$/i.test(file);
-  const literal = latex || /\.(?:typ|md|markdown)$/i.test(file);
+  const literal = latex || /\.(?:typ|md|markdown|qmd)$/i.test(file);
   const hidden = new WeakMap();
   function describe(item) {
     const first = item.firstElementChild;

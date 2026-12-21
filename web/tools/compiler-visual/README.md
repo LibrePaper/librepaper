@@ -4,7 +4,8 @@ Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual
 
 - `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
 - `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
-- `LP_Q2=1` independently enables Q2 for browser Quarto HTML drafts. Full source locations are off. Quarto Visual, local execution, saved results and PDF retain their existing paths. Unsupported drafts can fall back, so check which worker replied.
+- `LP_Q2=1` enables the stock Q2 worker for browser Quarto HTML drafts, with full source locations off.
+- `LP_Q2_VISUAL=1` enables the patched Q2 Visual experiment with a compact text provenance sidecar. See the [Q2 build and package notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## Build locally
@@ -64,7 +65,7 @@ The embedded WASM build passed 13 cases across five formats. The seven LaTeX cas
 
 In separate Chromium runs on two local papers (72,021 and 76,983 main-file bytes, one and 13 files), navigation to the first editable span took 8.6 and 11.9 seconds. One browser input call took 25 and 27 ms respectively. The server snapshot matched the intended insertion after 64 and 72 ms, including input time. These are single observations, excluding subsequent reconciliation. A third project needed a prebuilt bibliography. The server excludes `.bbl` files and the compiler reported missing bibliography errors without usable provenance on a copy that omitted it.
 
-In the earlier native bridge trial, the embedded reader persisted the expected source, refreshed HTML Preview and returned to Source in nine cases across five formats. These included HTML escaping, Typst syntax and the native LaTeX demo’s heading and table cell. The local Quarto fixtures for R and Python detected stale output, refreshed it and preserved it across a prose edit. Saved results still require the existing renderer.
+In the earlier native bridge trial, the embedded reader persisted the expected source, refreshed HTML Preview and returned to Source in nine cases across five formats. These included HTML escaping, Typst syntax and the native LaTeX demo’s heading and table cell. The local Quarto fixtures for R and Python detected stale output, refreshed it and preserved it across a prose edit. The patched Q2 trial now displays verified saved results in both panes. See the [Q2 notes](../q2/README.md).
 
 The isolated Chromium trial measured these medians in milliseconds over 20 edits to synthetic 30,000-word documents.
 

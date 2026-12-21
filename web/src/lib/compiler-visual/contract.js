@@ -3,6 +3,8 @@ import { editability } from "./latex-policy.js";
 const encoder = new TextEncoder();
 const unsafe = "script,style,noscript,template,iframe,object,embed,input,textarea,button,select,option," +
   "math,svg,pre,kbd,samp,nav,footer,[hidden],[inert],[aria-hidden=true],[contenteditable=false]";
+const quartoGenerated = ".lp-cell-output,.lp-inline-output,.lp-results-note,.cell-output,.cell-outputs," +
+  ".quarto-xref,.anchorjs-link,.references,.citation,.math,.katex,[role=doc-noteref]";
 const containers = "body,main,article,section,div,header,figure,aside,blockquote,ul,ol,li,dl,dt,dd," +
   "table,thead,tbody,tfoot,tr,th,td";
 const blocks = containers + ",p,h1,h2,h3,h4,h5,h6,hr,pre,caption,figcaption,nav,footer";
@@ -89,12 +91,13 @@ function markOverlaps(groups) {
 export function validate(doc, map, project, options = {}) {
   const stats = { bodyBytes: 0, associatedBytes: 0, editableBytes: 0, includedBytes: 0 };
   const runs = new Map(), body = new Map(), code = new Set();
+  const quarto = /\.qmd$/i.test(project?.main);
   function visit(node) {
     if (node.nodeType === 3) {
       const indexed = index(node.data);
       stats.bodyBytes += indexed.length;
       body.set(node, indexed);
-    } else if (node.nodeType === 1 && eligible(node)) {
+    } else if (node.nodeType === 1 && eligible(node) && (!quarto || !node.matches(quartoGenerated))) {
       // Only compiler-identified inline code can enter the editable body.
       if (node.matches?.("code")) {
         const [child] = node.childNodes;

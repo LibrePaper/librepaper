@@ -295,7 +295,7 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, editorToolbar = false, onvisual = undefined,
-    imageUrl = null, compilerAssets = null,
+    imageUrl = null, compilerAssets = null, compilerProject = "",
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -2511,6 +2511,7 @@
       texts: tree.texts,
       assets: tree.digests,
       compilerAssets: untrack(() => compilerAssets),
+      compilerProject: untrack(() => compilerProject),
       assetUrl: (file) => untrack(() => imageUrl)?.(file, path) ?? null,
       resultsFiles: () => untrack(() => resultsFiles)?.(path) ?? null,
     };
