@@ -45,26 +45,20 @@ function callbackUrl() {
   return new URL(CALLBACK_PATH, location.origin).href;
 }
 
-function popupResult(popup, state) {
+function popupResult(channel, state) {
   return new Promise((resolve, reject) => {
-    const timer = setInterval(() => {
-      if (popup.closed) finish(new Error('Dropbox authorization was closed'));
-    }, 250);
     const timeout = setTimeout(() => finish(new Error('Dropbox authorization timed out')), 5 * 60 * 1000);
-    const receive = (event) => {
-      if (event.origin !== location.origin || event.source !== popup || event.data?.type !== 'librepaper-dropbox-oauth') return;
+    channel.onmessage = (event) => {
+      if (event.data?.type !== 'librepaper-dropbox-oauth') return;
       if (event.data.state !== state) return finish(new Error('Dropbox authorization state did not match'));
       if (event.data.error || !event.data.code) return finish(new Error('Dropbox authorization failed'));
       finish(null, event.data.code);
     };
     function finish(error, code) {
-      clearInterval(timer);
       clearTimeout(timeout);
-      removeEventListener('message', receive);
-      if (!popup.closed) popup.close();
+      channel.close();
       error ? reject(error) : resolve(code);
     }
-    addEventListener('message', receive);
   });
 }
 
@@ -84,6 +78,8 @@ export async function connect() {
   const state = randomToken();
   const popup = window.open('', 'librepaper-dropbox', 'popup,width=520,height=720');
   if (!popup) throw new Error('Dropbox authorization popup was blocked');
+  const channel = new BroadcastChannel(`librepaper-dropbox:${state}`);
+  const result = popupResult(channel, state);
   const challenge = await sha256Text(verifier);
   const authorization = new URL('https://www.dropbox.com/oauth2/authorize');
   authorization.search = new URLSearchParams({
@@ -96,7 +92,7 @@ export async function connect() {
     token_access_type: 'online',
   }).toString();
   popup.location.assign(authorization);
-  const code = await popupResult(popup, state);
+  const code = await result;
   const tokenResponse = await fetch('https://api.dropboxapi.com/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

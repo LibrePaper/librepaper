@@ -22,12 +22,16 @@ test('contentHash follows Dropbox block hash encoding', async () => {
   assert.equal(await contentHash(multiBlock), reference(multiBlock));
 });
 
-test('OAuth callback is an external script and returns state and code to same origin', async () => {
+test('OAuth callback returns state and code on a state-keyed same-origin channel', async () => {
   const html = await readFile(new URL('../../public/dropbox-callback.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../../public/dropbox-callback.js', import.meta.url), 'utf8');
   assert.match(html, /src="\/dropbox-callback\.js"/);
   assert.match(script, /state, code, error/);
-  assert.match(script, /postMessage\([^;]*location\.origin\)/s);
+  assert.match(script, /new BroadcastChannel\(`librepaper-dropbox:\$\{state\}`\)/);
+  assert.match(script, /channel\.postMessage\(\{ type: 'librepaper-dropbox-oauth', state, code, error \}\)/);
+  const api = await readFile(new URL('../../src/lib/dropbox/api.js', import.meta.url), 'utf8');
+  assert.match(api, /new BroadcastChannel\(`librepaper-dropbox:\$\{state\}`\)/);
+  assert.doesNotMatch(api, /popup\.closed|window\.opener/);
 });
 
 test('Dropbox client lists recursive relative paths and uses revisions for writes', async (context) => {
