@@ -24,16 +24,21 @@ export async function q2VisualAssets() {
           wasmBytes: self.q2Wasm.memory.buffer.byteLength,
         });`);
   }
+  if (process.env.LIBREPAPER_Q2_VISUAL === "stress") {
+    worker = worker.replace("const result = await render(data.args);", `
+        if (self.q2Hold) await new Promise(resolve => { self.q2Release = resolve; });
+        const result = await render(data.args);`);
+  }
   assets.set("/q2-preview-worker.js", Buffer.from(worker));
   return assets;
 }
 
 const project = { "_quarto.yml": 'project:\n  render: ["**/*.md", "**/*.qmd"]\nformat:\n  html:\n    theme: none\n' };
-const open = async (page, format, source, testFiles = project, options = {}) => {
+const open = async (page, format, source, testFiles = project, { openTimeout = 8_000, ...options } = {}) => {
   await page.evaluate(({ format, source, testFiles, options }) =>
     window.mountCustomPaper(format, source, "default", { ...options, testFiles }), { format, source, testFiles, options });
   const paper = page.locator(".compiler-visual[aria-readonly=false]");
-  await paper.waitFor({ state: "visible", timeout: 8_000 });
+  await paper.waitFor({ state: "visible", timeout: openTimeout });
   return paper;
 };
 
@@ -375,22 +380,149 @@ async function benchmark(page) {
   }
 }
 
+async function stress(page, exercise) {
+  const title = "Stress heading";
+  const paragraph = "Editable target.";
+  const marker = "Unchanged tail.";
+  const original = `## ${title}\n\n${paragraph}\n\n${marker}\n`;
+  const paper = await open(page, "quarto", original);
+  const worker = page.workers().find(candidate => new URL(candidate.url()).pathname === "/q2-preview-worker.js");
+  assert.ok(worker, "resident Q2 worker");
+  const verify = async (source, caret, phase) => {
+    assert.equal(await read(page), source, phase);
+    assert.deepEqual(await page.evaluate(() => {
+      const selection = window.editorComponent().activeSelection();
+      return selection && { anchor: selection.anchor, head: selection.head };
+    }), { anchor: caret, head: caret }, phase);
+    assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0, phase);
+  };
+  const release = () => worker.evaluate(() => {
+    self.q2Hold = false;
+    self.q2Release?.();
+    self.q2Release = null;
+  });
+  const waitPending = async () => {
+    const deadline = performance.now() + 8_000;
+    while (performance.now() < deadline) {
+      if (await worker.evaluate(() => Boolean(self.q2Release))) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.fail("Q2 worker did not receive a render request");
+  };
+  const offset = 4;
+  const titleAt = original.indexOf(title) + offset;
+  const paragraphAt = original.indexOf(paragraph) + offset;
+  const relevel = () => page.evaluate(() => window.editorComponent().editCommand("heading-3"));
+  const changed = "#" + original;
+  const splice = (source, at, text) => source.slice(0, at) + text + source.slice(at);
+
+  try {
+    await worker.evaluate(() => { self.q2Hold = true; });
+    if (exercise === "heading") {
+      await clickText(paper.locator("h2"), title, offset);
+      assert.equal(await relevel(), true);
+      const burst = "quick";
+      await page.keyboard.type(burst);
+      await waitPending();
+      const editedTitle = splice(title, offset, burst);
+      const expected = splice(changed, titleAt + 1, burst);
+      assert.equal(await read(page), expected, "typing immediately after relevel");
+      await release();
+      await paper.locator("h3").getByText(editedTitle, { exact: true }).waitFor();
+      await verify(expected, titleAt + 1 + burst.length, "reconciled heading typing");
+    } else if (exercise === "history") {
+      await clickText(paper.locator("h2"), title, offset);
+      assert.equal(await relevel(), true);
+      await waitPending();
+      await page.keyboard.press("ControlOrMeta+z");
+      assert.equal(await read(page), original, "undo while structural compilation is pending");
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      assert.equal(await read(page), changed, "redo before the undo reconciles");
+      await release();
+      await paper.locator("h3").getByText(title, { exact: true }).waitFor();
+      await verify(changed, titleAt + 1, "reconciled undo and redo");
+    } else {
+      await clickText(paper.getByText(paragraph, { exact: true }), paragraph, offset);
+      await page.keyboard.type("ab");
+      await verify(splice(original, paragraphAt, "ab"), paragraphAt + 2, "before peer edit");
+      await waitPending();
+      const prefix = "Peer prefix.\n\n";
+      await page.evaluate(text => window.remoteInsert(text, 0), prefix);
+      await page.keyboard.type("cd");
+      const expected = prefix + splice(original, paragraphAt, "abcd");
+      await verify(expected, prefix.length + paragraphAt + 4, "peer edit during typing");
+      await release();
+      await paper.getByText("Peer prefix.", { exact: true }).waitFor();
+      await verify(expected, prefix.length + paragraphAt + 4, "reconciled peer edit");
+    }
+  } finally {
+    await release();
+  }
+}
+
+async function stressTitle(page) {
+  const title = "My Title";
+  const word = "Again";
+  const frontMatter = `---\ntitle: ${title}\n---\n\n`;
+  const body = "Unchanged prose.\n";
+  const source = frontMatter + body;
+  const paper = await open(page, "quarto", source);
+  const at = source.indexOf(title) + title.length;
+  await clickText(paper.getByText(title, { exact: true }), title, title.length);
+  assert.equal(await page.evaluate(() => window.editorComponent().activeSelection().head), at);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(word);
+
+  const actual = await read(page);
+  const appended = source.slice(0, at) + word + source.slice(at);
+  const inserted = frontMatter + word + "\n\n" + body;
+  assert.ok(actual === appended || actual === inserted, "title and body retain valid front matter and exact surrounding bytes");
+  const target = actual === appended ? title + word : word;
+  await paper.getByText(target, { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => {
+    const selection = window.editorComponent().activeSelection();
+    return selection && [selection.anchor, selection.head];
+  }), Array(2).fill((actual === appended ? at : frontMatter.length) + word.length));
+  assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0);
+}
+
 async function sustained(page) {
-  const section = (label, bytes) => {
+  const section = (label, bytes, exact) => {
     let content = "";
     for (let i = 0; content.length < bytes; i++) {
-      content += `Paragraph ${label} ${i}. Ordinary prose with **emphasis** and a second sentence.\n\n`;
+      const paragraph = `Paragraph ${label} ${i}. Ordinary prose with **emphasis** and a second sentence.\n\n`;
+      const remaining = bytes - content.length;
+      if (exact && remaining < paragraph.length + 3) {
+        return content + "a".repeat(remaining - 2) + "\n\n";
+      }
+      content += paragraph;
     }
     return content;
   };
   const chapterPath = "_chapter.qmd", appendixPath = "_appendix.qmd";
-  let chapter = "Redraw marker.\n\n" + section("chapter", 35_000);
-  const appendix = section("appendix", 35_000);
+  const chapterPrefix = "Redraw marker.\n\n";
   const marker = "Editable target.";
-  const original = "# Sustained typing\n\n" + marker + "\n\n" + section("main", 30_000) +
-    "{{< include _chapter.qmd >}}\n\n{{< include _appendix.qmd >}}\n";
+  const mainPrefix = "# Sustained typing\n\n" + marker + "\n\n";
+  const includes = "{{< include _chapter.qmd >}}\n\n{{< include _appendix.qmd >}}\n";
+  const requestedBytes = process.env.LIBREPAPER_Q2_SUSTAINED_BYTES;
+  let sizes = [30_000, 35_000, 35_000];
+  if (requestedBytes !== undefined) {
+    const total = Number(requestedBytes);
+    assert.ok(Number.isSafeInteger(total) && total >= 1000, "LIBREPAPER_Q2_SUSTAINED_BYTES must be an integer of at least 1000");
+    const prose = total - Buffer.byteLength(mainPrefix + includes + chapterPrefix);
+    sizes = [Math.floor(prose * 0.3), Math.floor(prose * 0.35)];
+    sizes.push(prose - sizes[0] - sizes[1]);
+  }
+  const contents = ["main", "chapter", "appendix"].map((label, index) =>
+    section(label, sizes[index], requestedBytes !== undefined));
+  let chapter = chapterPrefix + contents[1];
+  const appendix = contents[2];
+  const original = mainPrefix + contents[0] + includes;
+  const bytes = Buffer.byteLength(original + chapter + appendix);
+  if (requestedBytes !== undefined) assert.equal(bytes, Number(requestedBytes));
   const start = performance.now();
-  const paper = await open(page, "quarto", original, { ...project, [chapterPath]: chapter, [appendixPath]: appendix });
+  const paper = await open(page, "quarto", original, { ...project, [chapterPath]: chapter, [appendixPath]: appendix },
+    { openTimeout: requestedBytes === undefined ? 8_000 : 60_000 });
   await paper.getByText("Redraw marker.", { exact: true }).waitFor();
   const visualOpenMs = performance.now() - start;
   const [chapterId, appendixId] = await page.evaluate(paths => paths.map(path => window.testFileId(path)),
@@ -460,7 +592,7 @@ async function sustained(page) {
   const timings = await workerSamples();
   const warm = timings.filter(sample => sample.at > initial.at);
   console.log(JSON.stringify({ q2Sustained: {
-    bytes: Buffer.byteLength(original) + Buffer.byteLength(chapter) + Buffer.byteLength(appendix) - 20,
+    bytes,
     visualOpenMs, edits: 100, bursts: 20, keydownToFrameMs: quantiles(frames),
     workerRenderMs: quantiles(warm.map(sample => sample.renderMs)), includeEditToRedrawMs: quantiles(redraw),
     workerToRedrawMs: quantiles(afterWorker), initialWasmBytes: initial.wasmBytes, memory,
@@ -485,8 +617,25 @@ async function scenario(page, name, run) {
 }
 
 export async function checkQ2Visual(page, mode) {
-  assert.ok(["matrix", "bench", "both", "sustained"].includes(mode), "LIBREPAPER_Q2_VISUAL must be matrix, bench, both, or sustained");
+  assert.ok(["matrix", "bench", "both", "sustained", "stress"].includes(mode),
+    "LIBREPAPER_Q2_VISUAL must be matrix, bench, both, sustained, or stress");
   page.setDefaultTimeout(8_000);
+  if (mode === "stress") {
+    const failures = [];
+    const exercises = ["heading", "history", "peer", "title"];
+    const selected = process.env.LIBREPAPER_Q2_STRESS_CASE;
+    assert.ok(selected === undefined || exercises.includes(selected),
+      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, or title");
+    for (const exercise of selected === undefined ? exercises : [selected]) {
+      try {
+        await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : () => stress(page, exercise));
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, failures.map(error => error.message).join("\n"));
+    return;
+  }
   if (mode === "sustained") return scenario(page, "sustained benchmark", sustained);
   if (mode !== "bench") {
     await scenario(page, "artifact", artifact);
