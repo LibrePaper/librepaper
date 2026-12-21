@@ -22,7 +22,6 @@ try {
     import { contentHash } from ${JSON.stringify(join(root, "web/src/lib/dropbox/api.js"))};
     import { mount } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
     window.testErrors = [];
-    window.computeContentHash = contentHash;
     addEventListener('error', event => window.testErrors.push(event.message));
     addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
     window.projectChanges = [];
@@ -51,6 +50,7 @@ try {
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user',email:'researcher@example.org'});
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
         const args=JSON.parse(init.body);
+        if (window.folderMissing && args.path==='/Projects/Nested') return json({error:{'.tag':'path',path:{'.tag':'not_found'}}},409);
         if (window.expireRemote) return json({error:{'.tag':'invalid_access_token'}},401);
         if (window.folderFailures-- > 0) return json({error:{'.tag':'temporary'}},503);
         return json({entries:args.path==='/Projects/Nested' ? window.nestedFiles : args.path==='/Projects' ? [{'.tag':'folder',name:'Nested',path_display:'/Projects/Nested'}] : window.remoteFiles, has_more:false});
@@ -91,8 +91,8 @@ try {
   await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
   server=createServer((req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
-    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><style>html,body{height:100%;margin:0}.dropbox-panel{height:100vh}</style><link rel="stylesheet" href="/check.css"></head><body><script type="module" src="/check.js"></script></body></html>');return;}
-    try {res.setHeader('content-type',path.endsWith('.css')?'text/css':'text/javascript');res.end(readFileSync(join(out,path.slice(1))));}
+    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}.dropbox-panel{height:100vh}</style><link rel="stylesheet" href="/check.css"></head><body><script type="module" src="/check.js"></script></body></html>');return;}
+    try {res.setHeader('content-type',path.endsWith('.css')?'text/css; charset=utf-8':'text/javascript');res.end(readFileSync(join(out,path.slice(1))));}
     catch {res.statusCode=404;res.end();}
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -141,6 +141,7 @@ try {
   assert.equal(await q('document.querySelector(".dropbox-changes .path").textContent.trim()'),'conflict.md','conflicts appear before ordinary changes');
   await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.value='skip'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await openConnectionMenu();
+  assert.equal(await q('[...document.querySelectorAll("[role=menuitem]")].some(item=>item.textContent.includes("Reconnect"))'),false,'healthy connections need no reconnect action');
   await clickText('Change folder…');
   await until('change folder modal',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open] .breadcrumbs"))'));
   assert.deepEqual(await q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim())'),['Dropbox root','Projects','Nested']);
@@ -214,7 +215,7 @@ try {
   await until('expired Dropbox session',()=>q('Boolean(document.querySelector("[role=alert]")?.textContent.toLowerCase().includes("expired"))'));
   assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),true,'expired session offers contextual reconnect');
   assert.equal(await q('!document.querySelector(".dropbox-apply") || document.querySelector(".dropbox-apply").disabled'),true,'expired preview cannot be applied');
-  await q(`(async () => {
+  await q(`(() => {
     window.expireRemote=false;
     window.localSnapshot.texts['conflict.md']='remote content';
     const remotePath='/Projects/Nested/remote.md';
@@ -227,6 +228,12 @@ try {
   assert.equal(await q('document.querySelectorAll(".dropbox-changes").length'),0,'up-to-date project has no change list');
   assert.equal(await q('document.querySelectorAll(".dropbox-footer").length'),0,'up-to-date project has no sync footer');
   assert.equal(await q('document.querySelector(".dropbox-header button").getAttribute("aria-label")'),'Check for changes','refresh remains available while up to date');
+  await q('window.folderMissing=true');
+  await q('document.querySelector(".dropbox-header button").click()');
+  await until('missing folder recovery',()=>q('[...document.querySelectorAll(".dropbox-panel button")].some(item=>item.textContent.trim()==="Change folder")'));
+  await clickText('Change folder');
+  await until('folder picker returns to root',()=>q('document.querySelector(".breadcrumbs [aria-current]")?.textContent.trim()==="Dropbox root"'));
+  await clickOpenDialogText('Cancel');
   assert.deepEqual(await q('window.testErrors'),[]);
   console.log('dropbox-browser: OAuth, remembered folder, reviewed transfers, refresh, and compact sidebar passed');
 } finally { await tab?.close(); server?.close(); removeTemporary(temp); }
