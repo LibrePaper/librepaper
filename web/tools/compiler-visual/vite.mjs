@@ -35,7 +35,7 @@ export const compilerAssets = {
         env: { ...process.env, Q2_OUTPUT_ROOT: q2root },
       });
     }
-    const files = await q2Assets({ visual: true });
+    const files = await q2Assets();
     for (const [path, bytes] of files) {
       if (!path.endsWith(".js")) continue;
       // Preserve the absolute keys in wasm-bindgen's import dictionary.
@@ -45,7 +45,6 @@ export const compilerAssets = {
     const worker = stage("q2", files, ["README.md", "q2/LICENSE", "q2/CARGO-LOCK-SHA256.txt", "q2/MPL-2.0.txt", "q2/Viz.js.txt", "q2/Font-Awesome.txt", "q2/Mermaid.txt", "q2/Reveal.js.txt"]) + "/q2-preview-worker.js";
     return { define: {
       "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
-      "import.meta.env.LP_Q2_VISUAL": JSON.stringify(true),
       "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
       "import.meta.env.LP_OXIDE": JSON.stringify(oxideAssets(oxide, stage)),
     } };

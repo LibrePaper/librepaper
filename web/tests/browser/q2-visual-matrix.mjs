@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { q2BridgeAssets } from "../../tools/q2/assets.mjs";
 
-// The local, patched WASM package intentionally differs from the stock pins.
 export async function q2VisualAssets() {
   const root = process.env.Q2_ROOT;
   assert.ok(root, "Set Q2_ROOT to the patched Q2 distribution containing pkg/");

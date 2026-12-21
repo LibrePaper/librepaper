@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 

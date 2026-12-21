@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { planStyledPaste } = await import("../../web/src/lib/prosemirror-v2/clipboard.js");
+const { planStyledPaste } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 const specs = {
   latex: { strong: ["\\textbf{", "}"], em: ["\\emph{", "}"], special: "%" },
   typst: { strong: ["*", "*"], em: ["_", "_"], special: "#" },

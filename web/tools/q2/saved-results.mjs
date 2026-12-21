@@ -1,5 +1,5 @@
 // From web/ run Q2_ROOT=/path/containing/pkg node tools/q2/saved-results.mjs.
-// Set LP_Q2_VISUAL=1 and use the provenance-enabled Q2 pkg to test Visual edits.
+// Uses the patched Q2 package to test Visual edits.
 // Requires Chromium, Quarto CLI, R with knitr, and Jupyter with matplotlib.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -19,7 +19,6 @@ const chapter = "_chapter.qmd";
 const root = process.env.Q2_ROOT;
 assert.ok(root, "Set Q2_ROOT to the directory containing the Q2 pkg folder");
 const pkg = join(root, "pkg");
-const visual = process.env.LP_Q2_VISUAL === "1";
 const worker = "/q2-preview-worker.js";
 const assets = await q2BridgeAssets();
 assets.set(worker, await readFile(new URL("./q2-preview-worker.js", import.meta.url)));
@@ -36,7 +35,6 @@ const bundle = await build({
   logLevel: "warn",
   define: {
     "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
-    "import.meta.env.LP_Q2_VISUAL": JSON.stringify(visual),
   },
   build: {
     write: false,
@@ -188,7 +186,7 @@ try {
     assert.deepEqual(restored.outputs, fresh.outputs);
     assert.equal(restored.stale, 0);
 
-    if (visual) {
+    {
       const expected = [
         "Inline value is",
         "Inline trailing prose",

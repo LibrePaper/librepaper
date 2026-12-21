@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolvedText } from "../../src/lib/prosemirror-v2/resolved.js";
+import { resolvedText } from "../fixtures/legacy-visual/resolved.js";
 
 const table = {
   refs: new Map([["fig:a", "3"], ["fig-a", "Figure 3"], ["eq:1", "1"], ["sec-b", "2.1"]]),

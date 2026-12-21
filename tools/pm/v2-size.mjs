@@ -11,6 +11,8 @@ const ts = require("typescript");
 const baseline = { revision: "071bc9b85", files: 109, lines: 28495, generated: 2569, handwritten: 25926,
   evidence: "tools/pm/README.md (recorded evidence, not remeasured baseline)" };
 const v1 = "web/src/lib/prosemirror/", v2 = "web/src/lib/prosemirror-v2/";
+const legacyV2 = "web/tests/fixtures/legacy-visual";
+const isV2Path = path => path.startsWith(v2) || path.startsWith(legacyV2);
 const shared = "web/src/lib/prosemirror-shared/";
 const historicalV1 = path => path.startsWith(v1) || path.startsWith(shared);
 const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -45,7 +47,7 @@ function target(from, specifier) {
   const local = specifier.replace(/\?raw$/, "");
   const absolute = local.startsWith("$lib/") ? resolve(root, "web/src/lib", local.slice(5)) : resolve(root, dirname(from), local);
   const path = relative(root, absolute).replaceAll("\\", "/");
-  if (!path.startsWith("web/src/")) return null;
+  if (!path.startsWith("web/src/") && !path.startsWith("web/tests/fixtures/")) return null;
   const found = [path, `${path}.js`, `${path}/index.js`].find(candidate => existsSync(resolve(root, candidate)));
   if (!found) { unresolved.push({ from, specifier, reason: "unresolved local import" }); return null; }
   return javascript(found) && handwritten(found) ? found : null;
@@ -58,7 +60,10 @@ function load(path) {
     if (next) { graph.get(path).push(next); load(next); }
   }
 }
-const v2Files = production.filter(path => path.startsWith(v2) && javascript(path) && handwritten(path));
+const v2Files = [
+  ...production.filter(path => path.startsWith(v2) && javascript(path) && handwritten(path)),
+  ...files(legacyV2).filter(path => javascript(path) && handwritten(path)),
+];
 for (const path of v2Files) load(path);
 function reachable(roots) {
   const found = new Set(), queue = [...roots];
@@ -70,12 +75,13 @@ function reachable(roots) {
   }
   return found;
 }
-const actual = reachable([`${v2}view.js`]);
+const v2Entry = `${legacyV2}/view.js`;
+const actual = reachable([v2Entry]);
 const summary = paths => { const names = [...paths].sort(); return { files: names.length, lines: names.reduce((total, path) => total + lines(read(path)), 0), paths: names }; };
 const legacy = [...actual].filter(path => historicalV1(path));
 const edges = v2Files.flatMap(from => (graph.get(from) || []).filter(to => to.startsWith(v1)).map(to => ({ from, to })));
 const unexpected = legacy.filter(path => path.startsWith(v1)).sort();
-const provenance = new Map([[`${v2}view.js`, []]]), queue = [`${v2}view.js`];
+const provenance = new Map([[v2Entry, []]]), queue = [v2Entry];
 for (let index = 0; index < queue.length; index++) {
   const from = queue[index];
   for (const to of graph.get(from) || []) if (!provenance.has(to)) {
@@ -106,10 +112,10 @@ const minimumSavingsTarget = 10000;
 console.log(JSON.stringify({
   method: "Physical lines including comments/blanks; complete imported JS modules; literal static + dynamic imports parsed with TypeScript AST. No tree-shaking, gzip, runtime execution, package code, CSS, generated code or WASM size measured.",
   baseline,
-  currentV1, currentShared, currentV2, viewReachableV2: summary([...actual].filter(path => path.startsWith(v2))),
+  currentV1, currentShared, currentV2, viewReachableV2: summary([...actual].filter(isV2Path)),
   unreferencedV2: summary(v2Files.filter(path => !actual.has(path))),
   viewReachableShared: summary(legacy.filter(path => path.startsWith(shared))),
-  outsideDirectoryReachableJS: summary([...actual].filter(path => !historicalV1(path) && !path.startsWith(v2))),
+  outsideDirectoryReachableJS: summary([...actual].filter(path => !historicalV1(path) && !isV2Path(path))),
   directLegacyEdges: edges,
   unintendedLegacyDependencies: { policy: "V2 may reuse prosemirror-shared modules but must never depend on the V1 editor.", paths: unexpected.map(path => ({ path, chain: [...(provenance.get(path) || []), path] })) },
   productionAdaptersOutsideDirectories: adapters,

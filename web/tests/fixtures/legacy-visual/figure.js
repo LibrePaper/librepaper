@@ -1,9 +1,9 @@
 import { roleClasses } from "./projection.js";
-import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
-import { bracketEnd } from "./markdown-native.js";
-import { dirname, resolvePath } from "../completion/paths.js";
-import { m } from "../paraglide/messages.js";
-import { sourcePencil } from "../prosemirror-shared/source-control.js";
+import { balancedGroupEnd } from "../../../src/lib/prosemirror-shared/inline-scanner.js";
+import { bracketEnd } from "../../../src/lib/prosemirror-v2/markdown-native.js";
+import { dirname, resolvePath } from "../../../src/lib/completion/paths.js";
+import { m } from "../../../src/lib/paraglide/messages.js";
+import { sourcePencil } from "../../../src/lib/prosemirror-shared/source-control.js";
 
 /** A local image path: non-empty, no URL scheme, no absolute path, no control character or backslash. */
 function safeImagePath(path) {

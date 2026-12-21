@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 import { planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 const pieces = (snapshot, from, to) => snapshot.fields.filter(field => field.from < to && field.to > from).map(field =>
   ({ id: field.id, from: Math.max(from, field.from) - field.from, to: Math.min(to, field.to) - field.from }));

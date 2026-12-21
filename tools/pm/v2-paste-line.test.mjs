@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { pasteText } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { pasteText } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 const examples = {
   latex: {

@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { sourceRange } = await import("../../web/src/lib/prosemirror-v2/clipboard.js");
+const { sourceRange } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 const fixtures = JSON.parse(readFileSync(fileURLToPath(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url)), "utf8"));
 const fixture = id => fixtures.find(item => item.id === id).source;
 const hasField = (source, word) => parseDocument(source, "latex").fields.some(field => field.text.includes(word));

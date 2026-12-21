@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 const fixture = JSON.parse(readFileSync(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8")).find(item => item.id === "markdown.table.grid-spans");
 assert.ok(fixture, "frozen grid-span fixture exists");
 const tableOf = parsed => parsed.blocks.find(block => block.kind === "table");

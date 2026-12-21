@@ -11,7 +11,10 @@ The `prosemirror-browser.mjs` suite exercises V2 typing and
 navigation, review and search, figures, tables, and source editing of protected
 objects. The standalone `tools/pm/v2-browser-suite.mjs` exercises the same
 editing engine. The V2 harness explicitly selects that host for its historical
-fixtures, including formats now served by the compiler host in the app.
+fixtures. The V2 view, projection and renderers live under
+`web/tests/fixtures/legacy-visual/`. The app uses the compiler host and shares
+the source-edit planners and styles in `web/src/lib/prosemirror-v2/`.
+Production modules must never import the historical fixture.
 Use `web/tools/compiler-visual/ux/run.mjs` to exercise production routing.
 The browser runner runs `visual-typing-budget-browser.mjs`
 exclusively. The fixture uses the V2 benchmark to type 150 keys at each
@@ -55,7 +58,7 @@ The compiler host replaced the per-block Typst and LaTeX renderers.
 fragment engine have retired. The V2 demo and its browser fixtures use
 `tools/pm/v2-view.js` for single-file Typst math. Production Visual uses the
 document compiler for Typst, LaTeX, Markdown and Org, and parse5 source
-locations for HTML. Only Quarto uses the V2 host in the app.
+locations for HTML. Quarto uses the patched Q2 worker for Visual and Preview.
 
 The Markdown tokenizer used by tasks and the Markdown token goldens remains,
 along with the LaTeX metadata helpers used by the document index.

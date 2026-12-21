@@ -2,7 +2,7 @@
 
 Production `vite build` always ships the patched Q2 Visual worker. In a clean checkout it builds the package into ignored `web/wasm/q2/` from the verified source archive and [provenance patch](q2-text-provenance.patch), then records a manifest containing source, patch, build-script and output checksums. Existing conventional packages are rebuilt when that manifest is stale. CI can instead download the `web/wasm/q2` artifact produced by the visual-compilers workflow.
 
-`Q2_ROOT` supplies a prebuilt package. Explicit packages must contain the JS glue and WASM under `pkg/`; both are checked against the pinned SHA-256 values in [assets.mjs](assets.mjs), and a bad package fails the build. The stock Q2 package is retained only for isolated tooling and Preview experiments; it is never selected by the production app.
+`Q2_ROOT` supplies the patched prebuilt package. It must contain the JS glue and WASM under `pkg/`; both are checked against pinned SHA-256 values in [assets.mjs](assets.mjs), and a bad package fails the build. The patched package powers Visual and Preview rendering.
 
 ## Build the patched package
 
@@ -15,7 +15,7 @@ sha256sum wasm/q2/pkg/wasm_quarto_hub_client.js wasm/q2/pkg/wasm_quarto_hub_clie
 
 The script checks the SHA-256 of the Q2 v2.0.54 source archive before unpacking into a new temporary directory, applies [q2-text-provenance.patch](q2-text-provenance.patch), builds with the locked Cargo dependencies and generates a web-target package. Set `Q2_SOURCE_ARCHIVE` to use an existing copy of the same source archive. The extracted sources and binaries stay together in the temporary directory for inspection.
 
-Generated output hashes are recorded in `wasm/q2/q2-build-manifest.json`; they are intentionally not universal pins because toolchains may produce different valid bytes. Production verifies the manifest fingerprint and each output before staging it. The released stock pins are independent.
+Generated output hashes are recorded in `wasm/q2/q2-build-manifest.json`; they are intentionally not universal pins because toolchains may produce different valid bytes. Production verifies the manifest fingerprint and each output before staging it.
 
 ## Cache selected citation styles
 
@@ -46,7 +46,7 @@ LIBREPAPER_Q2_VISUAL=sustained LIBREPAPER_Q2_SUSTAINED_BYTES=500000 node tests/b
 LIBREPAPER_Q2_VISUAL=sustained LIBREPAPER_Q2_SUSTAINED_BYTES=1000000 node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=stress node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=groups node tests/browser/prosemirror-browser.mjs
-LP_Q2_VISUAL=1 node tools/q2/saved-results.mjs
+node tools/q2/saved-results.mjs
 Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs
 ```
 

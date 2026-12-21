@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { includedSource } from "../../src/lib/prosemirror-v2/includes.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../src/lib/prosemirror-v2/projection.js";
+import { projection } from "../fixtures/legacy-visual/projection.js";
 
 test("literal includes project as one owner of the original directive", () => {
   for (const [format, directive, path, main] of [

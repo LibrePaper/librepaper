@@ -2,7 +2,7 @@ import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { sourceRange, createRichClipboard } = await import("../../web/src/lib/prosemirror-v2/clipboard.js");
+const { sourceRange, createRichClipboard } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 const tables = {
   latex: "\\begin{tabular}{ll}\nAlpha & Beta \\\\\nGamma & Delta \\\\\n\\end{tabular}",
   typst: "#table(columns: 2, [Alpha], [Beta], [Gamma], [Delta])",

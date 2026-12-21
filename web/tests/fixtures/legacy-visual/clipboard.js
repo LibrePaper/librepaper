@@ -1,10 +1,10 @@
-import { edge, segments } from "../prosemirror-shared/graphemes.js";
-import { escapeAt, escapeLiteralText } from "../prosemirror-shared/escapes.js";
-import { styleDelimiter } from "../prosemirror-shared/styles.js";
-import { planReplaceRange } from "./replace-range.js";
-import { parseDocument } from "./parse.js";
-import { planEdit } from "./model.js";
-import { nativeField, spelling } from "./field-spelling.js";
+import { edge, segments } from "../../../src/lib/prosemirror-shared/graphemes.js";
+import { escapeAt, escapeLiteralText } from "../../../src/lib/prosemirror-shared/escapes.js";
+import { styleDelimiter } from "../../../src/lib/prosemirror-shared/styles.js";
+import { planReplaceRange } from "../../../src/lib/prosemirror-v2/replace-range.js";
+import { parseDocument } from "../../../src/lib/prosemirror-v2/parse.js";
+import { planEdit } from "../../../src/lib/prosemirror-v2/model.js";
+import { nativeField, spelling } from "../../../src/lib/prosemirror-v2/field-spelling.js";
 
 const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
 

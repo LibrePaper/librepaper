@@ -4,7 +4,7 @@ import test from "node:test";
 
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { sourceRange } = await import("../../web/src/lib/prosemirror-v2/clipboard.js");
+const { sourceRange } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 
 for (const format of ["markdown", "quarto"]) {
   for (const newline of ["\n", "\r\n"]) {

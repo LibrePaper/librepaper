@@ -94,7 +94,6 @@ function rangeDelta(ranges, start, end, reverse = false) {
 }
 
 function rebase(rendered, html, htmlRanges, sourceRanges) {
-  if (typeof rendered === "string") return html;
   const { records, paths } = rendered;
   const files = paths.map(path => sourceRanges.get(path) ?? []);
   const rebased = new Uint32Array(records.length);
@@ -178,7 +177,7 @@ export async function q2ResultsDraft(tree, render) {
     }
 
     const rendered = await render({ main, texts: draft, assets });
-    const html = typeof rendered === "string" ? rendered : rendered?.html;
+    const html = rendered?.html;
     if (typeof html !== "string" || !html) return null;
     if (!placements.size && !sidecar.note) return rendered;
 
@@ -218,6 +217,6 @@ export async function q2ResultsDraft(tree, render) {
     // A token surviving elsewhere means the renderer copied or moved an anchor.
     if (!patched || patched.text.includes(nonce)) return null;
     const result = rebase(rendered, patched.text, patched.ranges, sourceRanges);
-    return typeof result === "string" ? result : { ...result, cells };
+    return { ...result, cells };
   } catch { return null; }
 }

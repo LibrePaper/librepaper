@@ -1,7 +1,7 @@
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { m } from "../paraglide/messages.js";
-import { STATE_OF } from "../tasks/grammar.js";
-import { cycle } from "../tasks/edit.js";
+import { m } from "../../../src/lib/paraglide/messages.js";
+import { STATE_OF } from "../../../src/lib/tasks/grammar.js";
+import { cycle } from "../../../src/lib/tasks/edit.js";
 
 const labels = {
   todo: m.syntax_state_todo,

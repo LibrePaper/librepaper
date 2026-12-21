@@ -7,10 +7,9 @@ const metadata = `format: html
 theme: none
 source-location: none
 `;
-const hasProvenance = typeof q2.provenance_begin === "function";
 const config = `project:
   type: default
-  render: ["**/*.qmd"${hasProvenance ? ', "**/*.md"' : ""}]
+  render: ["**/*.qmd", "**/*.md"]
 link-citations: true
 format:
   html:
@@ -66,14 +65,13 @@ async function render({ tree }) {
   apply(tree);
   const path = absolute(tree.main);
   let html, records;
-  if (hasProvenance) q2.provenance_begin();
+  q2.provenance_begin();
   try {
     ({ html } = result(await q2.render_page_in_project(path)));
   } finally {
-    if (hasProvenance) records = q2.provenance_finish();
+    records = q2.provenance_finish();
   }
   if (typeof html !== "string") throw Error("Missing Q2 HTML");
-  if (!hasProvenance) return html;
   return { html, records, paths: JSON.parse(q2.provenance_paths()) };
 }
 
@@ -82,8 +80,7 @@ self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
     try {
       const result = await render(data.args);
-      const transfers = typeof result === "string" ? [] : [result.records.buffer];
-      self.postMessage({ id: data.id, result }, transfers);
+      self.postMessage({ id: data.id, result }, [result.records.buffer]);
     } catch (error) {
       self.postMessage({ id: data.id, error: String(error) });
     }

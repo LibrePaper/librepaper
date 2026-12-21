@@ -605,7 +605,7 @@ const pageSource = [
   `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
-  `import { createEditor as createNativeVisualEditor } from ${JSON.stringify(join(root, "web/src/lib/prosemirror-v2/view.js"))}; window.createNativeVisualEditor = createNativeVisualEditor;`,
+  `import { createEditor as createNativeVisualEditor } from ${JSON.stringify(join(root, "web/tests/fixtures/legacy-visual/view.js"))}; window.createNativeVisualEditor = createNativeVisualEditor;`,
   `import { renderTypst } from ${JSON.stringify(join(root, "tools/pm/v2-view.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
@@ -807,7 +807,7 @@ const v2Fixtures = {
   resolveId(id, importer) {
     if (!q2Visual && id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
     if (!q2Visual && id === "../lib/compiler-visual/host.js" && importer?.endsWith(".svelte")) return v2Host;
-    if (!q2Visual && id === "../../src/lib/prosemirror-v2/view.js" && importer?.endsWith("/prosemirror-v2-host.js")) return join(root, "tools/pm/v2-view.js");
+    if (!q2Visual && id === "./legacy-visual/view.js" && importer?.endsWith("/prosemirror-v2-host.js")) return join(root, "tools/pm/v2-view.js");
   },
 };
 
@@ -817,7 +817,6 @@ try {
   await build({
     configFile: false, root: join(root, "web"),
     define: { __KATEX__: JSON.stringify("/katex/"), ...(q2Visual ? {
-      "import.meta.env.LP_Q2_VISUAL": "true",
       "import.meta.env.LP_Q2_WORKER": JSON.stringify("/q2-preview-worker.js"),
     } : {}) }, resolve: { alias: loroAlias },
     plugins: [v2Fixtures, tailwindcss(), svelte(), ...(profileV2 ? [projectionProbe] : [])], logLevel: "error",

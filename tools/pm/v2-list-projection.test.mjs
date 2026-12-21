@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { projection, schema } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { projection, schema } from "../../web/tests/fixtures/legacy-visual/projection.js";
 function rendered(source, format) {
   const snapshot = parseDocument(source, format), projected = projection(snapshot), items = [];
   projected.doc.descendants(node => {

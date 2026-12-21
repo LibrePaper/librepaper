@@ -1,10 +1,10 @@
 import { createImeHost } from "../../src/lib/prosemirror-shared/ime.js";
 import { listFormat } from "../../src/lib/prosemirror-v2/list-actions.js";
 import { planCitation } from "../../src/lib/prosemirror-v2/citations.js";
-import { figureAsset } from "../../src/lib/prosemirror-v2/figure.js";
+import { figureAsset } from "./legacy-visual/figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "../../src/lib/prosemirror-v2/headings.js";
-import { richClipboardType } from "../../src/lib/prosemirror-v2/clipboard.js";
-import { createEditor } from "../../src/lib/prosemirror-v2/view.js";
+import { richClipboardType } from "./legacy-visual/clipboard.js";
+import { createEditor } from "./legacy-visual/view.js";
 import { mapHostSelection } from "../../src/lib/prosemirror-shared/host-selection.js";
 
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */

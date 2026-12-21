@@ -1,5 +1,5 @@
 import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
-import { cancelOxidePreview, compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
+import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
 import { q2Draft } from "./compiler-visual/q2.js";
 import { annotateLatexPreview } from "./compiler-visual/latex-preview.js";
 import { needsBibliography } from "./bibliography-engine.js";
@@ -135,9 +135,8 @@ export function latexHtmlLastSeconds() {
 }
 
 export function cancelPreview(options) {
-  latexHtml.cancel({ ...options, previewOnly: true });
   latex.cancelPreview();
-  cancelOxidePreview(options);
+  latexHtml.cancel({ ...options, previewOnly: true });
   for (const job of activeLocalJobs) if (!job.protected) job.controller.abort();
 }
 
@@ -413,18 +412,21 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
         }),
         houseStyleCss(),
       ]);
-      return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
+      if (!result?.html) return result;
+      // Visual consumes the parsed provenance map through compilerPage. Other
+      // HTML callers only need the rendered page; do not retain the raw,
+      // potentially large sidecar in exact/history results.
+      const { provenance: _provenance, ...page } = result;
+      return { ...page, html: latexmlWithHouseStyle(latexHtml.withoutFooter(result.html), css) };
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages, aux } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
     return {
       html: null,
       ...(texyonPages ? { texyonPages } : {}),
-      // Browser engines only: the `.aux` files a reference table is read from.
-      ...(aux ? { aux } : {}),
       pdf: pdf || null,
       synctex: synctex || null,
       diagnostics: diagnostics || [],

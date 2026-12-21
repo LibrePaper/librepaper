@@ -3,8 +3,8 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
-import { projection, schema } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
+import { projection, schema } from "../../web/tests/fixtures/legacy-visual/projection.js";
 
 const fixtures = new Map(JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"))
   .map(fixture => [fixture.id, fixture.source]));

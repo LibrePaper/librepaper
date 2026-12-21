@@ -2235,19 +2235,6 @@
     return result?.cells ? result : null;
   }
 
-  /// The reference table of the last preview, with the main file it was read
-  /// from. One object per preview, so the editor keeps the same table until
-  /// the preview draws another page.
-  let previewRefs = $state.raw(null);
-  /// The table the editor resolves references with for a file: the preview's
-  /// own main file, or a file the preview reaches by following its includes.
-  function previewRefsFor(path) {
-    if (!previewRefs || !path) return null;
-    if (path === previewRefs.main) return previewRefs.table;
-    // Read untracked: the editor's prop must not re-run this walk on every keystroke.
-    const texts = untrack(() => liveTreeNow().texts);
-    return previewTarget({ open: path, locked: null, texts }).path === previewRefs.main ? previewRefs.table : null;
-  }
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
   function visualResultsFiles(path) {
@@ -3198,10 +3185,6 @@
     rememberPreview: cachePage,
     onRendered: (_identity, projectDigest) => {
       if (!mayEdit) renderedProjectDigest = projectDigest || "";
-    },
-    onRefs: (table, { main }) => {
-      // A page with no table (a partial LaTeX pass, LaTeXML) keeps the last one for the same file.
-      if (table || main !== previewRefs?.main) previewRefs = { main, table };
     },
     onEmpty: () => {
       painted.reset({ empty: true });
@@ -5604,7 +5587,7 @@
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} compilerProject={SLUG} compilerAssets={digests => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false })}
           editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
-                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} previewRefs={previewRefsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}

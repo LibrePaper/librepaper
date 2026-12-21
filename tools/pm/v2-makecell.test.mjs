@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);

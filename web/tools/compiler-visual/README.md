@@ -5,7 +5,7 @@ Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual
 - `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
 - `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
 - Production builds always include the patched Q2 Visual worker. A clean build creates the conventional ignored `web/wasm/q2` package from the verified archive and patch; CI may provide the same directory as a downloaded artifact. Its manifest fingerprints source, patch, build script and generated outputs, and stale conventional packages are rebuilt.
-- `Q2_ROOT` supplies a prebuilt package, but production accepts it only when the JS glue and WASM match the pinned hashes. The stock Q2 worker is available only to isolated tooling and Preview experiments, never through the production Vite route. See the [Q2 build and package notes](../q2/README.md).
+- `Q2_ROOT` supplies a prebuilt patched package, but production accepts it only when the JS glue and WASM match the pinned hashes. The patched Q2 worker powers Visual and Preview. See the [Q2 build and package notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## Build locally
@@ -21,7 +21,7 @@ bun run build
 
 To reuse prebuilt assets, set both directory overrides to absolute paths before building. To rebuild individually, run `bash tools/compiler-visual/build.sh` for the four Rust modules or follow the [LaTeXML instructions](WASM-NOTES.md). The Rust build fetches the commits for `wasm-markdown` v0.6.0, `wasm-typst` v0.7.0, `wasm-orgmode` v0.2.6 and `wasm-bibliography` v0.2.3, patches temporary archives and uses each release profile with locked Cargo dependencies. Set `WASM_MARKDOWN`, `WASM_TYPST`, `WASM_ORG` and `WASM_BIBLIOGRAPHY` to local Git clones containing those commits to avoid fetching the archives. Use `LP_VISUAL_TARGET_DIR` with an absolute path to retain Cargo intermediates between builds.
 
-For an isolated tooling run, use a scratch directory outside the repository and select the stock worker explicitly in the harness. Production builds should use the integrated conventional build or CI artifact; arbitrary WASM copied into `web/wasm/q2` is rejected by package verification.
+For an isolated tooling run, use a scratch directory outside the repository for the other compiler probes and LaTeXML build. Q2 must be supplied as a verified patched package through `Q2_ROOT`, or built into the conventional ignored `web/wasm/q2` directory by the production build. Arbitrary WASM copied into `web/wasm/q2` is rejected by package verification.
 
 ```sh
 set -eu
@@ -29,12 +29,9 @@ scratch=$(mktemp -d)
 export LP_COMPILER_VISUAL="$scratch/probes"
 bash tools/compiler-visual/build.sh
 
-curl -fL https://github.com/quarto-dev/q2/releases/download/v2.0.54/quarto-hub-client-wasm-2.0.54.tar.gz -o "$scratch/q2.tar.gz"
-echo "a2aa147291626f27bde5fe287b960890ef1cb1e6418bf9aa119edfedc5a37436  $scratch/q2.tar.gz" | sha256sum -c -
-tar -xzf "$scratch/q2.tar.gz" -C "$scratch"
-
 bash tools/compiler-visual/oxide/wasm/build.sh "$scratch/oxide"
 export LP_OXIDE_WASM="$scratch/oxide/dist"
+export Q2_ROOT=/path/to/verified/patched-q2
 bun run build
 (cd .. && cargo build -p librepaper)
 ```
@@ -68,7 +65,7 @@ In separate Chromium runs on two local papers (72,021 and 76,983 main-file bytes
 
 In the earlier native bridge trial, the embedded reader persisted the expected source, refreshed HTML Preview and returned to Source in nine cases across five formats. These included HTML escaping, Typst syntax and the native LaTeX demo’s heading and table cell. The local Quarto fixtures for R and Python detected stale output, refreshed it and preserved it across a prose edit. The patched Q2 trial now displays verified saved results in both panes. See the [Q2 notes](../q2/README.md).
 
-The isolated Chromium trial measured these medians in milliseconds over 20 edits to synthetic 30,000-word documents.
+Before Q2 supported Visual edits, the isolated Chromium trial measured these medians in milliseconds over 20 edits to synthetic 30,000-word documents.
 
 | Format | Local edit | Warm render | Parse, validate and reconcile |
 | --- | ---: | ---: | ---: |
@@ -77,9 +74,9 @@ The isolated Chromium trial measured these medians in milliseconds over 20 edits
 | Typst | 0.80 | 49.25 | 3.60 |
 | Quarto (Q2) | — | 185.80 | — |
 
-Local timing covers `editor.edit` only. Keystroke-to-paint latency was unmeasured. Q2 supplied Preview only. Seven separate changed conversions of the small native LaTeX fixture took a median 1,605 ms including process startup.
+Local timing covers `editor.edit` only. Keystroke-to-paint latency was unmeasured. The current parity harness also measures Q2 edits and reconciliation. Seven separate changed conversions of the small native LaTeX fixture took a median 1,605 ms including process startup.
 
-The trial adds no formatting commands. Authored HTML keeps document structure without reproducing arbitrary CSS in Visual. No production code was retired.
+Authored HTML keeps document structure without reproducing arbitrary CSS in Visual.
 
 ## Render-cache trial
 

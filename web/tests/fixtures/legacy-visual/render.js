@@ -1,10 +1,10 @@
 import katex from "katex";
 import DOMPurify from "dompurify";
-import { m } from "../paraglide/messages.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { m } from "../../../src/lib/paraglide/messages.js";
+import { projectComments } from "../../../src/lib/prosemirror-shared/comments.js";
 import "katex/dist/katex.min.css";
 import katexCss from "katex/dist/katex.min.css?inline";
-import "./render.css";
+import "../../../src/lib/prosemirror-v2/render.css";
 import { resolvedText } from "./resolved.js";
 const renders = new WeakMap();
 // Keep KaTeX descendants outside the editable DOM traversal when the browser moves the caret.

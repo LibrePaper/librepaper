@@ -1,7 +1,7 @@
-import { parseDocument } from "./parse.js";
-import { spelling } from "./field-spelling.js";
-import { continuesLine } from "./softbreak.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { parseDocument } from "../../../src/lib/prosemirror-v2/parse.js";
+import { spelling } from "../../../src/lib/prosemirror-v2/field-spelling.js";
+import { continuesLine } from "../../../src/lib/prosemirror-v2/softbreak.js";
+import { projectComments } from "../../../src/lib/prosemirror-shared/comments.js";
 
 const endOf = (source, block) => block.to - (/\r?\n$/.exec(source.slice(block.from, block.to))?.[0].length || 0);
 const ordinary = block => block?.kind === "prose" && !block.caption && !block.role && !block.marker &&

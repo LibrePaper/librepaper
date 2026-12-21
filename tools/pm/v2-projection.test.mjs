@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 
 test("reuse equal top-level nodes while refreshing object positions", () => {
   const originalSource = "First.\n\n\\begin{figure}\nA\n\\end{figure}\n\nLast.";

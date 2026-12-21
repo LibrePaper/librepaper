@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRichClipboard, selectedClipboardText, sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { createRichClipboard, selectedClipboardText, sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 const styles = { latex: [String.raw`\textbf{`, "}", String.raw`\emph{`, "}"], typst: ["*", "*", "_", "_"], markdown: ["**", "**", "_", "_"], quarto: ["**", "**", "_", "_"] };
 function copy(clipboard, parsed, from, to) {

@@ -51,7 +51,7 @@ test("explicit prebuilt packages reject tampered bytes", async () => {
     await writeFile(join(directory, "pkg", "wasm_quarto_hub_client.js"), "tampered");
     await writeFile(join(directory, "pkg", "wasm_quarto_hub_client_bg.wasm"), "tampered");
     process.env.Q2_ROOT = directory;
-    await assert.rejects(q2Assets({ visual: true }), /Unexpected local asset/);
+    await assert.rejects(q2Assets(), /Unexpected local asset/);
   } finally {
     if (previous === undefined) delete process.env.Q2_ROOT;
     else process.env.Q2_ROOT = previous;

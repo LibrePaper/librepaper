@@ -3,7 +3,7 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading, headingState } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 for (const newline of ["\n", "\r\n"]) {
   for (const suffix of ["\\label{sec:one}", " \\label{sec:one} \\label{sec:two}% retained"]) {

@@ -3,11 +3,6 @@ import { readFile, readdir } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const stockPins = {
-  "wasm_quarto_hub_client.js": "fa075deb539c454466e6bf4eae180ea0e3f28cec5b932fc272d767f500195724",
-  "wasm_quarto_hub_client_bg.wasm": "f0b41383decccdc3ac347ebdf8e4d5bef1e506b06d4cdcb4bb02175b5ad051eb",
-};
-
 const visualPins = {
   "wasm_quarto_hub_client.js": "74b04ade8f4d3e7d726b9bb35e630296ed4b08db0c93a57d879c44510e8662ad",
   "wasm_quarto_hub_client_bg.wasm": "cea2f62f87594b4b467c2858d5fb66b929b83868343f8e823d111afca0df12a0",
@@ -81,16 +76,15 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
 }
 
 // Serve the selected WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets({ visual = true } = {}) {
+export async function q2Assets() {
   const root = q2Root();
   if (!q2PackageAvailable(root)) {
-    const build = visual ? "LP_Q2_VISUAL" : "LP_Q2";
-    throw Error(`Set Q2_ROOT to the directory containing the Q2 pkg folder for ${build} builds.`);
+    throw Error("Set Q2_ROOT to the directory containing the patched Q2 pkg folder.");
   }
   const explicit = Boolean(process.env.Q2_ROOT);
-  const manifest = !explicit && visual ? conventionalManifest(root) : null;
-  if (!explicit && visual && !manifest) throw Error("Q2 conventional package is missing or stale; rebuild it with tools/q2/build.sh.");
-  const pins = manifest?.outputs || (visual ? visualPins : stockPins);
+  const manifest = !explicit ? conventionalManifest(root) : null;
+  if (!explicit && !manifest) throw Error("Q2 conventional package is missing or stale; rebuild it with tools/q2/build.sh.");
+  const pins = manifest?.outputs || visualPins;
   const assets = await q2BridgeAssets();
   for (const name of Object.keys(visualPins)) {
     assets.set("/pkg/" + name, await verified(join(root, "pkg", name), pins[name]));

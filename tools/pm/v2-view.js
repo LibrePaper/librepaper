@@ -1,6 +1,6 @@
 // The standalone V2 demo and its accessibility fixtures contain single-file
 // Typst examples. Production Visual uses the compiler host for these files.
-import { createEditor as createView } from "../../web/src/lib/prosemirror-v2/view.js";
+import { createEditor as createView } from "../../web/tests/fixtures/legacy-visual/view.js";
 import { call, verifiedModuleBytes } from "../../web/src/lib/renderer-wasm.js";
 
 let compiler;

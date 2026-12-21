@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { incrementalSnapshot } from "../../web/src/lib/prosemirror-v2/incremental.js";
+import { incrementalSnapshot } from "../../web/tests/fixtures/legacy-visual/incremental.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { incrementalProjection, projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { incrementalProjection, projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 import { buildDocument } from "./v2-workload.mjs";
 
 const plainSource = buildDocument("markdown", 512).source;

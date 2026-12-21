@@ -7,7 +7,6 @@
 // thing this exists to fix.
 import assert from "node:assert/strict";
 import { bytesOf, flushAll, lastPreview, pageRecord, pagesToDrop, rememberPreview } from "../../src/lib/reader/preview-cache.js";
-import { tableFromEntries } from "../../src/lib/reader/preview-refs.js";
 
 const pdf = (slug, savedAt, bytes) => ({ slug, kind: "pdf", bytes: new Uint8Array(bytes), savedAt });
 
@@ -52,27 +51,16 @@ const pdf = (slug, savedAt, bytes) => ({ slug, kind: "pdf", bytes: new Uint8Arra
   assert.equal(bytesOf(null), 0);
 }
 
-// The .aux strings and the stored reference table are counted too, at two
-// bytes a character, so a PDF's record is not undercounted against the ceiling.
+// Older cached pages may still carry auxiliary strings and reference tables.
 {
   assert.equal(bytesOf({ kind: "pdf", bytes: new Uint8Array(7), aux: ["abc"] }), 13, "aux counts two bytes a character");
   const withRefs = { kind: "pdf", bytes: new Uint8Array(0), aux: ["ab"], refs: { refs: [["k", "vv"]], cites: [], commands: [] } };
   assert.equal(bytesOf(withRefs), 4 + 6, "and so does every key and value of the table");
+  const fresh = pageRecord("paper", withRefs, "sha", 1);
+  assert.equal("refs" in fresh, false);
+  assert.equal("aux" in fresh, false);
   assert.equal(bytesOf({ kind: "html", html: "abc", refs: { refs: [], cites: [], commands: [] } }), 6, "an empty table adds nothing");
   assert.equal(bytesOf({ kind: "html", html: "abc", refs: null }), 6, "a page with no table adds nothing");
-}
-
-// The table is stored as entry pairs, so it survives a store that keeps only
-// plain data, and it is rebuilt into Maps on the way out.
-{
-  const table = { refs: new Map([["fig-a", "Figure 1"]]), cites: new Map([["smith", "Smith 2020"]]), commands: new Map() };
-  const record = pageRecord("paper", { kind: "pdf", bytes: new Uint8Array([1]), aux: ["x"], refs: table }, "sha-r", 1);
-  assert.deepEqual(record.refs, { refs: [["fig-a", "Figure 1"]], cites: [["smith", "Smith 2020"]], commands: [] });
-  const restored = tableFromEntries(JSON.parse(JSON.stringify(record.refs)));
-  assert.equal(restored.refs.get("fig-a"), "Figure 1");
-  assert.equal(restored.cites.get("smith"), "Smith 2020");
-  assert.equal(pageRecord("paper", { kind: "html", html: "<p>x</p>", refs: null }, "sha-h", 1).refs, null, "a page with no table stores null");
-  assert.equal("refs" in pageRecord("paper", { kind: "html", html: "<p>x</p>" }, "sha-o", 1), false, "a page given no table stores none");
 }
 
 // A record carries the identity of the source it was rendered from: that is

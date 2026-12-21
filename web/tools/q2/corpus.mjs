@@ -52,7 +52,6 @@ const bundle = await build({
   publicDir: false,
   logLevel: "warn",
   define: {
-    "import.meta.env.LP_Q2_VISUAL": "true",
     "import.meta.env.LP_Q2_WORKER": JSON.stringify(editorWorker),
   },
   build: {

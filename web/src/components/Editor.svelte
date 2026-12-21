@@ -303,8 +303,6 @@
     figureEntry = "",
     // A getter from a file's path to the saved Quarto results of its last run, or null.
     quartoResults = null,
-    // A getter from a file's path to the reference table of the last preview, or null.
-    previewRefs = null,
     analyze = analyzeBibliography,
     onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
     // Whether the bar over a selection offers the annotating verbs, and what
@@ -3028,7 +3026,6 @@
       {keys}
       review={pmReview}
       {quartoResults}
-      resolved={previewRefs ? previewRefs(boundTarget.path) : null}
       {resultsFiles}
       recoveryDraft={pmRecovery ?? null}
       onCaret={() => oncaret?.()}

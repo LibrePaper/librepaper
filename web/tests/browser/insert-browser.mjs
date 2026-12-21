@@ -10,10 +10,12 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-insert-browser-"));
 const output = join(temporary, "build");
+const compilerVisual = compilerVisualHarness(join(root, ".."), ["markdown", "citations"]);
 const imp = (path) => JSON.stringify(join(root, path));
 const entry = join(temporary, "entry.js");
 writeFileSync(entry, `
@@ -57,7 +59,17 @@ window.setupInsert = async (format, source = null) => {
   await tick();
 };
 const view=()=>EditorView.findFromDOM(document.querySelector('.cm-editor'));
-window.visualSource=()=>document.querySelector('.pm-paper').pmV2.getSnapshot().source;
+window.visualSource=()=>document.querySelector('.pm-paper').visualEditor.getSource();
+window.waitVisual=async(required='', absent='')=>{
+  const deadline=performance.now()+10000;
+  while(performance.now()<deadline) {
+    const pane=document.querySelector('.pm-paper .compiler-visual[aria-readonly="false"]');
+    if(pane && component.editAvailability().find &&
+       pane.textContent.includes(required) && (!absent || !pane.textContent.includes(absent))) return;
+    await new Promise(requestAnimationFrame);
+  }
+  throw Error("Visual did not reconcile for " + required);
+};
 window.insertState=()=>({text:view().state.doc.toString(),selection:view().state.sliceDoc(view().state.selection.main.from,view().state.selection.main.to),focused:view().hasFocus});
 window.selectInsert=(from,to=from)=>{view().dispatch({selection:{anchor:from,head:to}});view().focus();};
 window.selectionSnapshotCheck=()=>{view().dispatch({selection:EditorSelection.create([EditorSelection.range(9,3),EditorSelection.range(14,12)],1)});const selected=component.activeSelection();return {direction:selected.direction,primary:selected.primary,ranges:selected.ranges.map(({anchor,head})=>[anchor,head])};};
@@ -283,7 +295,7 @@ window.switchToVisual=async()=>{
   sourceTarget=component.getInsertContext();
   if (!sourceTarget?.targetId) throw new Error("Expected a Source Insert target before switching surfaces");
   component.$set({visual:true});
-  await tick();
+  await waitVisual();
 };
 window.visualInsertCheck=async()=>{
   const stale=component.applyInsertResult({text:'WRONG'},sourceTarget);
@@ -304,7 +316,7 @@ window.sourceBatchAfterVisualCheck = async (keys) => {
   view().dispatch({ changes: { from: view().state.doc.length, insert: ' prior' } });
 
   component.$set({ visual: true });
-  await tick();
+  await waitVisual();
   const deadline = performance.now() + 5000;
   while (!document.querySelector('.ProseMirror') && performance.now() < deadline) await new Promise(requestAnimationFrame);
   if (!document.querySelector('.ProseMirror')) throw new Error('Visual mode did not mount');
@@ -388,6 +400,7 @@ window.visualMultiFileInsertCheck=async()=>{
   };
   const applied = component.applyInsertResult(result,context);
   await tick();
+  await waitVisual('INSERT', 'target');
   const afterInsert = sources();
   const mapped = component.activeSelection();
   const selection = mapped && {
@@ -396,18 +409,21 @@ window.visualMultiFileInsertCheck=async()=>{
   };
   const caret = mapped.to;
   component.selectIn(file,caret,caret);
-  const proseMirror = document.querySelector('.pm-paper').pmV2.view;
+  const proseMirror = document.querySelector('.pm-paper').visualEditor.view;
   const { from, to } = proseMirror.state.selection;
-  const typed = proseMirror.props.handleTextInput(proseMirror,from,to,'Z');
+  const typed = proseMirror.someProp('handleTextInput', handler => handler(proseMirror,from,to,'Z'));
   const afterTyping = sources();
   await component.editCommand('undo');
   await tick();
+  await waitVisual("INSERT", "INSERTZ");
   const afterTypingUndo = sources();
   await component.editCommand('undo');
   await tick();
+  await waitVisual("target", "INSERT");
   const afterUndo = sources();
   await component.editCommand('redo');
   await tick();
+  await waitVisual('INSERT', 'target');
   const afterRedo = sources();
 
   select('INSERT');
@@ -459,9 +475,9 @@ window.replaceUndoCheck = async (surface) => {
   const typeAt = (at, insert) => {
     component.selectIn(file, at, at);
     if (surface === 'visual') {
-      const pane = document.querySelector('.pm-paper').pmV2.view;
+      const pane = document.querySelector('.pm-paper').visualEditor.view;
       const { from, to } = pane.state.selection;
-      pane.props.handleTextInput(pane, from, to, insert);
+      pane.someProp('handleTextInput', handler => handler(pane, from, to, insert));
     } else {
       view().dispatch({ changes: { from: at, insert }, userEvent: 'input.type' });
     }
@@ -473,6 +489,7 @@ window.replaceUndoCheck = async (surface) => {
   const offscreen = component.replaceOutcome(notes, [{ from: 6, to: 9, insert: 'NEW' }]);
   await tick();
   const replaced = snapshots();
+  if (surface === 'visual') await waitVisual(replaced[0]);
   typeAt(replaced[0].length, '!');
   await tick();
   const typedAfterReplace = snapshots();
@@ -480,6 +497,7 @@ window.replaceUndoCheck = async (surface) => {
   for (let step = 0; step < 4; step++) {
     await component.editCommand('undo');
     await tick();
+    if (surface === 'visual') await waitVisual();
     undone.push(snapshots());
   }
   return { typed, active, offscreen, replaced, typedAfterReplace, undone };
@@ -496,6 +514,7 @@ window.visualReplaceInCheck=async()=>{
     {from:0,to:5,insert:'Start'},
   ]).accepted;
   await tick();
+  await waitVisual('Start bold NEW omega');
   const afterActive = snapshot();
   const offscreen = component.replaceOutcome(notes,[{from:6,to:9,insert:'NEW'}]).accepted;
   await tick();
@@ -515,9 +534,11 @@ window.visualReplaceInCheck=async()=>{
   const afterOffscreenUndo = snapshot();
   await component.editCommand('undo');
   await tick();
+  await waitVisual('Alpha bold target omega');
   const afterActiveUndo = snapshot();
   await component.editCommand('redo');
   await tick();
+  await waitVisual('Start bold NEW omega');
   const afterActiveRedo = snapshot();
   await component.editCommand('redo');
   await tick();
@@ -532,11 +553,12 @@ window.visualReplaceInCheck=async()=>{
   const replacementReady = () => {
     const paper = document.querySelector('.pm-paper');
     const pane = paper?.querySelector('.ProseMirror');
-    return pane && pane !== previousPane && paper.pmV2?.view?.dom === pane;
+    return pane && pane !== previousPane && paper.visualEditor?.view?.dom === pane;
   };
   const deadline = performance.now() + 5000;
   while (!replacementReady() && performance.now() < deadline) await new Promise(requestAnimationFrame);
   if (!replacementReady()) throw new Error("Expected the replacement Visual pane to be ready");
+  await waitVisual('Start bold NEW omega');
   return {active,offscreen,badActive,badOffscreen,afterActive,afterOffscreen,afterRefusal,
     afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo,
     replacedContainer,afterContainerRefusal:snapshot()};
@@ -558,6 +580,7 @@ window.visualSnippetInsertCheck=async()=>{
     ],
   },context);
   await tick();
+  await waitVisual('before first then second');
   const afterInsert = sources();
   const { from, to } = component.activeSelection();
   const selection = {from,to,visible:window.getSelection()?.toString()};
@@ -570,11 +593,12 @@ window.visualSnippetInsertCheck=async()=>{
   window.dispatchTab();
   const nextField = window.insertState().selection;
   component.$set({visual:true});
-  await tick();
+  await waitVisual();
   const deadline = performance.now() + 5000;
   while (!component.activeSelection() && performance.now() < deadline) await new Promise(requestAnimationFrame);
   await component.editCommand('undo');
   await tick();
+  await waitVisual('Alpha target omega');
   const afterUndo = sources();
   await component.editCommand('redo');
   await tick();
@@ -607,13 +631,17 @@ window.visualEditMenuCheck=async()=>{
     await component.editCommand('comment');
     await component.editCommand('bold');
     const bold = text();
+    await waitVisual();
     await component.editCommand('undo');
     const undo = text();
+    await waitVisual();
     select('target');
     await component.editCommand('cut');
     const cut = text(), cutCopy = copied;
+    await waitVisual();
     await component.editCommand('paste');
     const paste = text();
+    await waitVisual("PASTE");
     await component.editCommand('select-all');
     const all = component.activeSelection();
     const parked = document.querySelector('.cm-editor') ? insertState().selection : null;
@@ -638,25 +666,14 @@ window.visualEditMenuCheck=async()=>{
     else delete navigator.clipboard;
   }
 };
+window.selectAllRange=async()=>{ await component.editCommand('select-all'); return component.activeSelection(); };
 window.insertReady=true;
 `);
-const v2Engine = join(temporary, "v2-engine.js");
-writeFileSync(v2Engine, `export * from ${JSON.stringify(join(root, "src/lib/compiler-visual/engine.js"))};
-export const compilerEnabled = () => true;`);
-const v2Host = join(root, "tests/fixtures/prosemirror-v2-host.js");
-const v2Fixtures = {
-  name: "v2-fixtures",
-  enforce: "pre",
-  resolveId(id, importer) {
-    if (id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
-    if (id === "../lib/compiler-visual/host.js" && importer?.endsWith(".svelte")) return v2Host;
-    if (id === "../../src/lib/prosemirror-v2/view.js" && importer?.endsWith("/prosemirror-v2-host.js")) return join(root, "../tools/pm/v2-view.js");
-  },
-};
 let server, page;
 try {
-  await build({configFile:false,root,plugins:[v2Fixtures,svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
+  await build({configFile:false,root,define:compilerVisual.define,plugins:[svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
   server=createServer((request,response)=>{
+    if (compilerVisual.serve(request,response)) return;
     const pathname = new URL(request.url,"http://localhost").pathname;
     const file=join(output,pathname);
     if(pathname!=="/" && existsSync(file)) {
@@ -857,7 +874,7 @@ try {
     if (surface === "visual") {
       await evaluate("switchToVisual()");
       await until("Visual undo test ready", () => evaluate(
-        "Boolean(document.querySelector('.pm-paper')?.pmV2?.view)"
+        "Boolean(document.querySelector('.pm-paper')?.visualEditor?.view)"
       ), 5000);
     }
     assert.deepEqual(await evaluate(`replaceUndoCheck(${JSON.stringify(surface)})`), {
@@ -917,6 +934,10 @@ try {
   assert.equal(visualEdit.stale,true,"a Visual selection change invalidates an outstanding clipboard read");
   assert.equal(visualEdit.staleCut,true,"a Visual selection change invalidates an outstanding clipboard write for Cut");
   assert.equal(visualEdit.afterStale,visualEdit.paste);
+  await evaluate(`setupInsert('markdown', ${JSON.stringify("---\ntitle: Private\n---\n\nVisible paragraph")})`);
+  await evaluate("switchToVisual()");
+  await evaluate("waitVisual('Visible paragraph')");
+  assert.equal(await evaluate("selectAllRange()"), null, "Visual Select All cannot include a hidden preamble");
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
   for (const useSnippet of [false, true]) {
@@ -1021,4 +1042,4 @@ try {
   await chooseIn("Layout","horizontal-rule");
   await until("horizontal rule from a sub-menu inserted",()=>evaluate("/\\*\\*\\*/.test(insertState().text)"),5000);
   console.log("insert-browser: Skeleton table dialogs in all four formats, selection wrapping, remote anchors, undo, file switch and readonly guards passed");
-} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.pm-paper')?.pmV2?.getSnapshot().source ?? document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}
+} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.pm-paper')?.visualEditor?.getSource() ?? document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}

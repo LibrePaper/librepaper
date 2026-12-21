@@ -11,7 +11,7 @@ import { mathmlPositions } from "./mathml.js";
 import { htmlElements } from "./html-elements.js";
 import { m } from "../paraglide/messages.js";
 import { DOMSerializer, Schema } from "prosemirror-model";
-import { EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
+import { AllSelection, EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap, liftTarget } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { bindSourceControl } from "../prosemirror-shared/source-control.js";
@@ -569,6 +569,24 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
   }
   function getSelection(forMark = false) {
     if (disposed) return null;
+    if (view.state.selection instanceof AllSelection) {
+      // AllSelection includes the PM paragraph boundaries, which have no
+      // source owner. Only expose the full range when the visible runs cover
+      // one complete paragraph, allowing gaps for inline markup delimiters.
+      const { doc } = view.state;
+      const file = snapshot?.active || snapshot?.main;
+      if (locked || partial || !file || file !== snapshot.main || doc.childCount !== 1 ||
+          doc.firstChild.type !== schema.nodes.p || !intervals.length) return null;
+      const source = snapshot.texts[file];
+      let pos = 1, offset = 0;
+      for (const r of intervals) {
+        if (r.file !== file || r.origin !== "literal" || r.lo !== pos || r.hi <= pos ||
+            r.from < offset || (r.from !== offset && (!offset || !/^[*_~`]+$/.test(source.slice(offset, r.from))))) return null;
+        pos = r.hi;
+        offset = r.to;
+      }
+      return pos === doc.content.size - 1 && offset === source.length ? { file, anchor: 0, head: offset } : null;
+    }
     const { anchor, head } = view.state.selection;
     // At a delimiter boundary a selection owns the character on its
     // inside. A collapsed insertion still needs an unambiguous owner.

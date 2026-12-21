@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
-import { projection, visibleText } from "../../src/lib/prosemirror-v2/projection.js";
+import { projection, visibleText } from "../fixtures/legacy-visual/projection.js";
 import { fillTemplate } from "../../src/lib/starter.js";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createKatexMacros, katexMacros } from "../../src/lib/prosemirror-v2/katex-macros.js";
+import { createKatexMacros, katexMacros } from "../fixtures/legacy-visual/katex-macros.js";
 
 test("newcommand with and without arity", () => {
   assert.deepEqual(katexMacros([String.raw`\newcommand{\R}{\mathbb{R}}`]), { "\\R": "\\mathbb{R}" });

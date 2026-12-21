@@ -494,7 +494,11 @@ export function createHtmlCompiler({
   return { compile, cancel, configuration, warm, lastCompileSeconds, engineReady };
 }
 
-const compiler = createHtmlCompiler();
+// Production has one LaTeXML HTML compiler for both Preview and Visual. The
+// oxide inventory is injected by the build; createHtmlCompiler remains
+// available above for standalone harnesses and tests that provide their own
+// engine.
+const compiler = createHtmlCompiler({ oxide: import.meta.env?.LP_OXIDE ?? null });
 export const compile = compiler.compile;
 export const cancel = compiler.cancel;
 export const configuration = compiler.configuration;

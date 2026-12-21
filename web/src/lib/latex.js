@@ -577,7 +577,7 @@ function baseProvenance(engine, release) {
   return { backend: "browser", bibliography: null, engine, release, tools: {} };
 }
 
-function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null, log = "", diagnostics = undefined, failure, provenance, timings = null, aux = undefined }) {
+function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null, log = "", diagnostics = undefined, failure, provenance, timings = null }) {
   return {
     ok,
     pdf: pdf || null,
@@ -590,17 +590,7 @@ function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null,
     provenance,
     failure: failure || null,
     timings: timings || null,
-    ...(aux ? { aux } : {}),
   };
-}
-
-/// Every `.aux` output of a finished compile as decoded text, the main file's
-/// aux first, so a reference table can be read from the document's labels.
-function auxTexts(outputs, main) {
-  const mainAux = `${String(main || "main.tex").replace(/\.[^./]+$/, "")}.aux`;
-  const paths = Object.keys(outputs).filter((path) => /\.aux$/i.test(path));
-  paths.sort((a, b) => Number(b === mainAux) - Number(a === mainAux));
-  return paths.map((path) => (typeof outputs[path] === "string" ? outputs[path] : new TextDecoder().decode(outputs[path])));
 }
 
 /// A timeout after an earlier `tex` pass already produced a PDF. That PDF is
@@ -1331,7 +1321,6 @@ async function runCompileSteps({ tree, engine, artifacts, jobGeneration: generat
     diagnostics,
     failure: null,
     provenance: { backend: "browser", bibliography: bibliographyProvenance, engine, release: releaseId, tools: bibliographyTools },
-    aux: auxTexts(outputs, tree.main),
   });
 }
 

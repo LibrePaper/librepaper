@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { quartoSidecarSync } from "../engines/quarto.js";
-import "../prosemirror-shared/cells.css";
+import { quartoSidecarSync } from "../../../src/lib/engines/quarto.js";
+import "../../../src/lib/prosemirror-shared/cells.css";
 
 const cellRange = (node, pos, objects, source) => {
   const id = node.type.name === "opaque" ? node.attrs.owner : node.type.name === "container" && node.firstChild?.type.name === "opaque" ? node.attrs.source : null;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { fitReview, reviewMap, shiftAuthors } from "../../web/src/lib/prosemirror-shared/review-map.js";
 

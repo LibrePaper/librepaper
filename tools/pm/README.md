@@ -1,6 +1,6 @@
 # ProseMirror editor
 
-The Visual editor uses V2 in `web/src/lib/prosemirror-v2/`, with shared code in `web/src/lib/prosemirror-shared/`. Native LaTeX, Typst, Markdown, Quarto and Org source remains authoritative. V2 projects source into ProseMirror and applies accepted edits as guarded native patches; the app host owns Loro collaboration and undo. Unsupported or ambiguous source remains available in Source mode or as protected content.
+This historical demo uses the V2 editor in `web/tests/fixtures/legacy-visual/` and shared source planners in `web/src/lib/prosemirror-v2/`. The app uses `web/src/lib/compiler-visual/`. Native LaTeX, Typst, Markdown, Quarto and Org source remains authoritative. V2 projects source into ProseMirror and applies accepted edits as guarded native patches; the app host owns Loro collaboration and undo. Unsupported or ambiguous source remains available in Source mode or as protected content.
 
 ## Local demo
 
@@ -13,7 +13,7 @@ bun install --frozen-lockfile
 bunx vite --host 127.0.0.1
 ```
 
-Open `/v2.html` on the printed URL. Typst rendering requires `web/wasm/typst.wasm`, served by the demo middleware. The app browser defaults to V2.
+Open `/v2.html` on the printed URL. Typst rendering requires `web/wasm/typst.wasm`, served by the demo middleware. The default ProseMirror browser suite injects V2 for its historical scenarios.
 
 ## Focused verification
 

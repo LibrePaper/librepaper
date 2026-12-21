@@ -8,7 +8,7 @@ const styles = registerHooks({ load(url, context, nextLoad) {
   return new URL(url).pathname.endsWith(".css")
     ? { format: "module", source: url.endsWith("?inline") ? 'export default "";' : "", shortCircuit: true } : nextLoad(url, context);
 } });
-const { renderObject, mathObject } = await import("../../web/src/lib/prosemirror-v2/render.js");
+const { renderObject, mathObject } = await import("../../web/tests/fixtures/legacy-visual/render.js");
 test.after(() => styles.deregister());
 
 function element() {

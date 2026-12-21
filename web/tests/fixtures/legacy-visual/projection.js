@@ -1,5 +1,5 @@
-import { indentation } from "./indentation.js";
-import { continuesLine } from "./softbreak.js";
+import { indentation } from "../../../src/lib/prosemirror-v2/indentation.js";
+import { continuesLine } from "../../../src/lib/prosemirror-v2/softbreak.js";
 import { Fragment, Schema } from "prosemirror-model";
 
 export const roleClasses = {

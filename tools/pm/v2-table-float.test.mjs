@@ -3,7 +3,7 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit, planParagraph } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);

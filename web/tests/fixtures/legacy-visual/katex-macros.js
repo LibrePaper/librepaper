@@ -1,5 +1,5 @@
-import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { balancedGroupEnd } from "../../../src/lib/prosemirror-shared/inline-scanner.js";
+import { projectComments } from "../../../src/lib/prosemirror-shared/comments.js";
 
 const provided_ = Symbol("provided");
 // Longer texts are never scanned, so a pathological file cannot stall typing.

@@ -1,4 +1,4 @@
-import { parseDocument } from "./parse.js";
+import { parseDocument } from "../../../src/lib/prosemirror-v2/parse.js";
 
 const known = new WeakSet();
 const snapshotKeys = new Set(["source", "format", "blocks", "fields", "commentSpans"]);

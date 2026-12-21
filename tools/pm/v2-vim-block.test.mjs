@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { planVimBlock } = await import("../../web/src/lib/prosemirror-v2/vim-block.js");
+const { planVimBlock } = await import("../../web/tests/fixtures/legacy-visual/vim-block.js");
 function operate(source, format, needle, action, register) {
   const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.text.includes(needle));
   assert.equal(Boolean(field), true);

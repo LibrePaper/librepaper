@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { projection } from "../../src/lib/prosemirror-v2/projection.js";
+import { projection } from "../fixtures/legacy-visual/projection.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
 
 test("adjacent standalone LaTeX setup commands share an exact owner before the title", () => {

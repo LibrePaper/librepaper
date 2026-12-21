@@ -101,17 +101,10 @@ async function requestDraft(input) {
 let session;
 let volatileScope;
 const REPUBLISH_MS = 5 * 60_000;
-let oxideCompiler;
-
-export function cancelOxidePreview(options) {
-  oxideCompiler?.cancel({ ...options, previewOnly: true });
-}
 
 function resetDraft() {
   volatileScope = null;
   latest = null;
-  oxideCompiler?.cancel();
-  oxideCompiler = null;
 }
 
 export function installArtifactScope(scope) {
@@ -291,13 +284,12 @@ export async function compilerPage(tree, title = "", options = {}) {
       assets[path] = snapshot;
     }
     const inScope = () => (job?.installed ?? null) === (session ?? null);
+    const oxideAdapter = route === "latex" ? await import("./oxide.js") : null;
     let configuration;
     let oxide = "";
-    if (route === "latex") {
-      const { createOxide } = await import("./oxide.js");
+    if (oxideAdapter) {
       if (!inScope()) return null;
-      oxideCompiler ??= createOxide();
-      configuration = await oxideCompiler.configuration();
+      configuration = await oxideAdapter.configuration();
       if (!configuration || !inScope()) return null;
       oxide = configuration.identity;
     }
@@ -308,8 +300,8 @@ export async function compilerPage(tree, title = "", options = {}) {
       const key = JSON.stringify(input);
       let entry = latest;
       if (entry?.key !== key) {
-        const work = route === "latex"
-          ? oxideCompiler.compile({ main, texts, assets }, configuration, { signal: options.signal, protected: !options.preview && !options.background })
+        const work = oxideAdapter
+          ? oxideAdapter.compile({ main, texts, assets }, configuration, { signal: options.signal, protected: !options.preview && !options.background })
           : requestDraft({ main, texts, title, assets, route, assetDigests: digests });
         entry = { key, page: work.catch(() => null) };
         if (inScope()) latest = entry;
