@@ -2,6 +2,7 @@
   import { m } from "../../lib/paraglide/messages.js";
   import Icon from "../Icon.svelte";
   import { Menu } from "@skeletonlabs/skeleton-svelte";
+  import MenuIconButton from "../MenuIconButton.svelte";
   import ExplorerMenu from "../ExplorerMenu.svelte";
 
   let { rows = $bindable([]), disabled = false, onDiff = undefined, failedPath = "" } = $props();
@@ -56,12 +57,60 @@
   }
 </script>
 
+{#snippet rowItem(row)}
+  <li class:failed={failedPath === row.path}>
+    <div class="row-main">
+      <Icon name={iconFor(row)} />
+      {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
+        <details class="row-help">
+          <summary title={row.path}><Icon name="triangle-alert" /><span class="sr-only">{m.dropbox_differ()}</span>{row.path}</summary>
+          <div>
+            <p>{m.dropbox_choose_resolution()}</p>
+            {#if row.kind === "conflict" && row.local && row.remote}<button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>{/if}
+          </div>
+        </details>
+      {:else}
+        <span class="path" title={row.path}>{row.path}</span>
+      {/if}
+      {#if failedPath === row.path}<Icon name="triangle-alert" aria-label={m.dropbox_failed()} title={m.dropbox_failed()} />{/if}
+    </div>
+    {#if row.kind === "blocked"}
+      <span class="blocked-choice"><Icon name="x" />{m.common_skip()}</span>
+    {:else}
+      <div class="row-choice">
+        <label class="sr-only" for={`dropbox-action-${row.path}`}>{label(row)}: {row.path}</label>
+        <span class="choice-face"><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
+        <select id={`dropbox-action-${row.path}`} bind:value={row.action} disabled={disabled}>
+          {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
+            <option value={null}>{m.gitconflicts_resolve_row()}</option>
+          {/if}
+          {#if row.kind === "deletedLocal" || row.kind === "conflict" && !row.local}
+            <option value="deleteRemote">{m.dropbox_delete_remote()}</option>
+            <option value="import">{m.dropbox_keep_remote()}</option>
+          {:else if row.kind === "deletedRemote" || row.kind === "conflict" && !row.remote}
+            <option value="export">{m.dropbox_delete_restore_local()}</option>
+            <option value="deleteLocal">{m.dropbox_delete_local()}</option>
+          {:else if row.kind === "conflict"}
+            <option value="export">{m.dropbox_keep_local()}</option>
+            <option value="import">{m.dropbox_keep_remote()}</option>
+          {:else if row.kind === "export"}
+            <option value="export">{m.dropbox_upload()}</option>
+          {:else}
+            <option value="import">{m.common_download()}</option>
+          {/if}
+          <option value="skip">{m.common_skip()}</option>
+        </select>
+      </div>
+    {/if}
+  </li>
+{/snippet}
+
 <section class="dropbox-changes" aria-label={m.dropbox_pending()}>
   <header class="changes-heading">
     <h3>{m.dropbox_pending()}</h3>
     <span class="change-count">{m.dropbox_files({ count: rows.length })}</span>
     <Menu onSelect={(chosen) => bulkSelect(chosen.value)} positioning={{ placement: "bottom-end", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }}>
-      <Menu.Trigger class="bulk-trigger" aria-label={m.dropbox_bulk()} title={m.dropbox_bulk()} disabled={disabled}><Icon name="more-horizontal" /></Menu.Trigger>
+      <MenuIconButton icon="ellipsis" label={m.dropbox_bulk()} disabled={disabled} />
       <ExplorerMenu>
         <Menu.Item value="upload" class="menuitem" disabled={!eligible.some((row) => row.kind === "export")}><Icon name="arrow-up" />{m.dropbox_upload_all()}</Menu.Item>
         <Menu.Item value="download" class="menuitem" disabled={!eligible.some((row) => row.kind === "import")}><Icon name="arrow-down" />{m.dropbox_download_all()}</Menu.Item>
@@ -75,46 +124,7 @@
     <section class="change-group" aria-labelledby="dropbox-conflicts-heading">
       <h4 id="dropbox-conflicts-heading">{m.dropbox_conflicts()} <span>{m.dropbox_files({ count: conflicts.length })}</span></h4>
       <ul>
-        {#each conflicts as row (row.path)}
-          <li class:failed={failedPath === row.path}>
-            <div class="row-main">
-              <Icon name={iconFor(row)} />
-              <span class="path" title={row.path}>{row.path}</span>
-              {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}>!</span>{/if}
-            </div>
-            <div class="row-choice">
-              <span class="choice-face"><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
-              <label class="sr-only" for={`dropbox-action-${row.path}`}>{label(row)}: {row.path}</label>
-              <select id={`dropbox-action-${row.path}`} bind:value={row.action} disabled={disabled || row.kind === "blocked"}>
-                <option value={null}>{m.gitconflicts_resolve_row()}</option>
-                {#if row.kind === "blocked"}
-                  <option value="skip">{m.common_skip()}</option>
-                {:else if row.kind === "deletedLocal" || row.kind === "conflict" && !row.local}
-                  <option value="deleteRemote">{m.dropbox_delete_remote()}</option>
-                  <option value="import">{m.dropbox_keep_remote()}</option>
-                  <option value="skip">{m.common_skip()}</option>
-                {:else if row.kind === "deletedRemote" || row.kind === "conflict" && !row.remote}
-                  <option value="export">{m.dropbox_delete_restore_local()}</option>
-                  <option value="deleteLocal">{m.dropbox_delete_local()}</option>
-                  <option value="skip">{m.common_skip()}</option>
-                {:else}
-                  <option value="export">{m.dropbox_keep_local()}</option>
-                  <option value="import">{m.dropbox_keep_remote()}</option>
-                  <option value="skip">{m.common_skip()}</option>
-                {/if}
-              </select>
-            </div>
-            {#if row.kind !== "blocked"}
-              <details class="row-help">
-                <summary><Icon name="triangle-alert" />{row.kind === "conflict" ? m.dropbox_differ() : m.gitconflicts_resolve_row()}</summary>
-                <div>
-                  <p>{m.dropbox_choose_resolution()}</p>
-                  {#if row.kind === "conflict" && row.local && row.remote}<button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>{/if}
-                </div>
-              </details>
-            {/if}
-          </li>
-        {/each}
+        {#each conflicts as row (row.path)}{@render rowItem(row)}{/each}
       </ul>
     </section>
   {/if}
@@ -123,28 +133,7 @@
     <section class="change-group" aria-labelledby="dropbox-other-heading">
       {#if conflicts.length}<h4 id="dropbox-other-heading">{m.dropbox_other()} <span>{m.dropbox_files({ count: ordinary.length })}</span></h4>{/if}
       <ul>
-        {#each ordinary as row (row.path)}
-          <li class:failed={failedPath === row.path}>
-            <div class="row-main">
-              <Icon name={iconFor(row)} />
-              <span class="path" title={row.path}>{row.path}</span>
-              {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}>!</span>{/if}
-            </div>
-            <div class="row-choice">
-              <span class="choice-face"><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
-              <label class="sr-only" for={`dropbox-action-${row.path}`}>{label(row)}: {row.path}</label>
-              <select id={`dropbox-action-${row.path}`} bind:value={row.action} disabled={disabled || row.kind === "blocked"}>
-                {#if row.kind === "blocked"}
-                  <option value="skip">{m.common_skip()}</option>
-                {:else if row.kind === "export"}
-                  <option value="export">{m.dropbox_upload()}</option><option value="skip">{m.common_skip()}</option>
-                {:else}
-                  <option value="import">{m.common_download()}</option><option value="skip">{m.common_skip()}</option>
-                {/if}
-              </select>
-            </div>
-          </li>
-        {/each}
+        {#each ordinary as row (row.path)}{@render rowItem(row)}{/each}
       </ul>
     </section>
   {/if}
@@ -152,6 +141,7 @@
 
 <style>
   .dropbox-changes { display: flex; min-height: 0; flex-direction: column; gap: calc(var(--spacing) * 1.5); overflow: auto; }
+  .dropbox-changes :global(svg) { width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); }
   .changes-heading { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-block: var(--spacing); background: var(--color-sidebar); }
   h3, h4 { min-width: 0; margin: 0; font-size: var(--panel-meta-size); font-weight: 600; }
   .changes-heading h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -174,8 +164,8 @@
   .choice-face :global(svg) { flex: none; }
   .row-choice select { position: absolute; inset: 0; width: 100%; min-width: 0; opacity: 0; cursor: pointer; }
   .row-choice:focus-within .choice-face { border-color: var(--color-brand); outline: 2px solid var(--color-brand); outline-offset: 1px; }
-  .row-help { grid-column: 1 / -1; color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
-  .row-help summary { display: flex; align-items: center; gap: var(--spacing); cursor: pointer; list-style: none; }
+  .row-help { min-width: 0; color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
+  .row-help summary { display: flex; min-width: 0; align-items: center; gap: var(--spacing); cursor: pointer; list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-help summary::-webkit-details-marker { display: none; }
   .row-help summary :global(svg) { flex: none; color: var(--color-error-text); }
   .row-help > div { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); padding: var(--spacing) 0 0 calc(var(--spacing) * 5); }
