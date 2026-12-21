@@ -204,7 +204,9 @@ async function open(page, slug, format) {
       await page.locator('.explorer-menu [data-block-style="' + style + '"]:visible').click();
     },
     async select(text, start = 0, end = text.length, occurrence = 0) {
-      await paper.evaluate((editor, { text, start, end, occurrence }) => {
+      // Compiler surfaces retain contenteditable while a new projection is pending.
+      const editable = paper.and(page.locator(':not([aria-readonly="true"])'));
+      await editable.evaluate((editor, { text, start, end, occurrence }) => {
         editor.focus();
         const nodes = [];
         const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
