@@ -11,6 +11,7 @@ import { build } from "vite";
 import { loroAlias } from "../../tests/helpers/loro.mjs";
 import { q2BridgeAssets } from "./assets.mjs";
 import { corpusProjects } from "./corpus-projects.mjs";
+import { classify } from "./corpus-report.mjs";
 
 const { Q2_ROOT, Q2_CORPUS } = process.env;
 if (!Q2_ROOT || !Q2_CORPUS) throw Error("Set Q2_ROOT and Q2_CORPUS");
@@ -103,7 +104,11 @@ const server = createServer((request, response) => {
   });
   response.end(assets.get(path));
 });
-const report = value => console.log(JSON.stringify(value));
+function report(value) {
+  const record = classify(value);
+  console.log(JSON.stringify(record));
+  if (record.error) process.exitCode = 1;
+}
 let browser;
 try {
   await new Promise((ready, fail) => {
@@ -148,7 +153,6 @@ try {
   }
 } catch {
   report({ error: "corpus-harness-initialization-failed" });
-  process.exitCode = 1;
 } finally {
   try { await browser?.close(); } finally {
     if (server.listening) await new Promise(resolve => {

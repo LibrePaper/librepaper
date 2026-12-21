@@ -4,10 +4,13 @@ import init, * as q2 from "/pkg/wasm_quarto_hub_client.js";
 // private filenames and excerpts, so keep the compiler payload local.
 function category(value) {
   const message = JSON.stringify(value).toLowerCase();
+  if (/out of memory|memory access out of bounds|unreachable/.test(message)) return "wasm-trap";
+  if (/csl style file '\/?https?:\/[^']+\.csl' not found: path not found:/.test(message)) return "remote-csl";
+  if (/json filter [^"]+ is an external program and cannot run in the browser/.test(message)) return "unsupported-filter";
+  if (/failed to spawn filter '[^']+':[^"\n]*(?:unsupported|not supported)/.test(message)) return "unsupported-filter";
   if (/\bsass(?: compilation| compiler)? (?:is )?(?:unavailable|not available|not supported)/.test(message)) return "sass-unavailable";
   const code = /\bq-2-(?:3|26|56|62)\b/.exec(message);
   if (code) return code[0];
-  if (/out of memory|memory access out of bounds|unreachable/.test(message)) return "wasm-trap";
   if (/bibliography|citeproc|citation style/.test(message)) return "bibliography";
   if (/include/.test(message)) return "include";
   if (/parse error|syntax error|did not parse|parsing failed|failed to parse/.test(message)) return "parse";
@@ -63,7 +66,7 @@ self.onmessage = async ({ data: { project, metadata } }) => {
   } catch (error) {
     // Match only the known labels raised by result(), even if a raw WASM
     // exception carries a diagnostic we have never encountered before.
-    const reason = /^(sass-unavailable|q-2-(?:3|26|56|62)|wasm-trap|bibliography|include|parse|format-or-template|missing-resource|unclassified|invalid-html)$/.test(error.message)
+    const reason = /^(sass-unavailable|q-2-(?:3|26|56|62)|wasm-trap|remote-csl|unsupported-filter|bibliography|include|parse|format-or-template|missing-resource|unclassified|invalid-html)$/.test(error.message)
       ? error.message : category({ message: error.message });
     self.postMessage({ stage, error: reason });
   }
