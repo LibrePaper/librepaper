@@ -233,7 +233,7 @@
   import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { emphasisCommand } from "../lib/emphasis.js";
-  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit, sourceBlockStyle } from "../lib/editing-shortcuts.js";
+  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit } from "../lib/editing-shortcuts.js";
   import { ORG_COMMANDS } from "../lib/org-editing.js";
   import { pasteText } from "../lib/paste-html.js";
   import { pastesPlainAt } from "../lib/paste-context.js";
@@ -1036,8 +1036,6 @@
   });
 
   let view = $state.raw(null);
-  let sourceToolbarBlockStyle = $state("paragraph");
-  const toolbarFormat = $derived(fileTarget?.path ? documentFormat(fileTarget.path) : format);
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1514,10 +1512,6 @@
   const visualFormats = {
     bold: "bold", italic: "italic", "numbered-list": "ordered", "bulleted-list": "bullet",
     ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => [`heading-${level}`, `h${level}`])),
-  };
-  const sourceToolbarCommands = {
-    ...Object.fromEntries(Object.entries(visualFormats).map(([command, toolbarId]) => [toolbarId, command])),
-    paragraph: "paragraph",
   };
 
   function visualEditPane() {
@@ -2144,9 +2138,6 @@
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) syncMappedCommentMarks(update.state, id);
-          if (editorToolbar && (update.docChanged || update.selectionSet)) {
-            sourceToolbarBlockStyle = sourceBlockStyle(update.state, formatHere());
-          }
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2396,7 +2387,6 @@
           setDiagnostics(all);
         } else {
           view.setState(sourceState(showing));
-          if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
           prepareSource(false);
         }
       } else if (view) {
@@ -2636,7 +2626,6 @@
     if (!fileTarget?.isCurrent()) return;
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
-    if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(target.state, formatHere());
     sourceMountToken = Symbol();
     viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
@@ -2689,7 +2678,6 @@
       drawAuthorship();
     } else if (view) {
       view.setState(sourceState(id));
-      if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
       prepareSource(focus);
     } else if (host) mountSource(host, focus);
     session.inFile?.(id);
@@ -3017,19 +3005,9 @@
     />
   {/key}
 {/if}
-{#if editorToolbar && !useProseMirror && view}
-  <div class="source-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
-    <FormattingToolbar
-      visual={false}
-      {keys}
-      {onvisual}
-      blockStyle={sourceToolbarBlockStyle}
-      maxHeading={canHeading(toolbarFormat, 6) ? 6 : canHeading(toolbarFormat, 1) ? 5 : 0}
-      canList={canList(toolbarFormat)}
-      disabled={!editable}
-      finalFocusEl={() => view?.hasFocus ? view.contentDOM : undefined}
-      oncommand={(command) => void editCommand(sourceToolbarCommands[command] ?? command)}
-    />
+{#if editorToolbar && !useProseMirror && view && onvisual}
+  <div class="source-toolbar">
+    <FormattingToolbar {onvisual} />
   </div>
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

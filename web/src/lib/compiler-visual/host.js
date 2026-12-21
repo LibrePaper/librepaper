@@ -7,6 +7,7 @@ import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
 import { validate } from "./contract.js";
 import { surface } from "./surface.js";
+import { formatPlan, toolbarState } from "./format.js";
 import "./host.css";
 
 // Only a fresh, directly typed escape can start a call. Keep offsets in
@@ -51,7 +52,7 @@ export function createCompilerEditor(host, {
       const { from, to, insert } = change;
       const plan = compileSourceEdits(source, [{ from, to, insert, expected: source.slice(from, to) }]);
       if (!plan) return false;
-      const accepted = onChange({ ...plan, baseSource: source });
+      const accepted = onChange({ ...plan, baseSource: source, isolateUndo: change.isolateUndo });
       if (!accepted) return false;
       if (accepted.source !== plan.source) {
         setSource(accepted.source);
@@ -70,7 +71,7 @@ export function createCompilerEditor(host, {
       const range = getSourceSelection();
       if (typing && (range?.anchor !== typing.next || range?.head !== typing.next)) typing = null;
       if (range) onSelect({ ...range, from: Math.min(range.anchor, range.head),
-        to: Math.max(range.anchor, range.head), maxHeading: 6 });
+        to: Math.max(range.anchor, range.head), ...toolbarState(pane.view.state, format) });
     },
     onJump(jump) {
       if (active() && !locked && !retained && jump.file === file) overlay.open(jump.from, jump.to);
@@ -211,7 +212,19 @@ export function createCompilerEditor(host, {
     },
     discardDraft() { retained = null; },
     canRunCommands: () => false,
-    command: () => false,
+    command(name) {
+      if (disposed || locked || pane.composing || !active() || retained) return false;
+      const range = pane.getSelection();
+      if (!range || range.file !== file) return false;
+      const plan = formatPlan(source, format, range, pane.view.state.selection, name);
+      if (!plan) return false;
+      const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
+      if (!accepted) return false;
+      setSource(accepted.source, plan.changes);
+      if (accepted.source !== plan.source) return false;
+      restore = { ...plan.caret, focus: true };
+      return true;
+    },
     destroy() {
       disposed = true;
       clearTimeout(timer);

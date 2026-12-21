@@ -250,9 +250,11 @@ try {
     const frame = document.querySelector('iframe[title=Document]');
     const picker = document.querySelector('.editorpane .editor-mode-picker');
     const pickerRect = picker?.getBoundingClientRect();
+    const paneRect = document.querySelector('.editorpane').getBoundingClientRect();
     return { editor: box(editorBand, 'Bold'), preview: box(previewBand, 'Open preview in a new window'),
       count: visible.filter(node => node.closest('.editorpane')).length,
       contentY: content?.getBoundingClientRect().top, frameY: frame?.getBoundingClientRect().top,
+      rightGap: paneRect.right - pickerRect?.right,
       picker: pickerRect ? { x: pickerRect.x, y: pickerRect.y, width: pickerRect.width, height: pickerRect.height } : null,
       hasPaneLabels: Boolean(document.querySelector('.pane-title, .preview-label')) };
   })()`);
@@ -265,10 +267,15 @@ try {
   await flush();
   const visualGeometry = await toolbarGeometry();
   for (const [mode, geometry] of [["source", sourceGeometry], ["visual", visualGeometry]]) {
-    assert.ok(geometry.editor.buttonSize && geometry.editor.iconSize, `${mode} has a visible formatting button`);
-    for (const key of ["height", "centerY", "padding", "background", "borderBottom", "buttonSize", "iconSize"]) {
+    assert.ok(geometry.picker?.width && Math.abs(geometry.rightGap) < 24, `${mode} picker stays at the right edge of the editor`);
+    for (const key of ["height", "centerY", "padding", "background", "borderBottom"]) {
       assert.deepEqual(geometry.editor[key], geometry.preview[key], `${mode} editor and preview toolbars match (${key})`);
     }
+  }
+  assert.equal(sourceGeometry.editor.buttonSize, null, "source mode omits the Bold button");
+  for (const key of ["buttonSize", "iconSize"]) {
+    assert.ok(visualGeometry.editor[key], "visual mode shows the Bold button and icon");
+    assert.deepEqual(visualGeometry.editor[key], visualGeometry.preview[key], `visual and preview controls match (${key})`);
   }
   for (const key of ["height", "padding", "background", "borderBottom"]) assert.equal(visualGeometry.editor[key], sourceGeometry.editor[key], `switching mode preserves editor toolbar ${key}`);
   assert.deepEqual(visualGeometry.picker, sourceGeometry.picker, "the editor mode picker keeps the same position and size");

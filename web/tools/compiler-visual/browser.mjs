@@ -38,7 +38,9 @@ Western coast & 73
 };
 const cases = [
   ...Object.keys(inputs).map(format => ({ name: format, format })),
+  ...Object.keys(inputs).map(format => ({ name: format + "-enter", format })),
   { name: "typst-lorem", format: "typst", typed: " #lorem(10) ", lorem: true },
+  ...Object.keys(inputs).map(format => ({ name: format + "-toolbar", format })),
   { name: "html-escape", format: "html", typed: "<&", native: "&lt;&amp;" },
   { name: "latex-unicode", format: "latex", word: "Québec", typed: "é" },
   { name: "latex-escape", format: "latex", typed: "%", native: "\\%" },
@@ -60,6 +62,14 @@ const selected = cases.filter(test =>
 assert.ok(selected.length, "No matching browser cases");
 let mirror, deployment, browser;
 
+async function checkModePosition(page, mode) {
+  const selector = page.locator(".editorpane .editor-mode-picker:visible");
+  await selector.locator(`button[data-mode="${mode}"][aria-pressed="true"]`).waitFor();
+  const inset = await selector.evaluate(el =>
+    el.closest(".editorpane").getBoundingClientRect().right - el.getBoundingClientRect().right);
+  assert.ok(inset >= -1 && inset <= 20, mode + " picker inset " + inset);
+}
+
 async function publish(format, source, included, figure) {
   if (format !== "latex") return deployment.publish({ title: "Compiler " + format, source_format: format, source });
   const body = new FormData();
@@ -79,6 +89,10 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
+  const enter = name.endsWith("-enter");
+  if (enter) source = format === "html"
+    ? source.replace("</body>", "<p>Following text.</p></body>")
+    : source.replace("world.", "world.\n\nFollowing text.");
   if (equation) {
     const list = format === "latex"
       ? "\\begin{itemize}\n\\item First sample\n\\item Second sample\n\\end{itemize}"
@@ -141,6 +155,13 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     }
     await html.click();
     await page.keyboard.press("Escape");
+  }
+  if (name.endsWith("-toolbar")) {
+    if (await picker("source").getAttribute("aria-pressed") !== "true") await picker("source").click();
+    await page.locator(".cm-content:visible").first().waitFor();
+    await checkModePosition(page, "source");
+    assert.equal(await page.locator(".source-toolbar button:visible:not(.editor-mode-picker button)").count(), 0);
+    assert.equal(await page.locator(".editorpane .band-items button[aria-label=Bold]:visible").count(), 0);
   }
   if (included) {
     if (!await page.locator(".filelist.explorer").isVisible())
@@ -206,6 +227,32 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     console.log(name + " displayed bullets and updated a single equation in Visual");
     return;
   }
+  if (name.endsWith("-toolbar")) {
+    await checkModePosition(page, "visual");
+    const bold = page.locator(".pm-app-toolbar .band-items button[aria-label=Bold]:visible");
+    await bold.waitFor();
+    const paragraph = paper.locator("p").filter({ hasText: word }).first();
+    await paragraph.evaluate((element, word) => {
+      element.closest("[contenteditable=true]").focus();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode());) {
+        const at = node.data.indexOf(word);
+        if (at < 0) continue;
+        window.getSelection().setBaseAndExtent(node, at, node, at + word.length);
+        return;
+      }
+      throw Error("Cannot select toolbar test word");
+    }, word);
+    await bold.click();
+    const marked = { typst: "*world*", html: "<strong>world</strong>", latex: "\\textbf{world}" }[format] ?? "**world**";
+    await until(name + " saved Bold", async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).includes(source.replace(word, marked));
+    });
+    await checkModePosition(page, "visual");
+    console.log(name + " saved bold text and kept both mode pickers right-aligned");
+    return;
+  }
   if (name === "latex-overlay") {
     // A macro expansion may be split across several locked text nodes.
     const first = paper.locator("[data-locked][data-jump]").filter({ hasText: /C/ }).first();
@@ -254,6 +301,32 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     }
     throw Error("No editable word");
   }, word);
+  if (enter) {
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    // Let the background renderer discard empty prose before any typing.
+    await page.waitForTimeout(1200);
+    const fresh = "New paragraph.";
+    await page.keyboard.type(fresh);
+    const edited = format === "html"
+      ? source.replace("world.</p>", "world.</p><p>" + fresh + "</p>")
+      : source.replace("world.", "world.\n\n" + fresh);
+    await until(name + " exact paragraph insertion", async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).length === 1 && Object.values(texts)[0] === edited;
+    });
+    const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+    for (const pane of [paper, preview]) {
+      await pane.locator("p").filter({ hasText: /^\s*New paragraph\.\s*$/ }).first().waitFor();
+      const paragraphs = (await pane.locator("p").allTextContents()).map(s => s.trim());
+      const i = paragraphs.indexOf(fresh);
+      assert.ok(paragraphs[i - 1]?.endsWith("world."));
+      assert.equal(paragraphs[i + 1], "Following text.");
+    }
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " saved a new paragraph between intact neighbours in Visual and Preview");
+    return;
+  }
   if (format === "latex") await page.keyboard.insertText(typed);
   else await page.keyboard.type(typed);
   const edited = (included ? chapter : source).replace(word, expected);

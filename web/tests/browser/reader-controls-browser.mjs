@@ -112,17 +112,18 @@ const clickAtSelector = async (b, selector, flush, text = "") => {
 
 readerScenario("visual-toolbar-overflow", 23000, async (b, flush) => {
   await until("the source editor", () => b.evaluate('Boolean(document.querySelector(".cm-content"))'), 15000);
-  await clickAtSelector(b, 'button.pm-heading-control[aria-label="Block style"]', flush);
-  await clickAtSelector(b, '.explorer-menu [role="menuitem"][data-block-style="h2"]', flush);
-  await until("the source heading command", () => b.evaluate('document.querySelector("button.pm-heading-control")?.dataset.blockStyle === "h2" && document.querySelector(".cm-line")?.textContent.includes("a line of source")'), 5000);
-  assert.equal(await b.evaluate('document.activeElement?.closest(".cm-editor") !== null'), true, "the source heading command returns focus to CodeMirror");
-  await clickAtSelector(b, 'button.pm-heading-control[aria-label="Block style"]', flush);
-  await clickAtSelector(b, '.explorer-menu [role="menuitem"][data-block-style="paragraph"]', flush);
-  await until("the source paragraph command", () => b.evaluate('document.querySelector("button.pm-heading-control")?.dataset.blockStyle === "paragraph" && document.querySelector(".cm-line")?.textContent.includes("a line of source")'), 5000);
+  const pickerOnRight = () => b.evaluate(`(() => {
+    const pane = document.querySelector(".editorpane")?.getBoundingClientRect();
+    const picker = document.querySelector(".editorpane .editor-mode-picker")?.getBoundingClientRect();
+    return Boolean(pane && picker?.width && Math.abs(pane.right - picker.right) < 24);
+  })()`);
+  await until("source picker at the right edge", pickerOnRight, 5000);
+  assert.equal(await b.evaluate('Boolean(document.querySelector(".editorpane .pm-heading-control, .editorpane button[aria-label=Bold]"))'), false, "source mode omits formatting commands");
   await selectReaderControl(b, '.editor-mode-picker [data-mode="visual"]', "Visual editor mode");
   await selectReaderControl(b, '.layout-picker [data-layout="source"]', "Editor layout");
   await until("the visual editor", () => b.evaluate('Boolean(document.querySelector(".pm-paper .ProseMirror"))'), 5000);
 
+  await until("visual picker at the right edge", pickerOnRight, 5000);
   const state = () => b.evaluate(`(() => {
     const band = [...document.querySelectorAll(".pm-app-toolbar .tool-band")].find(node => !node.closest("[inert]") && node.getClientRects().length);
     const more = band?.querySelector(".band-more-slot button[aria-label=More]");

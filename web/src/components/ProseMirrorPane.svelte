@@ -4,7 +4,7 @@
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
   import { compilerEnabled } from "../lib/compiler-visual/engine.js";
-  import PaneControls from "./reader/PaneControls.svelte";
+  import { maxHeadingLevel } from "../lib/prosemirror-v2/headings.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { VERBS } from "../lib/annotating.js";
@@ -35,7 +35,7 @@
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
-  let maxHeading = $state(6);
+  let maxHeading = $state(untrack(() => compiler && format === "html" ? 0 : maxHeadingLevel(format)));
   let blockStyle = $state("paragraph");
   let selectedText = $state(false);
   /** @type {{anchor: number, head: number} | null} */
@@ -363,13 +363,10 @@
 
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
-    {#if compiler}
-      <PaneControls editor visual {onvisual} />
-    {:else}
     <FormattingToolbar visual {onvisual} {keys} {blockStyle} {maxHeading} {activeMarks} {mixedMarks} {canCopyNativeSource}
+      canInsert={!compiler} canList={!compiler || format !== "html"}
       oncommand={id => id === "copy-native" ? copyNativeSource() : id === "citation" ? openCitationPicker() : editor?.command(id)}
       finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined} />
-    {/if}
     {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>

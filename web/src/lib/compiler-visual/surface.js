@@ -5,6 +5,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
 import { encode, literalGaps } from "./encode.js";
 import { snapshot as identity } from "./contract.js";
+import { paragraphAfter } from "./paragraph.js";
 import { mathRange, mathPositions } from "./math.js";
 import { richKind, richDOM } from "./rich.js";
 
@@ -240,6 +241,52 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     const matches = ranges.filter(r => r && r.file === file && r.from <= offset && offset <= r.to);
     return matches.length === 1 ? matches[0].lo + offset - matches[0].from : null;
   }
+  function rebase(r, a, b, insert, to, visual) {
+    lastEscape = null;
+    pending = null;
+    const old = snapshot.texts[r.file];
+    snapshot.texts[r.file] = old.slice(0,a) + insert + old.slice(b);
+    const native = insert.length - (b - a);
+    if (native || visual) for (const other of intervals) {
+      if (other === r) continue;
+      if (other.lo >= to) { other.lo += visual; other.hi += visual; }
+      if (other.file === r.file && other.from >= b) { other.from += native; other.to += native; }
+    }
+    for (let i = 0; i < jumps.length; i++) {
+      const j = jumps[i];
+      if (!j || j.file !== r.file || j.to <= a) continue;
+      if (j.from >= b) { j.from += native; j.to += native; }
+      else jumps[i] = null;
+    }
+  }
+  function paragraph() {
+    if (disposed || locked || view.composing) return;
+    const { empty, $head } = view.state.selection;
+    if (!empty || $head.depth !== 1 || $head.pos !== $head.end() ||
+        !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
+    const r = hit($head.pos, $head.pos);
+    if (!r || r.inlineCode || r.hi !== $head.pos ||
+        snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
+    const plan = paragraphAfter(snapshot, r.file, r.to);
+    if (!plan) return;
+    const { at, insert, caret } = plan;
+    const blank = schema.nodes.p.create();
+    const after = $head.after();
+    const tr = view.state.tr.insert(after, blank);
+    const pos = after + 1;
+    tr.setSelection(TextSelection.create(tr.doc, pos));
+    if (onEdit({ file: r.file, from: at, to: at, insert, isolateUndo: true }, false) !== true) return;
+
+    // A compiler omits an empty paragraph. Own just the new insertion point
+    // until the next typed text has a verified compiler range.
+    rebase(r, at, at, insert, after, blank.nodeSize);
+    intervals.splice(intervals.indexOf(r) + 1, 0, {
+      file: r.file, from: caret, to: caret, lo: pos, hi: pos,
+      marks: [schema.mark("run", { id: 0 })], origin: "literal",
+    });
+    localCaret = { file: r.file, offset: caret };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+  }
   function applyEdit(from, to, text, input, direct) {
     if (disposed || locked || !Number.isInteger(from) || !Number.isInteger(to) || from > to || typeof text !== "string") return false;
     // One-step inverse only for a freshly inserted, locally owned escape.
@@ -288,21 +335,8 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     }
     if (onEdit({ file: r.file, from: a, to: b, insert }, direct) !== true) return false;
     if (undo) intervals.splice(undo.index, undo.count, r);
-    lastEscape = null;
-    pending = null;
-    snapshot.texts[r.file] = old.slice(0,a) + insert + old.slice(b);
     const native = insert.length - (b - a), visual = text.length - (to - from);
-    if (native || visual) for (const other of intervals) {
-      if (other === r) continue;
-      if (other.lo >= to) { other.lo += visual; other.hi += visual; }
-      if (other.file === r.file && other.from >= b) { other.from += native; other.to += native; }
-    }
-    for (let i = 0; i < jumps.length; i++) {
-      const j = jumps[i];
-      if (!j || j.file !== r.file || j.to <= a) continue;
-      if (j.from >= b) { j.from += native; j.to += native; }
-      else jumps[i] = null;
-    }
+    rebase(r, a, b, insert, to, visual);
     r.to += native;
     r.hi += visual;
     const literal = r.origin === "literal";
@@ -346,7 +380,9 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
         onHistory?.(e.shiftKey || key === "y" ? 1 : -1);
         return true;
       }
-      return key === "enter" && !e.isComposing;
+      if (key !== "enter" || e.isComposing || view.composing) return false;
+      if (!e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) paragraph();
+      return true;
     },
     handleDOMEvents: {
       click(_, e) {
