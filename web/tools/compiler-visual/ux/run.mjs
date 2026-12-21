@@ -1,0 +1,208 @@
+// Run against a compiler-visual build, using the same environment as ../browser.mjs.
+// LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+import { ephemeralMirror } from "../../../tests/helpers/ephemeral-mirror.mjs";
+import { deploymentBinary, startDeployment } from "../../../tests/helpers/deployment.mjs";
+import prose from "./prose.mjs";
+import marks from "./marks.mjs";
+import blocks from "./blocks.mjs";
+import tables from "./tables.mjs";
+import objects from "./objects.mjs";
+
+const root = resolve(import.meta.dirname, "../../../..");
+const filter = new RegExp(process.env.CASES || ".");
+const tests = Object.entries({ prose, marks, blocks, tables, objects }).flatMap(([group, rows]) =>
+  rows.map(row => ({ group, ...row }))).filter(({ format, id }) => filter.test(format + "/" + id) || filter.test(id));
+if (!tests.length) throw Error("No matching cases");
+if (process.env.LIST === "1") {
+  for (const { group, id, format } of tests) console.log(JSON.stringify({ group, id, format }));
+  process.exit(0);
+}
+const jobs = Number(process.env.JOBS || 3);
+if (!Number.isInteger(jobs) || jobs < 1) throw Error("JOBS must be a positive integer");
+let mirror, deployment, browser;
+
+function wrap(format, body) {
+  if (format === "html") return "<!doctype html><html><body><p>Start sentinel.</p>" + body + "<p>End sentinel.</p></body></html>\n";
+  const inner = "Start sentinel.\n\n" + body + "\n\nEnd sentinel.\n";
+  if (format === "latex") return "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n" + inner + "\\end{document}\n";
+  if (format === "quarto") return "---\ntitle: Trial\nformat: html\n---\n\n" + inner;
+  return inner;
+}
+
+async function publish(format, source) {
+  const title = "UX " + format;
+  if (format !== "latex") return deployment.publish({ title, source_format: format, source });
+  const body = new FormData();
+  body.append("title", title);
+  body.append("file", new Blob([source]), "main.tex");
+  const response = await fetch(deployment.base + "/api/documents", { method: "POST", body,
+    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" } });
+  if (response.status !== 201) throw Error("LaTeX upload failed " + response.status);
+  return response.json();
+}
+
+async function open(page, slug, format) {
+  await page.goto(deployment.browserBase + "/docs/" + slug, { waitUntil: "domcontentloaded", timeout: 20000 });
+  const split = page.locator('.layout-picker button[data-layout="split"]');
+  await split.waitFor({ timeout: 15000 });
+  if (await split.getAttribute("aria-pressed") !== "true") await split.click();
+  const visual = page.locator('.editor-mode-picker button[data-mode="visual"]');
+  await visual.waitFor({ timeout: 15000 });
+  if (format === "typst" || format === "latex") {
+    const menu = page.locator('[data-menubar="view"]');
+    const html = page.locator('[data-part="item"][data-value="format-html"]');
+    await menu.click();
+    if (!await html.waitFor({ timeout: 1600 }).then(() => true, () => false)) {
+      await page.keyboard.press("Escape");
+      await menu.click();
+    }
+    await html.click();
+    await page.keyboard.press("Escape");
+  }
+  if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
+  const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
+    ".compiler-visual[contenteditable=true]:visible");
+  const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+  await paper.filter({ hasText: "End sentinel." }).waitFor({ timeout: 20000 });
+  const toolbar = page.locator(".pm-app-toolbar .band-items:visible");
+  return {
+    page, paper, preview, visual, format,
+    key: key => page.keyboard.press(key),
+    type: text => page.keyboard.type(text),
+    wait: ms => page.waitForTimeout(ms),
+    button: label => toolbar.getByRole("button", { name: label, exact: true }).click(),
+    async heading(style) {
+      await toolbar.locator(".pm-heading-control").click();
+      await page.locator('.explorer-menu [data-block-style="' + style + '"]:visible').click();
+    },
+    async select(text, start = 0, end = text.length, occurrence = 0) {
+      await paper.evaluate((editor, { text, start, end, occurrence }) => {
+        editor.focus();
+        const nodes = [];
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        let all = "";
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          nodes.push({ n, at: all.length });
+          all += n.data;
+        }
+        let base = -text.length;
+        for (let i = 0; i <= occurrence; ++i) {
+          base = all.indexOf(text, base + text.length);
+          if (base < 0) throw Error("Missing visible text " + JSON.stringify(text) + " occurrence " + i);
+        }
+        function point(offset, right) {
+          const pos = base + offset;
+          const node = nodes.find(({ n, at }) => at + n.length > pos || !right && at + n.length === pos) ?? nodes.at(-1);
+          if (!node || pos < 0 || pos > all.length) throw Error("Invalid selection position " + pos);
+          return [node.n, pos - node.at];
+        }
+        const anchor = point(start, start === end ? start !== text.length : start < end);
+        const head = start === end ? anchor : point(end, end < start);
+        window.getSelection().setBaseAndExtent(...anchor, ...head);
+      }, { text, start, end, occurrence });
+      // Allow ProseMirror's selectionchange observer to run before a toolbar click.
+      await page.waitForTimeout(35);
+    },
+  };
+}
+
+async function exercise(context, test) {
+  const { id, group, format, body, expected = body } = test;
+  const source = wrap(format, body);
+  const want = typeof expected === "string" ? wrap(format, expected) : expected;
+  const matches = actual => typeof want === "function" ? want(actual) :
+    want instanceof RegExp ? want.test(actual) : want === actual;
+  const row = { id, group, format, status: "fail", phase: "setup", source,
+    expected: typeof want === "string" ? want : String(want), errors: [] };
+  const start = Date.now();
+  let page, env, slug;
+  const read = async () => Object.values((await deployment.snapshot(slug, AbortSignal.timeout(5000))).texts)[0];
+  try {
+    page = await context.newPage();
+    page.setDefaultTimeout(3500);
+    page.on("pageerror", e => { if (row.errors.length < 3) row.errors.push(e.message.slice(0, 200)); });
+    ({ slug } = await publish(format, source));
+    env = await open(page, slug, format);
+    row.setupMs = Date.now() - start;
+    row.phase = "action";
+    await test.run(env);
+    row.actionMs = Date.now() - start - row.setupMs;
+    row.phase = "verify";
+    // Don't accept a stale initial snapshot for undo, cancel or protected content.
+    await env.wait(600);
+    const deadline = Date.now() + 3800;
+    while (!matches(row.actual = await read())) {
+      if (Date.now() >= deadline) throw Error(row.actual === source ? "Source unchanged" : "Unexpected saved source");
+      await env.wait(200);
+    }
+    if (await test.check?.(env) === false) throw Error("Visual check returned false");
+    if (!await env.paper.isVisible() || await env.visual.getAttribute("aria-pressed") !== "true")
+      throw Error("Left Visual mode");
+    if (row.errors.length) throw Error("Page error");
+    row.status = "pass";
+  } catch (error) {
+    row.error = String(error.message || error).slice(0, 450);
+  } finally {
+    if (env && !page.isClosed()) {
+      [row.visual, row.preview, row.caret] = await Promise.all([
+        env.paper.innerText({ timeout: 800 }).catch(() => null),
+        env.preview.locator("body").innerText({ timeout: 1000 }).catch(() => null),
+        env.paper.evaluate(editor => {
+          const s = window.getSelection();
+          if (!s.rangeCount || !editor.contains(s.focusNode)) return null;
+          const r = document.createRange();
+          r.selectNodeContents(editor);
+          r.setEnd(s.focusNode, s.focusOffset);
+          return { offset: r.toString().length, selected: s.toString(), focused: editor === document.activeElement };
+        }, null, { timeout: 800 }).catch(() => null),
+      ]);
+    }
+    if (slug && row.status === "fail") row.actual = await read().catch(() => row.actual);
+    row.ms = Date.now() - start;
+    console.log(JSON.stringify(row));
+    await page?.close().catch(() => {});
+  }
+}
+
+try {
+  if (tests.some(test => test.format === "latex"))
+    mirror = await ephemeralMirror(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });
+  const context = await browser.newContext({ viewport: { width: 2200, height: 950 }, ignoreHTTPSErrors: true, serviceWorkers: "block" });
+  await context.route("**/*", route => {
+    const url = new URL(route.request().url());
+    const file = join(root, "web/wasm", basename(url.pathname));
+    if (file.endsWith(".wasm") && existsSync(file)) return route.fulfill({ path: file,
+      contentType: "application/wasm", headers: { "access-control-allow-origin": "*" } });
+    return /^(?:127\.0\.0\.1|(?:[a-z0-9-]+\.)*localhost)$/.test(url.hostname) ? route.continue() : route.abort();
+  });
+  // Interleave formats to avoid starting many LaTeX engines at once.
+  const groups = [...new Set(tests.map(t => t.format))].map(f => tests.filter(t => t.format === f));
+  const ordered = Array.from({ length: Math.max(...groups.map(g => g.length)) },
+    (_, i) => groups.flatMap(g => g[i] ? [g[i]] : [])).flat();
+  // Each scratch deployment has normal upload and request limits.
+  for (let i = 0; i < ordered.length; i += 20) {
+    deployment = await startDeployment({ label: "visual_ux", binary: process.argv[2] || deploymentBinary(),
+      advanced: mirror ? "[assets]\nmirror = " + JSON.stringify(mirror.url) + "\n" : null });
+    if (!deployment?.browserBase) throw Error(deployment?.unavailable || "Missing test binary");
+    await context.addCookies([{ name: "librepaper_session", value: deployment.cookie.split("=").slice(1).join("="), url: deployment.browserBase }]);
+    const queue = ordered.slice(i, i + 20).values();
+    await Promise.all(Array.from({ length: jobs }, async () => {
+      for (const test of queue) await exercise(context, test);
+    }));
+    await deployment.stop();
+    deployment = null;
+  }
+} finally {
+  await browser?.close();
+  await deployment?.stop?.();
+  if (mirror) {
+    await new Promise(done => mirror.server.close(done));
+    await rm(mirror.tls, { recursive: true, force: true });
+  }
+}

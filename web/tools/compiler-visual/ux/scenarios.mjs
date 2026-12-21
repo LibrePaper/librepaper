@@ -1,0 +1,128 @@
+// One task per ID across formats. The original source in the report is the fixture.
+const scenarios = new Map();
+export default scenarios;
+const group = prefix => (id, title, steps) => scenarios.set(prefix + "-" + id, { title, steps });
+
+const prose = group("prose");
+prose("prepend", "Start a paragraph", "Type “Very ” before Early.");
+prose("append", "Extend a paragraph", "Type “ More.” after the period in winds.");
+prose("replace-backwards", "Replace a backward selection", "Select spring from right to left and type autumn.");
+prose("overwrite-paragraph", "Rewrite a whole paragraph", "Select “Early spring winds.” and type “New report.”");
+prose("second-occurrence", "Change only the second match", "Select the second Red and type Blue.");
+prose("backspace-space", "Remove a space", "Press Backspace before spring.");
+prose("forward-delete", "Delete the next letter", "Press Delete just before the s in winds.");
+prose("delete-selection", "Delete a word and space", "Select spring with its trailing space and press Backspace.");
+prose("shift-left", "Replace the last character", "Inside winds, press End, Shift+Left, then type !.");
+prose("home-arrow", "Change the first letter", "Inside spring, press Home, Shift+Right, then type e.");
+for (const [id, title, word] of [["accented", "Accented letters", "café"], ["cjk", "Chinese characters", "春風"], ["emoji", "Emoji", "🌊"]])
+  prose(id, title, "Select spring and type " + word + ".");
+prose("combining-backspace", "Delete a combined character", "Replace spring and its trailing space with e plus a combining acute accent. Press Backspace once.");
+prose("currency", "Type a literal dollar sign", "Type $ immediately before 20.");
+prose("ampersand", "Type a literal ampersand", "Select and in “Rain and wind.” and type &.");
+prose("pause-resume", "Resume typing after refresh", "Before winds, type se, pause one second, then type “a ”.");
+prose("undo-redo", "Continue after undo and redo", "Before the s in winds, type X. Pause, press Ctrl+Z then Ctrl+Shift+Z, pause again and type a space.");
+prose("paste-word", "Paste a word", "Select spring and paste autumn as plain text.");
+prose("paste-paragraphs", "Paste two paragraphs", "Select spring and paste autumn, a blank line and Soft as plain text.");
+prose("across-paragraphs", "Delete across paragraphs", "Select from the start of sea through the space after Strong. Press Backspace.");
+prose("mode-roundtrip", "Edit after switching modes", "Switch to Source and back to Visual. Replace winds with breezes.");
+
+const mark = group("marks");
+for (const [tag, label] of Object.entries({ strong: "Bold", em: "Italic", sup: "Superscript", sub: "Subscript" })) {
+  mark(tag + "-backward", label + " on a backward selection", "Select Beta from right to left and choose " + label + ".");
+  mark(tag + "-remove", "Remove " + label.toLowerCase(), "Select the formatted Beta and choose " + label + " again.");
+}
+for (const [tag, label, key] of [["strong", "Bold", "B"], ["em", "Italic", "I"]])
+  mark(tag + "-shortcut", label + " shortcut", "Select Beta and press Ctrl+" + key + ".");
+for (const [id, title, button] of [
+  ["mid-bold-italic", "Italic inside bold", "Italic"], ["mid-bold-remove", "Remove bold from one word", "Bold"],
+  ["bold-sub-italic", "Italic within a bold subscript", "Italic"], ["bold-add-sub", "Subscript inside bold", "Subscript"],
+  ["sub-to-super", "Switch subscript to superscript", "Superscript"], ["link-label", "Bold part of a link label", "Bold"],
+]) mark(id, title, "Select only Beta and choose " + button + ".");
+for (const [id, style] of [["cross-emphasis", "italic"], ["mixed-bold", "bold"]])
+  mark(id, "Bold across an existing " + style + " word", "Select Alpha Beta Gamma together and choose Bold.");
+mark("type-inside-italic", "Type inside italics", "Place the caret after Be in Beta and type New.");
+mark("pending-italic", "Turn on italics before typing", "After the comma, choose Italic and type “ New” with a leading space.");
+
+const block = group("block");
+for (const [id, title] of [["split", "Split a paragraph"], ["split-bullet", "Split a bullet"]])
+  block(id, title, "Press Enter between Alpha and Beta.");
+block("backspace-join", "Join paragraphs with Backspace", "Press Backspace at the start of Beta.");
+block("delete-join", "Join paragraphs with Delete", "Press Delete at the end of Alpha.");
+block("remove-empty", "Remove a new paragraph", "After Alpha, press Enter. Pause half a second, press Backspace and type X.");
+block("heading", "Turn text into a heading", "Select Alpha and choose Heading 2.");
+for (const [id, title, button] of [
+  ["change-level", "Promote a heading", "Heading 1"], ["heading-prose", "Return a heading to prose", "Paragraph"],
+  ["bullet", "Make a bullet", "Bulleted list"], ["numbered", "Make a numbered item", "Numbered list"],
+  ["convert-bullet", "Convert a bullet to a number", "Numbered list"], ["unwrap-bullet", "Remove a bullet", "Bulleted list"],
+]) block(id, title, "Click inside Alpha and choose " + button + ".");
+for (const [id, title, action] of [
+  ["after-heading", "Write below a heading", ""], ["new-heading", "Start a new heading", "choose Heading 2 and "],
+  ["new-bullet", "Start a new list", "choose Bulleted list and "],
+]) block(id, title, "After Alpha, press Enter, then " + action + "type Beta.");
+block("bullet-middle", "Insert a bullet between items", "After Alpha, press Enter and type Mid.");
+block("leave-list", "Exit a list", "After Beta, press Enter twice and type Gamma.");
+block("rejoin-list", "Rejoin a broken list", "After Alpha, press Enter and Backspace. Pause, press Backspace again, then type X.");
+block("indent", "Nest a bullet", "Press Tab at the start of Beta.");
+block("outdent", "Lift a nested bullet", "Press Shift+Tab at the start of Beta.");
+block("continue-numbered", "Continue numbering", "After Beta, press Enter and type Gamma.");
+block("edit-quote", "Edit quoted text", "Inside the quote, type X after Al in Alpha.");
+
+const cell = group("table");
+cell("header", "Rename a column", "Replace Region with Area.");
+cell("insert-middle", "Correct a cell typo", "Insert o after N in Nrth.");
+cell("second-duplicate", "Change only the second identical number", "Replace 124 in the South row with 302.");
+cell("reverse-selection", "Replace part of a cell backward", "Select outh in South from right to left and type OUTH.");
+cell("decimal", "Add a decimal", "Append .5 to the first 124.");
+cell("clear", "Clear a cell", "Select North and press Backspace.");
+cell("clear-retype", "Refill a cleared cell", "Select North, press Delete, wait about half a second and type East.");
+cell("fill-empty", "Fill an empty cell", "Click the first empty cell under Region and type West.");
+cell("tab-edit", "Move to the next cell", "After No in North, press Tab and type 6.");
+cell("tab-next-row", "Tab across rows", "After 12 in the first 124, press Tab and type “Far ”.");
+cell("backtab-edit", "Move to the previous cell", "After 1 in the second 124, press Shift+Tab and type “Far ”.");
+cell("backspace-at-start", "Keep the previous cell intact", "Press Backspace at the start of South.");
+cell("delete-at-end", "Keep the next cell intact", "Press Delete at the end of North.");
+cell("undo-replace", "Undo a cell replacement", "Replace North with West in one insertion. Wait half a second and press Ctrl+Z.");
+cell("literal-delimiter", "Type a table delimiter as text", "After No in North, type | in Markdown or Quarto, ] in Typst, or & in HTML or LaTeX.");
+cell("bold", "Format cell text", "Select North and choose Bold.");
+cell("edit-bold", "Preserve bold while typing", "Select the last h in the bold North and type hern.");
+
+const eq = group("equation");
+for (const [id, title, which] of [
+  ["display-edit", "Edit a standalone equation", "the standalone equation"],
+  ["inline-edit", "Edit an inline equation", "the inline equation"],
+  ["repeat-second", "Edit the second identical equation", "only the second equation"],
+  ["after-unicode", "Edit an equation after multilingual text", "the equation after Été 東京"],
+]) eq(id, title, "Click " + which + ", change 7 to 9 and choose Apply.");
+eq("prose-before", "Edit text before a formula", "Replace Compare with Test.");
+eq("prose-after", "Edit text after a formula", "Replace now with later.");
+eq("cut-paste", "Move an equation", "Select the equation and press Ctrl+X. After “Later.” press Enter, then Ctrl+V.");
+for (const [id, kind] of [["delete", "standalone"], ["inline-delete", "inline"]])
+  eq(id, "Delete a" + (kind === "inline" ? "n " : " ") + kind + " equation", "Click the equation and choose Delete in the overlay.");
+eq("cancel", "Discard an equation edit", "Click the equation, change 7 to 9 and choose Cancel.");
+eq("undo", "Undo an equation edit", "Apply the change from 7 to 9. Once 9 appears, press Ctrl+Z.");
+eq("inline-to-display", "Convert inline math to display math", "Open the inline equation, change x+7 to x+9 with display delimiters and choose Apply.");
+for (const [id, title, where] of [
+  ["start", "Insert before a paragraph", "Place the caret before First"],
+  ["middle", "Insert inside a paragraph", "Place the caret immediately after First"],
+  ["replace", "Replace text with an equation", "Select word"],
+  ["end", "Insert after a paragraph", "Place the caret after the final period"],
+]) eq("insert-" + id, title, where + ". Choose Display equation, type y+9 over the placeholder and choose Apply.");
+
+const fn = group("function");
+for (const [id, title, expression] of [
+  ["short", "Generate three words", "#lorem(3)"], ["long", "Generate 123 words", "#lorem(123)"],
+  ["empty", "Insert an empty result", "#lorem(0)"], ["calculation", "Evaluate a square root", "#calc.sqrt(81)"],
+  ["nested", "Evaluate nested functions", "#str(calc.sqrt(81))"],
+]) fn("type-" + id, title, "Type " + expression + " directly before end.");
+fn("shorten", "Shorten generated text", "Click the generated text, change #lorem(10) to #lorem(3) and choose Apply.");
+fn("cancel", "Discard a function edit", "Click the generated text, change #lorem(10) to #lorem(3) and choose Cancel.");
+fn("delete", "Delete a complete function call", "Click the generated text and choose Delete. Check for a leftover #.");
+fn("replace-with-prose", "Replace a call with prose", "Click the generated text, replace the full expression with literal and choose Apply.");
+fn("second-duplicate", "Edit the second identical call", "Click the second generated paragraph, replace the call with #lorem(2) and choose Apply.");
+fn("prefix", "Type before a function", "Put the caret immediately before the generated text and type “Study ”.");
+fn("suffix", "Type after a function", "Put the caret immediately after the generated text and type “ done.”");
+fn("edit-argument", "Edit an argument inside strong text", "Select Harbour and type Coast.");
+const macro = group("macro");
+macro("argument", "Edit a macro argument", "Replace Harbour with Coast.");
+macro("neighbor", "Edit prose beside a macro", "Replace area with Coast, keeping Canada intact.");
+macro("repeated-argument", "Protect a repeated macro argument", "Select the first Harbour and type Coast. The shared argument should remain unchanged.");
