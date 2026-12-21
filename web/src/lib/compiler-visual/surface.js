@@ -6,7 +6,8 @@ import { m } from "../paraglide/messages.js";
 import { Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap } from "prosemirror-transform";
-import { EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { bindSourceControl } from "../prosemirror-v2/source-control.js";
 import { headingEnvelope } from "./format.js";
 import { typingEnvelope } from "./pending-style.js";
 import { encode, formatFor, literalGaps } from "./encode.js";
@@ -17,6 +18,9 @@ import { paragraphAfter } from "./paragraph.js";
 import { emptyCellRun } from "./empty-cell.js";
 import { mathRange, mathPositions } from "./math.js";
 import { typstCallRange } from "./typst-edges.js";
+import { imagePositions } from "./image-position.js";
+import { latexFigures } from "./latex-figure.js";
+import { typstImageTargets } from "./typst-image.js";
 import { richKind, richDOM } from "./rich.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
@@ -48,7 +52,9 @@ const rich = kind => ({
 });
 const schema = new Schema({
   nodes: {
-    doc: { content: "block+" }, text: { group: "inline" }, p: block("p"),
+    doc: { content: "block+" }, text: { group: "inline" },
+    p: { ...block("p"), attrs: { standaloneImage: { default: false } },
+      toDOM: node => ["p", { "data-standalone-image": node.attrs.standaloneImage ? "" : null }, 0] },
     ...Object.fromEntries(["h1","h2","h3","h4","h5","h6","figcaption","caption"].map(tag => [tag, block(tag)])),
     ul: container("ul", "li+"), ol: container("ol", "li+"), li: { content: "block+", toDOM: () => ["li", 0] },
     blockquote: container("blockquote", "block+"),
@@ -70,17 +76,18 @@ const schema = new Schema({
 const omitted = "script,style,head,template,noscript,iframe,object,embed,input,textarea,select,button,[hidden],[inert],[aria-hidden=true]";
 const protectedText = "math,svg,pre,kbd,samp,[contenteditable=false],.ltx_equation,.ltx_equationgroup";
 const structural = "p,h1,h2,h3,h4,h5,h6,table,ul,ol,blockquote,figcaption,caption,div,article,section,main,header,footer,figure,aside,nav,pre,dl,dt,dd";
+const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
 const styles = Object.entries({ strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
   s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp", a:"a" });
 
-function richAtom(element, kind, jumps, position) {
+function richAtom(element, kind, jumps, position, images) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
   // Strip navigation metadata from the copy only, leaving Preview intact.
   const copy = element.cloneNode(true);
   copy.removeAttribute("data-sourcepos");
   for (const child of copy.querySelectorAll("[data-sourcepos]")) child.removeAttribute("data-sourcepos");
   const math = element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
-  const target = math && position(element);
+  const target = math ? position(element) : images.get(element) ?? false;
   const jump = target === false ? null : jumps.push(target) - 1;
   return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
 }
@@ -88,8 +95,17 @@ function richAtom(element, kind, jumps, position) {
 function projectBody(doc, runs, project, edges) {
   const landings = new Map();
   const owners = new Map(), intervals = [], jumps = [];
+  const imageAtoms = new WeakSet(), indentation = new WeakSet();
   const active = project.active || project.main;
   const position = /\.html?$/i.test(active) ? mathmlPositions(project.texts[active], active) : mathPositions(project);
+  const images = typstImageTargets(doc, project);
+  if (!/\.typ$/i.test(project.main)) {
+    const locateImage = /\.tex$/i.test(project.main) ? latexFigures(project, runs) : imagePositions(project, position);
+    for (const element of doc.querySelectorAll("img")) {
+      const target = locateImage(element);
+      if (target) images.set(element, target);
+    }
+  }
   const omit = /\.tex$/i.test(project.main) ? omitted + ",footer.ltx_page_footer" : omitted;
   // A single writable caption or cell keeps the whole path to that text
   // open. Its siblings (such as an SVG in the same figure) can still be atoms.
@@ -102,9 +118,14 @@ function projectBody(doc, runs, project, edges) {
   }
   function appendText(node, content) {
     const el = node.parentElement;
+    // Figure markup can contain source-owned indentation between its tags.
+    // It is whitespace between block elements, even when the map owns it.
+    if (el.localName === "figure" && indentedLine.test(node.data)) return;
+    const author = el.closest(".ltx_authors");
     const marks = styles.filter(([,sel]) => el.closest(sel)).map(([key]) => schema.mark(key));
     function append(text, run) {
       if (!text) return;
+      if (author && !run && indentedLine.test(text)) return;
       if (run?.editable && run.file === active && !el.closest(protectedText) &&
           (run.inlineCode || !el.closest("code")) &&
           project.texts[run.file]?.slice(run.from, run.to) === text) {
@@ -118,7 +139,9 @@ function projectBody(doc, runs, project, edges) {
       } else {
         const jump = run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
         const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
-        content.push(schema.node("locked", { id, text, jump: !!jump }, null, marks));
+        const leaf = schema.node("locked", { id, text, jump: !!jump }, null, marks);
+        if (!run && !el.closest("pre") && /^[\t\n\f\r ]+$/.test(text)) indentation.add(leaf);
+        content.push(leaf);
       }
     }
     let cursor = 0;
@@ -133,9 +156,21 @@ function projectBody(doc, runs, project, edges) {
   function blocks(parent) {
     const out = [];
     let pending = [];
-    function flush(tag = "p") {
-      if (pending.some(n => n.type !== schema.nodes.locked || n.attrs.text.trim())) out.push(schema.node(tag, null, pending));
+    function takeBlock(tag) {
+      const content = pending;
       pending = [];
+      if (tag === "p") {
+        // Compiler HTML may put formatting whitespace around a single image.
+        // Keep mapped text and explicit breaks, including their positions.
+        const image = content.find(node => imageAtoms.has(node));
+        if (image && content.every(node => node === image || indentation.has(node)))
+          return schema.node(tag, { standaloneImage: true }, [image]);
+      }
+      return schema.node(tag, null, content);
+    }
+    function flush(tag = "p") {
+      if (pending.some(n => n.type !== schema.nodes.locked || n.attrs.text.trim())) out.push(takeBlock(tag));
+      else pending = [];
     }
     function visit(child, textBlock = "p") {
       if (child.nodeType === 3) return appendText(child, pending);
@@ -143,15 +178,22 @@ function projectBody(doc, runs, project, edges) {
       if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
       const kind = editable.has(child) ? null : richKind(child);
       if (kind === "inline") {
-        pending.push(richAtom(child, kind, jumps, position));
+        const atom = richAtom(child, kind, jumps, position, images);
+        if (child.localName === "img") imageAtoms.add(atom);
+        pending.push(atom);
         return;
       }
       if (kind === "block") {
         flush(textBlock);
-        out.push(richAtom(child, kind, jumps, position));
+        out.push(richAtom(child, kind, jumps, position, images));
         return;
       }
       const tag = child.localName;
+      if (child.matches(".ltx_authors")) {
+        flush(textBlock);
+        out.push(...blocks(child));
+        return;
+      }
       if (tag === "br") {
         pending.push(schema.node("locked", { id: -1, text: "\n", jump: false }));
         return;
@@ -181,10 +223,9 @@ function projectBody(doc, runs, project, edges) {
         for (const item of child.childNodes) visit(item, label);
         const edge = edges?.get(child);
         if (edge != null) {
-          const paragraph = schema.node("p", null, pending);
+          const paragraph = takeBlock("p");
           landings.set(paragraph, edge);
           out.push(paragraph);
-          pending = [];
         } else flush(label);
       } else out.push(...blocks(child));
     }
@@ -591,6 +632,60 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
   function edit(from, to, text, input = null) {
     return applyEdit(from, to, text, input, false);
   }
+  function jumpRange(jump, { pencil = false, callOnly = false } = {}) {
+    if (locked || disposed || !snapshot || !onJump || !jump || jump.duplicate) return null;
+    let range;
+    if (!jump.math) range = typstCallRange(jump, snapshot, callOnly);
+    else if (!pencil) range = mathRange(jump, snapshot);
+    else if (jump.pencilMath) range = {
+      file: jump.file,
+      from: jump.from + jump.pencilMath.start,
+      to: jump.from + jump.pencilMath.end,
+    };
+    if (!range || range.file !== (snapshot.active || snapshot.main)) return null;
+    const source = snapshot.texts[range.file];
+    if (!source || !Number.isInteger(range.from) || !Number.isInteger(range.to) ||
+        range.from < 0 || range.to > source.length || range.from >= range.to ||
+        !source.slice(range.from, range.to).trim()) return null;
+    return range;
+  }
+  let pencilDoc, pencilJumps, pencils;
+  function pencilDecorations(state) {
+    if (locked || disposed || !snapshot || !onJump || !jumps.length) return DecorationSet.empty;
+    if (pencilDoc === state.doc && pencilJumps === jumps) return pencils;
+    const targets = [];
+    const counts = new Map();
+    state.doc.descendants((node, pos) => {
+      const rich = node.type === schema.nodes.richBlock || node.type === schema.nodes.richInline;
+      const lockedText = node.type === schema.nodes.locked && node.attrs.jump && node.attrs.text.trim();
+      if (!rich && !lockedText) return;
+      const id = rich ? node.attrs.jump : node.attrs.id;
+      const range = jumpRange(jumps[id], { pencil: true, callOnly: Boolean(lockedText) });
+      if (!range) return;
+      const key = `${range.file}:${range.from}:${range.to}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+      targets.push({ id, pos, key, block: node.isBlock, callOnly: Boolean(lockedText) });
+    });
+    const decorations = targets.filter(({ key }) => counts.get(key) === 1)
+      .map(({ id, pos, block, callOnly }) => Decoration.widget(pos, () => {
+        const wrap = document.createElement(block ? "div" : "span");
+        wrap.className = block ? "compiler-source-block" : "compiler-source-inline";
+        const button = document.createElement("button");
+        button.className = block ? "pmv2-figure-source" : "pmv2-link-source";
+        button.title = m.pm_edit_source();
+        bindSourceControl(button, () => {
+          const range = jumpRange(jumps[id], { callOnly });
+          if (range) onJump(range);
+        });
+        wrap.append(button);
+        return wrap;
+      }, { key: `compiler-source:${id}:${block}:${callOnly}`, side: -1, marks: [],
+        stopEvent: event => event.target instanceof HTMLButtonElement }));
+    pencilDoc = state.doc;
+    pencilJumps = jumps;
+    pencils = DecorationSet.create(state.doc, decorations);
+    return pencils;
+  }
   const equations = equationClipboard();
   function copyEquation(current, event) {
     if (!snapshot || locked || disposed) return false;
@@ -634,6 +729,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       if (!current.state.selection.eq(previous.selection) || current.state.storedMarks !== previous.storedMarks) onSelect?.();
     } }),
     props: {
+    decorations: pencilDecorations,
     handleTextInput(current, from, to, text, defaultTransaction) {
       const direct = from === to && !current.composing && [...text].length === 1;
       const replacement = from < to || !current.state.selection.empty;
@@ -669,9 +765,9 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       click(_, e) {
         const target = e.target instanceof Element && e.target.closest("[data-jump]");
         const jump = target && jumps[Number(target.getAttribute("data-jump"))];
-        if (locked || !jump || jump.duplicate) return false;
-        const range = jump.math ? mathRange(jump, snapshot) : typstCallRange(jump, snapshot);
-        if (range) onJump?.(range);
+        const range = jumpRange(jump);
+        if (!range) return false;
+        onJump(range);
         return true;
       },
       compositionend() {
@@ -745,6 +841,13 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     snapshot = { ...project, texts: { ...project.texts } };
     intervals = projection.intervals;
     jumps = projection.jumps;
+    // Local edits can shift an untouched source gap. Store the formula
+    // relative to its gap so it remains valid until that gap is invalidated.
+    if (onJump) for (const jump of jumps) {
+      if (!jump?.math || jump.duplicate) continue;
+      const range = mathRange(jump, snapshot);
+      if (range) jump.pencilMath = { start: range.from - jump.from, end: range.to - jump.from };
+    }
     const before = view.state.doc, after = projection.model;
     const tr = view.state.tr;
     let changed = 0;
@@ -780,7 +883,10 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       tr.replaceWith(lo, before.content.size - suffix, after.content.cut(lo, after.content.size - suffix));
       changed = Math.max(before.childCount, after.childCount) - start - end;
     }
-    if (!changed && !locked) return 0;
+    if (!changed && !locked) {
+      view.updateState(view.state);
+      return 0;
+    }
     if (saved) {
       const anchor = locate(saved.file, saved.anchor), head = locate(saved.file, saved.head);
       if (anchor != null && head != null) tr.setSelection(TextSelection.create(tr.doc, anchor, head));

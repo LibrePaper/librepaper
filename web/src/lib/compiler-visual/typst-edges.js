@@ -22,11 +22,13 @@ export function typedCall(previous, from, insert) {
 
 // Typst locates the expression after the markup hash. Include the hash
 // in the overlay only when the complete call ends at the reported offset.
-export function typstCallRange(jump, project) {
-  if (!/\.typ$/i.test(jump.file)) return jump;
+export function typstCallRange(jump, project, callOnly = false) {
+  if (!/\.typ$/i.test(jump.file)) return callOnly ? null : jump;
   const source = project.texts[jump.file];
   const from = jump.from - 1;
-  return source && callAt(source, from)?.to === jump.to ? { ...jump, from } : jump;
+  if (source && callAt(source, from)?.to === jump.to) return { ...jump, from };
+  if (!callOnly || (source && callAt(source, jump.from)?.to === jump.to)) return jump;
+  return null;
 }
 
 // Only the two outer edges of a verified call belong to the surrounding

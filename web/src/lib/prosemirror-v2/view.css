@@ -8,6 +8,8 @@
   container-type: inline-size;
 }
 .pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
+/* The figure's margin already supplies the space below the title block. */
+.pm-paper .pm-content.pmv2-content > .pmv2-title-block:has(+ .pmv2-figure) { padding-block-end: 0; }
 /* The source lines of one paragraph. */
 .pm-content.pmv2-content p[data-continues] { margin-block-start: 0; }
 .pm-content.pmv2-content p[data-continued] { margin-block-end: 0; }

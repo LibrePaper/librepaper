@@ -23,7 +23,8 @@ const fixtures = [
 const dialog = page => page.locator("dialog.pmv2-source-overlay[open]");
 const field = page => dialog(page).locator("textarea");
 
-const displayAtom = paper => paper.locator('[data-rich="block"][data-equation],.pmv2-rendered-display');
+const displaySelector = ':is([data-rich="block"][data-equation], .pmv2-rendered-display)';
+const displayAtom = paper => paper.locator(displaySelector);
 const inlineAtom = paper => paper
   .locator('[data-rich="inline"],.pmv2-rendered-math:not(.pmv2-rendered-display)')
   .filter({ has: paper.page().locator("math") });
@@ -37,6 +38,9 @@ function edit(atom, before, after, action = "apply") {
     await dialog(page).waitFor({ state: "hidden", timeout: 2000 });
   };
 }
+
+const displayPencil = paper => paper.locator(`.compiler-source-block:has(+ ${displaySelector}) > button`)
+  .and(paper.getByRole("button", { name: "Edit source", exact: true })).first();
 
 function rendered(atom, variable) {
   return async ({ paper }) => {
@@ -70,6 +74,12 @@ for (const [format, ext, display] of fixtures) {
     edit(firstInline, inline, revisedInline), rendered(firstInline, /^[k𝑘]$/u));
   add("cancel", source, source,
     edit(firstDisplay, display, revisedDisplay, "cancel"), rendered(firstDisplay, /^[n𝑛]$/u));
+  if (format !== "quarto") {
+    add("display-pencil-edit", source, source.replace(display, () => revisedDisplay),
+      edit(displayPencil, display, revisedDisplay), rendered(firstDisplay, /^[k𝑘]$/u));
+    add("display-pencil-cancel", source, source,
+      edit(displayPencil, display, revisedDisplay, "cancel"), rendered(firstDisplay, /^[n𝑛]$/u));
+  }
   add("repeated-edit-second", repeatedSource,
     repeatedSource.replace(repeatedLead, `${paragraphLead} or ${revisedInline}`),
     edit(secondInline, inline, revisedInline), async ctx => {

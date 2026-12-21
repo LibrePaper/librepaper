@@ -67,6 +67,7 @@ const attrs = `
 const raster = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+={0,2}$/i;
 const color = /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,% /+-]+\))$/i;
 const local = /^#[\w.:-]+$/;
+const imageLength = /^(?:\d+(?:\.\d+)?|\.\d+)(?:%|pt)$/;
 
 function sanitized(html, host) {
   // Parse inside an inert template so even a rejected image cannot request
@@ -75,10 +76,11 @@ function sanitized(html, host) {
   template.innerHTML = html;
   const wrapper = template.content.ownerDocument.createElement("div");
   wrapper.append(template.content);
-  const imageWidths = new WeakMap();
+  const imageDimensions = new WeakMap();
   for (const image of wrapper.querySelectorAll("img")) {
-    const width = image.style.width;
-    if (/^(?:\d+(?:\.\d+)?|\.\d+)%$/.test(width)) imageWidths.set(image, width);
+    const { width, height } = image.style;
+    if (imageLength.test(width)) imageDimensions.set(image, { width, height: "auto" });
+    else if (imageLength.test(height)) imageDimensions.set(image, { width: "auto", height });
   }
   // Comrak emits TeX text. Keep generated MathML inside the same sanitizer.
   const formula = wrapper.firstElementChild;
@@ -114,18 +116,19 @@ function sanitized(html, host) {
       fallback.textContent = el.getAttribute("alt") || "▧";
       el.replaceWith(fallback);
     } else {
-      const width = imageWidths.get(el);
-      if (!width) continue;
+      const dimensions = imageDimensions.get(el);
+      if (!dimensions) continue;
+      const { width, height } = dimensions;
       const image = /** @type {HTMLImageElement} */ (el);
       // An inline rich host shrink-wraps its contents. Size the host against
       // the text column so the percentage does not resolve against the image.
-      if (host.dataset.rich === "inline" && image.parentElement === wrapper) {
+      if (width.endsWith("%") && host.dataset.rich === "inline" && image.parentElement === wrapper) {
         host.style.width = width;
         image.style.width = "100%";
       } else {
         image.style.width = width;
       }
-      image.style.height = "auto";
+      image.style.height = height;
     }
   }
   return wrapper;
@@ -137,6 +140,7 @@ export function richDOM(htmlString, kind) {
   host.dataset.rich = kind;
   const shadow = host.attachShadow({ mode: "open" });
   const wrapper = sanitized(htmlString, host);
+  if (wrapper.firstElementChild?.matches("img") && wrapper.children.length === 1) host.dataset.image = "";
   if (kind === "block" && wrapper.querySelector(displayMath)) host.dataset.equation = "";
   shadow.adoptedStyleSheets = [styles()];
   shadow.append(...wrapper.childNodes);

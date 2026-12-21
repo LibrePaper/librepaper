@@ -4,3 +4,35 @@
 .pm-paper .compiler-visual [data-equation] { padding-block: .5em; }
 /* Restore native markers, including nested lists, after Tailwind's reset. */
 .pm-paper .compiler-visual :is(ul, ol) { list-style-type: revert; }
+
+.pm-paper .compiler-visual .compiler-source-block { position: relative; height: 0; }
+.pm-paper .compiler-visual .compiler-source-block .pmv2-figure-source {
+  inset-inline-start: 0;
+  z-index: 1;
+  user-select: none;
+}
+.pm-paper .compiler-visual .compiler-source-block .pmv2-figure-source::before { content: "✎"; }
+.pm-paper .compiler-visual .compiler-source-inline { vertical-align: baseline; user-select: none; }
+
+/* The projection puts standalone images in their own textblocks. Keep the
+   image, source control, and ProseMirror's trailing break on zero text lines. */
+.pm-paper .compiler-visual p[data-standalone-image]:has(> [data-image]) {
+  position: relative;
+  line-height: 0;
+
+  > [data-image] { display: block; width: fit-content; }
+  > .compiler-source-inline { position: absolute; inset-block-start: 0; inset-inline-start: -1.6rem; z-index: 1; }
+
+  /* An editable caption is projected beside its image paragraph. */
+  &:has(+ figcaption) {
+    margin-block: 2.25rem 0;
+    > [data-image] { margin-inline: auto; }
+    + figcaption { margin-block-end: 2.25rem; text-align: center; }
+  }
+}
+
+/* Authored HTML uses the browser’s compact figure and caption margins. */
+.pm-paper .compiler-visual[data-compiler-format="html"] p[data-standalone-image]:has(+ figcaption) {
+  margin-block-start: 1em;
+  + figcaption { margin-block: 0 1rem; }
+}

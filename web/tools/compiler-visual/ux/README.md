@@ -29,7 +29,7 @@ Separate setup errors from failed interactions. Inspect changed source for equiv
 
 ## Explore tutorials and formatting regressions
 
-Set `DEEP=1` to run the 90 full-project cases. Each case uploads an independent copy of a tutorial under `docs/examples`, with its bibliography, project image and section file. Some cases add a second figure, repeated citation, repeated inline equation or labelled heading. The runner compares the named main file with the expected source and checks the supporting file digests and project file count. The separate 35 focused cases use short documents to isolate selection and caret behavior.
+Set `DEEP=1` to run the 103 full-project cases. Each case uploads an independent copy of a tutorial under `docs/examples`, with its bibliography, project image and section file. Some cases add a second figure, repeated citation, repeated inline equation or labelled heading. The runner compares the named main file with the expected source and checks the supporting file digests and project file count. The separate 35 focused cases use short documents to isolate selection and caret behavior.
 
 ```sh
 DEEP=1 JOBS=3 node "$ux/run.mjs" > "$audit/tutorials.jsonl"
@@ -37,4 +37,4 @@ CASES='marks-typst-|replacement-shares|numbered-heading-text' JOBS=3 node "$ux/r
 node "$ux/report.mjs" "$audit/tutorials.jsonl" "$audit/focused.jsonl" > "$audit/explore.html"
 ```
 
-The Typst formatting cases compare the style of every visible non-space character and preserve the source space count. The tutorial image test measures the requested 24% width in Visual. Citation cases edit surrounding text, link labels and reference targets. They do not test replacing bibliography keys through a citation picker.
+The Typst formatting cases compare the style of every visible non-space character and preserve the source space count. The figure tests check that images decode and measure caption spacing in both panes. The Typst pencil cases change the image width from 24% to 48% and 12%, then test physical widths and height in a separate project. Citation cases edit surrounding text, link labels and reference targets. They do not test replacing bibliography keys through a citation picker.

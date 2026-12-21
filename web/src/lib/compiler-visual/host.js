@@ -6,6 +6,7 @@ import { formatOf } from "../formats.js";
 import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
 import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
+import { resolveImageAssets } from "./image-assets.js";
 import { validate } from "./contract.js";
 import { typstEdges, typedCall } from "./typst-edges.js";
 import { toggleTyping } from "./pending-style.js";
@@ -67,6 +68,7 @@ export function createCompilerEditor(host, {
     },
   });
   pane.view.dom.classList.add("pm-content", "pmv2-content", "compiler-visual");
+  pane.view.dom.dataset.compilerFormat = format;
 
   const overlay = createSourceOverlay({
     host, readSource: () => source, onDraft: retainDraft,
@@ -182,6 +184,10 @@ export function createCompilerEditor(host, {
         // even when the compiler temporarily emits no writable literals.
         if (locked || format === "latex") fallback();
         return;
+      }
+      if ((format === "markdown" || format === "html") && compilerAssets && Object.keys(digests).length) {
+        await resolveImageAssets(doc, main, digests, compilerAssets);
+        if (!current()) return;
       }
       pane.reconcile(doc, runs, input, edges);
       locked = false;

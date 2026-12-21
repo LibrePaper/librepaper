@@ -138,6 +138,10 @@ for (const [id, title, where, button] of [
   ["cancel", "Discard a formula change", "the displayed standard error equation", "Cancel"],
   ["repeated-edit-second", "Edit the second identical formula", "only the second inline sample size", "Apply"],
 ]) math(id, title, "Click " + where + ", change n to k and choose " + button + ".");
+math("display-pencil-edit", "Edit a display equation with its pencil",
+  "Click Edit source beside the displayed standard error equation. Change n to k and choose Apply.");
+math("display-pencil-cancel", "Cancel an equation edit opened with its pencil",
+  "Click Edit source beside the displayed standard error equation. Change n to k and choose Cancel.");
 
 const figure = group("fig");
 figure("tutorial-caption", "Edit the tutorial image caption",
@@ -145,6 +149,12 @@ figure("tutorial-caption", "Edit the tutorial image caption",
 figure("repeated-image-second-caption", "Edit the second image caption", "Replace “Second project image.” with “Second local image.”");
 figure("prose-after-figure", "Edit prose after the figure", "Replace “Welcome” with “Greetings”.");
 figure("heading-after-figure", "Rename the heading after the figure", "Replace “Source and preview” with “Source and draft”.");
+figure("typst-pencil-resize", "Resize the Typst figure twice in Visual",
+  "Use Edit source to change the figure width from 24% to 48%, then to 12%. Check the image size after each edit in Visual and Preview.");
+figure("typst-pencil-absolute-size", "Set the Typst figure size in physical units",
+  "Use Edit source to set the width to 4cm, then 120pt, then replace the width with a height of 2cm. Check the image size in Visual after each edit.");
+figure("pencil-cancel", "Cancel an image edit opened with its pencil",
+  "Click Edit source beside the tutorial image. Change the image filename and choose Cancel.");
 
 const ref = group("ref");
 ref("before-citation", "Edit prose before a citation", "Replace “algebraic patterns” with “algebraic forms”.");
