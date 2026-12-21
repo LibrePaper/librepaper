@@ -130,7 +130,21 @@ export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
   for (const path of supported("web/tests/unit", "mjs,js", ["web/tests/unit/helpers/html-tree.mjs"])) {
     add(path, "web-unit", ["make test-web-unit"], "test");
   }
-  for (const path of supported("web/tests/browser", "mjs")) {
+  // The corpus harness needs local documents. Its unit tests also run separately.
+  const corpus = "web/tests/browser/corpus";
+  const corpusPaths = [
+    "README.md", "compare.mjs", "inputs.mjs", "page.mjs", "preview.mjs",
+    "server.mjs", "source.mjs", "summary.mjs", "visual.mjs",
+  ].map(name => `${corpus}/${name}`);
+  for (const path of files([`${corpus}/run.mjs`, `${corpus}/*.test.mjs`])) {
+    corpusPaths.push(path);
+    if (path.endsWith(".test.mjs")) {
+      add(path, "corpus-unit", [`node --experimental-transform-types --test ${path}`], null);
+    } else {
+      add(path, "corpus-local", [`node --experimental-transform-types ${path} --out /tmp/lp-docs`], null);
+    }
+  }
+  for (const path of supported("web/tests/browser", "mjs", corpusPaths)) {
     const name = path.split("/").at(-1);
     if (name === "viewer.mjs") {
       add(path, "browser", ["tools/test/suite browser", "tools/test/suite browser viewer.mjs"], "test", browserSkips[name], "browser");
