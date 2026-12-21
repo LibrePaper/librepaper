@@ -1,0 +1,7 @@
+# Security contact for librepaper.org. Renew Expires every year.
+Contact: mailto:admin@librepaper.org
+Contact: https://librepaper.org/contact.html
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en, fr
+Canonical: https://librepaper.org/.well-known/security.txt
+Policy: https://librepaper.org/security.html

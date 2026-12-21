@@ -47,6 +47,9 @@ const finishSite = {
     // app alone: served here, it would keep a browser that once ran the app
     // on this host serving the cached app shell instead of these pages.
     rmSync(resolve(outDir, "offline-sw.js"), { force: true });
+    // Copied here rather than kept in publicDir, which the app shell shares: a
+    // self-hosted server must not name librepaper.org's security contact as its own.
+    cpSync(resolve(import.meta.dirname, "src/site/security.txt"), resolve(outDir, ".well-known/security.txt"));
   },
 };
 
