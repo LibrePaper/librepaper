@@ -24,6 +24,10 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   add("prepend", line, "Very " + line, write(line, 0, 0, "Very "));
   add("append", line, line + " More.", write(line, line.length, line.length, " More."));
   add("replace-backwards", line, "Early autumn winds.", write("spring", 6, 0, "autumn"));
+  add("replacement-shares-suffix", "Weaving algebraic patterns continues.",
+    "Weaving symbolic calculations continues.", write("algebraic patterns", 0, 18, "symbolic calculations"));
+  add("replacement-shares-adjacent-space", "Results. Type here.",
+    "Results. Enter here.", write(". Type", 0, 6, ". Enter"));
   add("overwrite-paragraph", line, "New report.", write(line, 0, line.length, "New report."));
   add("second-occurrence", "Red rose. Red rose.", "Red rose. Blue rose.", async ({ select, type }) => {
     await select("Red", 0, 3, 1);

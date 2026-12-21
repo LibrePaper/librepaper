@@ -126,3 +126,66 @@ const macro = group("macro");
 macro("argument", "Edit a macro argument", "Replace Harbour with Coast.");
 macro("neighbor", "Edit prose beside a macro", "Replace area with Coast, keeping Canada intact.");
 macro("repeated-argument", "Protect a repeated macro argument", "Select the first Harbour and type Coast. The shared argument should remain unchanged.");
+
+prose("replacement-shares-suffix", "Replace a phrase with a shared suffix", "Replace “algebraic patterns” with “symbolic calculations”.");
+prose("replacement-shares-adjacent-space", "Replace text across a sentence break", "Replace “. Type” with “. Enter”, including the period and space in the selection.");
+block("numbered-heading-text", "Rename a numbered heading", "Replace Alpha with Beta in the heading. Check that the number and reference still render.");
+
+const math = group("math");
+for (const [id, title, where, button] of [
+  ["display-edit", "Edit the standard error formula", "the displayed standard error equation", "Apply"],
+  ["inline-edit", "Edit the inline sample size", "the sample size in the first inline equation", "Apply"],
+  ["cancel", "Discard a formula change", "the displayed standard error equation", "Cancel"],
+  ["repeated-edit-second", "Edit the second identical formula", "only the second inline sample size", "Apply"],
+]) math(id, title, "Click " + where + ", change n to k and choose " + button + ".");
+
+const figure = group("fig");
+figure("tutorial-caption", "Edit the tutorial image caption",
+  "In Markdown, Typst or LaTeX, replace “loaded” with “linked”. In Quarto, replace “The LibrePaper icon” with “The project icon”. In HTML, replace “A relative image asset in the project.” with “A local image asset in the project.”");
+figure("repeated-image-second-caption", "Edit the second image caption", "Replace “Second project image.” with “Second local image.”");
+figure("prose-after-figure", "Edit prose after the figure", "Replace “Welcome” with “Greetings”.");
+figure("heading-after-figure", "Rename the heading after the figure", "Replace “Source and preview” with “Source and draft”.");
+
+const ref = group("ref");
+ref("before-citation", "Edit prose before a citation", "Replace “algebraic patterns” with “algebraic forms”.");
+ref("second-citation-context", "Edit prose near the second identical citation", "Replace the second “algebraic patterns” with “symbolic calculations”.");
+ref("after-citation", "Edit prose after a citation",
+  "Replace “. Type” with “. Enter”. In HTML, replace “HTML has no citation processor” with “HTML has no built-in citation processor”.");
+ref("portable-link-text", "Rename the rendering guide link", "Replace “Read the rendering guide in this project” with “Read the project rendering guide”.");
+ref("caption-near-link", "Edit text near the rendering guide link", "Replace “Change the caption” with “Revise the caption”.");
+ref("cross-reference-context", "Edit prose next to a cross-reference",
+  "In Quarto, replace “is a relative project asset” with “is a shared project asset”. In Typst, replace “for the calculation” with “for the derivation”. In LaTeX, replace “shows how a labelled equation” with “shows why a labelled equation”.");
+ref("cross-reference-target", "Rename a cross-reference target",
+  "In Quarto, replace “The LibrePaper icon” with “The project icon”. In Typst or LaTeX, replace “A small scientific example” with “Estimating standard error”. In HTML, replace “Notes by the Translator” with “Translator's Notes”.");
+ref("cross-reference-link-text", "Rename a cross-reference link", "Replace “Lovelace, 1843” with “Ada Lovelace, 1843”.");
+
+const rich = group("rich");
+for (const [id, title, before, after] of [
+  ["heading", "Rename the scientific example section", "A small scientific example", "A practical example"],
+  ["checklist", "Edit a checklist item", "Open this file in the browser", "Open this project in the browser"],
+  ["other-clients", "Rename the clients section", "Working with other clients", "Working across clients"],
+  ["citation-prose", "Edit prose near a bibliography citation", "Analytical Engine", "Counting Engine"],
+]) rich(id, title, "Replace “" + before + "” with “" + after + "”.");
+rich("apply-bold", "Bold text in the tutorial", "Select “this sentence” and choose Bold.");
+
+const typstMark = group("marks-typst");
+for (const [spacing, spaceLabel] of [["double-space", "two spaces"], ["single-space", "one space"]]) {
+  for (const [selection, label, selected] of [
+    ["whole", "the whole paragraph", "Blah blah OK?"],
+    ["inside", "the bold word", "blah"],
+    ["partial", "part of the bold word", "la"],
+    ["cross-left", "the start of the bold span", "ah bl"],
+    ["cross-right", "the end of the bold span", "ah O"],
+  ]) {
+    for (const button of ["Bold", "Italic"]) {
+      typstMark(spacing + "-" + selection + "-" + button.toLowerCase(),
+        button + " on " + label + " (" + spaceLabel + ")",
+        "Select “" + selected + "” and choose " + button + ". Preserve " + spaceLabel + " before “OK?”.");
+    }
+  }
+  for (const [first, second] of [["Italic", "Bold"], ["Bold", "Italic"]]) {
+    typstMark(spacing + "-whole-" + first.toLowerCase() + "-then-inner-" + second.toLowerCase(),
+      first + " paragraph, then " + second.toLowerCase() + " word (" + spaceLabel + ")",
+      "Select the whole paragraph and choose " + first + ". Then select only “blah” and choose " + second + ".");
+  }
+}

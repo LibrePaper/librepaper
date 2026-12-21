@@ -68,13 +68,18 @@ const raster = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+={0,2}
 const color = /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,% /+-]+\))$/i;
 const local = /^#[\w.:-]+$/;
 
-function sanitized(html) {
+function sanitized(html, host) {
   // Parse inside an inert template so even a rejected image cannot request
   // its URL while DOMPurify is inspecting the tree. Never reparse the result.
   const template = document.createElement("template");
   template.innerHTML = html;
   const wrapper = template.content.ownerDocument.createElement("div");
   wrapper.append(template.content);
+  const imageWidths = new WeakMap();
+  for (const image of wrapper.querySelectorAll("img")) {
+    const width = image.style.width;
+    if (/^(?:\d+(?:\.\d+)?|\.\d+)%$/.test(width)) imageWidths.set(image, width);
+  }
   // Comrak emits TeX text. Keep generated MathML inside the same sanitizer.
   const formula = wrapper.firstElementChild;
   if (formula?.matches("span[data-math-style=inline],span[data-math-style=display]")) {
@@ -108,6 +113,19 @@ function sanitized(html) {
       fallback.dataset.missingImage = "";
       fallback.textContent = el.getAttribute("alt") || "▧";
       el.replaceWith(fallback);
+    } else {
+      const width = imageWidths.get(el);
+      if (!width) continue;
+      const image = /** @type {HTMLImageElement} */ (el);
+      // An inline rich host shrink-wraps its contents. Size the host against
+      // the text column so the percentage does not resolve against the image.
+      if (host.dataset.rich === "inline" && image.parentElement === wrapper) {
+        host.style.width = width;
+        image.style.width = "100%";
+      } else {
+        image.style.width = width;
+      }
+      image.style.height = "auto";
     }
   }
   return wrapper;
@@ -118,7 +136,7 @@ export function richDOM(htmlString, kind) {
   host.contentEditable = "false";
   host.dataset.rich = kind;
   const shadow = host.attachShadow({ mode: "open" });
-  const wrapper = sanitized(htmlString);
+  const wrapper = sanitized(htmlString, host);
   if (kind === "block" && wrapper.querySelector(displayMath)) host.dataset.equation = "";
   shadow.adoptedStyleSheets = [styles()];
   shadow.append(...wrapper.childNodes);

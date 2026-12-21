@@ -56,6 +56,14 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   add("remove-empty", para, p("AlphaX"), "Alpha", 5, ["Enter", 500, "Backspace", "+X"], shows("p", "AlphaX"));
   add("heading", para, title(2, "Alpha"), "Alpha", "all", ["h2"], shows("h2,h3", "Alpha"));
   add("change-level", title(2, "Alpha"), title(1, "Alpha"), "Alpha", 2, ["h1"], shows("h1,h2", "Alpha"));
+  if (typ) {
+    const numbered = '#set heading(numbering: "1.")\n\n= Alpha <target>\n\nSee @target.';
+    add("numbered-heading-text", numbered, numbered.replace("Alpha", "Beta"), "Alpha", "all",
+      ["+Beta"], async ({ paper }) => {
+        await paper.locator("h2 [data-editable]").filter({ hasText: /^Beta$/ }).waitFor();
+        await paper.locator("h2 [data-locked]").filter({ hasText: /^1\.$/ }).waitFor();
+      });
+  }
   add("heading-prose", title(1, "Alpha"), para, "Alpha", 2, ["paragraph"], shows("p", "Alpha"));
   add("after-heading", title(1, "Alpha"), join(title(1, "Alpha"), p("Beta")),
     "Alpha", 5, ["Enter", "+Beta"], shows("p", "Beta"));

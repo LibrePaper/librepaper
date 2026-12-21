@@ -173,7 +173,13 @@ export function validate(doc, map, project, options = {}) {
         source.file === active && codeSource(project, source, node, span);
       const editable = source != null && source.file === active && !output.source.conflict &&
         (code.has(node) ? inlineCode : canEdit(node, output, span, source, invocation));
+      // Typst collapses horizontal whitespace in HTML. Its unique compiler
+      // span can participate in a mark selection as a whole, never as text.
+      const markSpace = source != null && source.file === active && /\.typ$/i.test(active) &&
+        !output.source.conflict && !output.hasInvocation && output.origin === "transformed" &&
+        node.data.slice(span.from, span.to) === " " && /^ {2,}$/.test(project.texts[active].slice(source.from, source.to));
       list.push({ start: span.from, end: span.to, ...(source ?? jump), origin: output.origin, editable, jump,
+        ...(markSpace ? { markSpace: true } : {}),
         ...(output.origin === "argument" && editable ? { protectEmpty: true } : {}),
         ...(inlineCode && editable ? { inlineCode: true } : {}) });
       stats.associatedBytes += output.hi - output.lo;

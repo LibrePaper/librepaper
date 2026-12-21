@@ -11,7 +11,7 @@ import { typstEdges, typedCall } from "./typst-edges.js";
 import { toggleTyping } from "./pending-style.js";
 import { surface } from "./surface.js";
 import { insertPlan } from "./insert.js";
-import { formatPlan, toolbarState, pendingHeading } from "./format.js";
+import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
 import { createSearch } from "../prosemirror-v2/search.js";
 import { visualShortcuts } from "./shortcuts.js";
 import "./host.css";
@@ -247,7 +247,7 @@ export function createCompilerEditor(host, {
     canRunCommands: () => false,
     command(name) {
       if (disposed || locked || pane.composing || !active() || retained) return false;
-      const range = pane.getSelection();
+      const range = pane.getSelection(format === "typst" && isMarkCommand(name));
       if (!range || range.file !== file) return false;
       if (name === "displayMath") return insert(range);
       if ((name === "bullet" || name === "ordered") && !pane.view.state.selection.$head.parent.content.size)

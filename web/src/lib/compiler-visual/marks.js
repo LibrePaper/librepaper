@@ -20,11 +20,24 @@ function markdownScript(source, from, to, tag) {
   ] };
 }
 
+function spanBounds(spans) {
+  const bounds = [];
+  for (const { from, to } of spans) {
+    const last = bounds.at(-1);
+    if (last && from === last.to) last.to = to;
+    else bounds.push({ from, to });
+  }
+  return bounds;
+}
+
 export function markFormat(source, format, range, selection, name) {
   const mark = marks[name];
-  const { anchor, head } = range;
+  const { anchor, head, markSpans } = range;
   const from = Math.min(anchor, head), to = Math.max(anchor, head);
-  const visible = selection.$from.doc.textBetween(selection.from, selection.to, "\n", "\ufffc");
+  // The surface already verified every leaf in a Typst mark selection.
+  // Let PM read the collapsed space atom's own text for the comparison.
+  const leafText = format === "typst" && markSpans ? undefined : "\ufffc";
+  const visible = selection.$from.doc.textBetween(selection.from, selection.to, "\n", leafText);
   if (!mark || !visible.trim() || !selection.$from.sameParent(selection.$to) ||
       visible.includes("\ufffc") || !edge(source, from) || !edge(source, to)) return null;
 
@@ -45,7 +58,7 @@ export function markFormat(source, format, range, selection, name) {
     delimiters.set(e.from, e.bodyFrom);
     delimiters.set(e.bodyTo, e.to);
   }
-  const pieces = [];
+  const pieces = [], authoredSpans = [];
   let at = from, text = "";
   for (const f of fields) {
     const start = Math.max(from, f.from), end = Math.min(to, f.to);
@@ -53,7 +66,17 @@ export function markFormat(source, format, range, selection, name) {
     if (at !== start || start >= end) return null;
     text += source.slice(start, end);
     pieces.push({ id: f.id, from: start - f.from, to: end - f.from });
+    authoredSpans.push({ from: start, to: end });
     at = end;
+  }
+  if (format === "typst" && markSpans) {
+    // Every selected projection run must cover the corresponding parser text
+    // at its actual source position. Only a proven collapsed space may differ.
+    if (JSON.stringify(spanBounds(markSpans)) !== JSON.stringify(spanBounds(authoredSpans))) return null;
+    text = markSpans.map(({ from, to, markSpace }) => {
+      const raw = source.slice(from, to);
+      return markSpace && /^ {2,}$/.test(raw) ? " " : raw;
+    }).join("");
   }
   if (text !== visible) return null;
   const script = format === "markdown" && (mark === "superscript" || mark === "subscript");

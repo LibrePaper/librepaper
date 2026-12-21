@@ -110,6 +110,36 @@ function planAtCaret(snapshot, field, at, text, desired) {
     planReplaceRange(snapshot, { pieces: [], from: at, to: at, text, runs: [{ text, marks: desired }] });
 }
 
+/** Move a closing delimiter past the next word after a pending space. */
+export function continueTypingStyle(snapshot, previous, at, text, marks) {
+  const { source, format } = snapshot;
+  if (!isMarkdownFamily(format) || !typingStyleField(previous) ||
+      !marks.length || !sameMarks(previous.marks, marks) ||
+      /[\p{Cs}\r\n]/u.test(text) || /^\s|\s$/.test(text)) return null;
+  const start = previous.to;
+  let end = start;
+  for (const extent of [...previous.extents].reverse()) {
+    if (extent.bodyTo !== end) return null;
+    end = extent.to;
+  }
+  const gap = source.slice(end, at);
+  if (!/^[ \t]+$/.test(gap)) return null;
+
+  const body = gap + spellInsertion(format, text, marks);
+  const caret = start + body.length;
+  const insert = body + source.slice(start, end);
+  const next = source.slice(0, start) + insert + source.slice(at);
+  const fresh = parseDocument(next, format, { caret });
+  const typed = signature(fresh.fields, start, caret);
+  if (typed.length !== 1 || typed[0].start !== 0 || typed[0].end !== body.length ||
+      typed[0].text !== gap + text || typed[0].kind !== previous.kind || !sameMarks(typed[0].marks, marks) ||
+      signature(fresh.fields, caret, start + insert.length).length ||
+      JSON.stringify(signature(fresh.fields, 0, start)) !== JSON.stringify(signature(snapshot.fields, 0, start)) ||
+      JSON.stringify(signature(fresh.fields, start + insert.length, next.length)) !==
+        JSON.stringify(signature(snapshot.fields, at, source.length))) return null;
+  return { source: next, changes: [{ from: start, to: at, expected: source.slice(start, at), insert }], caret };
+}
+
 /** Type with the desired styles at one native source position. */
 export function planTypingStyle(snapshot, field, at, text, names) {
   const { format } = snapshot;

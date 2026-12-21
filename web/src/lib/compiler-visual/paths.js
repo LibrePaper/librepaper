@@ -64,13 +64,13 @@ function valid(pair) {
   return Number.isSafeInteger(lo) && Number.isSafeInteger(hi) && lo >= 0 && hi > lo;
 }
 
-export function mapPage(html, emissions, files) {
+export function mapPage(html, emissions, files, typstTexts) {
   const indices = new Map(files.map((name, i) => [name, i]));
   const retained = new Map();
   const ordered = emissions.filter(e => Array.isArray(e.html) && valid(e.html)).sort((a, b) => a.html[0] - b.html[0]);
-  const nodes = [], buffer = encoder.encode(html);
+  const nodes = [], headings = [], buffer = encoder.encode(html);
   let i = 0;
-  for (const { root, path, text, lo, hi } of page(html)) {
+  for (const { root, path, parents, text, lo, hi } of page(html)) {
     while (i < ordered.length && ordered[i].html[1] <= lo) i++;
     if (i === ordered.length) break;
     if (ordered[i].html[0] >= hi) continue;
@@ -101,6 +101,7 @@ export function mapPage(html, emissions, files) {
     }
     if (ok && runs.length && consume(hi) && offset === text.length) {
       nodes.push({ root, path, text, runs });
+      if (typstTexts && root === "body" && /\/h[2-6]$/.test(parents)) headings.push({ text, runs });
       runs.forEach((run, k) => retained.set(ordered[i + k], run));
     }
   }
@@ -117,7 +118,41 @@ export function mapPage(html, emissions, files) {
       (lost[j].file === e.file && lost[j].range[1] <= e.range[0]))) j++;
     if (lost[j]?.file === e.file && lost[j].range[0] < e.range[1]) run.origin = "unknown";
   }
+  const headingSources = new Map();
+  for (const { text, runs } of headings) {
+    normalizeTypstHeading(text, runs, files, typstTexts, headingSources);
+  }
   return nodes;
+}
+
+// Typst puts the heading's outer syntax span on a generated counter. Narrow
+// that navigation span only when the native emissions establish the exact
+// three-part shape: decimal counter, detached space, literal heading body.
+function normalizeTypstHeading(text, runs, files, texts, sources) {
+  const [number, space, body] = runs;
+  if (runs.length !== 3 || number.origin !== "transformed" || space.origin !== "detached" ||
+      space.source || body.origin !== "literal" || !body.source ||
+      number.source?.file !== body.source.file) return;
+  const prefix = /^([0-9]+(?:\.[0-9]+)*\.?) /.exec(text)?.[1];
+  if (!prefix || number.output[0] !== 0 || number.output[1] !== prefix.length ||
+      space.output[0] !== prefix.length || space.output[1] !== prefix.length + 1 ||
+      body.output[0] !== space.output[1] || body.output[1] !== bytes(text)) return;
+  const [start, end] = number.source.range;
+  const [from, to] = body.source.range;
+  if (start >= from || end !== to || from - start > 7) return;
+  const file = files[body.source.file];
+  if (!sources.has(file)) {
+    if (typeof texts[file] !== "string") return;
+    sources.set(file, encoder.encode(texts[file]));
+  }
+  const input = sources.get(file);
+  if (to > input.length) return;
+  const marker = String.fromCharCode(...input.subarray(start, from));
+  const title = encoder.encode(text.slice(prefix.length + 1));
+  if (!/^={1,5} +$/.test(marker) || to - from !== title.length ||
+      !title.every((byte, i) => input[from + i] === byte)) return;
+  number.source.range = [start, start + marker.trimEnd().length];
+  number.origin = "generated";
 }
 
 // Work inside a single parse5 source location. Track source and rendered

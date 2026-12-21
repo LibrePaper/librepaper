@@ -1,21 +1,26 @@
 // Run against a compiler-visual build, using the same environment as ../browser.mjs.
-// LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
+// DEEP=1 uses complete tutorial projects. LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../../../tests/helpers/ephemeral-mirror.mjs";
 import { deploymentBinary, startDeployment } from "../../../tests/helpers/deployment.mjs";
 import prose from "./prose.mjs";
 import marks from "./marks.mjs";
+import typstMarks from "./typst-marks.mjs";
 import blocks from "./blocks.mjs";
 import tables from "./tables.mjs";
 import objects from "./objects.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const filter = new RegExp(process.env.CASES || ".");
-const tests = Object.entries({ prose, marks, blocks, tables, objects }).flatMap(([group, rows]) =>
+const deep = process.env.DEEP === "1";
+const matrix = deep ? await Promise.all(
+  ["figures", "refs", "equations", "rich"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects });
+const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) => filter.test(format + "/" + id) || filter.test(id));
 if (!tests.length) throw Error("No matching cases");
 if (process.env.LIST === "1") {
@@ -34,15 +39,31 @@ function wrap(format, body) {
   return inner;
 }
 
-async function publish(format, source) {
+const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
+
+async function addSupportFiles(body, dir, main, paths, prefix = "") {
+  for (const file of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, file.name);
+    const name = prefix + file.name;
+    if (name === main) continue;
+    if (file.isDirectory()) await addSupportFiles(body, path, main, paths, name + "/");
+    else if (file.isFile()) {
+      body.append("file", new Blob([await readFile(path)]), name);
+      paths.push(name);
+    }
+  }
+}
+
+async function publish(format, source, main, supportPaths) {
   const title = "UX " + format;
-  if (format !== "latex") return deployment.publish({ title, source_format: format, source });
+  if (!deep && format !== "latex") return deployment.publish({ title, source_format: format, source });
   const body = new FormData();
   body.append("title", title);
-  body.append("file", new Blob([source]), "main.tex");
+  body.append("file", new Blob([source]), main || "main.tex");
+  if (deep) await addSupportFiles(body, join(root, "docs/examples/tutorial-" + format), main, supportPaths);
   const response = await fetch(deployment.base + "/api/documents", { method: "POST", body,
     headers: { cookie: deployment.cookie, "x-librepaper-client": "1" } });
-  if (response.status !== 201) throw Error("LaTeX upload failed " + response.status);
+  if (response.status !== 201) throw Error(format + " upload failed " + response.status + ": " + await response.text());
   return response.json();
 }
 
@@ -68,7 +89,7 @@ async function open(page, slug, format) {
   const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
     ".compiler-visual[contenteditable=true]:visible");
   const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
-  await paper.filter({ hasText: "End sentinel." }).waitFor({ timeout: 20000 });
+  await paper.filter({ hasText: deep ? "Welcome to LibrePaper" : "End sentinel." }).waitFor({ timeout: 20000 });
   const toolbar = page.locator(".pm-app-toolbar .band-items:visible");
   return {
     page, paper, preview, visual, format,
@@ -113,20 +134,44 @@ async function open(page, slug, format) {
 
 async function exercise(context, test) {
   const { id, group, format, body, expected = body } = test;
-  const source = wrap(format, body);
-  const want = typeof expected === "string" ? wrap(format, expected) : expected;
+  const source = deep ? body : wrap(format, body);
+  const want = !deep && typeof expected === "string" ? wrap(format, expected) : expected;
+  const main = deep ? "librepaper." + extensions[format] : null;
+  const supportPaths = [];
+  let originalFiles;
   const matches = actual => typeof want === "function" ? want(actual) :
     want instanceof RegExp ? want.test(actual) : want === actual;
   const row = { id, group, format, status: "fail", phase: "setup", source,
     expected: typeof want === "string" ? want : String(want), errors: [] };
   const start = Date.now();
   let page, env, slug;
-  const read = async () => Object.values((await deployment.snapshot(slug, AbortSignal.timeout(5000))).texts)[0];
+  const snapshot = () => deployment.snapshot(slug, AbortSignal.timeout(5000));
+  const read = async () => {
+    const project = await snapshot();
+    if (!deep) return Object.values(project.texts)[0];
+    if (originalFiles) {
+      for (const path of supportPaths) {
+        if (project.files[path]?.digest !== originalFiles[path].digest)
+          throw Error("Support file changed: " + path);
+      }
+      if (Object.keys(project.files).length !== Object.keys(originalFiles).length)
+        throw Error("Project file count changed");
+    }
+    return project.texts[main];
+  };
   try {
     page = await context.newPage();
     page.setDefaultTimeout(3500);
     page.on("pageerror", e => { if (row.errors.length < 3) row.errors.push(e.message.slice(0, 200)); });
-    ({ slug } = await publish(format, source));
+    ({ slug } = await publish(format, source, main, supportPaths));
+    if (deep) {
+      const original = await snapshot();
+      if (original.texts[main] !== source) throw Error("Uploaded main source differs");
+      for (const path of supportPaths) {
+        if (!original.files[path]) throw Error("Missing support file: " + path);
+      }
+      originalFiles = original.files;
+    }
     env = await open(page, slug, format);
     row.setupMs = Date.now() - start;
     row.phase = "action";

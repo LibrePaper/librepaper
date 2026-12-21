@@ -26,3 +26,15 @@ Open `index.html` locally. Select a cell to compare the original document, expec
 Each fixture has surrounding sentinel paragraphs. String expectations compare the full saved source, including those paragraphs. Predicates and regular expressions check only their stated conditions. The runner also checks that Visual remains open, collects page errors and runs case-specific assertions. Visual text, Preview text and the DOM caret are diagnostic snapshots unless explicitly asserted. A pass does not certify pixel fidelity, compiler identity or every possible source spelling.
 
 Separate setup errors from failed interactions. Inspect changed source for equivalent markup, unexpected deletion or edits to the wrong occurrence. An unchanged document can be correct for cancellation or protected content. Retry timeouts serially before classifying them. Timings include browser automation and waits and should not be read as typing latency.
+
+## Explore tutorials and formatting regressions
+
+Set `DEEP=1` to run the 90 full-project cases. Each case uploads an independent copy of a tutorial under `docs/examples`, with its bibliography, project image and section file. Some cases add a second figure, repeated citation, repeated inline equation or labelled heading. The runner compares the named main file with the expected source and checks the supporting file digests and project file count. The separate 35 focused cases use short documents to isolate selection and caret behavior.
+
+```sh
+DEEP=1 JOBS=3 node "$ux/run.mjs" > "$audit/tutorials.jsonl"
+CASES='marks-typst-|replacement-shares|numbered-heading-text' JOBS=3 node "$ux/run.mjs" > "$audit/focused.jsonl"
+node "$ux/report.mjs" "$audit/tutorials.jsonl" "$audit/focused.jsonl" > "$audit/explore.html"
+```
+
+The Typst formatting cases compare the style of every visible non-space character and preserve the source space count. The tutorial image test measures the requested 24% width in Visual. Citation cases edit surrounding text, link labels and reference targets. They do not test replacing bibliography keys through a citation picker.

@@ -49,6 +49,17 @@ test("identical text needs distinct owners, and competing output claims fail clo
   assert.equal(read().runs.size, 0);
 });
 
+test("Typst collapsed spaces have mark-only provenance for an unambiguous source span", () => {
+  const space = { ...literal([1, 2], [1, 3]), origin: "transformed" };
+  const { node, map, read } = fixture("A  B", "A B", [literal([0, 1]), space, literal([2, 3], [3, 4])]);
+  const selected = read().runs.get(node)[1];
+  assert.equal(selected.editable, false);
+  assert.equal(selected.markSpace, true);
+
+  map.nodes[0].runs.push({ ...space, output: [3, 4] });
+  assert.equal(read().runs.get(node)[1].markSpace, undefined);
+});
+
 test("foreign files are navigation only, invalid boundaries and mismatched bytes are rejected", () => {
   const { node, map, read } = fixture("🌊🌈", "🌊", [literal([0, 4], [0, 4], 1)]);
   const [foreign] = read().runs.get(node);
@@ -59,4 +70,24 @@ test("foreign files are navigation only, invalid boundaries and mismatched bytes
     map.nodes[0].runs = [run];
     assert.equal(read().runs.size, 0);
   }
+});
+
+test("Typst numbered headings keep only the literal title editable", () => {
+  const text = "1. Alpha";
+  const { map, project, node, read } = fixture("= Alpha", text);
+  const emissions = [
+    { html: [4, 6], text: "1.", file: main, range: [0, 7], origin: "transformed" },
+    { html: [6, 7], text: " ", origin: "detached" },
+    { html: [7, 12], text: "Alpha", file: main, range: [2, 7], origin: "literal" },
+  ];
+  map.nodes = mapPage("<h2>1. Alpha</h2>", emissions, map.files, project.texts);
+  assert.deepEqual(read().runs.get(node).map(r => [r.origin, r.from, r.to, r.editable]),
+    [["generated", 0, 1, false], ["literal", 2, 7, true]]);
+  map.nodes = mapPage("<p>1. Alpha</p>", emissions.map(e => ({ ...e, html: e.html.map(n => n - 1) })),
+    map.files, project.texts);
+  assert.deepEqual(read().runs.get(node).map(r => r.editable), [false, false]);
+  map.nodes = mapPage("<h2>1. Alpha</h2><p>Alpha</p>", [
+    ...emissions, { ...emissions[2], html: [20, 25] },
+  ], map.files, project.texts);
+  assert.equal(read().stats.editableBytes, 0);
 });

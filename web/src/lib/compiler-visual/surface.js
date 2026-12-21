@@ -117,7 +117,7 @@ function projectBody(doc, runs, project, edges) {
         content.push(leaf);
       } else {
         const jump = run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
-        const id = jump ? jumps.push({ ...jump }) - 1 : -1;
+        const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
         content.push(schema.node("locked", { id, text, jump: !!jump }, null, marks));
       }
     }
@@ -271,7 +271,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from && intervals[lo + 1].from !== r.to)) return null;
     return r;
   }
-  function getSelection() {
+  function getSelection(forMark = false) {
     if (disposed) return null;
     const { anchor, head } = view.state.selection;
     // At a delimiter boundary a selection owns the character on its
@@ -281,7 +281,26 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     const right = hit(Math.max(anchor, head) - Math.abs(direction), Math.max(anchor, head));
     const [a, b] = direction < 0 ? [right, left] : [left, right];
     if (!a || !b || a.file !== b.file) return null;
-    return { file: a.file, anchor: a.from + anchor - a.lo, head: b.from + head - b.lo };
+    const range = { file: a.file, anchor: a.from + anchor - a.lo, head: b.from + head - b.lo };
+    if (!forMark || !direction) return range;
+    const { $from, $to, from, to } = view.state.selection;
+    if (!$from.sameParent($to)) return null;
+    const markSpans = [];
+    let covered = from;
+    view.state.doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isInline || covered >= to) return;
+      const start = Math.max(pos, from), end = Math.min(pos + node.nodeSize, to);
+      if (start !== covered) return;
+      const owner = node.isText ? hit(start, end) : null;
+      const gap = node.type === schema.nodes.locked ? jumps[node.attrs.id] : null;
+      if (owner?.file === range.file) {
+        markSpans.push({ from: owner.from + start - owner.lo, to: owner.from + end - owner.lo });
+      } else if (gap?.markSpace && gap.file === range.file) {
+        markSpans.push({ from: gap.from, to: gap.to, markSpace: true });
+      } else return;
+      covered = end;
+    });
+    return covered === to ? { ...range, markSpans } : null;
   }
   function locate(file, offset, ranges = intervals) {
     const matches = ranges.filter(r => r && r.file === file && r.from <= offset && offset <= r.to);
@@ -476,9 +495,9 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       (from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
     if (!r) return false;
     const old = snapshot.texts[r.file];
-    // During IME commit the browser may replace an entire marked DOM
-    // text node. Validate its ownership first, then keep the unchanged
-    // prefix and suffix out of both the source transaction and the caret.
+    const replacementEnd = from + text.length;
+    // The browser's diff can retain part of the selection as an unchanged
+    // prefix or suffix. Minimize the write without moving the DOM caret.
     if (input && from < to && text) {
       const previous = view.state.doc.textBetween(from, to);
       let start = 0, end = 0;
@@ -532,9 +551,12 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     else tr.delete(from, to);
     const selection = input?.selectionSet && input.selection;
     const caret = from + text.length;
-    if (selection instanceof TextSelection && selection.from >= from && selection.to <= caret)
+    const runEnd = r.hi + caret - to;
+    if (selection instanceof TextSelection && (selection.empty
+      ? selection.head >= r.lo && selection.head <= runEnd
+      : selection.from >= from && selection.to <= replacementEnd))
       tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
-    else tr.setSelection(TextSelection.create(tr.doc, caret));
+    else tr.setSelection(TextSelection.create(tr.doc, replacementEnd));
     if (storedMarks && text && !text.trim() && from === to) tr.setStoredMarks(storedMarks);
     if (!text && from === to) {
       view.updateState(view.state.apply(tr));
@@ -558,7 +580,10 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     }
     // A verified argument can share a visible boundary with unrelated
     // prose after its closing brace. Continue typing inside the argument.
-    localCaret = literal || r.origin === "argument" ? { file: r.file, offset: a + insert.length } : null;
+    const head = tr.selection.head;
+    localCaret = (literal || r.origin === "argument") && (head <= from || head >= caret || insert === text)
+      ? { file: r.file, offset: head < caret ? a + head - from : a + insert.length + head - caret }
+      : null;
     view.updateState(view.state.apply(tr));
     if ((insert !== text && !split) || (!literal && r.hi === r.lo)) lock();
     return true;
@@ -611,7 +636,8 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     props: {
     handleTextInput(current, from, to, text, defaultTransaction) {
       const direct = from === to && !current.composing && [...text].length === 1;
-      applyEdit(from, to, text, from < to ? defaultTransaction?.() : null, direct);
+      const replacement = from < to || !current.state.selection.empty;
+      applyEdit(from, to, text, replacement ? defaultTransaction?.() : null, direct);
       return true;
     },
     handlePaste(_, event) {

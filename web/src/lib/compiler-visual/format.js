@@ -7,6 +7,7 @@ import { listDepth, listFormat } from "../prosemirror-v2/list-actions.js";
 import { compileSourceEdits } from "../source-edits.js";
 
 const marks = new Set(["bold", "italic", "superscript", "subscript"]);
+export const isMarkCommand = name => marks.has(name);
 const tags = { strong: "strong", em: "em", sup: "superscript", sub: "subscript" };
 
 // The visible projection supplies toolbar state without parsing the source
@@ -33,9 +34,8 @@ export function toolbarState({ selection, doc, storedMarks }, format, source, he
 
 export function formatPlan(source, format, range, selection, name) {
   const { head } = range;
-  // Mark planners prove any gaps correspond to authored style delimiters.
   let visible;
-  if (marks.has(name)) {
+  if (format === "html" && marks.has(name)) {
     visible = selection.$from.doc.textBetween(selection.from, selection.to, "\n", "\ufffc");
     if (!selection.$from.sameParent(selection.$to) || visible.includes("\ufffc") || !visible.trim()) return null;
   }

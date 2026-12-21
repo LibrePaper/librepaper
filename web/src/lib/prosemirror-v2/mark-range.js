@@ -7,6 +7,8 @@ import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleExtents, st
 
 const eligible = field => nativeField(field) && ["prose", "heading", "cell", "item"].includes(field.kind);
 const whitespace = text => /^\s*$/u.test(text);
+const splitsWord = (source, offset) => /[\p{L}\p{N}\p{M}]$/u.test(source.slice(Math.max(0, offset - 2), offset)) &&
+  /^[\p{L}\p{N}\p{M}]/u.test(source.slice(offset, offset + 2));
 
 function selection(snapshot, pieces, allowEmbedded = false) {
   const selected = new Map();
@@ -255,8 +257,16 @@ export function planMarkRange(snapshot, pieces, mark) {
   visit(snapshot.blocks);
   const wanted = JSON.stringify(signature(snapshot.blocks, source, planned));
   let stop = 0;
-  for (const [id, [, to]] of selected) stop = Math.max(stop, snapshot.fields[Number(id.slice(1))].from + to);
-  for (const attempt of [0, 1, 2]) {
+  let inWord = false;
+  for (const [id, [from, to]] of selected) {
+    const start = snapshot.fields[Number(id.slice(1))].from;
+    stop = Math.max(stop, start + to);
+    inWord ||= format === "typst" && (splitsWord(source, start + from) || splitsWord(source, start + to));
+  }
+  // Typst's `*` and `_` are only markup at word boundaries. The editor
+  // parser accepting a candidate does not make intraword markers valid Typst.
+  const attempts = inWord ? [1] : [0, 1, 2];
+  for (const attempt of attempts) {
     const edits = runs.flatMap(atoms => inlineChanges(source, format, atoms, attempt));
     const changes = combineChanges(source, edits);
     if (!changes.length) continue;

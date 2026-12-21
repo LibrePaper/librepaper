@@ -26,7 +26,7 @@ import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
 import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
 import { markState, planMarkRange } from "./mark-range.js";
 import { planReplaceRange } from "./replace-range.js";
-import { planTypingStyle, typingStyleField } from "./typing-style.js";
+import { continueTypingStyle, planTypingStyle, typingStyleField } from "./typing-style.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { resolvedText } from "./resolved.js";
@@ -500,8 +500,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         desired = desired.filter(mark => mark !== extent.mark);
       }
     }
+    const previous = storedMarks && !whitespace && !field.marks.length
+      ? visualOwner(range.from - 1, range.from)?.field : null;
+    const continued = previous && continueTypingStyle(snapshot, previous, at, text, desired);
     const accepted = sameMarks(desired, field.marks) ? replace(from, to, text)
-      : commit(planTypingStyle(snapshot, field, at, text, desired));
+      : commit(continued ?? planTypingStyle(snapshot, field, at, text, desired));
     if (accepted && (storedMarks || whitespace && names.length) &&
         !sameMarks(names, fieldFor(view.state.selection.from)?.marks ?? [])) {
       view.dispatch(view.state.tr.setStoredMarks(names.map(name => schema.marks[name].create())));

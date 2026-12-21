@@ -37,7 +37,7 @@ async function compile({ root, route, main, texts, title, assets }) {
     throw error;
   }
   if (reply.error || reply.declined || typeof reply.html !== "string") return null;
-  const nodes = mapPage(reply.html, reply.emissions, files);
+  const nodes = mapPage(reply.html, reply.emissions, files, route === "typst" ? texts : undefined);
   return { html: reply.html, map: { version: 1, files, nodes } };
 }
 

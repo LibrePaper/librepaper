@@ -193,8 +193,12 @@ export async function checkV2Styles(page) {
       if (shortcut) await page.keyboard.press(shortcut); else await button.click();
       assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: pending ${label} is announced`);
       await sourceIs(source);
-      const styled = phrase => format === "latex" ? `${open}${phrase}${close}`
-        : phrase.split(" ").map(word => word ? `${open}${word}${close}` : "").join(" ");
+      const styled = phrase => {
+        if (format === "latex") return `${open}${phrase}${close}`;
+        if (format === "typst") return phrase.split(" ").map(word => word ? `${open}${word}${close}` : "").join(" ");
+        const body = phrase.trimEnd();
+        return `${open}${body}${close}${phrase.slice(body.length)}`;
+      };
       let word = "";
       for (const key of "Word two") {
         await page.keyboard.type(key); word += key;

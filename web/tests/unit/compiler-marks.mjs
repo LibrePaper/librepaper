@@ -51,3 +51,34 @@ for (const [format, emphasis, strong] of [
     }
   });
 }
+
+function visibleSelection(text) {
+  return { ...selection, $from: { ...selection.$from, doc: { textBetween: () => text } } };
+}
+
+test("Typst marks span verified collapsed spaces and preserve their source bytes", () => {
+  const source = "Blah *blah*  OK?";
+  const whole = visibleSelection("Blah blah OK?");
+  const range = { anchor: 16, head: 0, markSpans: [
+    { from: 0, to: 5 }, { from: 6, to: 10 }, { from: 11, to: 13, markSpace: true }, { from: 13, to: 16 },
+  ] };
+  assert.equal(markFormat(source, "typst", range, whole, "italic").source, "_Blah *blah*  OK?_");
+  assert.equal(markFormat(source, "typst", range, whole, "bold").source, "*Blah blah  OK?*");
+  assert.equal(markFormat(source, "typst", { ...range, markSpans: range.markSpans.toReversed() }, whole, "bold"), null);
+  assert.equal(markFormat(source, "typst", { anchor: 16, head: 0 }, whole, "bold"), null);
+
+  const crossing = { anchor: 8, head: 14, markSpans: [
+    { from: 8, to: 10 }, { from: 11, to: 13, markSpace: true }, { from: 13, to: 14 },
+  ] };
+  assert.equal(markFormat(source, "typst", crossing, visibleSelection("ah O"), "bold").source,
+    "Blah #strong[blah  O]K?");
+});
+
+test("Typst toggles a partial word with content blocks", () => {
+  const source = "Blah *blah*  OK?", range = { anchor: 7, head: 9 };
+  const selected = visibleSelection("la");
+  const bold = markFormat(source, "typst", range, selected, "bold");
+  assert.equal(bold.source, "Blah #strong[b]la#strong[h]  OK?");
+  assert.equal(bold.source.slice(bold.caret.anchor, bold.caret.head), "la");
+  assert.equal(markFormat(source, "typst", range, selected, "italic").source, "Blah #strong[b#emph[la]h]  OK?");
+});
