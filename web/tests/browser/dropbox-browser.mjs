@@ -96,7 +96,14 @@ try {
   tab=await browser('chromium',join(temp,'profile'),26000+Math.floor(Math.random()*1000));
   await tab.resize(1100,850); await tab.navigate(`http://127.0.0.1:${server.address().port}/`);
   const q = expression => tab.evaluate(expression);
-  const clickText = label => q(`[...document.querySelectorAll('button')].find(button=>button.textContent.trim()===${JSON.stringify(label)}).click()`);
+  const clickText = async label => {
+    await until(`button or menu item ${label}`,()=>q(`[...document.querySelectorAll('button,[role="menuitem"]')].some(item=>item.textContent.trim()===${JSON.stringify(label)})`));
+    await q(`[...document.querySelectorAll('button,[role="menuitem"]')].find(item=>item.textContent.trim()===${JSON.stringify(label)}).click()`);
+  };
+  const openBulk = async () => {
+    await q(`(() => { const button=document.querySelector('button[aria-label="Bulk actions"]'); button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'})); button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerType:'mouse'})); button.click(); })()`);
+    await until('bulk menu opened',()=>q('Boolean(document.querySelector("[role=menuitem]"))'));
+  };
   await until('Dropbox panel',()=>q('Boolean(document.querySelector("section[aria-label=Dropbox]"))'));
   await clickText('Connect Dropbox');
   await until('folder load error',()=>q('Boolean(document.querySelector(".dropbox-picker [role=alert]"))'));
@@ -114,7 +121,7 @@ try {
   await until('Dropbox disconnect confirmation',()=>q('Boolean(document.querySelector("[role=dialog]"))'));
   assert.match(await q('document.querySelector("[role=dialog]").textContent'),/Dropbox/);
   await q('[...document.querySelectorAll("[role=dialog] button")].find(button=>button.textContent.trim()==="Disconnect").click()');
-  await until('Dropbox disconnected',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox"')));
+  await until('Dropbox disconnected',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox")'));
   await clickText('Connect Dropbox');
   await until('automatic preview after reauthorization',()=>q('document.querySelectorAll(".dropbox-changes li").length===14'));
   assert.equal(await q('document.querySelector(".dropbox-sync-context .dropbox-folder-name")?.textContent.trim()'),'/Projects/Nested','folder is remembered when reauthorizing');
@@ -134,10 +141,10 @@ try {
   await clickText('Close comparison');
   await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.value='export'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),false);
-  await q('document.querySelector(\'button[aria-label="Bulk actions"]\').click()');
+  await openBulk();
   await clickText('Skip all');
   assert.equal(await q('[...document.querySelectorAll(".dropbox-counts span")].some(span=>span.textContent.includes("14"))'),true,'bulk skip updates file counts');
-  await q('document.querySelector(\'button[aria-label="Bulk actions"]\').click()');
+  await openBulk();
   await clickText('Reset actions');
   assert.equal(await q('document.querySelector(\'select[id="dropbox-action-conflict.md"]\').selectedIndex'),0,'reset restores unresolved conflict');
   assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),true);
