@@ -40,6 +40,17 @@ test("inventory describes the current entry points and gaps", () => {
   assert.ok(entries.get("web/tests/browser/completion-browser.mjs").expectedSkip.partial);
 });
 
+test("corpus diagnostics and unit tests stay outside the browser suite", () => {
+  const { tests } = inventory(root);
+  const corpus = tests.filter(({ path }) => path.startsWith("web/tests/browser/corpus/"));
+  assert.equal(corpus.filter(({ suite }) => suite === "corpus-unit").length, 4);
+  assert.equal(corpus.find(({ path }) => path.endsWith("/run.mjs")).suite, "corpus-local");
+  for (const { commands, ci } of corpus) {
+    assert.equal(ci, null);
+    assert.ok(!commands.includes("tools/test/suite browser"));
+  }
+});
+
 test("deployment suite lists match the inventory", () => {
   const { tests } = inventory(root);
   for (const suite of ["integration", "e2e", "workspace"]) {
@@ -65,7 +76,7 @@ test("new test files and stale declarations are surfaced", (t) => {
   writeFileSync(join(cwd, "web/tests/e2e/new.mjs"), "");
   rmSync(join(cwd, "web/tests/e2e/browser-smoke.mjs"));
   writeFileSync(join(cwd, "web/tests/integration/unsupported.ts"), "");
-  mkdirSync(join(cwd, "web/tests/browser"), { recursive: true });
+  mkdirSync(join(cwd, "web/tests/browser/corpus"), { recursive: true });
   writeFileSync(join(cwd, "web/tests/browser/unsupported.js"), "");
   mkdirSync(join(cwd, "web/tests/unit/nested"), { recursive: true });
   writeFileSync(join(cwd, "web/tests/unit/nested/unsupported.mjs"), "");
@@ -88,4 +99,6 @@ test("new test files and stale declarations are surfaced", (t) => {
     "unsupported editor test path: web/editors/new.test.js",
     "unclassified tool check: tools/new.check.mjs",
   ]);
+  writeFileSync(join(cwd, "web/tests/browser/corpus/unknown.mjs"), "");
+  assert.ok(inventory(cwd).errors.includes("unsupported test path: web/tests/browser/corpus/unknown.mjs"));
 });

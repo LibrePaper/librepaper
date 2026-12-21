@@ -68,14 +68,16 @@ const WORKING_SET_LIMIT = 64 * 1024 * 1024;
 const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "luatex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
 
 /** @typedef {{url: string, sha256: string, size: number, gz?: boolean}} EngineFormat */
-/** @param {{kind: string, url: string, base?: string, texliveUrl?: string, format?: EngineFormat|null, release?: object|null, assets?: Record<string, object>|null, workerName?: string|null, workdir?: string, onProgress?: (progress: object) => void, onDownload?: (download: object) => void}} options */
-export function createEngine({ kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload }) {
-  return new EngineDriver(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload);
+/** @param {{kind: string, url: string, base?: string, texliveUrl?: string, format?: EngineFormat|null, release?: object|null, assets?: Record<string, object>|null, workerName?: string|null, workingSetKey?: string, workdir?: string, onProgress?: (progress: object) => void, onDownload?: (download: object) => void}} options */
+export function createEngine({ kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload, workingSetKey }) {
+  return new EngineDriver(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload, workingSetKey);
 }
 
 class EngineDriver {
-  constructor(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload) {
+  constructor(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload, workingSetKey = kind) {
     this.kind = kind;
+    // Local builds share verified release resources but have their own resolver state.
+    this.workingSetKey = workingSetKey;
     this.url = url;
     this.base = base || new URL("./", url).href;
     this.texliveUrl = texliveUrl;
@@ -408,7 +410,7 @@ class EngineDriver {
       bundleStats = set.stats ?? null;
       if (set.changed) {
         // Saving is best effort and must not delay the result.
-        writeWorkingSet(this.release, this.kind, { resolutions: set.resolutions, files: new Uint8Array(set.files) })
+        writeWorkingSet(this.release, this.workingSetKey, { resolutions: set.resolutions, files: new Uint8Array(set.files) })
           .catch(() => {});
       }
     }
@@ -418,6 +420,7 @@ class EngineDriver {
       pdf: reply.pdf ? new Uint8Array(reply.pdf) : null,
       ...(this.kind === "latexml" ? {
         html: typeof reply.html === "string" ? reply.html : null,
+        ...(typeof reply.provenance === "string" ? { provenance: reply.provenance } : {}),
         // Indexed by the source tag in each `data-sourcepos` attribute.
         sources: Array.isArray(reply.sources) ? reply.sources : null,
       } : {}),
@@ -444,7 +447,7 @@ class EngineDriver {
     timings.indexMs = performance.now() - mark;
     mark = performance.now();
     timings.workingSetFiles = 0;
-    const set = await readWorkingSet(this.release, this.kind);
+    const set = await readWorkingSet(this.release, this.workingSetKey);
     if (set) {
       const { buffer, byteOffset, byteLength } = set.files;
       const files = byteOffset === 0 && byteLength === buffer.byteLength ? buffer : buffer.slice(byteOffset, byteOffset + byteLength);

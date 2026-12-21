@@ -50,11 +50,15 @@ figure:has(img[style*="%"]):not([class~="table"],.margin,.subfigure,.figure-grid
 .footnotes ol{padding-left:1.25rem;margin:0}.footnotes p{margin:0 0 .3rem}.footnote-backref{color:var(--lp-accent);text-decoration:none;margin-left:0}
 .references,.ltx_bibliography{margin-top:2rem}.references .reference,.ltx_bibitem{margin:0 0 .5rem;padding-left:2em;text-indent:-2em;font-size:.92rem}.references .csl-entry{margin-bottom:.5rem;font-size:.92rem}
 /* equations */
-.equation{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:var(--lp-equation-margin) 0;overflow-x:auto}
+.equation{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .equation>[data-math-style]{flex:1;text-align:center}
 .equation-number{flex:none;text-align:right;color:var(--lp-muted);font-variant-numeric:lining-nums tabular-nums}
 math,.pmv2-rendered-math .katex{font-size:1.05em}
-math{font-family:var(--lp-math)}math[display=block]{display:block math;margin:var(--lp-equation-margin) 0;overflow-x:auto}
+math{font-family:var(--lp-math)}math[display=block]{display:block math}
 .pmv2-rendered-math{white-space:normal;font-family:inherit}
-.math.display,.pmv2-rendered-display{display:block;overflow-x:auto;margin:var(--lp-equation-margin) 0;text-align:center}
+/* Horizontal scrolling also creates a vertical scroll container. Give
+   descenders room inside it using part of the existing display spacing. */
+.equation,math[display=block],.math.display{overflow-x:auto;padding-block:.5em;margin:calc(var(--lp-equation-margin) - .5em) 0}
+.math.display,.pmv2-rendered-display{display:block;text-align:center}
+.pmv2-rendered-display{margin:var(--lp-equation-margin) 0}
 .pmv2-rendered-display .katex-display{margin:0}

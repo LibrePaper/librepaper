@@ -28,6 +28,7 @@ function trackSteps(steps) {
 }
 
 /** @typedef {{url: string, sha256: string, size: number}} LatexAsset */
+/** @typedef {{root: string, worker: string, files: Record<string, LatexAsset>}} OxideAssets */
 /** @typedef {{worker: string, files?: string[]}} LatexEngineSpec */
 /** @typedef {{format: number, id: string, digest?: string, files: Record<string, LatexAsset>, bundles?: {index: string, sha256: string}, engines: {latexml?: LatexEngineSpec}}} LatexRelease */
 
@@ -140,13 +141,19 @@ function withoutFooter(html) {
   return html.replace(/<footer class="ltx_page_footer">[\s\S]*?<\/footer>/, "");
 }
 
-/** @param {{makeEngine?: typeof createEngine, request?: (input: string|URL, init?: RequestInit) => Promise<Response>, verified?: typeof fetchVerified, deadline?: number}} [options] */
+/** @param {{oxide?: OxideAssets|null, makeEngine?: typeof createEngine, request?: (input: string|URL, init?: RequestInit) => Promise<Response>, verified?: typeof fetchVerified, deadline?: number}} [options] */
 export function createHtmlCompiler({
+  oxide = null,
   makeEngine = createEngine,
   request = (input, init) => fetch(input, init),
   verified = fetchVerified,
   deadline = DEADLINE_MS,
 } = {}) {
+  // Only the build can supply this inventory. The document and mirror never
+  // choose the executable, and the authenticated release still owns TeX Live.
+  const localFiles = oxide && Object.fromEntries(Object.entries(oxide.files).map(([name, file]) => [
+    name, { ...file, url: new URL(file.url, globalThis.location.origin).href },
+  ]));
   let engine = null;
   let engineKey = null;
   // Settles when this compiler first starts an engine, so Visual's drawn
@@ -224,7 +231,7 @@ export function createHtmlCompiler({
     return {
       base, releaseId, release: capturedRelease, settings: capturedSettings,
       fallback: false,
-      identity: JSON.stringify({ base, releaseId, release: capturedRelease, settings: capturedSettings, metadataVersion: 1 }),
+      identity: JSON.stringify({ base, releaseId, release: capturedRelease, settings: capturedSettings, metadataVersion: 1, oxide: oxide?.root }),
     };
   }
 
@@ -244,7 +251,10 @@ export function createHtmlCompiler({
     if (current !== epoch) throw superseded();
     const { releaseId, release } = resolved;
     base = resolved.base;
-    const spec = release.engines.latexml;
+    const spec = oxide && localFiles
+      ? { worker: oxide.worker, files: Object.keys(localFiles) }
+      : release.engines.latexml;
+    const files = localFiles ?? release.files;
     const key = resolved.identity;
     if (engine && engineKey === key) return engine;
     retire();
@@ -262,7 +272,8 @@ export function createHtmlCompiler({
     const target = makeEngine({
       kind: "latexml",
       onDownload: noteDownload,
-      url: new URL(spec.worker, base).href,
+      url: localFiles?.[spec.worker]?.url ?? new URL(spec.worker, base).href,
+      workingSetKey: oxide ? `latexml-${encodeURIComponent(oxide.root)}` : undefined,
       base,
       texliveUrl: new URL(".", indexUrl).href,
       release,
@@ -271,7 +282,7 @@ export function createHtmlCompiler({
         if (!names.includes(spec.worker)) throw new Error(`Incomplete latexml asset inventory: ${spec.worker}`);
         return names;
       })().map((name) => {
-        const file = release.files?.[name];
+        const file = files?.[name];
         if (!file || !/^[a-f0-9]{64}$/.test(file.sha256) || !Number.isInteger(file.size) || file.size < 0) {
           throw new Error(`Missing or invalid manifest metadata for latexml asset ${name}`);
         }
@@ -352,7 +363,10 @@ export function createHtmlCompiler({
     hasCompiled = true;
     convertStep?.end(ok ? "done" : "failed", { log: String(result.log ?? ""), logName: "latexml.log" });
     return {
-      html: ok ? withoutFooter(result.html) : null,
+      // Keep DOM paths in the sidecar aligned with the serialized document.
+      html: ok ? (oxide ? result.html : withoutFooter(result.html)) : null,
+      ...(oxide ? { status: result.status } : {}),
+      ...(oxide && ok && typeof result.provenance === "string" ? { provenance: result.provenance } : {}),
       sources: ok && Array.isArray(result.sources) ? result.sources : null,
       pdf: null,
       ok,
@@ -452,7 +466,13 @@ export function createHtmlCompiler({
   async function warm(base, settings = {}) {
     try {
       const resolved = await configuration(base, settings);
-      await warmRelease(resolved.release, resolved.base, ["latexml"], { verified });
+      const { release } = resolved;
+      const inventory = oxide && localFiles ? {
+        ...release,
+        files: { ...release.files, ...localFiles },
+        engines: { latexml: { worker: oxide.worker, files: Object.keys(localFiles) } },
+      } : release;
+      await warmRelease(inventory, resolved.base, ["latexml"], { verified });
     } catch { /* best effort: a compile fetches what it needs */ }
   }
 

@@ -1,7 +1,12 @@
+import { importClipboard } from "../clipboard-import.js";
+import { clipboardSource } from "../clipboard-write.js";
+import { listDepth } from "./list-actions.js";
+import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
+import { nativeField } from "./field-spelling.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { planTaskCycle, taskDecorations } from "./tasks.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
-import { snap, changedMiddle } from "./graphemes.js";
+import { snap, changedMiddle, compoundBefore } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } from "./review.js";
@@ -24,7 +29,7 @@ import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
 import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
 import { markState, planMarkRange } from "./mark-range.js";
 import { planReplaceRange } from "./replace-range.js";
-import { planTypingStyle, typingStyleField } from "./typing-style.js";
+import { continueTypingStyle, planTypingStyle, typingStyleField } from "./typing-style.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { resolvedText } from "./resolved.js";
@@ -498,8 +503,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         desired = desired.filter(mark => mark !== extent.mark);
       }
     }
+    const previous = storedMarks && !whitespace && !field.marks.length
+      ? visualOwner(range.from - 1, range.from)?.field : null;
+    const continued = previous && continueTypingStyle(snapshot, previous, at, text, desired);
     const accepted = sameMarks(desired, field.marks) ? replace(from, to, text)
-      : commit(planTypingStyle(snapshot, field, at, text, desired));
+      : commit(continued ?? planTypingStyle(snapshot, field, at, text, desired));
     if (accepted && (storedMarks || whitespace && names.length) &&
         !sameMarks(names, fieldFor(view.state.selection.from)?.marks ?? [])) {
       view.dispatch(view.state.tr.setStoredMarks(names.map(name => schema.marks[name].create())));
@@ -530,8 +538,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { from, to } = view.state.selection;
     return from === to ? null : selectedSource(selectedPieces(from, to))?.text || null;
   };
-  // A handled event never reaches ProseMirror's HTML serializer. A refused one
-  // sets no data, which leaves both the source and the system clipboard alone.
   let richClipboard = createRichClipboard();
   const clipboardSelection = () => {
     const { from, to } = view.state.selection;
@@ -540,8 +546,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const text = selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text;
     if (!text) return null;
     const candidate = createRichClipboard();
-    const token = candidate.copy(snapshot, pieces, text, selected?.range);
-    return { text, token, remember: () => { richClipboard = candidate; } };
+    const token = candidate.copy(snapshot, pieces, text, selected?.range, Boolean(import.meta.env?.LP_COMPILER_VISUAL));
+    const rendered = candidate.portableText(token);
+    const html = rendered ? view.serializeForClipboard(view.state.selection.content()).dom.innerHTML : "";
+    return { text: rendered ?? text, html, token, remember: () => { richClipboard = candidate; } };
   };
   const prepareCut = () => {
     const { from, to } = view.state.selection;
@@ -554,7 +562,25 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (statusTimer == null) refusedEdit();
     return null;
   };
+  const equations = equationClipboard();
   const writeClipboard = (event, cut) => {
+    const drawing = selectedEquation(view, ".pmv2-rendered-display");
+    if (drawing) {
+      const pos = view.posAtDOM(drawing.parentNode, Array.prototype.indexOf.call(drawing.parentNode.childNodes, drawing));
+      const node = view.state.doc.nodeAt(pos);
+      const owner = node?.type === schema.nodes.opaque && view.nodeDOM(pos) === drawing && objects.get(node.attrs.owner);
+      if (owner) {
+        const { from, to } = owner;
+        const expected = source.slice(from, to).trimEnd();
+        if (equations.write(event, expected, format)) {
+          if (cut) {
+            const changes = [{ from, to: from + expected.length, expected, insert: "" }];
+            if (!commit({ ...compileSourceEdits(source, changes), caret: from }, true)) refusedEdit();
+          }
+          return true;
+        }
+      }
+    }
     if (view.state.selection.empty) return false;
     event.preventDefault();
     const data = event.clipboardData, content = data && clipboardSelection();
@@ -562,18 +588,83 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (content && (!cut || (apply && apply()))) {
       content.remember();
       data.setData("text/plain", content.text);
+      if (content.html) data.setData("text/html", content.html);
       if (content.token) data.setData(richClipboardType, content.token);
     } else if (cut && statusTimer == null) refusedEdit();
     return true;
   };
-  const pasteClipboard = ({ html, text, token }) => {
-    if (!text) return false;
+  let pasteAsPlain = false;
+  const planImportedPaste = (blocks, field, localFrom, localTo, target, from, to) => {
+    const structural = blocks.some(block => block.kind !== "p");
+    const decorated = blocks.some(block => block.runs.some(run => run.href || run.marks.length));
+    if (!structural && !decorated) return null;
+    const styledOnly = !structural && blocks.every(block => block.runs.every(run => !run.href &&
+      run.marks.every(mark => mark === "strong" || mark === "em")));
+    if (styledOnly && !field?.gap) {
+      const runs = blocks.flatMap((block, index) => index ? [{ text: "\n\n", marks: [] }, ...block.runs] : block.runs);
+      return (field && planStyledPaste(snapshot, field, localFrom, localTo, runs)) ||
+        (target && planReplaceRange(snapshot, { ...target, text: runs.map(run => run.text).join(""), runs }));
+    }
+    if (format === "markdown" || format === "quarto") {
+      const $from = view.state.doc.resolve(from), $to = view.state.doc.resolve(to);
+      const whole = structural && $from.sameParent($to) && $from.depth === 1 && proseParagraph($from.parent) &&
+        $from.parentOffset === 0 && $to.parentOffset === $to.parent.content.size;
+      if (field?.gap && $from.depth === 1 && proseParagraph($from.parent) && source.trim() === "" &&
+          (!source || source.endsWith("\n"))) {
+        const insert = clipboardSource(format, blocks, { whole: true });
+        if (!insert) return null;
+        const edited = compileSourceEdits(source, [{ from: field.from, to: field.to, expected: "", insert }]);
+        return edited && { ...edited, caret: field.from + insert.length };
+      }
+      if (!field || !nativeField(field) || field.kind !== "prose" || field.extents.length || field.marks.length || field.value != null ||
+          !proseParagraph($from.parent) || structural && !whole) return null;
+      const proof = planEdit(snapshot, { kind: "replace", id: field.id, from: localFrom, to: localTo, text: "" });
+      const change = proof?.changes[0];
+      if (proof?.changes.length !== 1 || change.from !== field.from + localFrom ||
+          change.to !== field.from + localTo || change.insert) return null;
+      if (whole && !snapshot.blocks.some(block => block.kind === "prose" && !block.caption &&
+          block.from === change.from && source.slice(change.to, block.to).trim() === "")) return null;
+      const insert = clipboardSource(format, blocks, { whole });
+      if (!insert) return null;
+      const edited = compileSourceEdits(source, [{ ...change, insert }]);
+      return edited && { ...edited, caret: change.from + insert.length };
+    }
+    return null;
+  };
+  const pasteData = (data, plain) => {
+    if (!data) return true;
+    const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
+    const equation = !plain && equations.read(data, format);
+    if (equation) {
+      const at = getSourceSelection()?.head;
+      const change = from === to && field?.kind === "prose" && !field.text && equationPaste(source, at, equation, false);
+      if (!change || !commit({ ...compileSourceEdits(source, [change]), caret: at + equation.length }, true)) refusedEdit();
+      return true;
+    }
+    const text = data.getData("text/plain"), token = plain ? "" : data.getData(richClipboardType);
+    const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
+    const at = field && field.from + localFrom;
+    const target = from < to ? replacementTarget(from, to) : at == null ? undefined : { pieces: [], from: at, to: at };
+    let plan = token && richClipboard.paste(snapshot, field, localFrom, localTo, text, token, target);
+    const imported = !plain && !plan ? importClipboard(data) : null;
+    const plainText = richClipboard.plain(text || imported?.plain || "", token);
+    if (!plainText) return true;
+    if (crossesHiddenComment(from, to, plainText)) { if (statusTimer == null) refusedEdit(); return true; }
+    const normalized = pasteText(snapshot, field, plainText);
+    if (normalized == null) { refusedEdit(); return true; }
+    if (normalized !== plainText) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
+    if (!plan && imported?.blocks) plan = planImportedPaste(imported.blocks, field, localFrom, localTo, target, from, to);
+    if (!(plan ? commit(plan, true) : replace(from, to, plainText, null, true))) refusedEdit();
+    return true;
+  };
+  const pasteClipboard = ({ html, text, token, rtf, plain = false }) => {
+    if (!text && !html && !rtf) return false;
     const data = new DataTransfer();
-    data.setData("text/plain", text);
+    if (text) data.setData("text/plain", text);
     if (html) data.setData("text/html", html);
+    if (rtf) data.setData("text/rtf", rtf);
     if (token) data.setData(richClipboardType, token);
-    const event = new ClipboardEvent("paste", { clipboardData: data });
-    return html ? view.pasteHTML(html, event) : view.pasteText(text, event);
+    return pasteData(data, plain);
   };
   const selectAll = () => {
     const { state } = view, { doc } = state;
@@ -743,6 +834,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const joinBoundary = next => () => {
     if (deleteSelection()) return true;
     const { from, empty, $from } = view.state.selection;
+    const cluster = empty && !next && !view.composing && compoundBefore($from);
+    if (cluster) {
+      if (!replace(from - cluster, from, "") && statusTimer == null) refusedEdit();
+      return true;
+    }
     if (!empty || !$from.parent.isTextblock || $from.parentOffset !== (next ? $from.parent.content.size : 0)) return false;
     const edge = TextSelection.findFrom(view.state.doc.resolve(next ? view.state.doc.content.size : 0), next ? -1 : 1, true)?.from;
     if (!command("join", next ? "next" : undefined) && from !== edge && statusTimer == null) refusedEdit();
@@ -759,6 +855,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { doc, selection: { $head } } = state;
     let depth = $head.depth;
     while (depth > 0 && $head.node(depth).type !== schema.nodes.table) depth--;
+    if (!depth && $head.parent.attrs.kind === "item")
+      return commit(listDepth(source, format, getSourceSelection(), direction < 0), true);
     if (!depth || $head.depth < depth + 2) return false;
 
     const current = $head.before(depth + 2);
@@ -839,6 +937,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const initial = setSource(source, format);
   view = new EditorView(host, {
+    createSelectionBetween: equationSelection,
     state: initial,
     markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
@@ -860,7 +959,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
     handleDOMEvents: {
       keydown(current, event) {
-        if (!(event instanceof KeyboardEvent) || !["Home", "ArrowLeft", "ArrowUp"].includes(event.key) ||
+        if (!(event instanceof KeyboardEvent)) return false;
+        pasteAsPlain = event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v";
+        if (!["Home", "ArrowLeft", "ArrowUp"].includes(event.key) ||
             event.isComposing || current.composing || vimEnabled) return false;
         // PM's recent-focus heuristic mistakes intentional navigation for a browser reset.
         // This optional private shape fails open if ProseMirror removes the heuristic.
@@ -899,6 +1000,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         });
         return true;
       },
+      keyup() {
+        pasteAsPlain = false;
+        return false;
+      },
+      paste(current, event) {
+        event.preventDefault();
+        if (current.composing) return true;
+        const plain = pasteAsPlain;
+        pasteAsPlain = false;
+        return pasteData(event.clipboardData, plain);
+      },
       copy: (_view, event) => writeClipboard(event, false),
       cut: (_view, event) => writeClipboard(event, true),
     },
@@ -910,45 +1022,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         planMove(snapshot, { id: field.id, from: nativeLocal(field, selection.from - range.from), to: nativeLocal(field, selection.to - range.from),
           targetId: target.id, at: nativeLocal(target, point.pos - targetRange.from) });
       if (!commit(plan, true)) refusedEdit();
-      return true;
-    },
-    handlePaste(_view, event, slice) {
-      const data = event.clipboardData, text = data?.getData("text/plain");
-      // An image or an empty clipboard is not a request to delete a selection.
-      if (!text) return true;
-      const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
-      const token = data.getData(richClipboardType), plainText = richClipboard.plain(text, token);
-      if (crossesHiddenComment(from, to, plainText)) { if (statusTimer == null) refusedEdit(); return true; }
-      const normalized = pasteText(snapshot, field, plainText);
-      if (normalized == null) { refusedEdit(); return true; }
-      if (normalized !== plainText) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
-      const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
-      const at = field && field.from + localFrom;
-      const target = from < to ? replacementTarget(from, to) : at == null ? undefined : { pieces: [], from: at, to: at };
-      let plan = richClipboard.paste(snapshot, field, localFrom, localTo, text, token, target);
-      if (!plan && (field || target) && data.getData("text/html") && slice?.content) {
-        const paragraphs = []; let onlyParagraphs = slice.content.childCount > 0;
-        slice.content.forEach(node => { if (node.type !== schema.nodes.paragraph) onlyParagraphs = false; });
-        if (onlyParagraphs) slice.content.forEach(node => paragraphs.push(node.content));
-        else paragraphs.push(slice.content);
-        const runs = [], texts = []; let valid = true, marked = false;
-        paragraphs.forEach((body, index) => {
-          if (index) runs.push({ text: "\n\n", marks: [] });
-          let plain = "";
-          body.forEach(node => {
-            const marks = node.marks.map(mark => mark.type.name);
-            if (!node.isText || marks.some(mark => mark !== "strong" && mark !== "em")) valid = false;
-            else { runs.push({ text: node.text, marks }); plain += node.text; marked ||= marks.length > 0; }
-          });
-          texts.push(plain);
-        });
-        const plain = text.replace(/\r\n/g, "\n");
-        if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) {
-          plan = (field && planStyledPaste(snapshot, field, localFrom, localTo, runs)) ||
-            (target && planReplaceRange(snapshot, { ...target, text: runs.map(run => run.text).join(""), runs }));
-        }
-      }
-      if (!(plan ? commit(plan, true) : replace(from, to, plainText, null, true))) refusedEdit();
       return true;
     },
     dispatchTransaction(transaction) {

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "recorded-quarto-repeat",
+  "format": "quarto",
+  "body": "Red rose.\n\nRed rose.",
+  "expected": "Red tulip.\n\nBlue rose.",
+  "steps": [
+    ["select", "Red", 3, 0, 1],
+    ["type", "Blue"],
+    ["select", "rose", 0, 4, 0],
+    ["type", "tulip"]
+  ]
+}

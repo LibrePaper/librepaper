@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "recorded-markdown-undo",
+  "format": "markdown",
+  "body": "Early spring winds.\n\nA quiet port.",
+  "expected": "Early spring winds.\n\nA busy port.",
+  "steps": [
+    ["select", "winds", 4, 4, 0],
+    ["type", "X"],
+    ["wait", 400],
+    ["key", "Control+z"],
+    ["wait", 650],
+    ["select", "quiet", 0, 5, 0],
+    ["type", "busy"]
+  ]
+}

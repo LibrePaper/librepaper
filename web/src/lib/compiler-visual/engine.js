@@ -1,0 +1,216 @@
+import { needsBibliography } from "../bibliography-engine.js";
+import { sha256Hex } from "../digest.js";
+import { formatOf } from "../formats.js";
+import { artifactKey, fetchShared, publishShared, readArtifact, writeArtifact } from "./artifacts.js";
+import { snapshot } from "./contract.js";
+
+const root = import.meta.env?.LP_COMPILER_VISUAL;
+
+export function compilerEnabled(format) {
+  if (format === "latex") return Boolean(import.meta.env?.LP_OXIDE?.root);
+  if (!root) return false;
+  return format === "markdown" || format === "typst" || format === "html";
+}
+
+let client;
+let sequence = 0;
+const pending = new Map();
+
+function request(input) {
+  if (!client) {
+    const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }) => {
+      pending.get(data.id)?.(data.page);
+      pending.delete(data.id);
+    };
+    worker.onerror = worker.onmessageerror = () => {
+      worker.terminate();
+      client = null;
+      for (const finish of pending.values()) finish(null);
+      pending.clear();
+    };
+    client = worker;
+  }
+  const id = ++sequence;
+  return new Promise(resolve => {
+    pending.set(id, resolve);
+    try {
+      client.postMessage({ ...input, id, root }, Object.values(input.assets).map(bytes => bytes.buffer));
+    } catch {
+      pending.delete(id);
+      resolve(null);
+    }
+  });
+}
+
+let session;
+const REPUBLISH_MS = 5 * 60_000;
+let oxideCompiler;
+
+function resetDraft() {
+  latest = null;
+  oxideCompiler?.cancel();
+  oxideCompiler = null;
+}
+
+export function installArtifactScope(scope) {
+  const installed = { scope, pending: new Map(), newest: null, lastPublished: null, firstKey: null, peer: null };
+  resetDraft();
+  session = installed;
+  return () => {
+    if (session === installed) {
+      session = null;
+      resetDraft();
+    }
+  };
+}
+
+// Reserve the generation before any asynchronous asset checks or hashing.
+function beginDraft() {
+  if (!session) return null;
+  const generation = { key: undefined, ready: null, finish: null };
+  generation.ready = new Promise(resolve => { generation.finish = resolve; });
+  session.newest = generation;
+  return { installed: session, generation };
+}
+
+// Only locally compiled pages carry trusted source associations. A peer
+// response ends here, before either local storage or publication.
+export async function cachedDraft(input, compile, options = {}, job = undefined) {
+  if (options.background && options.current?.() === false) return null;
+  if (job === undefined) job = beginDraft();
+  if (!job) return compile();
+  const { installed, generation } = job;
+  const { scope, pending } = installed;
+  try {
+    const fields = typeof input === "function" ? await input() : input;
+    generation.key = fields && await artifactKey({ version: 1, fields });
+  } finally {
+    generation.key ??= null;
+    generation.finish();
+  }
+  const { key } = generation;
+  const current = async () => {
+    // A newer request may still be hashing exactly the same tree.
+    while (session === installed && installed.newest.key === undefined) {
+      await installed.newest.ready;
+    }
+    return session === installed && (options.current?.() ?? true) &&
+      (installed.newest === generation || (key && installed.newest.key === key));
+  };
+  if (!await current()) return null;
+  if (!key) return compile();
+  installed.firstKey ??= key;
+  let page = await readArtifact(scope, key);
+  if (!await current()) return null;
+  // On first open the background job may reach the cache before Preview.
+  // Subsequent edits warm locally without waiting for a network round trip.
+  const background = options.background;
+  const lookup = options.preview || (background && (installed.firstKey === key || installed.peer?.key === key));
+  if (background && installed.peer?.key === key && installed.peer.hit) return null;
+  if (!page && !pending.has(key) && lookup) {
+    if (installed.peer?.key !== key) {
+      installed.peer = { key, response: fetchShared(scope, key), hit: false };
+    }
+    const peer = installed.peer;
+    const html = await peer.response;
+    if (!await current()) return null;
+    if (html) {
+      peer.hit = true;
+      return background ? null : { html, shared: true };
+    }
+    if (installed.peer === peer) installed.peer = null;
+    // Visual may have completed its own compile in the meantime.
+    page = await readArtifact(scope, key);
+    if (!await current()) return null;
+  }
+  if (!page) {
+    if (!pending.has(key)) {
+      pending.set(key, Promise.resolve().then(compile).finally(() => pending.delete(key)));
+    }
+    page = await pending.get(key);
+    if (!page || !await current()) return null;
+    if (page.ok === false) return page;
+    // Keep the full compiler log and worker timings on the live result only.
+    const stored = page.log != null ? { ...page, log: undefined, timings: undefined } : page;
+    await writeArtifact(scope, key, stored);
+  }
+  const last = installed.lastPublished;
+  if (options.background && await current() && scope.canShare?.() &&
+      (last?.key !== key || Date.now() - last.at >= REPUBLISH_MS)) {
+    const publication = { key, at: Date.now() };
+    installed.lastPublished = publication;
+    if (!await publishShared(scope, key, page) && installed.lastPublished === publication) {
+      installed.lastPublished = null;
+    }
+  }
+  return page;
+}
+
+// One entry shares in-flight and completed work between the two panes.
+// Active file affects validation, never the compiler's input.
+let latest;
+
+export async function compilerPage(tree, title = "", options = {}) {
+  const { main, active = main } = tree;
+  const format = formatOf(main);
+  if (!compilerEnabled(format) || typeof tree.texts?.[main] !== "string") return null;
+  if (options.background && options.current?.() === false) return null;
+  const texts = { ...tree.texts };
+  const project = { main, active, texts };
+  const route = format === "markdown" && needsBibliography({ source: texts[main] }) ? "citations" : format;
+  const assets = Object.create(null);
+  const digests = {};
+  if (format === "typst" || format === "latex") {
+    for (const [path, bytes] of Object.entries(tree.assets ?? {})) {
+      if (!(bytes instanceof Uint8Array) || !tree.digests?.[path] || Object.hasOwn(texts, path)) return null;
+      assets[path] = bytes.slice();
+      digests[path] = tree.digests[path];
+    }
+  }
+  const job = beginDraft();
+  try {
+    for (const path of Object.keys(assets)) {
+      if (await sha256Hex(assets[path]) !== digests[path]) return null;
+    }
+    const inScope = () => (job?.installed ?? null) === (session ?? null);
+    let configuration;
+    let oxide = "";
+    if (route === "latex") {
+      const { createOxide } = await import("./oxide.js");
+      if (!inScope()) return null;
+      oxideCompiler ??= createOxide();
+      configuration = await oxideCompiler.configuration();
+      if (!configuration || !inScope()) return null;
+      oxide = configuration.identity;
+    }
+    const input = { root: route === "latex" ? import.meta.env?.LP_OXIDE?.root : root,
+      route, main, texts, title, digests, oxide };
+    const page = await cachedDraft(input, async () => {
+      if (route === "latex" && !inScope()) return null;
+      const key = JSON.stringify(input);
+      let entry = latest;
+      if (entry?.key !== key) {
+        const work = route === "latex"
+          ? oxideCompiler.compile({ main, texts, assets }, configuration)
+          : request({ main, texts, title, assets, route });
+        entry = { key, page: work.catch(() => null) };
+        if (inScope()) latest = entry;
+      }
+      const result = await entry.page;
+      if ((!result || result.ok === false) && latest === entry) latest = null;
+      return result;
+    }, options, job);
+    if (route === "latex" && !inScope()) return null;
+    if (!page || page.shared || !page.map) return page;
+    return { ...page, route, map: { ...page.map, snapshot: snapshot(project) } };
+  } catch {
+    return null;
+  } finally {
+    // Asset checks or compiler setup may exit before cachedDraft has a key.
+    if (job && job.generation.key === undefined) {
+      job.generation.key = null;
+      job.generation.finish();
+    }
+  }
+}

@@ -668,6 +668,17 @@ function planChange(snapshot, op) {
   const context = contextOf(snapshot.blocks, field);
   if (!context) return null;
   if (context.block.kind === "prose") return proseStructure(snapshot, op, field, wrappers, context);
+  if (op.kind === "split" && (format === "markdown" || format === "quarto") &&
+      context.block.kind === "heading" && !context.ancestors.length && context.block.inline.at(-1) === field &&
+      localFrom === field.text.length) {
+    // Keep the entire heading line intact, including closing emphasis. A
+    // following block may start immediately on the next line.
+    const at = context.block.to - (/\r?\n$/.exec(source.slice(0, context.block.to))?.[0].length ?? 0);
+    const newline = source.includes("\r\n") ? "\r\n" : "\n";
+    const separator = newline.repeat(2);
+    const pad = source.startsWith(newline, at) && !source.startsWith(separator, at) && at + newline.length < source.length;
+    return finish(source, at, at, separator + (pad ? newline : ""), at + separator.length);
+  }
   if (op.kind === "join" && op.side == null && localFrom === 0 && context.block.kind === "item") {
     return unlistItem(snapshot, context, field);
   }

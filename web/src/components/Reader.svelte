@@ -7,6 +7,10 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
+  import { createCompilerBackground } from "../lib/compiler-visual/background.js";
+  import { compilerEnabled, compilerPage, installArtifactScope } from "../lib/compiler-visual/engine.js";
+  import { q2Draft, q2Worker } from "../lib/compiler-visual/q2.js";
+  import { previewScope } from "../lib/reader/render-identity.js";
   import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
   import { createRunPreview, savedRunResultsFor } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
@@ -256,7 +260,7 @@
   const readerProjectOwner = {};
   let renderedProjectDigest = $state("");
   // One page is kept per file, so the key names the file as well as the project.
-  const previewCacheKey = (path) => `${SLUG}:${doc?.created_at || "unknown"}|${path}`;
+  const previewCacheKey = (path) => `${SLUG}:${doc?.created_at || "unknown"}|${previewScope(path)}${path}`;
   const lastCachedPage = async (path) => lastPreview(previewCacheKey(path));
   const cachePage = (path, page, identity) => rememberPreview(previewCacheKey(path), page, identity);
   // The opening sequence, and what it knows once it has run: the role, the
@@ -2671,6 +2675,51 @@
   function setAgentRun(on) {
     agentRunAllowed = writeAgentRun(buildScope(), SLUG, on);
   }
+  // Only the mounted live editor can offer drafts to collaborators. Check
+  // the current save and permission state again when the compiler returns.
+  const compilerAvailable = import.meta.env.LP_COMPILER_VISUAL || import.meta.env.LP_OXIDE || q2Worker;
+  const liveCompiler = $derived(Boolean(compilerAvailable
+    && session && connected && persistence.joined && mayEdit && !suggestOnly
+    && !DEMO && !openedLocally && !comparing && !historySelectedSha));
+  let releaseCompilerScope;
+
+  // Share the Visual host's draft and any simultaneous Preview paint.
+  const warmCompiler = compilerAvailable
+    ? createCompilerBackground(async current => {
+      const tree = treeNow();
+      const format = sourceFormat;
+      if (!tree.texts[previewPath]?.trim()) return;
+      if (format === "typst" && usesCalepin(tree.texts)) return;
+      const options = { background: true, current: () => !readerDisposed && current() };
+      if (Object.keys(tree.digests).length) {
+        if (format === "latex" || format === "typst" || format === "quarto") {
+          const { held, missing } = await gatherFigures(tree.digests, { urls: false });
+          if (!options.current() || missing.length) return;
+          tree.assets = held.assets;
+        }
+      }
+      if (format === "quarto") await q2Draft(SLUG, tree, options);
+      else await compilerPage(tree, "", options);
+    }) : null;
+
+  $effect(() => {
+    if (!warmCompiler || !liveCompiler || hidden || !shown.source
+      || shownFigure || !previewPath || !compilesHere || localExecution
+      || runResults || quartoOutputMode || previewPreferences.backend === "local") return;
+    if (sourceFormat === "quarto" ? !q2Worker : !compilerEnabled(sourceFormat)) return;
+    if (sourceFormat === "latex" && !readLiveCompile(buildScope(), "latex")) return;
+    // A completed save can publish a draft already held locally. Visual
+    // itself warms its own entry, but never publishes it.
+    const publish = shareResults && !persistence.pending;
+    const visualEntry = editorFormat === "typst" || editorFormat === "latex" ? previewPath : openTextPath;
+    if (!publish && visual && showEditorPaneControls && editorFormat === sourceFormat
+      && sourceFormat !== "quarto" && visualEntry === previewPath) return;
+    // filesChanged increments this for nested text edits and directory changes.
+    void searchRevision;
+    warmCompiler.schedule();
+    return warmCompiler.cancel;
+  });
+
   function setShareResults(on) {
     shareResults = writeShareResults(buildScope(), SLUG, on);
   }
@@ -4727,6 +4776,17 @@
   // A document is shown once the server has answered for it.
   function showDocument(found) {
     doc = found;
+    // Install before prepare can paint the initial projection. Readers
+    // without an editor session can also consume shared Preview HTML.
+    if (compilerAvailable && !DEMO && !found.local_copy) {
+      releaseCompilerScope?.();
+      releaseCompilerScope = installArtifactScope({
+        id: SLUG + ":" + (found.created_at || "unknown"),
+        slug: SLUG,
+        headers: () => authHeaders(KEY),
+        canShare: () => !readerDisposed && liveCompiler && shareResults && !persistence.pending,
+      });
+    }
     document.title = `${found.title} · LibrePaper`;
     // The server refuses a documents host equal to the app host, so the
     // page only has to refuse to invent one: falling back to the app's own
@@ -4801,6 +4861,7 @@
       // disconnects, which the socket closing does on its own; this is only
       // this browser letting go of its half.
       readerDisposed = true;
+      releaseCompilerScope?.();
       runLifecycle.stop();
       // A page compiled in the last few seconds is still waiting out its
       // settling pause. Leaving is the moment it is worth most: it is the
@@ -5552,7 +5613,8 @@
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
-        <Editor bind:this={editor} editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
+        <Editor bind:this={editor} compilerAssets={digests => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false })}
+          editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} previewRefs={previewRefsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}

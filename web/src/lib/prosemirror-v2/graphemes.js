@@ -29,3 +29,12 @@ export function changedMiddle(before, after) {
   }
   return { from, to: before.length - suffix, insert: after.slice(from, after.length - suffix) };
 }
+
+// Chromium can delete just the combining accent. Intercept only compound
+// graphemes within a single text node, leaving ordinary deletion native.
+export function compoundBefore($head) {
+  const text = $head.nodeBefore?.text;
+  if (!text || text.length < 2 || text.charCodeAt(text.length - 1) < 128) return 0;
+  const last = segments(text)?.containing(text.length - 1);
+  return last && last.segment.length > 1 ? last.segment.length : 0;
+}

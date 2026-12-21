@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "recorded-latex-format",
+  "format": "latex",
+  "body": "Today Beta again.\n\nThe map stays.",
+  "expected": "Today \\textbf{Beta} again.\n\nThe map folds.",
+  "steps": [
+    ["select", "stays", 0, 5, 0],
+    ["type", "folds"],
+    ["select", "Beta", 4, 0, 0],
+    ["button", "Bold"]
+  ]
+}

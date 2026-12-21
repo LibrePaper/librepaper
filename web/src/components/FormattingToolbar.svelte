@@ -14,11 +14,11 @@
     activeMarks = [],
     mixedMarks = [],
     canCopyNativeSource = false,
-    oncommand,
+    oncommand = undefined,
     finalFocusEl = undefined,
     keys = "default",
     canList = true,
-    disabled = false,
+    canInsert = true,
   } = $props();
 
   const marks = {
@@ -30,37 +30,35 @@
   const commandById = new Map(COMMANDS.map((command) => [command.id, command]));
   function shortcut(id) {
     if (keys !== "default") return null;
-    const commandId = id === "bullet" ? (!visual ? "bulleted-list" : null)
-      : id === "ordered" ? (!visual ? "numbered-list" : null)
-      : id;
-    const command = commandId ? commandById.get(commandId) : null;
+    const command = commandById.get(id);
     return command ? bindings(command)[0] ?? null : null;
   }
 
   const items = $derived.by(() => {
+    if (!visual) return [];
     const result = [
       ...(maxHeading > 0 ? [{ id: "heading", group: "block", label: m.pm_heading_level(), pinned: true }] : []),
       { id: "bold", group: "inline", icon: "bold", label: m.pm_bold() },
       { id: "italic", group: "inline", icon: "italic", label: m.pm_italic() },
-    ];
-    if (visual) result.push(
       { id: "superscript", group: "inline", icon: "superscript", label: m.pm_superscript() },
       { id: "subscript", group: "inline", icon: "subscript", label: m.pm_subscript() },
-    );
+    ];
     if (canList) result.push(
       { id: "bullet", group: "list", icon: "list", label: m.pm_bullet() },
       { id: "ordered", group: "list", icon: "list-ordered", label: m.pm_ordered() },
     );
-    if (visual) result.push(
+    if (canInsert) result.push(
       { id: "displayMath", group: "insert", icon: "sigma", label: m.pm_math() },
       { id: "citation", group: "insert", icon: "quote", label: m.pm_insert_citation() },
+    );
+    result.push(
       { id: "copy-native", group: "insert", icon: "copy", label: m.pm_copy_native_source() },
     );
     return result.map((entry) => ({
       ...entry,
       onselect: () => oncommand(entry.id),
-      pressed: visual ? pressed(entry.id) : null,
-      disabled: disabled || (entry.id === "copy-native" && !canCopyNativeSource),
+      pressed: pressed(entry.id),
+      disabled: entry.id === "copy-native" && !canCopyNativeSource,
     }));
   });
 
@@ -71,10 +69,10 @@
   }
 </script>
 
-<ToolBand {items} label={m.pm_formatting()} {finalFocusEl}>
+<ToolBand {items} label={visual ? m.pm_formatting() : m.common_editor()} {finalFocusEl}>
   {#snippet item(entry)}
     {#if entry.id === "heading"}
-      <BlockStyleMenu {blockStyle} {maxHeading} {oncommand} {finalFocusEl} {keys} {disabled} {visual} />
+      <BlockStyleMenu {blockStyle} {maxHeading} {oncommand} {finalFocusEl} {keys} {visual} />
     {:else}
       <IconButton icon={entry.icon} label={entry.label} tone="plain" size="btn-icon-sm"
                   shortcut={shortcut(entry.id)}

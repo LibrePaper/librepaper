@@ -91,6 +91,44 @@ async function checkVisualSourcePlan(page) {
   });
 }
 
+async function checkQuartoItalicReplacement(page) {
+  const result = await page.evaluate(() => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = window.createNativeVisualEditor(host, {
+      format: "quarto",
+      source: "*Second project image.*\n\nFollowing paragraph.\n",
+      onChange: () => true,
+    });
+    try {
+      const { view } = editor;
+      const selection = view.state.selection.constructor.create(view.state.doc, 1, 1 + "Second project image.".length);
+      view.dispatch(view.state.tr.setSelection(selection));
+      const spaces = [];
+      for (const character of "Second local image.") {
+        const { from, to } = view.state.selection;
+        view.props.handleTextInput(view, from, to, character);
+        if (character === " ") spaces.push(editor.getSource().split("\n")[0]);
+      }
+      return {
+        spaces,
+        source: editor.getSource(),
+        emphasis: [...host.querySelectorAll("em")].map(node => node.textContent),
+        caret: view.state.selection.$head.parentOffset,
+      };
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
+  });
+  assert.deepEqual(result, {
+    spaces: ["*Second* ", "*Second local* "],
+    source: "*Second local image.*\n\nFollowing paragraph.\n",
+    emphasis: ["Second local image."],
+    caret: "Second local image.".length,
+  });
+}
+
 async function checkBackwardSelectionAcrossModes(page) {
   const source = "Alpha🙂é beta.\n\nFollowing paragraph.";
   const expected = { anchor: 13, head: 5 };
@@ -826,6 +864,7 @@ try {
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkVisualSourcePlan(page);
+      await checkQuartoItalicReplacement(page);
       await checkBackwardSelectionAcrossModes(page);
       await checkSourceAfterTextReplacement(page);
       await checkRenameAcrossVisualFormats(page);

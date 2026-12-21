@@ -1,0 +1,1188 @@
+import { objectPaste } from "./object-clipboard.js";
+import { importClipboard } from "../clipboard-import.js";
+import { clipboardSource } from "../clipboard-write.js";
+import { compoundBefore } from "../prosemirror-v2/graphemes.js";
+import { emptyList } from "../prosemirror-v2/list-actions.js";
+import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
+import { mathmlPositions } from "./mathml.js";
+import { htmlElements } from "./html-elements.js";
+import { m } from "../paraglide/messages.js";
+import { DOMSerializer, Schema } from "prosemirror-model";
+import { EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
+import { ReplaceStep, StepMap } from "prosemirror-transform";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { bindSourceControl } from "../prosemirror-v2/source-control.js";
+import { headingEnvelope } from "./format.js";
+import { typingEnvelope } from "./pending-style.js";
+import { encode, formatFor, literalGaps } from "./encode.js";
+import { snapshot as identity } from "./contract.js";
+import { structure } from "./structure.js";
+import { paragraphSplice } from "./paragraph-splice.js";
+import { paragraphAfter } from "./paragraph.js";
+import { emptyCellRun } from "./empty-cell.js";
+import { mathRange, mathPositions } from "./math.js";
+import { typstCallRange } from "./typst-edges.js";
+import { latexObjects } from "./latex-objects.js";
+import { markdownObjects } from "./markdown-object.js";
+import { linkObjects } from "./link-objects.js";
+import { imagePositions } from "./image-position.js";
+import { latexFigures } from "./latex-figure.js";
+import { typstCaptionTargets } from "./typst-caption.js";
+import { typstImageTargets } from "./typst-image.js";
+import { taskEdit, taskItem, taskProjection } from "./tasks.js";
+import { richKind, richDOM } from "./rich.js";
+import { projectFrameSource } from "./html-frame.js";
+import { codeBlockTargets } from "./code-block.js";
+import { embeddedProjectHtml } from "./shared-html.js";
+
+/** @returns {import("prosemirror-model").NodeSpec} */
+const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
+/** @returns {import("prosemirror-model").NodeSpec} */
+const container = (tag, content) => ({ group: "block", content, toDOM: () => [tag, 0] });
+function cellAlignment(element) {
+  if (element.classList.contains("ltx_align_right")) return "right";
+  if (element.classList.contains("ltx_align_center")) return "center";
+  for (const value of [element.style.textAlign, element.getAttribute("align")]) {
+    const align = value?.toLowerCase();
+    if (["left", "center", "right", "justify", "start", "end"].includes(align)) return align;
+  }
+  return null;
+}
+/** @returns {import("prosemirror-model").NodeSpec} */
+const cell = tag => ({ content: "block+", attrs: {
+  colspan: { default: 1 }, rowspan: { default: 1 }, align: { default: null },
+}, toDOM: ({ attrs: { colspan, rowspan, align } }) =>
+  [tag, { colspan, rowspan, style: align ? "text-align: " + align : null }, 0] });
+/** @returns {import("prosemirror-model").NodeSpec} */
+const rich = kind => ({
+  group: kind, inline: kind === "inline", atom: true, selectable: kind === "block",
+  attrs: { html: {}, jump: { default: null } }, toDOM: node => {
+    const dom = richDOM(node.attrs.html, kind);
+    if (node.attrs.jump != null) dom.dataset.jump = String(node.attrs.jump);
+    return dom;
+  },
+});
+const schema = new Schema({
+  nodes: {
+    doc: { content: "block+" }, text: { group: "inline" },
+    p: { ...block("p"), attrs: { standaloneImage: { default: false }, authorLine: { default: null } },
+      toDOM: node => ["p", { "data-standalone-image": node.attrs.standaloneImage ? "" : null,
+        "data-author-line": node.attrs.authorLine }, 0] },
+    pre: { ...block("pre"), attrs: { jump: { default: null } },
+      toDOM: () => ["pre", { "data-compiler-code": "" }, ["code", 0]] },
+    ...Object.fromEntries(["h1","h2","h3","h4","h5","h6","figcaption","caption"].map(tag => [tag, block(tag)])),
+    ul: { ...container("ul", "li+"), attrs: { bibliography: { default: false } },
+      toDOM: node => ["ul", { class: node.attrs.bibliography ? "ltx_biblist" : null }, 0] },
+    ol: container("ol", "li+"),
+    li: { content: "block+", attrs: { taskState: { default: null }, taskTarget: { default: null }, bibliography: { default: false } },
+      toDOM: node => node.attrs.taskState ? taskItem({ taskState: node.attrs.taskState, taskTarget: node.attrs.taskTarget }) : ["li", { class: node.attrs.bibliography ? "ltx_bibitem" : null }, 0] },
+    bibliography: { ...container("section", "block+"), toDOM: () => ["section", { class: "ltx_bibliography" }, 0] },
+    blockquote: container("blockquote", "block+"),
+    table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
+    row: { content: "(td|th)+", toDOM: () => ["tr", 0] }, td: cell("td"), th: cell("th"),
+    richInline: rich("inline"), richBlock: rich("block"),
+    projectFrame: { group: "block", atom: true, attrs: { html: {}, title: {} },
+      toDOM: ({ attrs: { html, title } }) => {
+        const frame = document.createElement("iframe");
+        frame.dataset.projectFrame = "";
+        frame.setAttribute("sandbox", "");
+        if (title) frame.title = title;
+        frame.srcdoc = html;
+        return frame;
+      } },
+    locked: { inline: true, group: "inline", atom: true, selectable: false,
+      attrs: { id: {}, text: {}, jump: {}, hardBreak: { default: false } }, leafText: n => n.attrs.text,
+      toDOM: n => ["span", { "data-locked": "", "data-hard-break": n.attrs.hardBreak ? "" : null,
+        "data-jump": n.attrs.jump ? n.attrs.id : null,
+        contenteditable: "false" }, n.attrs.text] },
+  },
+  marks: {
+    sourceObject: { attrs: { id: {} }, toDOM: () => ["span", 0] },
+    run: { attrs: { id: {}, multiline: { default: false } },
+      toDOM: m => ["span", { "data-editable": m.attrs.id, "data-collapse-lines": m.attrs.multiline ? "" : null }, 0] },
+    cite: { toDOM: () => ["cite", { class: "ltx_cite" }, 0] },
+    bibblock: { toDOM: () => ["span", { class: "ltx_bibblock" }, 0] },
+    a: { attrs: { reference: { default: false }, href: { default: null } },
+      toDOM: mark => ["a", { class: mark.attrs.reference ? "ltx_ref" : null }, 0] },
+    ...Object.fromEntries(["strong","em","u","s","sup","sub","code"].map(tag =>
+      [tag, /** @type {import("prosemirror-model").MarkSpec} */ ({ toDOM: () => [tag, 0] })])),
+  },
+});
+const clipboardSerializer = new DOMSerializer(DOMSerializer.nodesFromSchema(schema), {
+  ...DOMSerializer.marksFromSchema(schema),
+  a: mark => ["a", { href: mark.attrs.href }, 0],
+});
+
+const omitted = "script,style,head,template,noscript,iframe,object,embed,input,textarea,select,button,[hidden],[inert],[aria-hidden=true]";
+const protectedText = "math,svg,pre,kbd,samp,[contenteditable=false],.ltx_equation,.ltx_equationgroup";
+const structural = "p,h1,h2,h3,h4,h5,h6,table,ul,ol,blockquote,figcaption,caption,div,article,section,main,header,footer,figure,aside,nav,pre,dl,dt,dd";
+const htmlWhitespace = /^[\t\n\f\r ]*$/;
+const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
+const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
+  s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp" });
+
+function richAtom(element, kind, jumps, position, images) {
+  // Moving an unchanged drawing down a line must not remount its shadow DOM.
+  // Strip navigation metadata from the copy only, leaving Preview intact.
+  const copy = element.cloneNode(true);
+  copy.removeAttribute("data-sourcepos");
+  for (const child of copy.querySelectorAll("[data-sourcepos]")) child.removeAttribute("data-sourcepos");
+  const math = element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
+  const target = math ? position(element) : images.get(element) ?? false;
+  const jump = target === false ? null : jumps.push(target) - 1;
+  return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
+}
+
+function projectBody(doc, runs, project, edges) {
+  const landings = new Map();
+  const owners = new Map(), intervals = [], jumps = [];
+  const imageAtoms = new WeakSet(), indentation = new WeakSet();
+  const active = project.active || project.main;
+  const authoredHtml = /\.html?$/i.test(active);
+  const locateHtml = htmlElements(project.texts[active]);
+  const tasks = taskProjection(project, runs, locateHtml);
+  const position = authoredHtml ? mathmlPositions(project.texts[active], active, locateHtml) : mathPositions(project);
+  const images = typstImageTargets(doc, project);
+  if (!/\.typ$/i.test(project.main)) {
+    const locateImage = /\.tex$/i.test(project.main) ? latexFigures(project, runs) : imagePositions(project, position, locateHtml);
+    for (const element of doc.querySelectorAll("img")) {
+      const target = locateImage(element);
+      if (target) images.set(element, target);
+    }
+  }
+  const latex = /\.tex$/i.test(project.main);
+  const omit = latex ? omitted + ",footer.ltx_page_footer" : omitted;
+  // A single writable caption or cell keeps the whole path to that text
+  // open. Its siblings (such as an SVG in the same figure) can still be atoms.
+  const editable = new Set();
+  for (const [node, entries] of runs) {
+    if (!entries.some(run => run.editable)) continue;
+    for (let el = node.parentElement; el && !editable.has(el); el = el.parentElement) {
+      editable.add(el);
+    }
+  }
+  const codeBlocks = codeBlockTargets(doc, project, runs, locateHtml);
+  const sourceObjects = new Map();
+  for (const [caption, target] of typstCaptionTargets(doc, project, editable, images)) {
+    sourceObjects.set(caption, [{ id: jumps.push(target) - 1 }]);
+    editable.add(caption.parentElement);
+  }
+  for (const [element, target] of markdownObjects(doc, runs, project, position))
+    sourceObjects.set(element, [{ id: jumps.push(target) - 1 }]);
+  for (const [element, target] of linkObjects(doc, runs, project, position, locateHtml))
+    sourceObjects.set(element, [{ id: jumps.push(target) - 1 }]);
+  for (const [node, targets] of latexObjects(doc, runs, project))
+    sourceObjects.set(node, targets.map(target => ({ id: jumps.push(target) - 1, start: target.start })));
+  function appendText(node, content) {
+    const el = node.parentElement;
+    // Figure markup can contain source-owned indentation between its tags.
+    // It is whitespace between block elements, even when the map owns it.
+    if (el.localName === "figure" && indentedLine.test(node.data)) return;
+    const author = el.closest(".ltx_authors");
+    const pre = el.closest("pre");
+    const baseMarks = styles.filter(([key, sel]) => !(pre && key === "code") && el.closest(sel))
+      .map(([key]) => schema.mark(key));
+    const anchor = el.closest("a");
+    if (anchor) {
+      const href = anchor.getAttribute("href");
+      baseMarks.push(schema.mark("a", { reference: anchor.classList.contains("ltx_ref"),
+        href: href && /^(?:https?:|mailto:|#)/i.test(href) ? href : null }));
+    }
+    let enclosing;
+    for (let parent = el; parent && !enclosing; parent = parent.parentElement)
+      enclosing = sourceObjects.get(parent)?.[0];
+    const textObjects = sourceObjects.get(node);
+    function append(text, run) {
+      if (!text) return;
+      if (author && !run && indentedLine.test(text)) return;
+      const object = enclosing ?? textObjects?.find(target => target.start === run?.start);
+      const marks = object ? [...baseMarks, schema.mark("sourceObject", { id: object.id })] : baseMarks;
+      if (run?.editable && run.file === active && !el.closest(protectedText) &&
+          (run.inlineCode || !el.closest("code")) &&
+          project.texts[run.file]?.slice(run.from, run.to) === text) {
+        // Distinguish neighboring runs without renumbering the rest of the
+        // document when a paragraph is inserted. Ownership stays out of PM.
+        const marked = [...marks, schema.mark("run", { id: content.length,
+          multiline: authoredHtml && !el.closest("pre") && /[\r\n]/.test(text) })];
+        const leaf = schema.text(text, marked);
+        owners.set(leaf, { file: run.file, from: run.from, to: run.to, marks: marked,
+          origin: run.origin, protectEmpty: run.protectEmpty, inlineCode: run.inlineCode });
+        content.push(leaf);
+      } else {
+        const jump = latex ? null : run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
+        const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
+        const leaf = schema.node("locked", { id, text, jump: !!jump }, null, marks);
+        if (!run && !el.closest("pre") && /^[\t\n\f\r ]+$/.test(text)) indentation.add(leaf);
+        content.push(leaf);
+      }
+    }
+    let cursor = tasks.hidden.get(node) ?? 0;
+    for (const run of runs.get(node) ?? []) {
+      if (run.end <= cursor || run.end <= run.start || run.end > node.length) continue;
+      const start = Math.max(run.start, cursor);
+      append(node.data.slice(cursor, start));
+      const clipped = start === run.start ? run : {
+        ...run, from: run.from + start - run.start, jump: undefined,
+      };
+      append(node.data.slice(start, run.end), clipped);
+      cursor = run.end;
+    }
+    append(node.data.slice(cursor));
+  }
+  function blocks(parent) {
+    const out = [];
+    let pending = [];
+    const inAuthors = latex && parent.closest(".ltx_authors");
+    function collapsible(node) {
+      // HTML's collapsible space excludes nonbreaking spaces and actual breaks.
+      return (node.isText || node.type === schema.nodes.locked) &&
+        !node.attrs.hardBreak && htmlWhitespace.test(node.text ?? node.attrs.text);
+    }
+    function takeBlock(tag, attrs = null) {
+      const content = pending;
+      pending = [];
+      if (tag === "p") {
+        // Compiler HTML may put formatting whitespace around a single image.
+        // Keep mapped text and explicit breaks, including their positions.
+        const image = content.find(node => imageAtoms.has(node));
+        if (image && content.every(node => node === image || indentation.has(node) ||
+            (authoredHtml && collapsible(node))))
+          return schema.node(tag, { standaloneImage: true }, [image]);
+      }
+      return schema.node(tag, attrs, content);
+    }
+    function flush(tag = "p", attrs = null) {
+      // Source-owned indentation can collapse completely around block content.
+      // Keep source runs intact in mixed inline content and let CSS collapse it.
+      const visible = authoredHtml
+        ? pending.some(node => !collapsible(node))
+        : pending.some(node => node.type !== schema.nodes.locked || node.attrs.text.trim());
+      if (visible) out.push(takeBlock(tag, attrs));
+      else pending = [];
+    }
+    function visit(child, textBlock = "p", authorLine = null) {
+      if (child.nodeType === 3) return appendText(child, pending);
+      if (child.nodeType !== 1) return;
+      if (authoredHtml && child.localName === "iframe" && !child.matches("[hidden],[inert],[aria-hidden=true]")) {
+        const source = projectFrameSource(child.getAttribute("src"), project);
+        if (source === null || child.hasAttribute("srcdoc")) return;
+        flush(textBlock);
+        out.push(schema.node("projectFrame", { html: embeddedProjectHtml(source), title: child.getAttribute("title") }));
+        return;
+      }
+      if (child.matches(omit)) return;
+      if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
+      const kind = editable.has(child) ? null : richKind(child);
+      if (kind === "inline") {
+        const atom = richAtom(child, kind, jumps, position, images);
+        if (child.localName === "img") imageAtoms.add(atom);
+        pending.push(atom);
+        return;
+      }
+      if (kind === "block") {
+        // The browser collapses trailing HTML whitespace before a block.
+        // Leave source indentation outside the writable paragraph so a DOM
+        // edit at its visual end cannot consume that indentation.
+        const tail = authoredHtml && textBlock !== "pre" && pending.at(-1);
+        const owner = tail && owners.get(tail);
+        const indent = owner && /[\t\f ]*[\r\n][\t\n\f\r ]*$/.exec(tail.text);
+        if (indent) {
+          pending.pop();
+          owners.delete(tail);
+          if (indent.index) {
+            const prefix = tail.cut(0, indent.index);
+            owners.set(prefix, { ...owner, to: owner.to - indent[0].length });
+            pending.push(prefix);
+          }
+        }
+        flush(textBlock);
+        out.push(richAtom(child, kind, jumps, position, images));
+        return;
+      }
+      const tag = child.localName;
+      if (child.matches(".ltx_authors")) {
+        flush(textBlock);
+        out.push(...blocks(child));
+        return;
+      }
+      if (inAuthors && child.matches(".ltx_creator")) {
+        flush(textBlock);
+        out.push(...blocks(child));
+        return;
+      }
+      if (inAuthors && !authorLine && child.matches(".ltx_annotated_personname, .ltx_personname, .ltx_role_affiliation, .ltx_contact")) {
+        const authorLine = child.matches(".ltx_annotated_personname, .ltx_personname") ? "name" : "detail";
+        flush(textBlock);
+        for (const item of child.childNodes) visit(item, "p", authorLine);
+        flush("p", { authorLine });
+        return;
+      }
+      if (tag === "br") {
+        pending.push(schema.node("locked", { id: -1, text: "\n", jump: false, hardBreak: authoredHtml }));
+        return;
+      }
+      if (!child.matches(structural)) {
+        for (const item of child.childNodes) visit(item, textBlock, authorLine);
+        return;
+      }
+      flush(textBlock);
+      if (tag === "table") {
+        if (child.caption) visit(child.caption);
+        const rows = [];
+        for (const tr of child.rows) {
+          if (tr.closest(omit)) continue;
+          const cells = [...tr.cells].filter(c => !c.matches(omit)).map(c =>
+            schema.node(c.localName, { colspan: c.colSpan, rowspan: c.rowSpan, align: cellAlignment(c) }, blocks(c)));
+          if (cells.length) rows.push(schema.node("row", null, cells));
+        }
+        if (rows.length) out.push(schema.node("table", null, rows));
+      } else if (tag === "ul" || tag === "ol") {
+        const items = [...child.children].filter(c => c.matches("li") && !c.matches(omit))
+          .map(c => {
+            if (c.classList.contains("ltx_bibitem")) return schema.node("li", { bibliography: true }, blocks(c));
+            const task = tasks.describe(c);
+            const attrs = task && { taskState: task.state,
+              taskTarget: task.target ? jumps.push(task.target) - 1 : null };
+            return schema.node("li", attrs, blocks(c));
+          });
+        const attrs = tag === "ul" ? { bibliography: child.classList.contains("ltx_biblist") } : null;
+        if (items.length) out.push(schema.node(tag, attrs, items));
+      } else if (child.matches("section.ltx_bibliography")) {
+        out.push(schema.node("bibliography", null, blocks(child)));
+      } else if (tag === "blockquote") out.push(schema.node(tag, null, blocks(child)));
+      else if (/^(p|h[1-6]|figcaption|caption|pre)$/.test(tag)) {
+        const label = tag === "caption" ? "figcaption" : tag;
+        for (const item of child.childNodes) visit(item, label);
+        const edge = edges?.get(child);
+        if (tag === "pre") {
+          const target = codeBlocks.get(child);
+          const jump = target ? jumps.push(target) - 1 : null;
+          out.push(schema.node("pre", { jump }, pending));
+          pending = [];
+        } else if (edge != null) {
+          const paragraph = takeBlock("p");
+          landings.set(paragraph, edge);
+          out.push(paragraph);
+        } else flush(label);
+      } else out.push(...blocks(child));
+    }
+    for (const child of parent.childNodes) visit(child);
+    flush();
+    return out.length ? out : [schema.node("p")];
+  }
+  const model = schema.node("doc", null, blocks(doc.body));
+  // Associate a single drawing between unique, current-file source runs.
+  // Edits before the drawing rebase its bounds with the other jump targets.
+  let left = null, formula = null;
+  function boundary(right) {
+    if (formula != null && formula >= 0 && (left || right)) {
+      jumps[formula] = { math: true, file: active, from: left?.to ?? 0,
+        to: right?.from ?? project.texts[active].length, left: !!left, right: !!right };
+    }
+    left = right;
+    formula = null;
+  }
+  model.descendants((n, pos) => {
+    if ((n.type === schema.nodes.richInline || n.type === schema.nodes.richBlock) && n.attrs.jump != null)
+      formula = formula == null && !jumps[n.attrs.jump] ? n.attrs.jump : -1;
+    const owner = owners.get(n);
+    if (owner) boundary(owner);
+    if (owner) intervals.push(Object.assign(owner, { lo: pos, hi: pos + n.nodeSize }));
+  });
+  boundary(null);
+  if (landings.size) {
+    model.forEach((node, pos) => {
+      const edge = landings.get(node);
+      if (!edge) return;
+      function landing(offset, at, id) {
+        intervals.push({ file: active, from: offset, to: offset, lo: at, hi: at,
+          origin: "literal", callEdge: true, marks: [schema.mark("run", { id })] });
+      }
+      if (edge.before != null && node.firstChild?.type === schema.nodes.locked)
+        landing(edge.before, pos + 1, 0);
+      if (edge.after != null) landing(edge.after, pos + 1 + node.content.size, node.childCount);
+    });
+    intervals.sort((a, b) => a.lo - b.lo);
+  }
+  return { model, intervals, jumps };
+}
+
+// Only our encoder can introduce these gaps inside a verified literal.
+// Exclude every escaped glyph from editable positions. An empty suffix
+// still owns the insertion point immediately after a terminal escape.
+function splitLiteral(r, from, start, gaps) {
+  const pieces = [];
+  let lo = r.lo, source = r.from;
+  for (const gap of gaps) {
+    const hi = from + gap.at, to = start + gap.source;
+    if (lo < hi) pieces.push({ ...r, lo, hi, from: source, to });
+    lo = hi + 1;
+    source = to + gap.length;
+  }
+  pieces.push({ ...r, lo, from: source });
+  return pieces;
+}
+
+export function surface(host, { onEdit, objectClipboard = null, onJump = null, onHistory = null, onSelect = null }) {
+  let localCaret, lastEscape;
+  let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
+  // Leaves are disjoint and sorted by PM position. For a point selection
+  // exactly between adjacent leaves, neither owns an insertion.
+  function hit(from, to) {
+    let lo = 0, hi = intervals.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (intervals[mid].hi < to) lo = mid + 1;
+      else hi = mid;
+    }
+    // An invisible trailing call shares its screen position with the end
+    // of the preceding literal. Insert after the call, never before it.
+    const edge = intervals[lo + 1];
+    if (from === to && edge?.callEdge && edge.lo === from) return edge;
+    const r = intervals[lo];
+    // A freshly styled insertion has two visible neighbours but only
+    // one source offset matching the caret we just wrote.
+    if (from === to && r?.hi === from && edge?.lo === from && localCaret) {
+      if (localCaret.file === r.file && localCaret.offset === r.to) return r;
+      if (localCaret.file === edge.file && localCaret.offset === edge.from) return edge;
+    }
+    if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from && intervals[lo + 1].from !== r.to)) return null;
+    return r;
+  }
+  function getSelection(forMark = false) {
+    if (disposed) return null;
+    const { anchor, head } = view.state.selection;
+    // At a delimiter boundary a selection owns the character on its
+    // inside. A collapsed insertion still needs an unambiguous owner.
+    const direction = Math.sign(head - anchor);
+    const left = hit(Math.min(anchor, head), Math.min(anchor, head) + Math.abs(direction));
+    const right = hit(Math.max(anchor, head) - Math.abs(direction), Math.max(anchor, head));
+    const [a, b] = direction < 0 ? [right, left] : [left, right];
+    if (!a || !b || a.file !== b.file) return null;
+    const range = { file: a.file, anchor: a.from + anchor - a.lo, head: b.from + head - b.lo };
+    if (!forMark || !direction) return range;
+    const { $from, $to, from, to } = view.state.selection;
+    if (!$from.sameParent($to)) return null;
+    const markSpans = [];
+    let covered = from;
+    view.state.doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isInline || covered >= to) return;
+      const start = Math.max(pos, from), end = Math.min(pos + node.nodeSize, to);
+      if (start !== covered) return;
+      const owner = node.isText ? hit(start, end) : null;
+      const gap = node.type === schema.nodes.locked ? jumps[node.attrs.id] : null;
+      if (owner?.file === range.file) {
+        markSpans.push({ from: owner.from + start - owner.lo, to: owner.from + end - owner.lo });
+      } else if (gap?.markSpace && gap.file === range.file) {
+        markSpans.push({ from: gap.from, to: gap.to, markSpace: true });
+      } else return;
+      covered = end;
+    });
+    return covered === to ? { ...range, markSpans } : null;
+  }
+  function locate(file, offset, ranges = intervals) {
+    const matches = ranges.filter(r => r && r.file === file && r.from <= offset && offset <= r.to);
+    // Separate compiler emissions can meet at the same mapped point.
+    const positions = new Set(matches.map(r => r.lo + offset - r.from));
+    return positions.size === 1 ? positions.values().next().value : null;
+  }
+  function rebase(r, a, b, insert, to, visual) {
+    lastEscape = null;
+    pending = null;
+    const old = snapshot.texts[r.file];
+    snapshot.texts[r.file] = old.slice(0,a) + insert + old.slice(b);
+    const native = insert.length - (b - a);
+    if (native || visual) for (const other of intervals) {
+      if (other === r) continue;
+      if (other.lo >= to) { other.lo += visual; other.hi += visual; }
+      if (other.file === r.file && other.from >= b) { other.from += native; other.to += native; }
+    }
+    for (let i = 0; i < jumps.length; i++) {
+      const j = jumps[i];
+      if (!j || j.file !== r.file || j.to <= a) continue;
+      if (j.from >= b) { j.from += native; j.to += native; }
+      else jumps[i] = null;
+    }
+  }
+  // Project only the structural change locally. A compiler may omit an
+  // empty paragraph or item, but typing must already have a native owner.
+  function startList(format, name) {
+    const { selection, tr } = view.state;
+    const { $head } = selection;
+    if (locked || !selection.empty || $head.depth !== 1 || $head.parent.type !== schema.nodes.p ||
+        $head.parent.content.size) return false;
+    const r = hit($head.pos, $head.pos);
+    if (!r || r.lo !== r.hi || r.from !== r.to || r.callEdge) return false;
+    const plan = emptyList(snapshot.texts[r.file], format, r.from, name);
+    if (!plan) return false;
+    const list = name === "bullet" ? schema.nodes.ul : schema.nodes.ol;
+    tr.replaceWith($head.before(), $head.after(), list.create(null, schema.nodes.li.create(null, $head.parent)));
+    const pos = $head.pos + 2;
+    tr.setSelection(TextSelection.create(tr.doc, pos));
+    if (!onEdit({ file: r.file, changes: plan.changes, isolateUndo: true }, false)) return false;
+    const { from, to, insert } = plan.changes[0];
+    rebase(r, from, to, insert, $head.pos, 4);
+    r.lo = r.hi = pos;
+    r.from = r.to = plan.caret.head;
+    localCaret = { file: r.file, offset: r.from };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+    view.focus();
+    return true;
+  }
+  function boundaryEdit(action) {
+    if (disposed || locked || view.composing) return;
+    const { empty, $head } = view.state.selection;
+    const item = $head.depth === 3 && $head.node(2).type === schema.nodes.li;
+    if (!empty || (!item && $head.depth !== 1) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
+    const r = hit($head.pos, $head.pos);
+    if (!r || r.inlineCode ||
+        snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
+    const file = r.file, offset = r.from + $head.pos - r.lo;
+    const append = action === "split" && !item && $head.pos === $head.end();
+    const after = append && paragraphAfter(snapshot, file, offset);
+    const plan = after ? { changes: [{ from: after.at, to: after.at, insert: after.insert, expected: "" }],
+      source: snapshot.texts[file].slice(0, after.at) + after.insert + snapshot.texts[file].slice(after.at),
+      caret: after.caret } : structure(snapshot, file, offset, action);
+    if (!plan) return;
+    const tr = view.state.tr;
+    let pos;
+    if (plan.result === "paragraph") {
+      if (!item || $head.node(2).childCount !== 1) return;
+      const range = $head.blockRange($head, parent => parent.type === schema.nodes.li);
+      if (!range) return;
+      tr.lift(range, 0);
+      pos = tr.mapping.map($head.pos);
+    } else if (action === "split") {
+      if (append) {
+        tr.insert($head.after(), schema.nodes.p.create());
+        pos = $head.after() + 1;
+      } else {
+        tr.split($head.pos, item ? 2 : 1);
+        pos = tr.mapping.map($head.pos);
+      }
+    } else {
+      if (item) return;
+      const at = action === "next" ? $head.after() : $head.before();
+      const { nodeBefore, nodeAfter } = tr.doc.resolve(at);
+      if (plan.result === "mergeList") {
+        if (!nodeBefore || $head.parent.content.size || !["ul", "ol"].includes(nodeBefore.type.name)) return;
+        tr.delete(at, $head.after());
+        const next = tr.doc.resolve(at).nodeAfter;
+        if (next?.type === nodeBefore.type) tr.join(at);
+        pos = at - 3;
+      } else {
+        if (!nodeBefore?.isTextblock || !nodeAfter?.isTextblock) return;
+        tr.join(at);
+        pos = at - 1;
+      }
+    }
+    if (pos < 0 || !tr.doc.resolve(pos).parent.isTextblock) return;
+    tr.setSelection(TextSelection.create(tr.doc, pos));
+    const native = new StepMap(plan.changes.flatMap(c => [c.from, c.to - c.from, c.insert.length]));
+    const mapped = [];
+    for (const old of intervals) {
+      const pieces = action === "split" && old === r && old.lo < $head.pos && $head.pos < old.hi ?
+        [{ ...old, hi: $head.pos, to: offset }, { ...old, lo: $head.pos, from: offset }] : [old];
+      for (const piece of pieces) {
+        const lo = tr.mapping.map(piece.lo), hi = tr.mapping.map(piece.hi, -1);
+        const from = native.map(piece.from), to = native.map(piece.to, -1);
+        if (hi > lo && to - from === hi - lo && plan.source.slice(from, to) === tr.doc.textBetween(lo, hi))
+          mapped.push({ ...piece, lo, hi, from, to });
+      }
+    }
+    if (!tr.selection.$head.parent.content.size) {
+      mapped.push({ file, from: plan.caret, to: plan.caret, lo: pos, hi: pos,
+        marks: [schema.mark("run", { id: 0 })], origin: "literal" });
+      mapped.sort((a,b) => a.lo - b.lo);
+    }
+    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === plan.caret)) return;
+    if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return;
+    intervals = mapped;
+    jumps = jumps.map(j => {
+      if (!j || j.file !== file) return j;
+      if (plan.changes.some(c => c.from < j.to && c.to > j.from)) return null;
+      return { ...j, from: native.map(j.from), to: native.map(j.to, -1) };
+    });
+    snapshot.texts[file] = plan.source;
+    pending = lastEscape = null;
+    localCaret = { file, offset: plan.caret };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+  }
+  function replaceParagraphs($from, $to, text) {
+    if (view.composing || $from.depth !== 1 || $to.depth !== 1) return false;
+    const { doc, tr } = view.state;
+    const lo = $from.before(), hi = $to.after(), file = snapshot.active || snapshot.main;
+    const rows = [];
+    const owners = intervals.filter(r => r.lo >= lo && r.hi < hi);
+    let index = 0;
+    for (let pos = lo; pos < hi;) {
+      const node = doc.nodeAt(pos);
+      if (node.type !== schema.nodes.p) return false;
+      const start = owners[index]?.from, end = pos + 1 + node.content.size;
+      let cursor = pos + 1;
+      do {
+        const r = owners[index++];
+        if (!r || r.file !== file || r.lo !== cursor || r.hi > end || r.origin !== "literal" ||
+            r.callEdge || r.marks.length !== 1 || r.from !== start + cursor - pos - 1 ||
+            r.to - r.from !== r.hi - r.lo) return false;
+        cursor = r.hi;
+      } while (cursor < end);
+      const stop = start + node.content.size;
+      if (snapshot.texts[file].slice(start, stop) !== node.textContent) return false;
+      rows.push({ from: start, to: stop });
+      pos += node.nodeSize;
+    }
+    if (index !== owners.length) return false;
+    const plan = paragraphSplice(snapshot, rows, rows[0].from + $from.parentOffset,
+      rows.at(-1).from + $to.parentOffset, text);
+    if (!plan) return false;
+
+    const marks = [schema.mark("run", { id: 0 })];
+    const nodes = plan.parts.map(part => schema.node("p", null,
+      part.text ? schema.text(part.text, marks) : null));
+    tr.replaceWith(lo, hi, nodes);
+    const delta = tr.doc.content.size - doc.content.size;
+    const caret = hi + delta - 1 - ($to.parent.content.size - $to.parentOffset);
+    tr.setSelection(TextSelection.create(tr.doc, caret));
+    const { from, to, insert } = plan;
+    if (!onEdit({ file, from, to, insert, isolateUndo: true }, false)) return false;
+    intervals = intervals.filter(r => r.lo < lo || r.lo >= hi);
+    rebase({ file }, from, to, insert, hi, delta);
+    let pos = lo + 1;
+    for (const part of plan.parts) {
+      const r = { lo: pos, hi: pos + part.text.length, file, from: part.from, to: part.to,
+        origin: "literal", marks };
+      intervals.push(...splitLiteral(r, pos, part.from, part.gaps));
+      pos = r.hi + 2;
+    }
+    intervals.sort((a, b) => a.lo - b.lo);
+    localCaret = { file, offset: plan.caret };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+    return true;
+  }
+  function applyEdit(from, to, text, input, direct) {
+    if (disposed || locked || !Number.isInteger(from) || !Number.isInteger(to) || from > to || typeof text !== "string") return false;
+    const doc = view.state.doc;
+    if (/[\r\n]/.test(text) || (from < to && !doc.resolve(from).sameParent(doc.resolve(to))))
+      return replaceParagraphs(doc.resolve(from), doc.resolve(to), text);
+    // One-step inverse only for a freshly inserted, locally owned escape.
+    // Its source characters are deliberately outside the literal runs.
+    const undo = !text && lastEscape && from === lastEscape.at && to === from + 1 &&
+      view.state.selection.empty && view.state.selection.head === to ? lastEscape : null;
+    const r = undo ? undo.range : hit(from, to) ??
+      (from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
+    if (!r) return false;
+    const old = snapshot.texts[r.file];
+    const replacementEnd = from + text.length;
+    // The browser's diff can retain part of the selection as an unchanged
+    // prefix or suffix. Minimize the write without moving the DOM caret.
+    if (input && from < to && text) {
+      const previous = view.state.doc.textBetween(from, to);
+      let start = 0, end = 0;
+      const limit = Math.min(previous.length, text.length);
+      while (start < limit && previous[start] === text[start]) start++;
+      if (start && /[\uDC00-\uDFFF]/.test(previous[start] ?? "")) start--;
+      while (end < limit - start && previous.at(-1 - end) === text.at(-1 - end)) end++;
+      if (end && /[\uDC00-\uDFFF]/.test(previous.at(-end))) end--;
+      from += start;
+      to -= end;
+      text = text.slice(start, text.length - end);
+    }
+    const a = r.from + from - r.lo, b = undo ? a + undo.insert.length : r.from + to - r.lo;
+    if (undo) {
+      if (undo.source !== old || old.slice(a, b) !== undo.insert ||
+          view.state.doc.textBetween(from, to) !== undo.char) return false;
+    } else if ([a,b].some(i => /[\uDC00-\uDFFF]/.test(old[i] ?? "")) ||
+        old.slice(r.from,r.to) !== view.state.doc.textBetween(r.lo,r.hi)) return false;
+    if (!text && from === r.lo && to === r.hi &&
+        (r.marks.length > 1 || r.protectEmpty || r.origin === "argument")) return false;
+    const insert = encode(snapshot, r.file, a, b, text, r);
+    if (insert == null) return false;
+    const tr = view.state.tr;
+    const { storedMarks, selection: { $head } } = view.state;
+    const heading = r.from === r.to && !$head.parent.content.size && /^h([1-6])$/.exec($head.parent.type.name);
+    const style = from === to && insert === text && (heading
+      ? headingEnvelope(formatFor(snapshot, r.file), old, a, text, Number(heading[1]))
+      : storedMarks && typingEnvelope(formatFor(snapshot, r.file), old, a, text, r, storedMarks));
+    if (style) {
+      const marks = heading ? r.marks : [
+        ...storedMarks.filter(mark => mark.type.name !== "run"),
+        ...r.marks.filter(mark => mark.type.name === "run"),
+      ];
+      const { start, end: stop = start, insert, prefix } = style;
+      if (onEdit({ file: r.file, from: start, to: stop, insert, isolateUndo: true }, false) !== true) return false;
+      const caret = from + text.length, end = start + prefix + text.length;
+      tr.replaceWith(from, to, schema.text(text, marks));
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+      rebase(r, start, stop, insert, to, text.length);
+      const parts = [];
+      if (r.lo < from) parts.push({ ...r, hi: from, to: a });
+      parts.push({ file: r.file, lo: from, hi: caret, from: start + prefix, to: end, marks, origin: "literal" });
+      if (r.hi > from) parts.push({ ...r, lo: caret, hi: r.hi + text.length,
+        from: a + insert.length, to: r.to + insert.length });
+      intervals.splice(intervals.indexOf(r), 1, ...parts);
+      localCaret = { file: r.file, offset: end };
+      view.updateState(view.state.apply(tr));
+      return true;
+    }
+    if (text) tr.replaceWith(from, to, schema.text(text, r.marks));
+    else tr.delete(from, to);
+    const selection = input?.selectionSet && input.selection;
+    const caret = from + text.length;
+    const runEnd = r.hi + caret - to;
+    if (selection instanceof TextSelection && (selection.empty
+      ? selection.head >= r.lo && selection.head <= runEnd
+      : selection.from >= from && selection.to <= replacementEnd))
+      tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
+    else tr.setSelection(TextSelection.create(tr.doc, replacementEnd));
+    if (storedMarks && text && !text.trim() && from === to) tr.setStoredMarks(storedMarks);
+    if (!text && from === to) {
+      view.updateState(view.state.apply(tr));
+      return true;
+    }
+    if (onEdit({ file: r.file, from: a, to: b, insert }, direct) !== true) return false;
+    if (undo) intervals.splice(undo.index, undo.count, r);
+    const native = insert.length - (b - a), visual = text.length - (to - from);
+    rebase(r, a, b, insert, to, visual);
+    r.to += native;
+    r.hi += visual;
+    const literal = r.origin === "literal";
+    const gaps = literal && insert !== text && literalGaps(snapshot, r.file, text, insert);
+    const split = gaps && splitLiteral(r, from, a, gaps);
+    if (split) {
+      const index = intervals.indexOf(r);
+      intervals.splice(index, 1, ...split);
+      if (from === to && text.length === 1) lastEscape = {
+        index, count: split.length, range: r, at: from, char: text, insert, source: snapshot.texts[r.file],
+      };
+    }
+    // A verified argument can share a visible boundary with unrelated
+    // prose after its closing brace. Continue typing inside the argument.
+    const head = tr.selection.head;
+    localCaret = (literal || r.origin === "argument") && (head <= from || head >= caret || insert === text)
+      ? { file: r.file, offset: head < caret ? a + head - from : a + insert.length + head - caret }
+      : null;
+    view.updateState(view.state.apply(tr));
+    if ((insert !== text && !split) || (!literal && r.hi === r.lo)) lock();
+    return true;
+  }
+  function edit(from, to, text, input = null) {
+    return applyEdit(from, to, text, input, false);
+  }
+  function jumpRange(jump, { pencil = false, callOnly = false } = {}) {
+    if (locked || disposed || !snapshot || !onJump || !jump || jump.duplicate) return null;
+    let range;
+    if (jump.sourceObject) {
+      if (snapshot.texts[jump.file]?.slice(jump.from, jump.to) !== jump.raw) return null;
+      range = { file: jump.file, from: jump.from, to: jump.to };
+    } else if (!jump.math) range = typstCallRange(jump, snapshot, callOnly);
+    else if (!pencil) range = mathRange(jump, snapshot);
+    else if (jump.pencilMath) range = {
+      file: jump.file,
+      from: jump.from + jump.pencilMath.start,
+      to: jump.from + jump.pencilMath.end,
+    };
+    if (!range || range.file !== (snapshot.active || snapshot.main)) return null;
+    const source = snapshot.texts[range.file];
+    if (!source || !Number.isInteger(range.from) || !Number.isInteger(range.to) ||
+        range.from < 0 || range.to > source.length || range.from >= range.to ||
+        !source.slice(range.from, range.to).trim()) return null;
+    return range;
+  }
+  let pencilDoc, pencilJumps, pencils;
+  function pencilDecorations(state) {
+    if (locked || disposed || !snapshot || !onJump || !jumps.length) return DecorationSet.empty;
+    if (pencilDoc === state.doc && pencilJumps === jumps) return pencils;
+    const targets = [];
+    const counts = new Map();
+    const seenObjects = new Set();
+    state.doc.descendants((node, pos) => {
+      const rich = node.type === schema.nodes.richBlock || node.type === schema.nodes.richInline ||
+        node.type === schema.nodes.pre;
+      const lockedText = node.type === schema.nodes.locked && node.attrs.jump && node.attrs.text.trim();
+      const sourceObject = node.marks.find(mark => mark.type === schema.marks.sourceObject);
+      if (!rich && !lockedText && !sourceObject) return;
+      const id = sourceObject?.attrs.id ?? (rich ? node.attrs.jump : node.attrs.id);
+      if (sourceObject) {
+        if (seenObjects.has(id)) return;
+        seenObjects.add(id);
+      }
+      const sourceKind = jumps[id]?.sourceObject;
+      const range = jumpRange(jumps[id], { pencil: true, callOnly: Boolean(lockedText) });
+      if (!range) return;
+      const key = `${range.file}:${range.from}:${range.to}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+      targets.push({ id, pos, key, block: node.isBlock, sourceKind, callOnly: Boolean(lockedText) });
+    });
+    const decorations = targets.filter(({ key }) => counts.get(key) === 1)
+      .map(({ id, pos, block, sourceKind, callOnly }) => Decoration.widget(pos, () => {
+        const wrap = document.createElement(block ? "div" : "span");
+        wrap.className = block ? "compiler-source-block" : "compiler-source-inline";
+        if (sourceKind) {
+          wrap.dataset.sourceObject = sourceKind;
+          if (sourceKind.startsWith("md-")) wrap.dataset.markdownSource = sourceKind.slice(3);
+        }
+        const button = document.createElement("button");
+        button.className = block ? "pmv2-figure-source" : "pmv2-link-source";
+        button.title = m.pm_edit_source();
+        bindSourceControl(button, () => {
+          const range = jumpRange(jumps[id], { callOnly });
+          if (range) onJump({ ...range, block });
+        });
+        wrap.append(button);
+        return wrap;
+      }, { key: `compiler-source:${id}:${block}:${callOnly}:${sourceKind ?? ""}`, side: -1, marks: [],
+        stopEvent: event => event.target instanceof HTMLButtonElement }));
+    pencilDoc = state.doc;
+    pencilJumps = jumps;
+    pencils = DecorationSet.create(state.doc, decorations);
+    return pencils;
+  }
+  const equations = equationClipboard();
+  function copyEquation(current, event) {
+    if (!snapshot || locked || disposed) return false;
+    const el = selectedEquation(current, '[data-rich="block"][data-equation][data-jump]');
+    if (!el) return false;
+    const pos = current.posAtDOM(el.parentNode, Array.prototype.indexOf.call(el.parentNode.childNodes, el));
+    const node = current.state.doc.nodeAt(pos);
+    if (node?.type !== schema.nodes.richBlock || current.nodeDOM(pos) !== el) return false;
+    const jump = jumps[node.attrs.jump];
+    if (!jump || jump.duplicate) return false;
+    const range = jump.math ? mathRange(jump, snapshot) : jump.mathml ? jump : null;
+    if (!range || range.file !== (snapshot.active || snapshot.main)) return false;
+    const { file, from, to } = range;
+    const text = snapshot.texts[file].slice(from, to);
+    if (!equations.write(event, text, file)) return false;
+    if (event.type === "cut") {
+      const tr = current.state.tr.delete(pos, pos + node.nodeSize);
+      if (onEdit({ file, from, to, insert: "", isolateUndo: true }, false) === true) {
+        rebase({ file }, from, to, "", pos + node.nodeSize, -node.nodeSize);
+        localCaret = null;
+        current.updateState(current.state.apply(tr));
+      }
+    }
+    return true;
+  }
+  function pasteEquation(current, event) {
+    const moved = objectClipboard?.read(event.clipboardData);
+    if (moved) {
+      event.preventDefault();
+      if (!snapshot || locked || disposed || current.composing || !current.state.selection.empty) return true;
+      const file = snapshot.active || snapshot.main;
+      const range = getSelection();
+      if (range?.file !== file) return true;
+      const { $head } = current.state.selection;
+      const change = objectPaste(snapshot.texts[file], range.head, moved, {
+        html: /\.html?$/i.test(file),
+        emptyParagraph: $head.depth === 1 && $head.parent.type === schema.nodes.p && !$head.parent.content.size,
+      });
+      if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
+      return true;
+    }
+    if (!snapshot || locked || disposed) return false;
+    const file = snapshot.active || snapshot.main;
+    const text = equations.read(event.clipboardData, file);
+    if (!text) return false;
+    event.preventDefault();
+    const { empty, $head } = current.state.selection;
+    if (!empty || $head.depth !== 1 || $head.parent.content.size) return true;
+    const at = getSelection()?.head;
+    const change = equationPaste(snapshot.texts[file], at, text, /\.html?$/i.test(file));
+    if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
+    return true;
+  }
+  function pasteRich(current, blocks) {
+    const { from, to, $from, $to } = current.state.selection;
+    const r = hit(from, to);
+    if (!r || !snapshot || current.composing || locked || disposed ||
+        r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
+        r.callEdge || r.inlineCode || r.marks.length !== 1 ||
+        !$from.sameParent($to) || $from.parent.type !== schema.nodes.p) return false;
+    const file = r.file, source = snapshot.texts[file];
+    if (source.slice(r.from, r.to) !== current.state.doc.textBetween(r.lo, r.hi)) return false;
+    let a = r.from + from - r.lo, b = r.from + to - r.lo;
+    if ([a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return false;
+    const format = formatFor(snapshot, file);
+    const whole = $from.depth === 1 && !$from.parentOffset && $to.pos === $from.end() &&
+      r.lo === from && r.hi === to &&
+      (format === "html"
+        ? source.slice(a - 3, a) === "<p>" && source.startsWith("</p>", b)
+        : /(?:^|\n[ \t]*\r?\n)$/.test(source.slice(0, a)) &&
+          /^(?:$|\r?\n(?:[ \t]*\r?\n|$))/.test(source.slice(b)));
+    const insert = clipboardSource(format, blocks, { whole });
+    if (!insert) return false;
+    if (whole && format === "html") {
+      a -= 3;
+      b += 4;
+    }
+    const native = insert.replace(/\r\n?/g, "\n");
+    const change = { from: a, to: b, insert: native, expected: source.slice(a, b) };
+    return onEdit({ file, changes: [change], isolateUndo: true,
+      clipboardCaret: { from: a, to: a + native.length } }, false) === true;
+  }
+  let plainPaste = false;
+  function handleClipboard(current, event, plain) {
+    event.preventDefault();
+    if (!plain && pasteEquation(current, event)) return true;
+    if (current.composing || locked || disposed) return true;
+    const content = !plain && event.clipboardData ? importClipboard(event.clipboardData) : null;
+    if (content?.blocks && pasteRich(current, content.blocks)) return true;
+    const text = content?.plain || event.clipboardData?.getData("text/plain");
+    if (text) edit(current.state.selection.from, current.state.selection.to, text);
+    return true;
+  }
+  function paste(current, event) {
+    const plain = plainPaste;
+    plainPaste = false;
+    return handleClipboard(current, event, plain);
+  }
+  function pasteClipboard({ html, text, rtf, plain }) {
+    const clipboardData = new DataTransfer();
+    if (text) clipboardData.setData("text/plain", text);
+    if (html) clipboardData.setData("text/html", html);
+    if (rtf) clipboardData.setData("text/rtf", rtf);
+    handleClipboard(view, { clipboardData, preventDefault() {} }, plain);
+  }
+  function clipboardSelection() {
+    const { selection } = view.state;
+    if (selection.empty) return null;
+    const { dom, text } = view.serializeForClipboard(selection.content());
+    return { text, html: dom.innerHTML, remember() {} };
+  }
+  function prepareCut() {
+    const state = view.state;
+    const { empty, from, to, $from, $to } = state.selection;
+    const r = hit(from, to);
+    if (!snapshot || locked || disposed || view.composing || empty || !$from.sameParent($to) ||
+        !r || r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
+        r.inlineCode || r.callEdge || (from === r.lo && to === r.hi && (r.marks.length > 1 || r.protectEmpty))) return null;
+    const source = snapshot.texts[r.file];
+    const a = r.from + from - r.lo, b = r.from + to - r.lo;
+    if (source.slice(r.from, r.to) !== state.doc.textBetween(r.lo, r.hi) ||
+        [a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return null;
+    return () => view.state === state && edit(from, to, "");
+  }
+  const input = new Plugin({
+    view: () => ({ update(current, previous) {
+      if (!current.state.selection.eq(previous.selection) || current.state.storedMarks !== previous.storedMarks) onSelect?.();
+    } }),
+    props: {
+    decorations: pencilDecorations,
+    clipboardSerializer,
+    handleTextInput(current, from, to, text, defaultTransaction) {
+      const direct = from === to && !current.composing && [...text].length === 1;
+      const replacement = from < to || !current.state.selection.empty;
+      applyEdit(from, to, text, replacement ? defaultTransaction?.() : null, direct);
+      return true;
+    },
+    handleDrop() { return true; },
+    handleKeyDown(_, e) {
+      const key = e.key.toLowerCase();
+      plainPaste = key === "v" && e.shiftKey && (e.ctrlKey || e.metaKey);
+      if (e.isComposing || view.composing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
+      const { empty, $head } = view.state.selection;
+      if (!empty && (key === "backspace" || key === "delete") &&
+          !$head.sameParent(view.state.selection.$anchor)) {
+        edit(view.state.selection.from, view.state.selection.to, "");
+        return true;
+      }
+      const cluster = empty && key === "backspace" && compoundBefore($head);
+      if (cluster) edit($head.pos - cluster, $head.pos, "");
+      else if (key === "enter") boundaryEdit("split");
+      else if (empty && key === "backspace" && !$head.parentOffset) boundaryEdit("join");
+      else if (empty && key === "delete" && $head.pos === $head.end()) boundaryEdit("next");
+      else return false;
+      return true;
+    },
+    handleDOMEvents: {
+      copy: copyEquation, cut: copyEquation, paste,
+      keyup(_, event) {
+        if (event.key.toLowerCase() === "v") plainPaste = false;
+        return false;
+      },
+      blur() { plainPaste = false; return false; },
+      click(_, e) {
+        const button = e.target instanceof Element && e.target.closest("[data-compiler-task]");
+        if (button) {
+          if (locked || disposed || view.composing || !snapshot) return true;
+          const task = jumps[Number(button.getAttribute("data-compiler-task"))];
+          if (!task || task.file !== (snapshot.active || snapshot.main)) return true;
+          const change = taskEdit(snapshot.texts[task.file], task);
+          if (change && onEdit({ file: task.file, changes: [change], isolateUndo: true }, false) === true) lock();
+          return true;
+        }
+        const target = e.target instanceof Element && e.target.closest("[data-jump]");
+        const jump = target && jumps[Number(target.getAttribute("data-jump"))];
+        const range = jumpRange(jump);
+        if (!range) return false;
+        onJump({ ...range, block: target.getAttribute("data-rich") === "block" });
+        return true;
+      },
+      compositionend() {
+        setTimeout(() => {
+          if (!disposed && pending && !view.composing) reconcile(pending.doc, pending.runs, pending.project, pending.edges);
+        }, 30);
+        return false;
+      },
+    },
+  } });
+  const view = new EditorView(host, {
+    createSelectionBetween: equationSelection,
+    state: EditorState.create({ schema, plugins: [input] }),
+    attributes: () => ({ role: "textbox", spellcheck: "false", "aria-multiline": "true",
+      "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
+    editable: () => Boolean(snapshot),
+    dispatchTransaction(tr) {
+      if (!tr.docChanged) { view.updateState(view.state.apply(tr)); return; }
+      const step = tr.steps[0];
+      if (!(step instanceof ReplaceStep)) return view.updateState(view.state);
+      const slice = step.slice;
+      if (tr.steps.length === 1 && slice && !slice.openStart && !slice.openEnd &&
+          (!slice.size || (slice.content.childCount === 1 && slice.content.firstChild.isText)) &&
+          edit(step.from, step.to, slice.content.firstChild?.text ?? "", tr)) return;
+      view.updateState(view.state);
+    },
+  });
+  // History belongs to the source document even while PM is waiting for a
+  // fresh projection. Never hand undo or redo to browser DOM history.
+  function historyKey(e) {
+    if (e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    e.stopPropagation();
+    onHistory?.(e.shiftKey || key === "y" ? 1 : -1);
+  }
+  function historyInput(event) {
+    if (event.inputType !== "historyUndo" && event.inputType !== "historyRedo") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onHistory?.(event.inputType === "historyUndo" ? -1 : 1);
+  }
+  view.dom.addEventListener("keydown", historyKey, true);
+  view.dom.addEventListener("beforeinput", historyInput, true);
+  function lock() {
+    if (disposed) return;
+    localCaret = lastEscape = null;
+    pending = null;
+    if (locked) return;
+    // Keep the DOM focusable so the next shortcut reaches this editor.
+    // applyEdit and structural commands reject stale writes while locked.
+    locked = true;
+    view.updateState(view.state);
+  }
+  function reconcile(doc, runs, project, edges = undefined) {
+    if (disposed) return 0;
+    if (view.composing) { pending = { doc, runs, project, edges }; return 0; }
+    pending = null;
+    const saved = getSelection();
+    const initialProjection = !snapshot;
+    const projection = projectBody(doc, runs, project, edges);
+    // Compilers can trim a final space or transform a quote. Replacing PM
+    // then moves the next keystroke to an earlier position. Keep the
+    // verified local ranges until the compiler represents that caret.
+    if (!locked && localCaret && saved?.file === localCaret.file &&
+        saved.anchor === saved.head && saved.head === localCaret.offset &&
+        locate(saved.file, saved.head, projection.intervals) == null &&
+        identity(snapshot) === identity(project)) return 0;
+    if (!saved || saved.head !== localCaret?.offset || saved.anchor !== saved.head) localCaret = null;
+    lastEscape = null;
+    snapshot = { ...project, texts: { ...project.texts } };
+    intervals = projection.intervals;
+    jumps = projection.jumps;
+    // Local edits can shift an untouched source gap. Store the formula
+    // relative to its gap so it remains valid until that gap is invalidated.
+    if (onJump) for (const jump of jumps) {
+      if (!jump?.math || jump.duplicate) continue;
+      const range = mathRange(jump, snapshot);
+      if (range) jump.pencilMath = { start: range.from - jump.from, end: range.to - jump.from };
+    }
+    const before = view.state.doc, after = projection.model;
+    const tr = view.state.tr;
+    let changed = 0;
+    if (before.childCount === after.childCount) {
+      // One step per contiguous set of changed blocks, preserving unchanged
+      // islands and avoiding repeated mapping through earlier replacements.
+      let offset = 0;
+      for (let i = 0; i < before.childCount;) {
+        if (before.child(i).eq(after.child(i))) { offset += before.child(i++).nodeSize; continue; }
+        const start = i;
+        let size = 0, replacement = 0;
+        do {
+          size += before.child(i).nodeSize;
+          replacement += after.child(i++).nodeSize;
+        }
+        while (i < before.childCount && !before.child(i).eq(after.child(i)));
+        const fragment = after.content.cut(offset, offset + replacement);
+        tr.replaceWith(offset, offset + size, fragment);
+        offset += fragment.size;
+        changed += i - start;
+      }
+    } else {
+      let start = 0, end = 0;
+      const min = Math.min(before.childCount, after.childCount);
+      let lo = 0, suffix = 0;
+      while (start < min && before.child(start).eq(after.child(start))) {
+        lo += before.child(start++).nodeSize;
+      }
+      while (end < min - start && before.child(before.childCount - end - 1).eq(after.child(after.childCount - end - 1))) {
+        end++;
+        suffix += before.child(before.childCount - end).nodeSize;
+      }
+      tr.replaceWith(lo, before.content.size - suffix, after.content.cut(lo, after.content.size - suffix));
+      changed = Math.max(before.childCount, after.childCount) - start - end;
+    }
+    if (!changed && !locked) {
+      view.updateState(view.state);
+      return 0;
+    }
+    if (initialProjection) {
+      // Replacing the empty placeholder maps its caret to the end of the new
+      // document. Start at the top until the host restores a real selection.
+      tr.setSelection(Selection.atStart(tr.doc));
+    } else if (saved) {
+      const anchor = locate(saved.file, saved.anchor), head = locate(saved.file, saved.head);
+      if (anchor != null && head != null) tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+    }
+    const focus = locked && view.hasFocus();
+    locked = false;
+    view.updateState(view.state.apply(tr));
+    if (focus) view.focus();
+    return changed;
+  }
+  function selectSource(anchor, head = anchor, focus = true) {
+    if (disposed || locked || !snapshot) return false;
+    const file = snapshot.active || snapshot.main;
+    const a = locate(file, anchor), b = locate(file, head);
+    if (a == null || b == null) return false;
+    const tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, a, b));
+    view.dispatch(focus ? tr.scrollIntoView() : tr);
+    if (focus) view.focus();
+    return true;
+  }
+  function focusSource(file, offset) {
+    return file === (snapshot?.active || snapshot?.main) && selectSource(offset);
+  }
+  function selectClipboard(from, to) {
+    const file = snapshot.active || snapshot.main;
+    for (let i = intervals.length - 1; i >= 0; i--) {
+      const r = intervals[i];
+      if (r.file === file && r.from < to && r.to >= from &&
+          selectSource(Math.min(to, r.to))) return true;
+    }
+    return selectSource(to);
+  }
+  return { view, edit, startList, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
+    clipboardSelection, prepareCut, pasteClipboard,
+    get locked() { return locked; },
+    get composing() { return view.composing; },
+    destroy() {
+      if (disposed) return;
+      disposed = true;
+      pending = snapshot = null;
+      intervals = jumps = [];
+      view.dom.removeEventListener("keydown", historyKey, true);
+      view.dom.removeEventListener("beforeinput", historyInput, true);
+      view.destroy();
+    } };
+}

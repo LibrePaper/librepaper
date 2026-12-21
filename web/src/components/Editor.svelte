@@ -219,6 +219,7 @@
     forEachDiagnostic,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import { compilerEnabled } from "../lib/compiler-visual/engine.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { createBrowserEditHistory } from "../lib/browser-edit-history.js";
   import { createDocumentSession } from "../lib/document-session.js";
@@ -232,7 +233,7 @@
   import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { emphasisCommand } from "../lib/emphasis.js";
-  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit, sourceBlockStyle } from "../lib/editing-shortcuts.js";
+  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit } from "../lib/editing-shortcuts.js";
   import { ORG_COMMANDS } from "../lib/org-editing.js";
   import { pasteText } from "../lib/paste-html.js";
   import { pastesPlainAt } from "../lib/paste-context.js";
@@ -295,7 +296,7 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, editorToolbar = false, onvisual = undefined,
-    imageUrl = null,
+    imageUrl = null, compilerAssets = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -1003,7 +1004,8 @@
     onChangeSelect: (id) => onchangeselect?.(id),
     onAnnotate: (which) => onannotate?.(which, selection()),
   });
-  const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path)));
+  const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path))
+    && (documentFormat(fileTarget.path) !== "html" || (onvisual && !tracked && !suggestOnly)));
 
   $effect(() => {
     const activeSession = session;
@@ -1034,8 +1036,6 @@
   });
 
   let view = $state.raw(null);
-  let sourceToolbarBlockStyle = $state("paragraph");
-  const toolbarFormat = $derived(fileTarget?.path ? documentFormat(fileTarget.path) : format);
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1513,10 +1513,6 @@
     bold: "bold", italic: "italic", "numbered-list": "ordered", "bulleted-list": "bullet",
     ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => [`heading-${level}`, `h${level}`])),
   };
-  const sourceToolbarCommands = {
-    ...Object.fromEntries(Object.entries(visualFormats).map(([command, toolbarId]) => [toolbarId, command])),
-    paragraph: "paragraph",
-  };
 
   function visualEditPane() {
     if (!useProseMirror || !pmPane?.canRunCommands()) return null;
@@ -1601,31 +1597,48 @@
   // The Edit menu's paste reads the clipboard itself, so it can reach the HTML
   // the browser holds. Where read() is missing or refused, readText() gives the
   // plain text as before, and a refusal of that is left to the caller.
-  async function readClipboard(type = null) {
+  async function readClipboard(type = null, visual = false) {
     let items;
     try {
       items = await navigator.clipboard.read();
     } catch {
       return { html: "", text: await navigator.clipboard.readText() };
     }
-    const item = items.find(entry => entry.types.includes("text/html")) ??
-      (type && items.find(entry => entry.types.includes("text/plain")));
+    const rtfType = entry => entry.types.find(kind => ["text/rtf", "application/rtf"].includes(kind));
+    const item = (type && items.find(entry => entry.types.includes(type))) ??
+      items.find(entry => entry.types.includes("text/html")) ??
+      (visual && items.find(entry => rtfType(entry))) ??
+      (visual && items.find(entry => entry.types.includes("text/plain")));
     if (!item) return { html: "", text: await navigator.clipboard.readText() };
     const html = item.types.includes("text/html") ? await (await item.getType("text/html")).text() : "";
     const text = item.types.includes("text/plain") ? await (await item.getType("text/plain")).text() : "";
     const token = type && item.types.includes(type) ? await (await item.getType(type)).text() : "";
-    return { html, text, token };
+    const rtfKind = visual && !html && rtfType(item);
+    let rtf = "";
+    if (rtfKind) {
+      try { rtf = await (await item.getType(rtfKind)).text(); }
+      catch { if (!text) return { html: "", text: await navigator.clipboard.readText() }; }
+    }
+    return { html, text, token, rtf };
   }
 
-  async function writeVisualClipboard(type, { text, token }) {
-    if (token && typeof ClipboardItem === "function" && navigator.clipboard.write) {
+  async function writeVisualClipboard(type, { text, html, token }) {
+    if ((html || token) && typeof ClipboardItem === "function" && navigator.clipboard.write) {
+      const data = { "text/plain": new Blob([text], { type: "text/plain" }) };
+      if (html) data["text/html"] = new Blob([html], { type: "text/html" });
       try {
-        await navigator.clipboard.write([new ClipboardItem({
-          "text/plain": new Blob([text], { type: "text/plain" }),
-          [type]: new Blob([token], { type: type.slice(4) }),
-        })]);
+        await navigator.clipboard.write([new ClipboardItem(token ? {
+          ...data, [type]: new Blob([token], { type: type.slice(4) }),
+        } : data)]);
         return;
-      } catch { /* Fall back to plain clipboard data. */ }
+      } catch {
+        if (token && html) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem(data)]);
+            return;
+          } catch { /* Fall back to plain clipboard data. */ }
+        }
+      }
     }
     await navigator.clipboard.writeText(text);
   }
@@ -1658,7 +1671,7 @@
     } else if (command === "paste" || command === "paste-plain") {
       let clip;
       try {
-        clip = command === "paste" ? await readClipboard(target.type) : { html: "", text: await navigator.clipboard.readText() };
+        clip = command === "paste" ? await readClipboard(target.type, true) : { html: "", text: await navigator.clipboard.readText(), plain: true };
       } catch (error) {
         pasteReadable = false;
         throw error;
@@ -2142,9 +2155,6 @@
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) syncMappedCommentMarks(update.state, id);
-          if (editorToolbar && (update.docChanged || update.selectionSet)) {
-            sourceToolbarBlockStyle = sourceBlockStyle(update.state, formatHere());
-          }
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2394,7 +2404,6 @@
           setDiagnostics(all);
         } else {
           view.setState(sourceState(showing));
-          if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
           prepareSource(false);
         }
       } else if (view) {
@@ -2503,6 +2512,7 @@
       figureEntry,
       texts: tree.texts,
       assets: tree.digests,
+      compilerAssets: untrack(() => compilerAssets),
       assetUrl: (file) => untrack(() => imageUrl)?.(file, path) ?? null,
       resultsFiles: () => untrack(() => resultsFiles)?.(path) ?? null,
     };
@@ -2633,7 +2643,6 @@
     if (!fileTarget?.isCurrent()) return;
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
-    if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(target.state, formatHere());
     sourceMountToken = Symbol();
     viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
@@ -2686,7 +2695,6 @@
       drawAuthorship();
     } else if (view) {
       view.setState(sourceState(id));
-      if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
       prepareSource(focus);
     } else if (host) mountSource(host, focus);
     session.inFile?.(id);
@@ -2986,7 +2994,7 @@
 </script>
 
 {#if useProseMirror && fileTarget}
-  {#key fileTarget}
+  {#key (tracked || suggestOnly) && compilerEnabled(documentFormat(fileTarget.path)) ? fileTarget.generation : fileTarget}
     {@const boundTarget = fileTarget}
     <ProseMirrorPane
       bind:this={pmPane}
@@ -3014,19 +3022,9 @@
     />
   {/key}
 {/if}
-{#if editorToolbar && !useProseMirror && view}
-  <div class="source-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
-    <FormattingToolbar
-      visual={false}
-      {keys}
-      {onvisual}
-      blockStyle={sourceToolbarBlockStyle}
-      maxHeading={canHeading(toolbarFormat, 6) ? 6 : canHeading(toolbarFormat, 1) ? 5 : 0}
-      canList={canList(toolbarFormat)}
-      disabled={!editable}
-      finalFocusEl={() => view?.hasFocus ? view.contentDOM : undefined}
-      oncommand={(command) => void editCommand(sourceToolbarCommands[command] ?? command)}
-    />
+{#if editorToolbar && !useProseMirror && view && onvisual}
+  <div class="source-toolbar">
+    <FormattingToolbar {onvisual} />
   </div>
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

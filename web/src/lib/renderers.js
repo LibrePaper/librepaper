@@ -1,3 +1,6 @@
+import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
+import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
+import { q2Draft, q2Worker } from "./compiler-visual/q2.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
@@ -195,6 +198,72 @@ async function localHtml(format, artifact) {
   return format === "quarto" ? quartoWithHouseStyle(html, await houseStyleCss()) : html;
 }
 
+// Typst and LaTeXML emit the tutorial's checklist markers as literal
+// text. Adapt the display copy without changing compiler provenance.
+function compilerTaskPreview(html, format) {
+  if (!/\[[ xX]\]/.test(html)) return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const selector = format === "latex"
+    ? ".ltx_itemize > li.ltx_item > .ltx_para:first-of-type > p.ltx_p:first-child"
+    : "ul > li";
+  let changed = false;
+  for (const block of doc.body.querySelectorAll(selector)) {
+    const content = format === "typst" && block.firstElementChild === block.firstChild
+      && block.firstElementChild?.localName === "p" ? block.firstElementChild : block;
+    const first = content.firstChild;
+    if (!(first instanceof Text)) continue;
+    const marker = /^\[([ xX])\][ \t]+/.exec(first.data);
+    if (!marker) continue;
+    const checkbox = doc.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.disabled = true;
+    checkbox.dataset.lpCompilerTask = "";
+    if (marker[1] !== " ") checkbox.setAttribute("checked", "");
+    first.deleteData(0, marker[0].length);
+    content.insertBefore(checkbox, first);
+    if (format === "latex") {
+      const tag = block.parentElement.previousElementSibling;
+      if (tag?.classList.contains("ltx_tag_item") && tag.textContent.trim() === "•") tag.remove();
+    }
+    changed = true;
+  }
+  if (!changed) return html;
+  const doctype = doc.doctype ? new XMLSerializer().serializeToString(doc.doctype) : "";
+  return doctype + doc.documentElement.outerHTML;
+}
+
+// Only browser HTML drafts use the experimental compilers. Keep the
+// established renderer for unsupported projects and execution results.
+async function compilerDraft(format, tree, project) {
+  if (format === "quarto") {
+    if (tree.quartoResults) return null;
+    let shared = false;
+    const html = await q2Draft(project, tree, {
+      preview: true,
+      sanitize(raw) {
+        shared = true;
+        return sharedPreviewHtml(raw);
+      },
+    });
+    if (!html) return null;
+    const styled = quartoWithHouseStyle(html, await houseStyleCss());
+    if (shared) return { html: styled, diagnostics: [], shared: true };
+    return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
+  }
+  if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
+  const page = await compilerPage(tree, "", { preview: true });
+  if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
+  let html = page.shared ? sharedPreviewHtml(page.html) : page.html;
+  if (!html) return null;
+  if (!page.shared && (format === "typst" || format === "latex")) html = compilerTaskPreview(html, format);
+  if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());
+  if (format === "latex") html = latexmlWithHouseStyle(html, await houseStyleCss());
+  if (format === "markdown") html = withHouseStyle(html);
+  if (page.shared) return { html, diagnostics: [], shared: true };
+  if (format === "markdown" || format === "html") html = resolveHtmlAssetUrls(html, tree);
+  return { diagnostics: [], ...page, html };
+}
+
 /// Renders a document into the page a save would store, and says what the
 /// compiler had to say about it.
 ///
@@ -287,6 +356,15 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   // cache identity names the renderer that actually runs.
   const capturedModules = configuration && Object.prototype.hasOwnProperty.call(configuration, "modules")
     ? configuration.modules : urls();
+  const draftHtml = format === "html"
+    || ((format === "quarto" || format === "markdown") && buildPreferences?.output !== "pdf")
+    || ((format === "latex" || format === "typst") && requestedFormat === "html");
+  if (draftHtml && !configuration && !exact && (format === "quarto" ? q2Worker : compilerEnabled(format))) {
+    signal?.throwIfAborted();
+    const page = await compilerDraft(format, tree, project).catch(() => null);
+    signal?.throwIfAborted();
+    if (page) return page;
+  }
   // HTML needs no compiler: the source is the page. Resolve its relative
   // binary dependencies because the page itself is displayed from the
   // isolated documents origin rather than from the source directory.
