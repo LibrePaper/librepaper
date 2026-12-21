@@ -219,6 +219,7 @@
     forEachDiagnostic,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import { compilerEnabled } from "../lib/compiler-visual/engine.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { createBrowserEditHistory } from "../lib/browser-edit-history.js";
   import { createDocumentSession } from "../lib/document-session.js";
@@ -295,7 +296,7 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, editorToolbar = false, onvisual = undefined,
-    imageUrl = null,
+    imageUrl = null, compilerAssets = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -1003,7 +1004,8 @@
     onChangeSelect: (id) => onchangeselect?.(id),
     onAnnotate: (which) => onannotate?.(which, selection()),
   });
-  const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path)));
+  const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path))
+    && (documentFormat(fileTarget.path) !== "html" || (onvisual && !tracked && !suggestOnly)));
 
   $effect(() => {
     const activeSession = session;
@@ -2503,6 +2505,7 @@
       figureEntry,
       texts: tree.texts,
       assets: tree.digests,
+      compilerAssets: untrack(() => compilerAssets),
       assetUrl: (file) => untrack(() => imageUrl)?.(file, path) ?? null,
       resultsFiles: () => untrack(() => resultsFiles)?.(path) ?? null,
     };
@@ -2986,7 +2989,7 @@
 </script>
 
 {#if useProseMirror && fileTarget}
-  {#key fileTarget}
+  {#key (tracked || suggestOnly) && compilerEnabled(documentFormat(fileTarget.path)) ? fileTarget.generation : fileTarget}
     {@const boundTarget = fileTarget}
     <ProseMirrorPane
       bind:this={pmPane}

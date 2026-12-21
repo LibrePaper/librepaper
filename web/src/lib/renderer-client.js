@@ -47,10 +47,10 @@ export function treeDelta(sent, tree) {
   };
 }
 
-export function rendererRequest(url, operation, args) {
+export function rendererRequest(url, operation, args, createWorker = null) {
   let client = workers.get(url);
   if (!client) {
-    const worker = new Worker(new URL("./renderer-worker.js", import.meta.url), { type: "module" });
+    const worker = createWorker ? createWorker(url) : new Worker(new URL("./renderer-worker.js", import.meta.url), { type: "module" });
     const pending = new Map();
     client = { worker, pending, sent: null };
     workers.set(url, client);
@@ -80,6 +80,12 @@ export function rendererRequest(url, operation, args) {
   // (texts and a file list, no figures): as a delta it would empty the
   // worker's copy of the figures and make the next render resend them all.
   if (args?.tree && STAGED.has(operation)) {
+    // Q2 also keeps generated files in its VFS between renders.
+    if (createWorker && (client.project !== args.project || client.main !== args.tree.main)) {
+      client.sent = null;
+      client.project = args.project;
+      client.main = args.tree.main;
+    }
     const { delta, sent } = treeDelta(client.sent, args.tree);
     client.sent = sent;
     payload = { ...args, tree: delta };

@@ -1,3 +1,5 @@
+import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
+import { q2Draft, q2Worker } from "./compiler-visual/q2.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
@@ -195,6 +197,28 @@ async function localHtml(format, artifact) {
   return format === "quarto" ? quartoWithHouseStyle(html, await houseStyleCss()) : html;
 }
 
+// Only browser HTML drafts use the experimental compilers. Keep the
+// established renderer for unsupported projects and execution results.
+async function compilerDraft(format, tree, project) {
+  if (format === "quarto") {
+    if (tree.quartoResults) return null;
+    const html = await q2Draft(project, tree);
+    if (!html) return null;
+    const styled = quartoWithHouseStyle(html, await houseStyleCss());
+    return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
+  }
+  if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
+  if (format === "latex" && Object.keys(tree.assets || {}).length) return null;
+  const page = await compilerPage(tree);
+  if (!page?.html) return null;
+  let html = page.html;
+  if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());
+  if (format === "latex") html = latexmlWithHouseStyle(html, await houseStyleCss());
+  if (format === "markdown") html = withHouseStyle(html);
+  if (format === "markdown" || format === "html") html = resolveHtmlAssetUrls(html, tree);
+  return { diagnostics: [], ...page, html };
+}
+
 /// Renders a document into the page a save would store, and says what the
 /// compiler had to say about it.
 ///
@@ -287,6 +311,15 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   // cache identity names the renderer that actually runs.
   const capturedModules = configuration && Object.prototype.hasOwnProperty.call(configuration, "modules")
     ? configuration.modules : urls();
+  const draftHtml = format === "html"
+    || ((format === "quarto" || format === "markdown") && buildPreferences?.output !== "pdf")
+    || ((format === "latex" || format === "typst") && requestedFormat === "html");
+  if (draftHtml && !configuration && !exact && (format === "quarto" ? q2Worker : compilerEnabled(format))) {
+    signal?.throwIfAborted();
+    const page = await compilerDraft(format, tree, project).catch(() => null);
+    signal?.throwIfAborted();
+    if (page) return page;
+  }
   // HTML needs no compiler: the source is the page. Resolve its relative
   // binary dependencies because the page itself is displayed from the
   // isolated documents origin rather than from the source directory.

@@ -3,6 +3,8 @@
   import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
+  import { compilerEnabled } from "../lib/compiler-visual/engine.js";
+  import PaneControls from "./reader/PaneControls.svelte";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { VERBS } from "../lib/annotating.js";
@@ -20,6 +22,7 @@
 
   let host = $state(null);
   let editor;
+  const compiler = untrack(() => Boolean(onvisual) && !review?.tracked && format !== "quarto" && compilerEnabled(format));
   let activeMarks = $state(/** @type {string[]} */ ([]));
   let mixedMarks = $state(/** @type {string[]} */ ([]));
   let pendingSourceSelection = null;
@@ -111,7 +114,7 @@
 
   $effect(() => {
     const currentPeers = peers;
-    editor?.setPresence(currentPeers);
+    editor?.setPresence?.(currentPeers);
   });
 
   function annotateSelection(which) {
@@ -228,7 +231,7 @@
     const next = new Set(runFigures(resultsFiles?.(sourcePath)).keys());
     const changed = new Set([...generatedPaths, ...next]);
     generatedPaths = next;
-    if (changed.size) untrack(() => editor?.refreshGeneratedFigures(changed));
+    if (changed.size) untrack(() => editor?.refreshGeneratedFigures?.(changed));
   });
 
   export function isApplyingEdit() { return applying; }
@@ -267,6 +270,7 @@
     let disposed = false;
     async function start() {
       const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
+      const create = compiler ? (await import("../lib/compiler-visual/host.js")).createCompilerEditor : createAppEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
       if (!live) return;
@@ -286,7 +290,7 @@
       const selection = readSourceSelection(currentSource);
       annotationDismissedFor = null;
       searchOpen = false;
-      editor = createAppEditor(host, {
+      const options = {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resolved,
         review, recoveryDraft,
@@ -321,8 +325,16 @@
         },
         onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
+      };
+      editor = create(host, { ...options,
+        active: () => !disposed && isActive(token),
+        onSource: (range = null) => {
+          if (disposed || !isActive(token)) return;
+          if (range && canEditInSource) onEditInSource(range);
+          else onvisual?.(false);
+        },
       });
-      editor.setPresence(peers);
+      editor.setPresence?.(peers);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;
@@ -353,9 +365,13 @@
 
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
+    {#if compiler}
+      <PaneControls editor visual {onvisual} />
+    {:else}
     <FormattingToolbar visual {onvisual} {keys} {blockStyle} {maxHeading} {activeMarks} {mixedMarks} {canCopyNativeSource}
       oncommand={id => id === "copy-native" ? copyNativeSource() : id === "citation" ? openCitationPicker() : editor?.command(id)}
       finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined} />
+    {/if}
     {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
@@ -419,7 +435,7 @@
         </details>
       {/if}
       <div class="pm-app-recovery-actions">
-        {#if recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && !recoveryDraft.stale}
+        {#if !compiler && recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && !recoveryDraft.stale}
           <button type="button" onclick={() => { if (editor?.resumeDraft(recoveryDraft)) onRecovery(fileId, null); }}>{m.pm_resume_draft()}</button>
         {/if}
         <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>

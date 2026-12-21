@@ -1,5 +1,18 @@
 import { captureRenderMaps } from "../render-tree.js";
 
+import { compilerEnabled } from "../compiler-visual/engine.js";
+import { q2Worker } from "../compiler-visual/q2.js";
+import { previewFormatOf } from "../formats.js";
+
+// Isolate opt-in pages both on first paint and on subsequent in-memory hits.
+export function previewScope(path) {
+  const format = previewFormatOf(path);
+  if (format === "quarto") return q2Worker ? q2Worker + "|" : "";
+  if (!compilerEnabled(format)) return "";
+  const root = import.meta.env?.LP_COMPILER_VISUAL;
+  return format === "latex" ? `${root}|${import.meta.env?.LP_OXIDE}|` : `${root}|`;
+}
+
 // Capture before asynchronous figure collection. Keep binary assets shared.
 export function captureRenderInput({ facts, tree, format, htmlPreview, markdownPdf }) {
   const saved = facts.runResults?.path === tree.main ? { ...facts.runResults } : null;
@@ -11,6 +24,7 @@ export function captureRenderInput({ facts, tree, format, htmlPreview, markdownP
   const buildPreferences = Object.freeze({ ...facts.buildPreferences });
   const runDirectoryHas = Object.freeze([...(facts.runDirectoryHas ?? [])].sort());
   const strictSource = format === "quarto" || (format === "latex" && !(htmlPreview && facts.latexContinuous));
+  const scope = previewScope(tree.main);
   const input = { tree: capturedTree, main: tree.main, format, htmlPreview, markdownPdf,
     navigation: facts.navigation, source: facts.source, projectDigest: facts.projectDigest || "",
     buildPreferences, localExecution: facts.localExecution, runDirectory: facts.runDirectory ?? "",
@@ -18,7 +32,7 @@ export function captureRenderInput({ facts, tree, format, htmlPreview, markdownP
     viewerPage: facts.viewerPage, latexContinuous: facts.latexContinuous,
     slot: format === "latex" && htmlPreview ? `html\0${tree.main}` : tree.main };
   return Object.freeze({ ...input, keyOf(identity) {
-    return JSON.stringify([identity, format, htmlPreview, markdownPdf, buildPreferences,
+    return scope + JSON.stringify([identity, format, htmlPreview, markdownPdf, buildPreferences,
       input.localExecution, input.runDirectory, saved?.updatedAt ?? "", runDirectoryHas]);
   } });
 }
