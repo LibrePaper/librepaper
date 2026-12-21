@@ -1,10 +1,58 @@
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planMarkRange } from "../prosemirror-v2/mark-range.js";
-import { styleExtents } from "../prosemirror-shared/styles.js";
+import { styleDelimiter, styleExtents } from "../prosemirror-shared/styles.js";
 import { edge } from "../prosemirror-shared/graphemes.js";
 import { compileSourceEdits } from "../source-edits.js";
 
-const marks = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" };
+const marks = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript", underline: "underline" };
+
+const wrappers = {
+  underline: {
+    markdown: ["<u>", "</u>"], quarto: ["<u>", "</u>"], html: ["<u>", "</u>"],
+    latex: ["\\underline{", "}"], typst: ["#underline[", "]"], org: ["_", "_"],
+  },
+  code: {
+    markdown: ["`", "`"], quarto: ["`", "`"], html: ["<code>", "</code>"],
+    latex: ["\\texttt{", "}"], typst: ["`", "`"], org: ["~", "~"],
+  },
+  inlineMath: {
+    markdown: ["$", "$"], quarto: ["$", "$"], html: ["<span class=\"math inline\">\\(", "\\)</span>"],
+    latex: ["\\(", "\\)"], typst: ["$", "$"], org: ["$", "$"],
+  },
+};
+
+function wrappedPlan(source, format, from, to, text, kind) {
+  const pair = wrappers[kind]?.[format];
+  if (!pair || !edge(source, from) || !edge(source, to) || !text || text.trim() !== text || /[\r\n]/.test(text) || source.slice(from, to) !== text) return null;
+  if (kind === "code" && (text.includes("`") || format === "org" && text.includes("~"))) return null;
+  if (kind === "inlineMath" && /[$\\]/.test(text)) return null;
+  const [open, close] = pair;
+  const existing = source.slice(from - open.length, from) === open && source.slice(to, to + close.length) === close;
+  const changes = existing
+    ? [{ from: from - open.length, to: from, insert: "", expected: open }, { from: to, to: to + close.length, insert: "", expected: close }]
+    : [{ from, to: from, insert: open, expected: "" }, { from: to, to, insert: close, expected: "" }];
+  const selectionFrom = existing ? from - open.length : from + open.length;
+  const selectionTo = existing ? to - open.length : selectionFrom + text.length;
+  return { changes, selectionFrom, selectionTo };
+}
+
+export function codeFormat(source, format, range, selection) {
+  const { anchor, head } = range, from = Math.min(anchor, head), to = Math.max(anchor, head);
+  const text = selection.$from.doc.textBetween(selection.from, selection.to, "\n", "\ufffc");
+  if (!selection.$from.sameParent(selection.$to) || text.includes("\ufffc")) return null;
+  const plan = wrappedPlan(source, format, from, to, text, "code");
+  return plan && { ...plan, caret: { anchor: anchor <= head ? plan.selectionFrom : plan.selectionTo,
+    head: anchor <= head ? plan.selectionTo : plan.selectionFrom } };
+}
+
+export function inlineMathFormat(source, format, range, selection) {
+  const { anchor, head } = range, from = Math.min(anchor, head), to = Math.max(anchor, head);
+  const text = selection.$from.doc.textBetween(selection.from, selection.to, "\n", "\ufffc");
+  if (!selection.$from.sameParent(selection.$to) || text.includes("\ufffc")) return null;
+  const plan = wrappedPlan(source, format, from, to, text, "inlineMath");
+  return plan && { ...plan, caret: { anchor: anchor <= head ? plan.selectionFrom : plan.selectionTo,
+    head: anchor <= head ? plan.selectionTo : plan.selectionFrom } };
+}
 
 // The ordinary Comrak profile accepts inline HTML. The ^ and ~ script
 // extensions are only enabled in the Quarto profile.
@@ -38,6 +86,15 @@ export function markFormat(source, format, range, selection, name) {
   // Let PM read the collapsed space atom's own text for the comparison.
   const leafText = format === "typst" && markSpans ? undefined : "\ufffc";
   const visible = selection.$from.doc.textBetween(selection.from, selection.to, "\n", leafText);
+  if (name === "underline" && !styleDelimiter(format, "underline")) {
+    if (!selection.$from.sameParent(selection.$to) || visible.includes("\ufffc")) return null;
+    const custom = wrappedPlan(source, format, from, to, visible, "underline");
+    if (!custom) return null;
+    const compiled = compileSourceEdits(source, custom.changes);
+    return compiled && { ...compiled, caret: anchor <= head
+      ? { anchor: custom.selectionFrom, head: custom.selectionTo }
+      : { anchor: custom.selectionTo, head: custom.selectionFrom } };
+  }
   if (!mark || !visible.trim() || !selection.$from.sameParent(selection.$to) ||
       visible.includes("\ufffc") || !edge(source, from) || !edge(source, to)) return null;
 

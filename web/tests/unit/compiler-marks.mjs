@@ -1,6 +1,7 @@
+import { compileSourceEdits } from "../../src/lib/source-edits.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { markFormat } from "../../src/lib/compiler-visual/marks.js";
+import { codeFormat, inlineMathFormat, markFormat } from "../../src/lib/compiler-visual/marks.js";
 
 const selection = { from: 1, to: 6, $from: { sameParent: () => true, doc: { textBetween: () => "world" } } };
 for (const [format, samples] of Object.entries({
@@ -24,6 +25,24 @@ for (const [format, samples] of Object.entries({
 
 test("a rendered selection cannot overwrite hidden delimiters", () => {
   assert.equal(markFormat("**world**", "markdown", { anchor: 0, head: 9 }, selection, "italic"), null);
+});
+
+test("compiler Visual restores underline, inline code and inline math with guarded wrappers", () => {
+  const selected = visibleSelection("world");
+  assert.equal(markFormat("Hello world!", "markdown", { anchor: 11, head: 6 }, selected, "underline").source,
+    "Hello <u>world</u>!");
+  const wrap = (fn, format) => compileSourceEdits("Hello world!", fn("Hello world!", format, { anchor: 11, head: 6 }, selected).changes).source;
+  assert.equal(wrap(codeFormat, "markdown"),
+    "Hello `world`!");
+  assert.equal(wrap(inlineMathFormat, "latex"),
+    "Hello \\(world\\)!");
+});
+
+test("compiler Visual refuses wrapper actions across atoms and whitespace edges", () => {
+  assert.equal(codeFormat("Hello world!", "markdown", { anchor: 11, head: 6 }, visibleSelection("world ")), null);
+  assert.equal(inlineMathFormat("Hello world!", "markdown", { anchor: 11, head: 6 }, {
+    ...visibleSelection("world"), $from: { sameParent: () => true, doc: { textBetween: () => "world\ufffc" } },
+  }), null, "atom placeholder is refused");
 });
 
 test("a leading Markdown script leaves its contents and neighboring prose formattable", () => {

@@ -1,14 +1,14 @@
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { htmlFormat } from "./html-format.js";
-import { markFormat } from "./marks.js";
+import { codeFormat, inlineMathFormat, markFormat } from "./marks.js";
 import { latexHeadingStart, latexHeadingPrefix } from "../prosemirror-v2/latex.js";
 import { planHeading, maxHeadingLevel } from "../prosemirror-v2/headings.js";
 import { listDepth, listFormat } from "../prosemirror-v2/list-actions.js";
 import { compileSourceEdits } from "../source-edits.js";
 
-const marks = new Set(["bold", "italic", "superscript", "subscript"]);
+const marks = new Set(["bold", "italic", "superscript", "subscript", "underline"]);
 export const isMarkCommand = name => marks.has(name);
-const tags = { strong: "strong", em: "em", sup: "superscript", sub: "subscript" };
+const tags = { strong: "strong", em: "em", sup: "superscript", sub: "subscript", u: "underline", code: "code" };
 
 // The visible projection supplies toolbar state without parsing the source
 // on each selection change. Only explicit commands invoke native planners.
@@ -45,7 +45,10 @@ export function formatPlan(source, format, range, selection, name) {
     const { $head } = selection;
     if (!selection.empty || $head.depth < 3 || $head.node(-1).type.name !== "li") return null;
     plan = format === "html" ? htmlFormat(source, range, name) : listDepth(source, format, range, name === "outdent");
-  } else if (format === "html") plan = htmlFormat(source, range, name, visible);
+  } else if (name === "inlineCode") plan = codeFormat(source, format, range, selection);
+  else if (name === "inlineMath") plan = inlineMathFormat(source, format, range, selection);
+  else if (name === "underline") plan = markFormat(source, format, range, selection, name);
+  else if (format === "html") plan = htmlFormat(source, range, name, visible);
   else if (marks.has(name)) plan = markFormat(source, format, range, selection, name);
   else {
     const snapshot = parseDocument(source, format, { caret: head });

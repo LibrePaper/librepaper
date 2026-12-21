@@ -42,6 +42,7 @@ import { q2IncludeJumps } from "./q2-include.js";
 import { iconElement } from "../icons.js";
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planReplaceRange } from "../prosemirror-v2/replace-range.js";
+import { visualProofing } from "./proofing.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
 const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
@@ -532,7 +533,7 @@ function isVisualTextblock($pos) {
   return $pos.depth === 1 || ($pos.depth === 2 && $pos.node(1).type === schema.nodes.visualWindow);
 }
 
-export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null }) {
+export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null, proofing = "off", dialect = "american" }) {
   let localCaret, lastEscape, partial = false;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
@@ -602,6 +603,17 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     // Separate compiler emissions can meet at the same mapped point.
     const positions = new Set(matches.map(r => r.lo + offset - r.from));
     return positions.size === 1 ? positions.values().next().value : null;
+  }
+  function sourceRange(from, to) {
+    if (!snapshot || from >= to) return null;
+    const first = hit(from, from + 1);
+    const last = hit(to - 1, to);
+    if (!first || !last || first !== last || first.origin !== "literal" || first.file !== (snapshot.active || snapshot.main)) return null;
+    const sourceText = snapshot.texts[first.file];
+    const sourceFrom = first.from + from - first.lo;
+    const sourceTo = first.from + to - first.lo;
+    if (sourceFrom < first.from || sourceTo > first.to || sourceText.slice(sourceFrom, sourceTo) !== view.state.doc.textBetween(from, to, "\n", "\n")) return null;
+    return { file: first.file, from: sourceFrom, to: sourceTo };
   }
   // Keep typing in an unchanged literal while a peer's other edits compile.
   // Drop changed runs and all derived object targets until the next projection.
@@ -1363,9 +1375,30 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     const file = snapshot.active || snapshot.main;
     return { file, source: snapshot.texts[file], intervals, doc: view.state.doc };
   });
+  let diagnosticDoc, diagnosticSet = DecorationSet.empty;
+  const diagnostics = new Plugin({ props: {
+    decorations: state => state.doc === diagnosticDoc ? diagnosticSet : null,
+  } });
+  function setDiagnostics(list = []) {
+    const current = snapshot?.active || snapshot?.main;
+    diagnosticDoc = view.state.doc;
+    if (!current || !snapshot) return;
+    const decorations = [];
+    for (const diagnostic of list) for (const run of intervals) {
+      if (run.file !== current || run.origin !== "literal" || run.to <= diagnostic.from || run.from >= diagnostic.to) continue;
+      if (snapshot.texts[current].slice(run.from, run.to) !== view.state.doc.textBetween(run.lo, run.hi)) continue;
+      const from = run.lo + Math.max(0, diagnostic.from - run.from);
+      const to = Math.min(run.hi, run.lo + diagnostic.to - run.from);
+      if (to > from) decorations.push(Decoration.inline(from, to, { class: "pm-compiler-diagnostic pm-compiler-diagnostic-" + diagnostic.severity, title: diagnostic.message }));
+    }
+    diagnosticSet = DecorationSet.create(view.state.doc, decorations);
+    view.updateState(view.state);
+  }
+  const plugins = () => [landing.plugin, annotations.plugin, input, diagnostics,
+    visualProofing({ dialect, enabled: proofing === "harper", mapRange: sourceRange })].filter(Boolean);
   const view = new EditorView(host, {
     createSelectionBetween: equationSelection,
-    state: EditorState.create({ schema, plugins: [landing.plugin, annotations.plugin, input] }),
+    state: EditorState.create({ schema, plugins: plugins() }),
     // Do not override the host/editor spellcheck preference in Visual.
     attributes: () => ({ role: "textbox", "aria-multiline": "true",
       "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
@@ -1534,7 +1567,13 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
   return { view, edit, startList, projectHeading, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
     clipboardSelection, prepareCut, pasteClipboard,
     rebaseRemote, get partial() { return partial; },
-    sourceChanged: annotations.sourceChanged,
+    setDiagnostics, sourceChanged: annotations.sourceChanged,
+    setProofing(mode, language) {
+      if (mode === proofing && language === dialect) return;
+      proofing = mode;
+      dialect = language;
+      view.updateState(view.state.reconfigure({ plugins: plugins() }));
+    },
     setReview: next => annotations.setReview(view, next),
     setPresence: (peers = []) => annotations.setPresence(view, peers),
     get locked() { return locked; },

@@ -901,7 +901,7 @@ try {
   assert.equal(visualEdit.atCaret.cut,false,"the parked Source selection cannot enable Visual Cut");
   assert.equal(visualEdit.onSelection.copy,true);
   assert.equal(visualEdit.onSelection.comment,true);
-  assert.equal(Boolean(visualEdit.onSelection.replace),false,"Source Replace is unavailable in Visual");
+  assert.equal(Boolean(visualEdit.onSelection.replace),true,"Visual offers guarded replacement");
   assert.equal(visualEdit.copy,"target");
   assert.deepEqual(visualEdit.annotations.map(({verb,from,to})=>[verb,from,to]),[["comment",6,12]]);
   assert.equal(visualEdit.bold,"Alpha **target** omega");

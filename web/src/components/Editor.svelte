@@ -266,7 +266,7 @@
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
   import { mapAdditionalInsertEdit, insertStartAfterEdits, insertResultSelection } from "../lib/insert-plan.js";
   import { attachEditorZoom } from "../lib/editor-zoom.js";
-  import { start as startEditorType, onFont, onLineHeight, size, setSize, DEFAULT_SIZE } from "../lib/editor-type.js";
+  import { start as startEditorType, onFont, onLineHeight, onSize, size, setSize, DEFAULT_SIZE } from "../lib/editor-type.js";
   import { snippetTemplate } from "../lib/snippet-template.js";
   import { FLASH_MS, flashPresence, presenceFlash } from "../lib/presence-flash.js";
   import { LANDING_FLASH_MS, flashLanding, landingFlash } from "../lib/landing-flash.js";
@@ -1159,12 +1159,15 @@
         };
       })
       .sort((a, b) => a.from - b.from);
-    // With the check off nothing is drawn in the source, and the reader's list
-    // of messages is unchanged. A live preview compiles on every keystroke and
-    // mostly says the same again, so a list the view already shows is not sent:
+    // With the check off nothing is drawn in either surface, while the reader's
+    // list of messages is unchanged. PM can be mounted while CodeMirror is
+    // intentionally unmounted, so send its decorations before the CM guard.
+    const drawn = untrack(() => check) ? shown : [];
+    if (useProseMirror) pmPane?.setDiagnostics(doc.toString(), drawn);
+    // A live preview compiles on every keystroke and mostly says the same
+    // again, so a list the view already shows is not sent to CodeMirror:
     // rebuilding the lint state redraws the gutter.
     if (!view) return;
-    const drawn = untrack(() => check) ? shown : [];
     if (!lintHolds(view.state, drawn)) view.dispatch(setLintDiagnostics(view.state, drawn));
     // The gutter marks are the only sign of a compile's result, and a screen
     // reader gets none of them, so the counts are spoken when they change.
@@ -1533,6 +1536,7 @@
       const maxHeading = pane.maxMenuHeading();
       return {
         ...availability,
+        replace: Boolean(mapped),
         // Link insertion is owned by Reader's InsertMenu so Visual and Source
         // use the same format-aware dialog and guarded insertion target.
         link: Boolean(formatHere() !== "html" && mapped && mapped.from < mapped.to),
@@ -1657,7 +1661,7 @@
   async function editVisualCommand(command) {
     const pane = visualEditPane();
     if (!pane) return;
-    if (command === "find") return pane.openSearch();
+    if (command === "find" || command === "replace") return pane.openSearch(command === "replace");
     pane.focus();
     if (command === "comment") return onannotate?.("comment", selection());
     if (command === "undo" || command === "redo" || command === "select-all" || Object.hasOwn(visualFormats, command)) {
@@ -2789,6 +2793,10 @@
         });
         subscriptions.push(onMode(() => syncTheme(view)));
         startEditorType();
+        subscriptions.push(onSize(value => {
+          globalThis.document?.documentElement?.style.setProperty("--editor-font-size", `${value}px`);
+          view?.requestMeasure();
+        }));
         subscriptions.push(onFont(() => {
           view?.requestMeasure();
           globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
@@ -2967,10 +2975,8 @@
   // from the compiler's lines would put them back where the text used to be.
   $effect(() => {
     void check;
-    if (view) {
-      syncFeatures(view);
-      untrack(() => setDiagnostics(all));
-    }
+    if (view) syncFeatures(view);
+    if (view || (useProseMirror && pmPane)) untrack(() => setDiagnostics(all));
   });
 
   // The search marks follow the panel's query.
@@ -3015,6 +3021,7 @@
       format={documentFormat(boundTarget.path)}
       spellcheck={proofing !== "off"
         && !usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "")}
+      proofing={proofing === "harper" && usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "") ? "harper" : "off"} {dialect}
       project={() => visualEditorProject(boundTarget.path)}
       subscribeProject={(refresh) => subscribeVisualProject(refresh, boundTarget.id)}
       bibliography={bibliographyEntries()}

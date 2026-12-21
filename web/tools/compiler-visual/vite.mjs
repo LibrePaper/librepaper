@@ -42,7 +42,7 @@ export const compilerAssets = {
       const source = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
       files.set(path, source.replace(/(from ["'])\/pkg\//g, "$1./pkg/").replace(/(from ["'])\/src\//g, "$1../src/"));
     }
-    const worker = stage("q2", files, ["README.md", "q2/LICENSE"]) + "/q2-preview-worker.js";
+    const worker = stage("q2", files, ["README.md", "q2/LICENSE", "q2/CARGO-LOCK-SHA256.txt", "q2/MPL-2.0.txt", "q2/Viz.js.txt", "q2/Font-Awesome.txt", "q2/Mermaid.txt", "q2/Reveal.js.txt"]) + "/q2-preview-worker.js";
     return { define: {
       "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
       "import.meta.env.LP_Q2_VISUAL": JSON.stringify(true),

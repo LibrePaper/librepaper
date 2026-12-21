@@ -10,7 +10,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined, onCompilerVisualUnavailable = undefined } = $props();
+  let { binding, format, spellcheck = false, proofing = "off", dialect = "american", project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined, onCompilerVisualUnavailable = undefined } = $props();
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -33,11 +33,14 @@
     visualStatus === "no-text" ? m.pm_source_invalid() : m.pm_edit_not_applied());
 
   let searchOpen = $state(false);
+  let replaceOpen = $state(false);
+  let replaceQuery = $state("");
   let searchQuery = $state("");
   let searchResult = $state(null);
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
+  let replaceInput = $state(null);
   let maxHeading = $state(untrack(() => maxHeadingLevel(format)));
   let blockStyle = $state("paragraph");
   let selectedText = $state(false);
@@ -85,6 +88,11 @@
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
   export function isFocused() { return Boolean(editor?.view?.hasFocus()); }
+  let pendingDiagnostics;
+  export function setDiagnostics(source, list) {
+    pendingDiagnostics = { source, list };
+    editor?.setDiagnostics?.(source, list);
+  }
   export function getSource() { return editor?.getSource() ?? null; }
   export function canRunCommands() { return editor?.canRunCommands() ?? false; }
   export function maxMenuHeading() { return maxHeading; }
@@ -135,8 +143,9 @@
     return editor.selectSource(anchor, head, focus, flash ? LANDING_FLASH_MS : 0);
   }
 
-  export async function openSearch() {
+  export async function openSearch(withReplace = false) {
     searchOpen = true;
+    replaceOpen = withReplace || replaceOpen;
     await tick();
     searchInput?.focus();
     searchInput?.select();
@@ -144,9 +153,17 @@
 
   function closeSearch() {
     searchOpen = false;
+    replaceOpen = false;
+    replaceQuery = "";
     searchResult = null;
     editor?.find?.("");
     editor?.focus();
+  }
+
+  function replaceCurrent() {
+    if (!replaceOpen || !editor?.replaceSearch?.(searchQuery, replaceQuery)) return false;
+    search(1, true);
+    return true;
   }
 
   function discardRecovery() {
@@ -214,6 +231,8 @@
   }
 
   $effect(() => { const enabled = keys === "vim"; editor?.setVim?.(enabled); });
+  $effect(() => { const mode = proofing, language = dialect; editor?.setProofing?.(mode, language); });
+  $effect(() => { const enabled = keys === "emacs"; editor?.setEmacs?.(enabled); });
   $effect(() => { const table = resolved; editor?.setResolved?.(table); });
   $effect(() => {
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
@@ -311,7 +330,7 @@
       annotationDismissedFor = null;
       searchOpen = false;
       const options = {
-        source: currentSource, format, project, subscribeProject, vim: keys === "vim",
+        source: currentSource, format, project, subscribeProject, vim: keys === "vim", emacs: keys === "emacs",
         quartoResults: currentQuartoResults(), resolved,
         ...(compilerQuarto && { getQuartoResults: resultsFor }),
         review, recoveryDraft,
@@ -322,8 +341,12 @@
           if (!accepted) queueMicrotask(() => { if (!disposed) syncDocument(); });
           return accepted;
         },
-        onSearch: () => { void openSearch(); },
-        onStatus: status => { visualStatus = status === "ready" ? "" : status; },
+        onSearch: withReplace => { void openSearch(withReplace); },
+        onStatus: status => {
+          visualStatus = status === "ready" ? "" : status;
+          if (status === "ready" && pendingDiagnostics)
+            editor?.setDiagnostics?.(pendingDiagnostics.source, pendingDiagnostics.list);
+        },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
@@ -348,7 +371,7 @@
         onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       };
-      editor = create(host, { ...options,
+      editor = create(host, { ...options, proofing, dialect,
         active: () => !disposed && isActive(token),
         onSource: switchToSource,
       });
@@ -435,7 +458,13 @@
       </span>
       <button type="button" data-pm-search-previous aria-label={m.previewcontrols_previous_match()} data-tip={m.previewcontrols_previous_match()} onclick={() => search(-1)}>↑</button>
       <button type="button" data-pm-search-next aria-label={m.previewcontrols_next_match()} data-tip={m.previewcontrols_next_match()} onclick={() => search(1)}>↓</button>
+      <button type="button" aria-label={m.search_show_replace()} data-tip={m.search_show_replace()} onclick={() => { replaceOpen = !replaceOpen; if (replaceOpen) tick().then(() => replaceInput?.focus()); }}>↔</button>
       <button type="button" aria-label={m.common_close_search()} data-tip={m.common_close_search()} onclick={closeSearch}>×</button>
+      {#if replaceOpen}
+        <input bind:this={replaceInput} data-pm-replace type="text" aria-label={m.search_replace_label()} placeholder={m.search_replace_label()} bind:value={replaceQuery}
+          onkeydown={event => { if (event.key === "Enter") { event.preventDefault(); replaceCurrent(); } else if (event.key === "Escape") closeSearch(); }} />
+        <button type="button" data-pm-replace-current onclick={replaceCurrent}>{m.common_replace()}</button>
+      {/if}
     </div>
   {/if}
   {#if keys === "vim"}
@@ -475,7 +504,10 @@
 </div>
 
 <style>
+  :global(.pm-paper .pm-compiler-diagnostic-error) { text-decoration: underline wavy var(--color-error-solid); text-decoration-thickness: 2px; }
+  :global(.pm-paper .pm-compiler-diagnostic-warning) { text-decoration: underline wavy var(--color-warning-solid); text-decoration-thickness: 2px; }
   .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-shell); }
+  :global(.pm-paper .pm-content.compiler-visual) { font-size: var(--editor-font-size, 14px); }
   .pm-app-toolbar { position:sticky; top:0; z-index:2; min-width:0; }
   .pm-native-copy-status { padding:.2rem .5rem; color:var(--color-text-secondary); font-size:.8rem; }
   .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
@@ -488,7 +520,7 @@
   .pm-citation-picker li button:hover,.pm-citation-picker li button:focus-visible { background:var(--color-row-hover); }
   .pm-citation-picker small { margin-top:.15rem; color:var(--color-muted); }
   .pm-citation-picker p { margin:.75rem; color:var(--color-muted); }
-  .pm-app-search { position:absolute; z-index:4; top:3.25rem; right:.75rem; display:flex; align-items:center; gap:.35rem; max-width:calc(100% - 1.5rem); padding:.4rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-raised); box-shadow:0 3px 14px color-mix(in srgb,var(--color-text) 15%,transparent); }
+  .pm-app-search { flex-wrap:wrap; position:absolute; z-index:4; top:3.25rem; right:.75rem; display:flex; align-items:center; gap:.35rem; max-width:calc(100% - 1.5rem); padding:.4rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-raised); box-shadow:0 3px 14px color-mix(in srgb,var(--color-text) 15%,transparent); }
   .pm-app-search input { width:min(18rem,40vw); min-width:7rem; padding:.4rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); }
   .pm-app-search span { min-width:4rem; font-size:.8rem; white-space:nowrap; }
   .pm-app-search button { min-width:1.8rem; height:1.8rem; border:0; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }

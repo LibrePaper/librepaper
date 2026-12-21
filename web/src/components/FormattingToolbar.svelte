@@ -26,6 +26,8 @@
     italic: "em",
     superscript: "superscript",
     subscript: "subscript",
+    underline: "underline",
+    inlineCode: "code",
   };
   const commandById = new Map(COMMANDS.map((command) => [command.id, command]));
   function shortcut(id) {
@@ -42,6 +44,8 @@
       { id: "italic", group: "inline", icon: "italic", label: m.pm_italic() },
       { id: "superscript", group: "inline", icon: "superscript", label: m.pm_superscript() },
       { id: "subscript", group: "inline", icon: "subscript", label: m.pm_subscript() },
+      { id: "underline", group: "inline", icon: "underline", label: m.pm_underline() },
+      { id: "inlineCode", group: "inline", icon: "code", label: m.pm_inline_code() },
     ];
     if (canList) result.push(
       { id: "bullet", group: "list", icon: "list", label: m.pm_bullet() },
@@ -49,6 +53,7 @@
     );
     if (canInsert) result.push(
       { id: "displayMath", group: "insert", icon: "sigma", label: m.pm_math() },
+      { id: "inlineMath", group: "insert", icon: "sigma", label: m.pm_inline_math() },
       { id: "citation", group: "insert", icon: "quote", label: m.pm_insert_citation() },
     );
     result.push(
@@ -58,7 +63,7 @@
       ...entry,
       onselect: () => oncommand(entry.id),
       pressed: pressed(entry.id),
-      disabled: entry.id === "copy-native" && !canCopyNativeSource,
+      disabled: ["copy-native", "inlineCode", "inlineMath", "underline"].includes(entry.id) && !canCopyNativeSource,
     }));
   });
 

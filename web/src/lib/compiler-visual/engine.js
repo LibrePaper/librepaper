@@ -1,5 +1,5 @@
 import { needsBibliography } from "../bibliography-engine.js";
-import { sha256Hex } from "../digest.js";
+import { verifiedAsset } from "./verified-assets.js";
 import { formatOf } from "../formats.js";
 import { artifactKey, fetchShared, publishShared, readArtifact, renderCacheAvailable, writeArtifact } from "./artifacts.js";
 import { q2Page, q2VisualFormat } from "./q2.js";
@@ -15,6 +15,33 @@ let client;
 let sequence = 0;
 const pending = new Map();
 const WORKER_TIMEOUT_MS = 120_000;
+let sentAssetDigests = new Map();
+const ASSET_BATCH_LIMIT = 16 * 1024 * 1024;
+const verifiedDigest = digest => typeof digest === "string" && /^[a-f0-9]{64}$/i.test(digest);
+
+export function batchCompilerAssets(input, sent = new Map()) {
+  const assetDigests = input.assetDigests || {};
+  const source = input.assets || {};
+  const assets = Object.create(null);
+  const batchBytes = Object.values(source).reduce((total, bytes) => total + bytes.byteLength, 0);
+  const cacheable = batchBytes <= ASSET_BATCH_LIMIT;
+  if (!cacheable) sent.clear();
+  const current = new Set();
+  for (const [path, bytes] of Object.entries(source)) {
+    const digest = assetDigests[path];
+    if (verifiedDigest(digest)) current.add(digest);
+    if (!verifiedDigest(digest) || sent.get(digest) !== true) {
+      // Transfer a private copy: callers may retain the loader's verified
+      // immutable bytes for another consumer or a later redraw.
+      assets[path] = bytes.slice();
+      if (cacheable && verifiedDigest(digest)) sent.set(digest, true);
+    }
+  }
+  // The worker replaces its current batch on every Typst message. Mirror that
+  // set so removing and later re-adding a file's digest resends its bytes.
+  for (const digest of sent.keys()) if (!current.has(digest)) sent.delete(digest);
+  return { assets, cacheable };
+}
 
 function request(input) {
   if (!client) {
@@ -23,6 +50,7 @@ function request(input) {
       if (client !== worker) return;
       worker.terminate();
       client = null;
+      sentAssetDigests = new Map();
       for (const { finish, timer } of pending.values()) {
         clearTimeout(timer);
         finish(null);
@@ -34,6 +62,7 @@ function request(input) {
       if (!entry) return;
       clearTimeout(entry.timer);
       pending.delete(data.id);
+      if (!data.page) sentAssetDigests = new Map();
       entry.finish(data.page);
     };
     worker.onerror = worker.onmessageerror = failWorker;
@@ -49,10 +78,13 @@ function request(input) {
     }, WORKER_TIMEOUT_MS);
     pending.set(id, { finish: resolve, timer });
     try {
-      client.postMessage({ ...input, id, root }, Object.values(input.assets).map(bytes => bytes.buffer));
+      const { assets, cacheable } = batchCompilerAssets(input, input.route === "typst" ? sentAssetDigests : new Map());
+      if (!cacheable) sentAssetDigests = new Map();
+      client.postMessage({ ...input, assets, id, root }, Object.values(assets).map(bytes => bytes.buffer));
     } catch {
       pending.delete(id);
       clearTimeout(timer);
+      sentAssetDigests = new Map();
       resolve(null);
     }
   });
@@ -243,18 +275,20 @@ export async function compilerPage(tree, title = "", options = {}) {
   }
   const route = format === "markdown" && needsBibliography({ source: texts[main] }) ? "citations" : format;
   const assets = Object.create(null);
-  const digests = {};
+  const digests = Object.create(null);
   if (format === "typst" || format === "latex") {
     for (const [path, bytes] of Object.entries(tree.assets ?? {})) {
       if (!(bytes instanceof Uint8Array) || !tree.digests?.[path] || Object.hasOwn(texts, path)) return null;
-      assets[path] = bytes.slice();
+      assets[path] = bytes;
       digests[path] = tree.digests[path];
     }
   }
   const job = beginDraft();
   try {
     for (const path of Object.keys(assets)) {
-      if (await sha256Hex(assets[path]) !== digests[path]) return null;
+      const snapshot = await verifiedAsset(assets[path], digests[path]);
+      if (!snapshot) return null;
+      assets[path] = snapshot;
     }
     const inScope = () => (job?.installed ?? null) === (session ?? null);
     let configuration;
@@ -276,7 +310,7 @@ export async function compilerPage(tree, title = "", options = {}) {
       if (entry?.key !== key) {
         const work = route === "latex"
           ? oxideCompiler.compile({ main, texts, assets }, configuration, { signal: options.signal, protected: !options.preview && !options.background })
-          : requestDraft({ main, texts, title, assets, route });
+          : requestDraft({ main, texts, title, assets, route, assetDigests: digests });
         entry = { key, page: work.catch(() => null) };
         if (inScope()) latest = entry;
       }

@@ -23,7 +23,7 @@ import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
 import { createSearch } from "../prosemirror-shared/search.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
-import { visualShortcuts } from "./shortcuts.js";
+import { visualEmacs, visualShortcuts } from "./shortcuts.js";
 import { bindSourceControl } from "../prosemirror-shared/source-control.js";
 import { setupRange } from "./setup-range.js";
 import { metadataRange } from "./metadata-range.js";
@@ -47,9 +47,9 @@ function includesFile(entry, file, texts) {
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
-  source, format, project, subscribeProject, labels, initialSourceSelection, review,
+  source, format, project, subscribeProject, labels, initialSourceSelection, review, proofing = "off", dialect = "american",
   onChange, onUndo, onRedo, onSelect, onSource, onSearch, onStatus, active, onRejectedDraft, recoveryDraft, quartoResults = null, getQuartoResults = null,
-  vim = false, onMode, onUnsupported,
+  vim = false, emacs = false, onMode, onUnsupported,
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null, lockedTyping = null;
@@ -131,7 +131,7 @@ export function createCompilerEditor(host, {
   });
   const objectClipboard = createObjectClipboard();
   const pane = surface(host, {
-    objectClipboard, review, source, format,
+    objectClipboard, review, source, format, proofing, dialect,
     onLockedInput: queueLockedInput,
     onEditRejected: () => onStatus?.("edit-rejected"),
     onHiddenComment({ from, to }, text) {
@@ -499,17 +499,43 @@ export function createCompilerEditor(host, {
     return visualVim({
       onUndo: () => { interrupt(); if (active()) onUndo(); },
       onRedo: () => { interrupt(); if (active()) onRedo(); },
+      onEdit: (from, to, text) => pane.edit(from, to, text),
       onSearch, onMode, onUnsupported, blockEdits: false,
     });
   }
+  function makeEmacs() {
+    return visualEmacs({
+      edit: (from, to, text) => pane.edit(from, to, text),
+      onUndo: () => { interrupt(); if (active()) onUndo(); },
+    });
+  }
   let vimPlugin = vim ? makeVim() : null;
+  let emacsPlugin = emacs ? makeEmacs() : null;
   const editor = {
     setVim(enabled) {
       if (Boolean(enabled) === Boolean(vimPlugin)) return;
       vimPlugin = enabled ? makeVim() : null;
       if (!enabled) onMode?.("insert");
     },
+    setDiagnostics(text, list) {
+      if (!disposed && text === source && !pane.locked && !pane.partial) pane.setDiagnostics(list);
+    },
+    setProofing: pane.setProofing,
+    setEmacs(enabled) {
+      if (Boolean(enabled) === Boolean(emacsPlugin)) return;
+      emacsPlugin = enabled ? makeEmacs() : null;
+    },
     find: createSearch(pane.view),
+    replaceSearch(query, insert) {
+      if (disposed || locked || typeof query !== "string" || typeof insert !== "string") return false;
+      const { selection, doc } = pane.view.state;
+      if (selection.empty) return false;
+      const visible = doc.textBetween(selection.from, selection.to, " ", "￼");
+      if (visible.toLocaleLowerCase() !== query.toLocaleLowerCase()) return false;
+      // surface.edit validates the PM interval against its current provenance
+      // and routes the resulting source edit through the normal guarded host.
+      return pane.edit(selection.from, selection.to, insert);
+    },
     setReview: ime.setReview, setPresence: pane.setPresence,
     refreshQuartoResults() { if (q2) refresh(); },
     view: pane.view, getSource: () => ime.active ? ime.getSource() : source,
@@ -597,7 +623,8 @@ export function createCompilerEditor(host, {
   const shortcuts = visualShortcuts(editor.command, onSearch);
   pane.view.setProps({
     handleKeyDown(view, event) {
-      return vimPlugin?.props.handleKeyDown?.call(vimPlugin, view, event) || shortcuts(view, event);
+      return vimPlugin?.props.handleKeyDown?.call(vimPlugin, view, event) ||
+        emacsPlugin?.props.handleKeyDown?.call(emacsPlugin, view, event) || shortcuts(view, event);
     },
   });
   return editor;

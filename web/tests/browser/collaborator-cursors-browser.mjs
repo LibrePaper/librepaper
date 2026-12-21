@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { chromium } from "playwright-core";
 import { loroAlias, contentType } from "../helpers/loro.mjs";
 import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const source = "Alpha **bold** target omega.\n\nSecond paragraph.";
@@ -20,6 +21,7 @@ const temporary = mkdtempSync(join(tmpdir(), "librepaper-collaborator-cursors-")
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
 const katexDist = join(root, "web/node_modules/katex/dist");
+const compilerVisual = compilerVisualHarness(root);
 const wasm = Object.fromEntries(["typst", "typst-syntax", "org"].map(name => {
   const bytes = readFileSync(join(root, "web/wasm", `${name}.wasm`));
   return [name, { bytes, digest: createHash("sha256").update(bytes).digest("hex") }];
@@ -70,12 +72,13 @@ let server, browser;
 try {
   await build({
     configFile: false, root: join(root, "web"),
-    define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
+    define: { __KATEX__: JSON.stringify("/katex/"), ...compilerVisual.define }, resolve: { alias: loroAlias },
     plugins: [tailwindcss(), svelte()], logLevel: "error",
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "cursors.js", cssFileName: "cursors" } },
   });
   server = createServer((request, response) => {
     const path = decodeURIComponent(request.url.split("?")[0]);
+    if (compilerVisual.serve(request, response)) return;
     if (path.startsWith("/wasm/")) {
       const name = path.split("/").at(-1).replace(/\.wasm$/, "");
       if (wasm[name]) { response.setHeader("Content-Type", "application/wasm"); response.end(wasm[name].bytes); return; }
@@ -100,7 +103,7 @@ try {
   const start = source.indexOf("target");
   const ready = async (side, visual) => page.waitForFunction(({ side, visual }) => {
     const host = document.querySelector(`[data-peer="${side}"]`);
-    return visual ? Boolean(host?.querySelector(".pm-paper")?.pmV2?.view) : Boolean(host?.querySelector(".cm-content"));
+    return visual ? Boolean(host?.querySelector(".compiler-visual[aria-readonly=false]")) : Boolean(host?.querySelector(".cm-content"));
   }, { side, visual });
   const marker = (side, visual, selection) => `[data-peer="${side}"] ${visual ? `.pm-peer-${selection ? "selection" : "caret"}` : selection ? ".loro-selection" : ".loro-cursor"}`;
   for (const senderVisual of [false, true]) for (const receiverVisual of [false, true]) {

@@ -21,6 +21,7 @@ import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { assertFreshDist } from "../helpers/fresh-dist.mjs";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
 import { KATEX_DEFINE, serveKatex } from "../helpers/katex.mjs";
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 
 // This check drives the built frame script, so a stale web/dist would test old code.
 assertFreshDist("show-in-panes-browser");
@@ -30,6 +31,7 @@ const temp = mkdtempSync(join(tmpdir(), "librepaper-show-in-panes-"));
 const entry = join(temp, "entry.js");
 const room = join(temp, "room.js");
 const out = join(temp, "build");
+const compilerVisual = compilerVisualHarness(root);
 
 // Forty sections, each a heading and one paragraph with a number of its own.
 // Section N's heading is on line 3 + 4(N-1) and its paragraph on line 5 + 4(N-1).
@@ -117,9 +119,10 @@ mount(Reader, {target:document.body});
 
 let serverHttp, b;
 try {
-  await build({ configFile:false, define: KATEX_DEFINE, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
+  await build({ configFile:false, define: { ...KATEX_DEFINE, ...compilerVisual.define }, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
   serverHttp = createServer((req, res) => {
     if (serveKatex(req, res)) return;
+    if (compilerVisual.serve(req, res)) return;
     if (req.url === modules.markdown) { res.setHeader("content-type", "application/wasm"); res.end(markdownBytes); return; }
     const pathname = req.url.split("?")[0];
     // The Reader's own page is /docs/<slug>; its preview frame is /raw/<slug>/.
@@ -246,7 +249,7 @@ try {
         })).size,
       };
     };
-    const content = [...document.querySelectorAll('.pm-app-scroll, .cm-editor')].find(onScreen);
+    const content = [...document.querySelectorAll('.compiler-visual, .pm-app-scroll, .cm-editor')].find(onScreen);
     const frame = document.querySelector('iframe[title=Document]');
     const picker = document.querySelector('.editorpane .editor-mode-picker');
     const pickerRect = picker?.getBoundingClientRect();
@@ -262,7 +265,7 @@ try {
   assert.ok(sourceGeometry && sourceGeometry.count === 1, "source mode has one matching pane toolbar");
   assert.equal(sourceGeometry.contentY, sourceGeometry.frameY, "source content and preview frame start at the same height");
   await click('.editor-mode-picker [data-mode="visual"]');
-  await until("ProseMirror content", () => exists('.pm-app-scroll .ProseMirror'), 15000);
+  await until("compiler Visual content", () => exists('.compiler-visual[aria-readonly]'), 15000);
   await until("visual toolbar layout", async () => Boolean((await toolbarGeometry())?.editor), 5000);
   await flush();
   const visualGeometry = await toolbarGeometry();

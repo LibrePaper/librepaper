@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
 import { browser, removeTemporary, until } from "../helpers/browser-driver.mjs";
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -22,6 +23,7 @@ const output = join(temporary, "build");
 const profile = join(temporary, "chrome");
 const entry = join(temporary, "entry.js");
 const port = 19000 + Math.floor(Math.random() * 1000);
+const compilerVisual = compilerVisualHarness(root);
 
 const retryFixture = join(temporary, "RetryEditor.svelte");
 writeFileSync(retryFixture, `
@@ -1170,15 +1172,15 @@ window.multiTabPersistenceCheck = async () => {
 
 window.visualDraftAcrossMounts = async () => {
   const project = joinSession({ send: () => {}, mayEdit: true });
-  const file = project.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
+  const file = project.addText("draft.md", ${JSON.stringify("Before\n\n```text\nstart\n```")});
   const host = document.createElement("section");
   document.body.append(host);
   const mountDraft = visual => createClassComponent({
-    component: Editor, target: host, props: { session: project, file, visual },
+    component: Editor, target: host, props: { session: project, file, format: "markdown", visual },
   });
   let editor = mountDraft(true);
   try {
-    for (let attempt = 0; attempt < 100 && !host.querySelector(".pmv2-opaque"); attempt++) {
+    for (let attempt = 0; attempt < 100 && !host.querySelector('[data-source-object="code-block"] button'); attempt++) {
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     const overlappingHost = document.createElement("section");
@@ -1193,7 +1195,7 @@ window.visualDraftAcrossMounts = async () => {
       overlapping.$destroy();
       overlappingHost.remove();
     }
-    host.querySelector(".pmv2-opaque")?.click();
+    host.querySelector('[data-source-object="code-block"] button')?.click();
     const dialog = host.querySelector(".pmv2-source-overlay[open]");
     if (!dialog) throw new Error("Visual did not open the verbatim source");
     dialog.querySelector("textarea").value = "unsaved verbatim draft";
@@ -1211,12 +1213,12 @@ window.visualDraftAcrossMounts = async () => {
 window.visualDraftAcrossSessions = async (changeSource) => {
   const original = joinSession({ send: () => {}, mayEdit: true });
   const other = joinSession({ send: () => {}, mayEdit: true });
-  const file = original.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
+  const file = original.addText("draft.md", ${JSON.stringify("Before\n\n```text\nstart\n```")});
   const otherFile = other.addText("other.md", "Other session");
   const host = document.createElement("section");
   document.body.append(host);
   const editor = createClassComponent({
-    component: Editor, target: host, props: { session: original, file, visual: true },
+    component: Editor, target: host, props: { session: original, file, format: "markdown", visual: true },
   });
   const waitFor = async selector => {
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -1227,14 +1229,14 @@ window.visualDraftAcrossSessions = async (changeSource) => {
     throw new Error("Missing editor control " + selector);
   };
   try {
-    (await waitFor(".pmv2-opaque")).click();
+    (await waitFor('[data-source-object="code-block"] button')).click();
     (await waitFor(".pmv2-source-overlay[open] textarea")).value = "unsaved verbatim draft";
     editor.$set({ session: other, file: otherFile, visual: false });
     await waitFor(".cm-editor");
     if (changeSource) fromAPeer(original.doc, peer =>
       peer.getMap("files").get(file).insert(0, "Peer edit.\\n\\n"));
     editor.$set({ session: original, file, visual: true });
-    await waitFor(".pmv2-opaque");
+    await waitFor('[data-source-object="code-block"] button');
     const recovery = await waitFor(".pm-app-recovery");
     const resume = [...recovery.querySelectorAll("button")].find(button => button.textContent.trim() === "Resume edit");
     const draft = recovery.querySelector("textarea").value;
@@ -1245,6 +1247,39 @@ window.visualDraftAcrossSessions = async (changeSource) => {
     editor.$destroy();
     original.leave();
     other.leave();
+    host.remove();
+  }
+};
+
+window.visualDiagnosticsCheck = async () => {
+  const project = joinSession({ send: () => {}, mayEdit: true });
+  const file = project.addText("diagnostics.md", "Alpha diagnostics target.");
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: Editor, target: host,
+    props: { session: project, file, format: "markdown", visual: true },
+  });
+  const waitFor = async selector => {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const element = host.querySelector(selector);
+      if (element) return element;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw new Error("Missing Visual diagnostic target " + selector);
+  };
+  try {
+    await waitFor(".compiler-visual[aria-readonly]");
+    editor.setDiagnostics([{ severity: "error", message: "Visual diagnostic", file: "diagnostics.md",
+      line: 1, column: 7, end_line: 1, end_column: 25 }]);
+    const marked = await waitFor(".pm-compiler-diagnostic-error");
+    const markedText = marked.textContent;
+    editor.setDiagnostics([]);
+    await tick();
+    return { markedText, cleared: host.querySelectorAll(".pm-compiler-diagnostic-error").length === 0 };
+  } finally {
+    editor.$destroy();
+    project.leave();
     host.remove();
   }
 };
@@ -1294,6 +1329,7 @@ try {
   await build({
     configFile: false,
     root: join(root, "web"),
+    define: compilerVisual.define,
     resolve: { alias: loroAlias },
     plugins: [svelte()],
     logLevel: "error",
@@ -1305,6 +1341,7 @@ try {
   });
 
   server = createServer((request, response) => {
+    if (compilerVisual.serve(request, response)) return;
     if (request.url === "/fira-code.woff2") {
       response.setHeader("Content-Type", "font/woff2");
       response.end(readFileSync(join(root, "web/node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2")));
@@ -1339,6 +1376,9 @@ try {
   assert.deepEqual(await evaluate("visualDraftAcrossSessions(true)"), {
     draft: "unsaved verbatim draft", stale: true, openedDraft: null,
   }, "a peer edit in the original session makes the retained draft stale");
+  assert.deepEqual(await evaluate("visualDiagnosticsCheck()"), {
+    markedText: "diagnostics target", cleared: true,
+  }, "compiler diagnostics mark and clear the exact Visual text without CodeMirror");
   assert.equal(await evaluate("retryEditorMount()"), "Ready after retry", "a failed setup releases the project lease for PanelBoundary retry");
   const result = await evaluate("editorCheck()");
   assert.equal(result.sameView, true);

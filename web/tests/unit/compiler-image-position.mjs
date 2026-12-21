@@ -102,3 +102,21 @@ test("verified image bytes are encoded once across redraws", async () => {
   assert.equal(calls.length, 1);
   assert.equal(second.attrs.src, first.attrs.src);
 });
+
+test("encoded image cache is scoped to its asset loader", async () => {
+  const bytes = Uint8Array.of(4, 5, 6);
+  const digest = await sha256Hex(bytes);
+  const makeDoc = () => {
+    const attrs = { src: "wave.png" };
+    const el = image(attrs);
+    el.setAttribute = (name, value) => { attrs[name] = value; };
+    return { body: { querySelectorAll: () => [el] } };
+  };
+  let firstCalls = 0, secondCalls = 0;
+  const first = async () => { firstCalls++; return { assets: { "wave.png": bytes } }; };
+  const second = async () => { secondCalls++; return { assets: { "wave.png": bytes } }; };
+  await resolveImageAssets(makeDoc(), "main.md", { "wave.png": digest }, first);
+  await resolveImageAssets(makeDoc(), "main.md", { "wave.png": digest }, second);
+  assert.equal(firstCalls, 1);
+  assert.equal(secondCalls, 1);
+});

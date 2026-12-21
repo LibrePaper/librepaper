@@ -195,6 +195,10 @@ jobs:
           cargo test -p librepaper-companion --lib
           real_quarto_render_reports_success_and_retains_a_failure_log
           -- --ignored --test-threads=1
+      - run: >-
+          cargo test -p librepaper-companion --lib
+          real_quarto_runs_code_in_the_run_directory
+          -- --ignored --test-threads=1
 
   # Run browser components and deployment scenarios against the same checkout's
   # embedded web app. Deployment tests use disposable loopback PostgreSQL.

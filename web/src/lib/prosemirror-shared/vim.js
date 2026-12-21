@@ -1,3 +1,4 @@
+import { snap } from "./graphemes.js";
 import { snapCaret, graphemeSegments } from "./caret-boundary.js";
 import { Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 
@@ -239,7 +240,7 @@ function innerWord(doc, pos) {
 }
 
 /** A small, source-aware Vim keymap for the ProseMirror visual surface. */
-export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, blockEdits = true }) {
+export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, onEdit = null, blockEdits = true }) {
   let mode = "normal";
   let countText = "";
   let pending = "";
@@ -312,6 +313,15 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, blo
     return true;
   };
   const setCaret = (view, pos, bias = 1) => dispatchSelection(view, textSelectionAt(view.state.doc, pos, bias));
+  const deleteChars = (view, count) => {
+    const { selection } = view.state, { $head } = selection;
+    if (!selection.empty || !$head.parent.isTextblock || !onEdit) return false;
+    const from = $head.pos, text = $head.parent.textBetween(0, $head.parent.content.size, "", "\ufffc");
+    let offset = $head.parentOffset;
+    for (let i = 0; i < count; i++) offset = snap(text, Math.min(text.length, offset + 1), 1);
+    const to = $head.start() + offset;
+    return to > from && onEdit(from, to, "") === true;
+  };
   safeCall(onMode, "normal");
   return new Plugin({
     props: {
@@ -406,6 +416,11 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, blo
           case "G": return topOrBottom(view, true);
           case "c": pending = "c"; event.preventDefault(); return true;
           case "d": pending = "d"; event.preventDefault(); return true;
+          case "x": {
+            event.preventDefault();
+            if (!deleteChars(view, count)) unsupported("x");
+            return true;
+          }
           case "p": preferredX = null; event.preventDefault(); if (!pasteRegister(view, register, view.state.doc.attrs.format)) unsupported("p"); return true;
           case "u": preferredX = null; event.preventDefault(); return invokeUndo();
           case "/": safeCall(onSearch); event.preventDefault(); return true;

@@ -12,15 +12,14 @@ import { tmpdir } from "node:os";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
 import { KATEX_DEFINE, serveKatex } from "../helpers/katex.mjs";
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const temp = mkdtempSync(join(tmpdir(), "librepaper-reader-controls-"));
 const entry = join(temp, "entry.js");
 const room = join(temp, "room.js");
 const out = join(temp, "build");
-const compilerRoot = process.env.LP_COMPILER_VISUAL || join(root, "web/wasm/compiler-visual");
-const markdownProbe = join(compilerRoot, "markdown-probe.wasm");
-const markdownProbeBytes = readFileSync(markdownProbe);
+const compilerVisual = compilerVisualHarness(root);
 writeFileSync(room, `
 import { LoroDoc, LoroText } from "loro-crdt";
 const encode = b => btoa(String.fromCharCode(...b));
@@ -62,17 +61,13 @@ mount(Reader, {target:document.body});
 let serverHttp;
 before(async () => {
   await build({
-    configFile: false, define: { ...KATEX_DEFINE, "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify("/compiler-visual") }, root: join(root, "web"), resolve: { alias: loroAlias },
+    configFile: false, define: { ...KATEX_DEFINE, ...compilerVisual.define }, root: join(root, "web"), resolve: { alias: loroAlias },
     plugins: [tailwindcss(), svelte(), { name: "mock-room", enforce: "pre", resolveId(id) { if (id === "../lib/room.js" || id === "../room.js" || id.endsWith("/src/lib/room.js")) return room; } }],
     build: { outDir: out, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "check.js" } }, logLevel: "error",
   });
   serverHttp = createServer((req, res) => {
     if (serveKatex(req, res)) return;
-    if (req.url === "/compiler-visual/markdown-probe.wasm") {
-      res.setHeader("content-type", "application/wasm");
-      res.end(markdownProbeBytes);
-      return;
-    }
+    if (compilerVisual.serve(req, res)) return;
     if (req.url === "/docs/paper") {
       res.setHeader("content-type", "text/html");
       res.end('<!doctype html><html data-theme="librepaper"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/librepaper-web.css"></head><body><script type="module" src="/check.js"></script></body></html>');

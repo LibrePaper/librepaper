@@ -3,6 +3,8 @@ import { compileOrg } from "./org.js";
 import { authored, mapPage } from "./paths.js";
 
 const modules = new Map();
+const MAX_ASSET_BYTES = 16 * 1024 * 1024;
+let typstBatch = new Map();
 
 function binaryString(bytes) {
   let value = "";
@@ -12,8 +14,25 @@ function binaryString(bytes) {
   return value;
 }
 
-async function compile({ root, route, main, texts, title, assets, includes }) {
+async function compile({ root, route, main, texts, title, assets, assetDigests = {}, includes }) {
   const files = Object.keys(texts);
+  let batch = typstBatch;
+  if (route === "typst") {
+    const next = new Map();
+    let total = 0;
+    for (const [path, digest] of Object.entries(assetDigests)) {
+      const bytes = assets?.[path];
+      const binary = bytes instanceof Uint8Array ? binaryString(bytes) :
+        next.get(digest) ?? typstBatch.get(digest);
+      if (binary === undefined) return null;
+      next.set(digest, binary);
+      total += binary.length;
+    }
+    // Replace the batch before any module fetch/compile awaits. A large batch
+    // is used for this render but not retained for the next redraw.
+    batch = next;
+    typstBatch = total <= MAX_ASSET_BYTES ? next : new Map();
+  }
   if (route === "html") {
     const { html, nodes } = authored(main, texts);
     return { html, map: { version: 1, files, nodes } };
@@ -30,8 +49,13 @@ async function compile({ root, route, main, texts, title, assets, includes }) {
       modules.set(route, wasm);
     }
     if (route === "org") return compileOrg(wasm, main, texts, title, includes);
-    const binary = Object.fromEntries(Object.entries(assets).map(([path, bytes]) => [path, binaryString(bytes)]));
-    const input = JSON.stringify({ main, texts, title: title || undefined, assets: binary, capture: true });
+    const currentAssets = Object.create(null);
+    for (const [path, digest] of Object.entries(assetDigests)) {
+      const binary = batch.get(digest);
+      if (binary === undefined) return null;
+      currentAssets[path] = binary;
+    }
+    const input = JSON.stringify({ main, texts, title: title || undefined, assets: currentAssets, capture: true });
     reply = JSON.parse(call(wasm, "provenance_probe", input).text);
   } catch (error) {
     // A trap may have left the retained source in a partial state.

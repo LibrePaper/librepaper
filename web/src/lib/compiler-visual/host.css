@@ -138,6 +138,17 @@
   white-space: inherit;
 }
 
+.pm-paper .compiler-visual .compiler-visual-proofing-spelling {
+  text-decoration: underline wavy var(--color-error-solid);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.pm-paper .compiler-visual .compiler-visual-proofing-grammar {
+  text-decoration: underline wavy var(--color-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
 /* The LaTeXML author wrappers become editable paragraphs in the projection. */
 .pm-paper .compiler-visual p[data-author-line="name"] {
   font: 500 1rem var(--lp-sans);

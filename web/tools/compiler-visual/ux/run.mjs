@@ -1,3 +1,5 @@
+import toolbarRegression from "./toolbar-regression.mjs";
+import replaceRegression from "./replace-regression.mjs";
 // Run against a compiler-visual build, using the same environment as ../browser.mjs.
 // DEEP=1 uses complete tutorial projects. LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
 // UX_Q2=1 selects the Quarto cases and requires a patched Q2 Visual build.
@@ -42,7 +44,7 @@ const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows", "matrix-science"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, orgWorkflows, insertWorkflows, reviewWorkflows, recordings });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, clipboardWorkflows, matrixProse, matrixObjects, matrixExtra, orgWorkflows, insertWorkflows, reviewWorkflows, toolbarRegression, replaceRegression, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     (!q2Run || format === "quarto") &&

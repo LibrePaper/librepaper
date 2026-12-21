@@ -1,0 +1,10 @@
+Q2 wasm-quarto-hub-client dependency lock
+
+Source: crates/wasm-quarto-hub-client/Cargo.lock in the pinned Q2 source tree
+at tag v2.0.54.
+SHA-256: 14e98b333e54e8e0e8eef185244e593135d32f30de84eeaf6bf17d49636396d2
+
+The lock contains 821 package records. The corresponding crate sources and
+license texts are available from crates.io using each locked name, version and
+checksum; the build must retain this lock and the complete source archive for
+relinking.

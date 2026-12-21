@@ -1,6 +1,7 @@
 import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
 import { cancelOxidePreview, compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
 import { q2Draft } from "./compiler-visual/q2.js";
+import { annotateLatexPreview } from "./compiler-visual/latex-preview.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
@@ -259,7 +260,10 @@ async function compilerDraft(format, tree, project, signal = null) {
   if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
   // Remove the searchable generator credit before shared-page sanitization
   // strips its class. Keep the original DOM for Visual provenance paths.
-  const preview = format === "latex" ? latexHtml.withoutFooter(page.html) : page.html;
+  const rawPreview = format === "latex" && !page.shared
+    ? annotateLatexPreview(page, tree.texts)
+    : page.html;
+  const preview = format === "latex" ? latexHtml.withoutFooter(rawPreview) : rawPreview;
   let html = page.shared ? sharedPreviewHtml(preview) : preview;
   if (!html) return null;
   if (!page.shared && (format === "typst" || format === "latex")) html = compilerTaskPreview(html, format);

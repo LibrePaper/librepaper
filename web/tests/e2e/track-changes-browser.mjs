@@ -101,11 +101,15 @@ async function main() {
   await until("the reader's row is gone", () => reader.evaluate(`document.querySelectorAll('.change-row').length === 0`));
   await until("the restored text is durable", async () => (await sourceText(slug)) === source);
 
-  // And it stays restored.
+  // A cached document may paint before the room has joined. Wait for the
+  // connected editor and compare the full CodeMirror document, including
+  // blank lines and the trailing newline, with the durable source.
   await editor.navigate(new URL(`/docs/${slug}`, browserBase).href);
-  await until("editor after reload", () => editor.evaluate(`document.querySelector('.cm-content')?.textContent.includes('The first paragraph.')`));
-  assert.ok(await editor.evaluate(`!document.querySelector('.cm-content').textContent.includes(${JSON.stringify(typed)})`),
-    "the rejected text does not come back after a reload");
+  const reloaded = () => editor.evaluate(`document.querySelector('.cm-content')?.cmTile?.root?.view?.state.doc.toString()`);
+  await until("connected editor after reload", () => editor.evaluate(
+    `Boolean(document.querySelector('nav .presence') && !document.querySelector('nav .presence .presence-offline') && document.querySelector('.cm-content'))`));
+  await until("restored document after reconnect", async () => (await reloaded()) === source);
+  assert.equal(await reloaded(), source, "the rejected text does not come back after a reload");
   await openChanges();
   assert.equal(await editor.evaluate(`document.querySelectorAll('.change-row').length`), 0, "no pending change returns after a reload");
   assert.equal(await sourceText(slug), source);

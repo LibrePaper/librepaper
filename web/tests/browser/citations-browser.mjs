@@ -1,3 +1,4 @@
+import { compilerVisualHarness } from "../helpers/compiler-visual.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -17,6 +18,7 @@ const port = 22000 + Math.floor(Math.random() * 1000);
 // The renderer checks a module against the digest in its URL, as the mirror lays it out.
 const bibliographyBytes = readFileSync(join(root, "web/wasm/bibliography.wasm"));
 const bibliographyUrl = `/wasm/${createHash("sha256").update(bibliographyBytes).digest("hex")}/bibliography.wasm`;
+const compiler = compilerVisualHarness(root, ["markdown", "citations"]);
 const imports = (path) => JSON.stringify(join(root, path));
 writeFileSync(entry, [
   "import { tick } from " + imports("web/node_modules/svelte/src/index-client.js") + ";",
@@ -200,7 +202,6 @@ writeFileSync(entry, [
         await tick();
         const from = original.indexOf("rivers");
         editor.selectIn(paper, from + "rivers".length, from);
-        await tick();
         const sources = () => [value.textOf(paper).toString(), value.textOf(bib).toString()];
         const selection = () => {
           const mapped = editor.activeSelection();
@@ -211,16 +212,30 @@ writeFileSync(entry, [
             visible: window.getSelection()?.toString(),
           };
         };
+        async function waitForSelection() {
+          for (let attempt = 0; attempt < 200; attempt++) {
+            const projected = document.querySelector('.compiler-visual[aria-readonly="false"]')?.textContent.includes("rivers");
+            if (projected && selection()?.visible === "rivers") return;
+            await new Promise(resolve => setTimeout(resolve, 25));
+          }
+          throw new Error("Visual citation selection did not reconcile");
+        }
+        // selectIn only requests the source range.  Wait for the real
+        // compiler projection and its reconciliation to install the DOM
+        // selection before taking the first snapshot.
+        await waitForSelection();
         const changeEntries = () => [...value.doc.getMap("changes").values()];
         const before = selection();
         const keys = await editor.importZoteroItems([
           { zotero_item: "ITEM123", key: "Riv2024" },
           { zotero_item: "ITEM456", key: "Riv2024" },
         ], "refs.bib");
-        await tick();
+        await waitForSelection();
         const imported = sources();
         const after = selection();
         const changeFiles = [...new Set(changeEntries().map((entry) => (typeof entry.get === "function" ? entry.get("file") : entry.file)))];
+        for (let attempt = 0; attempt < 200 && !editor.editAvailability().undo; attempt++) await new Promise(resolve => setTimeout(resolve, 25));
+        if (!editor.editAvailability().undo) throw new Error("Undo unavailable after Visual import " + JSON.stringify(editor.editAvailability()));
         await editor.editCommand("undo");
         await tick();
         return { before, keys, imported, after, changeFiles, paper, bib, undone: sources(), remainingChanges: changeEntries().length };
@@ -240,9 +255,10 @@ writeFileSync(entry, [
 ].join("\n"));
 let server, browser, socket;
 try {
-  await build({ configFile: false, root: join(root, "web"), resolve: { alias: loroAlias }, plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
+  await build({ configFile: false, root: join(root, "web"), define: compiler.define, resolve: { alias: loroAlias }, plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
   server = createServer((request, response) => {
     if (request.url === bibliographyUrl) { response.setHeader("Content-Type", "application/wasm"); response.end(bibliographyBytes); return; }
+    if (compiler.serve(request, response)) return;
     const file = join(output, request.url.slice(1));
     if (request.url !== "/" && existsSync(file)) { response.setHeader("Content-Type", "text/javascript"); response.end(readFileSync(file)); }
     else { response.setHeader("Content-Type", "text/html"); response.end("<body><script type=\"module\" src=\"/citations-check.js\"></script></body>"); }

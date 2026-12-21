@@ -1,12 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { artifactKey, publishShared, fetchShared, renderCacheAvailable, writeArtifact, readArtifact } from "../../src/lib/compiler-visual/artifacts.js";
-import { cachedDraft, installArtifactScope } from "../../src/lib/compiler-visual/engine.js";
+import { batchCompilerAssets, cachedDraft, installArtifactScope } from "../../src/lib/compiler-visual/engine.js";
 import { flushAll } from "../../src/lib/reader/preview-cache.js";
 
 test("artifact keys sort plain object keys and retain array order", async () => {
   assert.equal(await artifactKey({ b: 2, a: [1, 2] }), await artifactKey({ a: [1, 2], b: 2 }));
   assert.notEqual(await artifactKey({ a: [1, 2] }), await artifactKey({ a: [2, 1] }));
+});
+
+test("compiler asset batches reuse, replace and remove digests", () => {
+  const sent = new Map();
+  const first = { assets: { "fig.png": Uint8Array.of(1) }, assetDigests: { "fig.png": "1".repeat(64) } };
+  assert.deepEqual(Object.keys(batchCompilerAssets(first, sent).assets), ["fig.png"]);
+  assert.deepEqual(Object.keys(batchCompilerAssets(first, sent).assets), []);
+  const changed = { assets: { "fig.png": Uint8Array.of(2) }, assetDigests: { "fig.png": "2".repeat(64) } };
+  assert.deepEqual(Object.keys(batchCompilerAssets(changed, sent).assets), ["fig.png"]);
+  const removed = { assets: {}, assetDigests: {} };
+  assert.deepEqual(Object.keys(batchCompilerAssets(removed, sent).assets), []);
+  const readded = { assets: { "fig.png": Uint8Array.of(1) }, assetDigests: { "fig.png": "1".repeat(64) } };
+  assert.deepEqual(Object.keys(batchCompilerAssets(readded, sent).assets), ["fig.png"]);
+});
+
+test("oversized compiler asset batches reset reuse and transfer private inputs", () => {
+  const sent = new Map();
+  const bytes = new Uint8Array(16 * 1024 * 1024 + 1);
+  const input = { assets: { "large.bin": bytes }, assetDigests: { "large.bin": "a".repeat(64) } };
+  const result = batchCompilerAssets(input, sent);
+  assert.equal(result.cacheable, false);
+  assert.equal(result.assets["large.bin"].byteLength, bytes.byteLength);
+  assert.notEqual(result.assets["large.bin"].buffer, bytes.buffer);
+  assert.deepEqual(Object.keys(batchCompilerAssets(input, sent).assets), ["large.bin"]);
 });
 
 test("shared artifacts require permission and transfer only bounded HTML", async (t) => {
