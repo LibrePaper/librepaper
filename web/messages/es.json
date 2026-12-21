@@ -3913,5 +3913,7 @@
   "dropbox_confirm_title": "Confirmar sincronización de Dropbox",
   "dropbox_choose_resolution": "Elige cómo resolver esta diferencia.",
   "dropbox_connected": "Conectado a Dropbox",
-  "dropbox_diff_binary": "Este archivo no contiene texto para comparar."
+  "dropbox_diff_binary": "Este archivo no contiene texto para comparar.",
+  "dropbox_folder_scope_error": "Dropbox necesita acceso a files.metadata.read. Vuelve a conectar Dropbox para concederlo.",
+  "dropbox_folder_error_detail": "No se pudieron cargar las carpetas (estado {status}, {tag})."
 }

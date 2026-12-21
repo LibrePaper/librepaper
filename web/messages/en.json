@@ -3913,5 +3913,7 @@
   "newproject_storage_exceeded": "The selected files total {size}. You have {remaining} of storage left. Remove files or free up space and try again.",
   "common_project_storage_full": "The project owner doesn’t have enough storage for this file. Free up space or choose a smaller file.",
   "common_server_storage_full": "The server doesn’t have enough storage for this upload. Try again later.",
-  "common_upload_check_failed": "Could not check the available storage. Please try again."
+  "common_upload_check_failed": "Could not check the available storage. Please try again.",
+  "dropbox_folder_scope_error": "Dropbox needs files.metadata.read access. Reconnect Dropbox to grant it.",
+  "dropbox_folder_error_detail": "Could not load folders (status {status}, {tag})."
 }

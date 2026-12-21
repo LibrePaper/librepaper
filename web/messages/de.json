@@ -3913,5 +3913,7 @@
   "dropbox_confirm_title": "Dropbox-Synchronisierung bestätigen",
   "dropbox_choose_resolution": "Wähle aus, wie dieser Unterschied aufgelöst werden soll.",
   "dropbox_connected": "Mit Dropbox verbunden",
-  "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen."
+  "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen.",
+  "dropbox_folder_scope_error": "Dropbox benötigt Zugriff auf files.metadata.read. Verbinde Dropbox erneut, um ihn zu gewähren.",
+  "dropbox_folder_error_detail": "Ordner konnten nicht geladen werden (Status {status}, {tag})."
 }
