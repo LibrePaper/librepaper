@@ -33,6 +33,7 @@ try {
       const path = String(url);
       const json = (value, status=200) => new Response(JSON.stringify(value), {status,headers:{'content-type':'application/json'}});
       if (path === 'https://api.dropboxapi.com/oauth2/token') return json({access_token:'fake-token',expires_in:3600});
+      if (path === 'https://api.dropboxapi.com/2/auth/token/revoke') return new Response(null,{status:200});
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user'});
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
         const args=JSON.parse(init.body);
@@ -88,6 +89,16 @@ try {
   await until('folder picker retry',()=>q('Boolean(document.querySelector(".dropbox-picker li"))'));
   await clickText('Nested'); await until('nested folder picker',()=>q('document.querySelector(".dropbox-picker p")?.textContent.includes("Nested")'));
   await clickText('Choose folder');
+  assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),false,
+    'connected state does not show a reconnect button');
+  await clickText('Disconnect');
+  await until('Dropbox disconnected',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox"')));
+  await clickText('Connect Dropbox');
+  await until('saved folder picker',()=>q('Boolean(document.querySelector(".dropbox-picker"))'));
+  assert.equal(await q('document.querySelector(".dropbox-picker p")?.textContent.trim()'),'/Projects/Nested',
+    'the selected folder is retained after disconnecting');
+  await clickText('Choose folder');
+  assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),false);
   await clickText('Sync with Dropbox');
   await until('preview rows',()=>q('document.querySelectorAll(".dropbox-rows li").length >= 2'));
   assert.equal(await q('[...document.querySelectorAll(".dropbox-rows li strong")].map(x=>x.textContent.trim()).join(",")'), 'conflict.md,local.md,remote.md');
