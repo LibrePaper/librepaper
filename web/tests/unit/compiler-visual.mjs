@@ -60,6 +60,27 @@ test("Typst collapsed spaces have mark-only provenance for an unambiguous source
   assert.equal(read().runs.get(node)[1].markSpace, undefined);
 });
 
+test("an include-only entry displays foreign literals but editing belongs to the included file", () => {
+  const { node, map, project, read } = fixture("Body", "Body", [literal([0, 4], [0, 4], 1)]);
+  project.texts[main] = '#include "other.typ"';
+  map.snapshot = snapshot(project);
+  const entry = read();
+  assert.equal(entry.stats.includedBytes, 4);
+  assert.equal(entry.stats.editableBytes, 0);
+  assert.equal(entry.runs.get(node)[0].editable, false);
+  project.active = other;
+  assert.equal(read().stats.includedBytes, 0, "stale snapshot cannot justify display");
+  map.snapshot = snapshot(project);
+  const chapter = read();
+  assert.equal(chapter.stats.editableBytes, 4);
+  assert.equal(chapter.stats.includedBytes, 0);
+  assert.equal(chapter.runs.get(node)[0].file, other);
+  project.active = "unrelated.typ";
+  project.texts[project.active] = "unrelated";
+  map.snapshot = snapshot(project);
+  assert.equal(read().stats.includedBytes, 0, "don't display a different paper when opening an unrelated file");
+});
+
 test("foreign files are navigation only, invalid boundaries and mismatched bytes are rejected", () => {
   const { node, map, read } = fixture("🌊🌈", "🌊", [literal([0, 4], [0, 4], 1)]);
   const [foreign] = read().runs.get(node);
@@ -108,4 +129,23 @@ test("Typst heading numbering uses compiler byte boundaries for non-ASCII counte
   const withOwnedSpace = [emissions[0], { ...emissions[1], file: main, range: [1, 2] }, emissions[2]];
   map.nodes = mapPage("<h2>一、 实验目的</h2>", withOwnedSpace, map.files, project.texts);
   assert.equal(read().stats.editableBytes, 0);
+});
+
+test("Org inline code must match both the emitted element and original delimiters", () => {
+  const file = "notes.org";
+  const node = { nodeType: 3, data: "α" };
+  const element = (localName, child) => ({
+    nodeType: 1, localName, childNodes: [child], matches: selector => selector.split(",").includes(localName),
+  });
+  const code = element("code", node);
+  node.parentElement = code;
+  const doc = { body: element("body", code) };
+  const nodes = mapPage("<code>α</code>", [
+    { html: [6, 8], text: "α", file, range: [1, 3], origin: "literal" },
+  ], [file]);
+  for (const source of ["~α~", "=α=", "~α=", " α ", "=β="]) {
+    const project = { main: file, texts: { [file]: source } };
+    const map = { version: 1, snapshot: snapshot(project), files: [file], nodes };
+    assert.equal(validate(doc, map, project).stats.editableBytes, ["~α~", "=α="].includes(source) ? 2 : 0, source);
+  }
 });

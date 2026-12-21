@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { oxideAssets } from "./assets.mjs";
 
-test("Oxide is opt-in and only accepts a local absolute directory", () => {
-  assert.equal(oxideAssets(undefined), null);
+test("Oxide requires a local absolute directory", () => {
+  assert.throws(() => oxideAssets(undefined), /Missing Oxide/);
   for (const path of ["dist", "http://127.0.0.1:4195/"]) {
     assert.throws(() => oxideAssets(path), /absolute directory/);
   }

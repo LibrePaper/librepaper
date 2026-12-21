@@ -1,3 +1,5 @@
+import { parseDocument } from "../prosemirror-v2/parse.js";
+
 // The caller has already verified the caret at the end of a rendered text
 // block. Insert beyond its native closing delimiters, never inside its last run.
 export function paragraphAfter(project, file, offset) {
@@ -13,9 +15,18 @@ export function paragraphAfter(project, file, offset) {
   }
 
   const latex = /\.tex$/i.test(file);
-  if (!latex && !/\.(?:md|markdown|typ)$/i.test(file)) return null;
-  const close = latex ? /^\}*[ \t]*(?:%[^\r\n]*)?/ : /^[*_~`]*[ \t]*/;
-  const at = offset + close.exec(suffix)[0].length;
+  let at;
+  if (/\.org$/i.test(file)) {
+    // Keep closing emphasis delimiters and heading tags on the original line.
+    const block = parseDocument(source, "org").blocks.find(b =>
+      (b.kind === "prose" || b.kind === "heading") && b.inline?.at(-1)?.to === offset);
+    if (!block) return null;
+    at = block.to - (/\r?\n$/.exec(source.slice(block.from, block.to))?.[0].length ?? 0);
+  } else {
+    if (!latex && !/\.(?:md|markdown|typ)$/i.test(file)) return null;
+    const close = latex ? /^\}*[ \t]*(?:%[^\r\n]*)?/ : /^[*_~`]*[ \t]*/;
+    at = offset + close.exec(suffix)[0].length;
+  }
   const tail = source.slice(at);
   if (tail && !/^[\r\n]/.test(tail) && !(latex && tail.startsWith("\\end{document}"))) return null;
   const newline = /\r\n?|\n/.exec(tail)?.[0] ?? /\r\n?|\n/.exec(source)?.[0] ?? "\n";

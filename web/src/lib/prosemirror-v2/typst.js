@@ -1,6 +1,6 @@
 import { coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
 import { statement, typstScanner, typstTableAt } from "./typsttable.js";
-import { styleMark } from "./styles.js";
+import { styleMark } from "../prosemirror-shared/styles.js";
 import { typstStringRuns } from "./typst-string.js";
 import { figureWidth } from "../prosemirror-shared/figure-width.js";
 const pairs = { "(": ")", "[": "]", "{": "}" };

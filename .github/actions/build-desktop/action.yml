@@ -52,6 +52,8 @@ runs:
       shell: bash
       run: node tools/assets/pins.mjs fetch
 
+    - uses: ./.github/actions/visual-compilers
+
     - name: Build the embedded browser app
       shell: bash
       run: |

@@ -1,24 +1,21 @@
 import { parseDocument } from "../../../src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../../src/lib/prosemirror-v2/projection.js";
 import { planEdit } from "../../../src/lib/prosemirror-v2/model.js";
 
-/** Inspect Visual editability for a LaTeX or Typst document. */
+/** Inspect the structural planner baseline for a LaTeX or Typst document. */
 export function inspectSource(source, format) {
   if (!["latex", "typst"].includes(format)) throw new TypeError(`Unsupported format: ${format}`);
   const started = performance.now();
   const snapshot = parseDocument(source, format);
   const parseMs = performance.now() - started;
-  const { doc, nativeFields } = projection(snapshot);
-  doc.check();
   const fieldKinds = {};
   for (const field of snapshot.fields) fieldKinds[field.kind] = (fieldKinds[field.kind] ?? 0) + 1;
   const fields = snapshot.fields.length;
   const blockKinds = {};
   const countBlocks = blocks => { for (const block of blocks) { blockKinds[block.kind] = (blockKinds[block.kind] ?? 0) + 1; if (block.children) countBlocks(block.children); } };
   countBlocks(snapshot.blocks);
-  const covered = [...nativeFields].sort((a, b) => a.field.from - b.field.from);
+  const covered = [...snapshot.fields].sort((a, b) => a.from - b.from);
   let editableChars = 0, cursor = 0;
-  for (const { field } of covered) {
+  for (const field of covered) {
     const from = Math.max(cursor, field.from), to = Math.max(from, field.to);
     editableChars += to - from;
     cursor = to;

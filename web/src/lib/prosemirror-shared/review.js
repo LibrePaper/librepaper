@@ -3,7 +3,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 
 const key = new PluginKey("librepaper-v2-review"), empty = DecorationSet.empty;
 const color = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
-export function addSourceHighlight(result, map, length, item, attrs) {
+function addSourceHighlight(result, map, length, item, attrs) {
   if (!Number.isInteger(item.from) || !Number.isInteger(item.to)) return;
   const fragments = map.fragments?.(item.from, item.to);
   if (fragments) {
@@ -16,13 +16,35 @@ export function addSourceHighlight(result, map, length, item, attrs) {
   if (start < end) result.push(Decoration.inline(start, end, attrs));
 }
 
+export function presenceDecorations(peers, map, length) {
+  return peers.flatMap(peer => {
+    const sourceHead = peer.head ?? peer.anchor;
+    const classes = String(peer.colorClassName || "");
+    const decorations = [];
+    if (sourceHead !== peer.anchor) {
+      const range = map.fit(Math.min(peer.anchor, sourceHead), Math.max(peer.anchor, sourceHead));
+      if (range) addSourceHighlight(decorations, map, length, range, {
+        class: `pm-peer-selection ${classes}`, "data-peer-name": peer.name || "",
+      });
+    }
+    const head = map.toVisual(sourceHead, sourceHead > peer.anchor ? -1 : 1);
+    if (!Number.isInteger(head)) return decorations;
+    decorations.push(Decoration.widget(head, () => {
+      const dom = document.createElement("span");
+      dom.className = `pm-peer-caret ${classes}`; dom.dataset.peerName = peer.name || ""; return dom;
+    }, { side: 1, key: `peer:${peer.peer}:${peer.name || ""}:${classes}` }));
+    return decorations;
+  });
+}
+
 function decorations(doc, review, lookup) {
   if (!review || typeof review.source !== "string") return empty;
-  if (!review.comments?.length && !review.authors?.spans?.length && !review.authors?.length &&
+  if (!review.peers?.length && !review.comments?.length && !review.authors?.spans?.length && !review.authors?.length &&
       !review.changes?.length && !review.changes?.changes?.length && !review.gaps?.length && !review.changes?.gaps?.length) return empty;
   const current = lookup?.();
   if (!current?.map || current.source !== review.source || current.format !== review.format || current.doc !== doc) return empty;
-  const map = current.map, length = doc.content.size, result = [];
+  const map = current.map, length = doc.content.size;
+  const result = review.peers?.length ? presenceDecorations(review.peers, map, length) : [];
   const inline = (item, attrs) => addSourceHighlight(result, map, length, item, attrs);
   for (const item of review.comments || []) inline(item, {
     class: `pm-review-comment${item.highlight ? " pm-review-highlight" : ""}${item.selected ? " pm-review-selected" : ""}`,
@@ -62,7 +84,7 @@ const read = state => key.getState(state) || { review: null, decorations: empty 
 
 export function isReviewUpdate(transaction) { return transaction.getMeta(key) !== undefined; }
 
-/** Review is already fitted to the identical V2 projection by the view. */
+/** The host supplies a source map for the exact document being decorated. */
 export function createReviewPlugin(review, lookup) {
   return new Plugin({ key, state: {
     init: (_, state) => ({ review, decorations: decorations(state.doc, review, lookup) }),

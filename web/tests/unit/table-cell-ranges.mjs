@@ -1,28 +1,15 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { table as markdown } from '../../src/lib/visual-markup/languages/markdown/table.ts';
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cellList } from "../../src/lib/pipe-tables.js";
 
-const cases = [
-  {
-    name: 'Markdown',
-    adapter: markdown,
-    source: '| A | B |\n| --- | --- |\n| C | D |',
-    token(source) { return { kind: 'container', name: 'mdtable', from: 0, to: source.length }; },
-  },
-  {
-    name: 'Quarto',
-    adapter: markdown,
-    source: '| A | B |\n| --- | --- |\n| C | D |',
-    token(source) { return { kind: 'container', name: 'mdtable', from: 0, to: source.length }; },
-  },
-];
-
-for (const { name, adapter, source, token } of cases) {
-  test(`${name} table ranges map rendered row and column to cell text`, () => {
-    const ranges = adapter.ranges(source, token(source));
-    assert.deepEqual(ranges.map(row => row.map(cell => source.slice(cell.from, cell.to).trim())), [
-      ['A', 'B'],
-      ['C', 'D'],
-    ]);
-  });
-}
+test("pipe table ranges map source rows and columns to cell text", () => {
+  const source = "| A | B |\n| --- | --- |\n| C | D |";
+  assert.deepEqual(cellList(source).map(({ row, col, from, to }) => ({
+    row, col, text: source.slice(from, to),
+  })), [
+    { row: 0, col: 0, text: "A" },
+    { row: 0, col: 1, text: "B" },
+    { row: 2, col: 0, text: "C" },
+    { row: 2, col: 1, text: "D" },
+  ]);
+});

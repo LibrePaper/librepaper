@@ -1,7 +1,7 @@
 # Local Visual and HTML corpus diagnostics
 
 Run from `web/` in a prepared checkout with the usual dependencies, generated messages
-(`bun run i18n`), Chromium and the pinned Typst WASM files. LaTeX HTML also needs
+(`bun run i18n`), Chromium, the pinned Typst WASM files and the same compiler assets used by the web build. LaTeX HTML also needs
 OpenSSL and a local wasm-latex mirror containing the release pinned by `assets.lock`.
 The browser only contacts the two local servers. Package downloads from Typst
 Universe are blocked. The harness never invokes a native build or requests PDF output.
@@ -40,19 +40,20 @@ revisions, replay the same paths using the same browser and renderer assets.
 
 ## Reading the results
 
-- Source coverage counts native UTF-16 ranges mapped to editable fields. The
+- The structural planner baseline counts native UTF-16 ranges from the source parser.
+  Visual coverage separately counts text in verified compiler runs. The
   denominator includes markup, comments, setup and code. A zero-field document
   deserves inspection, especially if Preview shows prose.
 - Source probes insert and delete inside a word in up to four fields per document
   (prose, list item, heading, other). Each accepted change must match a literal
   source splice. The inverse edit is planned after reparsing. The browser also
-  dispatches a ProseMirror insertion in a prose field and restores the source.
+  dispatches a ProseMirror insertion inside a compiler run and deletes the
+  inserted character through its source selection. Both edits must be exact.
   These probes do not exercise collaborative undo or every structural edit.
 - Opening and typing measure through two animation frames in the mounted editor,
-  including pending layout work. The browser page and preview engines are reused.
+  including pending layout work. Preview runs first, so opening can reuse its compiled result.
   Heap is the observed JS heap for the page. It omits worker memory and is not a
-  per-document allocation estimate. A 350 ms delay before comparison gives
-  asynchronous blocks time to appear. Some may still be loading.
+  per-document allocation estimate.
 - Recall is the share of preview word occurrences found in Visual. Precision is
   the converse. Repeated words count separately. Raw source blocks are excluded.
   Order, typography and visual placement require inspecting screenshots. Element

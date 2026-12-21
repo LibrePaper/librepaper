@@ -1,6 +1,6 @@
-# Local LaTeXML WASM trial
+# LaTeXML WASM worker
 
-This scratch experiment leaves production pins unchanged. The compiler observer is based on `26fcd8480`, with a scratch provenance ABI (`_provenance_ptr` / `_provenance_len`). Preamble snapshots reuse compiler state. Every body is still compiled in full. This does not establish incremental body rendering.
+The compiler observer is based on `26fcd8480`, with a provenance ABI (`_provenance_ptr` / `_provenance_len`). Preamble snapshots reuse compiler state. Every body is still compiled in full. This does not establish incremental body rendering.
 
 ## Build the browser worker
 
@@ -12,7 +12,7 @@ bash tools/compiler-visual/oxide/wasm/build.sh "$trial"
 export LP_OXIDE_WASM="$trial/dist"
 ```
 
-For the [reader trial](README.md), set this absolute path alongside `LP_COMPILER_VISUAL` before building the reader and server. The app runs LaTeXML in a browser worker without a native bridge. A prebuilt instrumented directory can be reused by setting `LP_OXIDE_WASM=/absolute/path/to/dist`.
+This overrides the default [reader build](README.md) directory `web/wasm/oxide`. The app runs LaTeXML in a browser worker without a native bridge. A prebuilt instrumented directory can be reused by setting `LP_OXIDE_WASM=/absolute/path/to/dist`.
 
 The script stages the fork pinned in `oxide/oxide.ref`, wasm-latex at `551da9a80a43bb056a598a59a0bffd8828a0ffa0` and a copy of the local adapter. Set `OXIDE` and `WASM_LATEX` to local Git clones containing those commits to avoid fetching them. Pass `--stage-only` after the scratch directory to inspect the patched sources without Docker.
 

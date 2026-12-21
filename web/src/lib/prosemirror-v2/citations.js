@@ -1,4 +1,4 @@
-import { edge } from "./graphemes.js";
+import { edge } from "../prosemirror-shared/graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { nativeCitation } from "../prosemirror-shared/citations.js";
 

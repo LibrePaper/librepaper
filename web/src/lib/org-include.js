@@ -16,7 +16,7 @@ const RAW_NODES = new Set(["Block", "Drawer", "PropertyDrawer"]);
 const BLOCKS = new Set(["src", "example", "export"]);
 
 /** @typedef {{ main: string, texts?: Record<string, string>, assets?: Record<string, unknown> }} Tree */
-/** @typedef {{ from: number, to: number, insert: string }} Edit */
+/** @typedef {{ from: number, to: number, insert: string, file?: string }} Edit */
 
 /** Every node below `node`, in document order. @param {any} node */
 function* descendants(node) {
@@ -191,16 +191,13 @@ function withNewline(text) {
  * such file); an empty string removes it (the file is already being expanded,
  * or the depth limit is reached).
  * @param {Record<string, string>} texts
- * @param {string} from path of the file holding the include
- * @param {string} value the include's value text
+ * @param {NonNullable<ReturnType<typeof parseInclude>>} spec the parsed include
+ * @param {string} target the project file it names
  * @param {string[]} stack paths being expanded, outermost first
  * @param {number} depth how deeply the including file is nested
  * @returns {string | undefined}
  */
-function includeBody(texts, from, value, stack, depth) {
-  const spec = parseInclude(value);
-  if (!spec) return undefined;
-  const target = resolvePath(from, spec.file);
+function includeBody(texts, spec, target, stack, depth) {
   if (typeof texts[target] !== "string") return undefined;
   if (stack.includes(target) || depth + 1 > MAX_DEPTH) return "";
   const selected = selectLines(texts[target], spec.options.lines);
@@ -212,23 +209,42 @@ function includeBody(texts, from, value, stack, depth) {
 }
 
 /**
- * `text`, the Org text of `path`, with its include lines replaced.
+ * Replacements for include lines in `path`.
  * @param {Record<string, string>} texts
  * @param {string} path
  * @param {string} text
  * @param {string[]} stack
  * @param {number} depth
  */
-function expandIn(texts, path, text, stack, depth) {
+function includeEdits(texts, path, text, stack, depth) {
   /** @type {Edit[]} */
   const edits = [];
   for (const { node, value } of includeKeywords(text)) {
-    const insert = includeBody(texts, path, value, stack, depth);
+    const spec = parseInclude(value);
+    if (!spec) continue;
+    const target = resolvePath(path, spec.file);
+    const insert = includeBody(texts, spec, target, stack, depth);
     if (insert === undefined) continue;
     const from = text.lastIndexOf("\n", node.from - 1) + 1;
     const newline = text.indexOf("\n", node.from);
-    edits.push({ from, to: newline < 0 ? text.length : newline + 1, insert });
+    // Only plain, verbatim splices retain the included file’s offsets.
+    const file = target && !spec.block && !Object.keys(spec.options).length &&
+      insert === withNewline(texts[target]) ? target : undefined;
+    edits.push({ from, to: newline < 0 ? text.length : newline + 1, insert, file });
   }
+  return edits;
+}
+
+/** Top-level splices in source order, before offsets shift.
+ * @param {Record<string, string>} texts @param {string} main */
+export function orgIncludeEdits(texts, main) {
+  return includeEdits(texts, main, texts[main], [main], 0);
+}
+
+/** @param {Record<string, string>} texts @param {string} path @param {string} text
+ * @param {string[]} stack @param {number} depth */
+function expandIn(texts, path, text, stack, depth) {
+  const edits = includeEdits(texts, path, text, stack, depth);
   let out = text;
   for (const edit of edits.sort((a, b) => b.from - a.from)) {
     out = out.slice(0, edit.from) + edit.insert + out.slice(edit.to);

@@ -5,6 +5,10 @@ and the initial Reader source matches `9756fd699`. The three-client trace is
 `f12234642` and the cross-version checks are `324d10615`.
 Offline editing and access checks were corrected in `8840dca68`.
 
+These results predate the Org migration. The [current editor inventory](language-inventory.md)
+covers the compiler host for Markdown, HTML, Typst, LaTeX and Org and the V2
+host for Quarto. The recorded Visual review results below cover four formats.
+
 ## Environment
 
 - Chromium `157.0.8103.78`, Neovim `0.12.4`, PostgreSQL `17.12`.
@@ -30,7 +34,6 @@ export MIRROR=/path/to/wasm-latex/mirror
 export LIBREPAPER_LAYOUT_OUTPUT=/tmp/workspace-layout
 ```
 
-Save the normal binary separately before building the trial.
 For the regular build run `bun run build` from `web/`, then
 `LIBREPAPER_BUILD_BRIDGE=1 cargo build -p librepaper` from the root.
 Use the resulting `target/debug/librepaper` for both the server and bridge.
@@ -44,23 +47,12 @@ node tests/e2e/browser-smoke.mjs
 node tests/e2e/history-browser.mjs
 node tests/e2e/track-changes-browser.mjs
 node tests/e2e/visual-review-browser.mjs
+node tests/e2e/visual-trial-browser.mjs
 node tests/e2e/workspace-cross-version.mjs
 node tests/e2e/workspace-offline.mjs
 node tests/e2e/workspace-offline-role.mjs # metadata override scenario
 node tests/e2e/workspace-offline-revocation.mjs # real revoked editor link
 node --test editors/bridge.integration.test.mjs
-```
-
-Start the optional Markdown and Typst trial build at the repository root.
-
-```sh
-cd web
-VITE_VISUAL_TRIAL_FORMATS=markdown,typst bun run build
-cd ..
-LIBREPAPER_BUILD_BRIDGE=1 cargo build -p librepaper
-export LIBREPAPER_TEST_BINARY="$PWD/target/debug/librepaper"
-cd web
-node tests/e2e/visual-trial-browser.mjs
 ```
 
 ## Corrections and observations

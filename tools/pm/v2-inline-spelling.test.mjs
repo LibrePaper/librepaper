@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { escapeInlineText } from "../../web/src/lib/prosemirror-v2/escapes.js";
+import { escapeInlineText } from "../../web/src/lib/prosemirror-shared/escapes.js";
 import { inlineChanges } from "../../web/src/lib/prosemirror-v2/mark-range.js";
-import { styleMark } from "../../web/src/lib/prosemirror-v2/styles.js";
+import { styleMark } from "../../web/src/lib/prosemirror-shared/styles.js";
 
 for (const format of ["markdown", "quarto"]) {
   test(`${format} inline insertion escapes script punctuation while preserving spaces and ampersands`, () => {

@@ -1,7 +1,7 @@
 import { literalInclude } from "./includes.js";
 import { columns } from "./indentation.js";
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
-import { styleMark, scriptMark } from "./styles.js";
+import { styleMark, scriptMark } from "../prosemirror-shared/styles.js";
 import { latexTableRows } from "./latex-table.js";
 import { captionObject, latexAlgorithmFloat, latexFigureCaption, latexResizedTable, latexTableFloat, latexThreepartFloat } from "./latex-figure.js";
 import { TooDeep, typstTableAt } from "./typsttable.js";
@@ -11,12 +11,12 @@ import { yamlFrontMatter } from "./yaml.js";
 import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock, latexHeadingStart, latexLiteralBody, shadowed } from "./latex.js";
 import { bracketEnd, markdownCodeEnd, quartoInlineExpression, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
-import { escapeAt } from "./escapes.js";
+import { escapeAt } from "../prosemirror-shared/escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
-import { supportsFormat } from "./formats.js";
+import { supportsFormat } from "../prosemirror-shared/formats.js";
 import { orgBlocks } from "./org.js";
 
 const groups = { "{": "}", "[": "]", "(": ")" };

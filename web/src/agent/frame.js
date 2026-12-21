@@ -160,19 +160,17 @@ import { morphChildren } from "./morph.js";
        the paper's ink on a faint chip, whatever colours the document gave it. */
     html.librepaper-preview.librepaper-dark:not(.librepaper-house).librepaper-flow :is(pre, div.sourceCode) { background-color: #f2f4f7; color: #1a1d21; }
     html.librepaper-preview.librepaper-dark:not(.librepaper-house).librepaper-flow :not(pre) > code { background-color: rgb(255 255 255 / 0.1); color: inherit; }
-    ${import.meta.env?.VITE_VISUAL_TRIAL_FORMATS ? `
-      :where(html.librepaper-preview.librepaper-flow li:has(
-        > input[type="checkbox"]:first-child,
-        > label:first-child > input[type="checkbox"]:first-child,
-        > p:first-child > input[type="checkbox"]:first-child,
-        > p:first-child > label:first-child > input[type="checkbox"]:first-child
-      ))::marker { content: none; }
-      html.librepaper-preview.librepaper-flow input[data-lp-compiler-task] {
-        accent-color: var(--lp-accent);
-        margin: 0 .45em 0 -1.4rem;
-        vertical-align: -.1em;
-      }
-    ` : ""}
+    :where(html.librepaper-preview.librepaper-flow li:has(
+      > input[type="checkbox"]:first-child,
+      > label:first-child > input[type="checkbox"]:first-child,
+      > p:first-child > input[type="checkbox"]:first-child,
+      > p:first-child > label:first-child > input[type="checkbox"]:first-child
+    ))::marker { content: none; }
+    html.librepaper-preview.librepaper-flow input[data-lp-compiler-task] {
+      accent-color: var(--lp-accent);
+      margin: 0 .45em 0 -1.4rem;
+      vertical-align: -.1em;
+    }
     /* Shared Quarto results: the saved output of a collaborator's run under
        each code cell of the draft. Output whose code changed since is faded
        and marked on its left, so it never passes for current output. */

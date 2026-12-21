@@ -1,4 +1,4 @@
-import { escapeAt } from "./escapes.js";
+import { escapeAt } from "../prosemirror-shared/escapes.js";
 import { environmentAt } from "./latexenv.js";
 import { figureWidth } from "../prosemirror-shared/figure-width.js";
 import { commentedGroupEnd, inlineObjects, shadowed, skipLatexGap } from "./latex.js";

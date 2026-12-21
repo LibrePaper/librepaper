@@ -1,4 +1,4 @@
-import { createCompositionBuffer, rebaseCompositionChanges, mapCompositionPosition } from "../prosemirror-shared/composition.js";
+import { createCompositionBuffer, rebaseCompositionChanges, mapCompositionPosition } from "./composition.js";
 
 // Accepted plans prove that every provisional mutation lies within these base bounds.
 function boundedChange(before, after, bounds) {
@@ -70,7 +70,8 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
   };
   const begin = () => {
     if (buffer.active) finish();
-    origin = authoritative;
+    // The compiler host applies ordinary edits directly between sessions.
+    origin = authoritative = editor().getSource();
     initialSelection = editor().getSourceSelection();
     bounds = null;
     provisional = [];

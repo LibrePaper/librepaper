@@ -1,3 +1,4 @@
+import { orgSourceBlock } from "./org-objects.js";
 import { mathPositions } from "./math.js";
 
 import { htmlElements } from "./html-elements.js";
@@ -59,15 +60,17 @@ export function codeBlockTargets(doc, project, runs, locateHtml = htmlElements(p
   const typst = /\.typ$/i.test(file);
   const markdown = /\.(?:md|markdown)$/i.test(file);
   const latex = /\.tex$/i.test(file);
-  if (!html && !typst && !markdown && !latex) return targets;
+  const org = /\.org$/i.test(file);
+  if (!org && !html && !typst && !markdown && !latex) return targets;
 
   const blocks = [...doc.querySelectorAll("pre")];
   if (!blocks.length) return targets;
   const stamp = mathPositions(project);
   const pending = new Map();
   for (const block of blocks) {
-    if (html || latex) {
-      const location = html ? htmlBlock(block, locateHtml) : latexVerbatim(block, file, source, runs);
+    if (html || latex || org) {
+      const location = org ? orgSourceBlock(block, file, source, runs)
+        : html ? htmlBlock(block, locateHtml) : latexVerbatim(block, file, source, runs);
       if (location) pending.set(block, location);
       continue;
     }

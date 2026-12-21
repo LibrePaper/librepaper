@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { reviewMap } from "../../web/src/lib/prosemirror-v2/review-map.js";
+import { reviewMap } from "../../web/src/lib/prosemirror-shared/review-map.js";
 
 function fixture(snapshot) {
   const projected = projection(snapshot);
@@ -68,4 +68,15 @@ test("block source interiors and unprojected hidden prefixes are not neighboring
   const snapshot = parseDocument("```text\nkept\n```\n\nFollowing.", "markdown"), { map } = fixture(snapshot);
   assert.equal(map.toVisual(5, 1), null);
   assert.equal(map.toVisual(5, -1), null);
+});
+
+test("compiled review spans exclude generated text between adjacent source fields", () => {
+  const source = "AlphaBeta";
+  const fields = [
+    { field: { from: 0, to: 5, text: "Alpha" }, range: { from: 1, to: 6 } },
+    { field: { from: 5, to: 9, text: "Beta" }, range: { from: 13, to: 17 } },
+  ];
+  const doc = { descendants() {} };
+  const map = reviewMap({ source }, fields, new Map(), doc, true);
+  assert.deepEqual(map.fragments(0, 9), [{ from: 1, to: 6 }, { from: 13, to: 17 }]);
 });

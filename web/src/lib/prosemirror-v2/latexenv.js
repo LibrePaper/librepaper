@@ -1,4 +1,4 @@
-import { escapeAt } from "./escapes.js";
+import { escapeAt } from "../prosemirror-shared/escapes.js";
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror-shared/advanced.js";
 import { overlayEnd } from "./latex.js";

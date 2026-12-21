@@ -1,3 +1,4 @@
+import { remoteRanges } from "./remote.js";
 import { ChangeSet } from "@codemirror/state";
 import { AllSelection } from "prosemirror-state";
 import { presentationMathML } from "./mathml.js";
@@ -5,8 +6,9 @@ import { compileSourceEdits } from "../source-edits.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
 import { usesCalepin } from "../calepin-results.js";
 import { formatOf } from "../formats.js";
-import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
-import { mapHostSelection } from "../prosemirror-v2/host.js";
+import { createSourceOverlay } from "../prosemirror-shared/overlay.js";
+import { createImeHost } from "../prosemirror-shared/ime.js";
+import { mapHostSelection } from "../prosemirror-shared/host-selection.js";
 import { compilerPage } from "./engine.js";
 import { resolveImageAssets } from "./image-assets.js";
 import { validate } from "./contract.js";
@@ -16,14 +18,17 @@ import { createObjectClipboard } from "./object-clipboard.js";
 import { surface } from "./surface.js";
 import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
-import { createSearch } from "../prosemirror-v2/search.js";
+import { createSearch } from "../prosemirror-shared/search.js";
 import { visualShortcuts } from "./shortcuts.js";
+import "katex/dist/katex.min.css";
+import "../prosemirror-v2/render.css";
+import "../prosemirror-v2/view.css";
 import "./host.css";
 
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
-  source, format, project, subscribeProject, labels, initialSourceSelection,
+  source, format, project, subscribeProject, labels, initialSourceSelection, review,
   onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft,
 }) {
   let disposed = false, running = false, generation = 0, timer;
@@ -39,20 +44,49 @@ export function createCompilerEditor(host, {
     onRejectedDraft?.(record, reason);
   }
   function updateSource(next) {
+    pane.sourceChanged(next);
     source = next;
     overlay.sourceChanged(next);
     if (retained && !retained.stale && retained.baseSource !== next) {
       retainDraft({ ...retained, stale: true, reason: "source-changed" }, "source-changed");
     }
   }
+  // PM owns provisional text until compositionend. Expose only acknowledged
+  // source to the binding and defer remote projections until the final rebase.
+  const ime = createImeHost({
+    source, format, accept: onChange, reject: retainDraft, mapSelection: mapHostSelection,
+    editor: () => ({
+      getSource: () => source, getSourceSelection, setReview: pane.setReview,
+      captureTypingStyle() { interrupt(); generation++; return null; },
+      setSource(next, _format, selection) {
+        if (next !== source || pane.locked) {
+          setSource(next);
+          restore = selection && { ...selection, focus: pane.view.hasFocus() };
+        } else {
+          updateSource(next);
+          refresh(120);
+        }
+      },
+    }),
+  });
   const objectClipboard = createObjectClipboard();
   const pane = surface(host, {
-    objectClipboard,
+    objectClipboard, review, source, format,
+    onHiddenComment({ from, to }, text) {
+      if (retained || !active()) return;
+      const reason = "transaction-crosses-hidden-comment";
+      retainDraft({ engine: "v2", kind: "hidden-comment", source: text, from, to, baseSource: source, reason }, reason);
+    },
     onEdit(change, direct) {
       if (locked || disposed || change.file !== file || !active()) return false;
       const { from, to, insert } = change;
       const plan = compileSourceEdits(source, change.changes ?? [{ from, to, insert, expected: source.slice(from, to) }]);
       if (!plan) return false;
+      if (ime.active) {
+        if (!ime.change({ ...plan, baseSource: source })) return false;
+        source = plan.source;
+        return true;
+      }
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: change.isolateUndo });
       if (!accepted) return false;
       if (accepted.source !== plan.source) {
@@ -105,6 +139,7 @@ export function createCompilerEditor(host, {
   });
 
   function publishSelection() {
+    if (ime.active) return;
     const range = getSourceSelection();
     if (typing && (range?.anchor !== typing.next || range?.head !== typing.next)) typing = null;
     if (range) onSelect({ ...range, from: Math.min(range.anchor, range.head),
@@ -114,7 +149,16 @@ export function createCompilerEditor(host, {
     const range = locked ? restore : pane.getSelection();
     return range ? { anchor: range.anchor, head: range.head } : null;
   }
-  function setSource(next, changes = null) {
+  function setSource(next, changes = null, local = false) {
+    const map = !local && !locked && remoteRanges(source, next, changes);
+    if (map && pane.rebaseRemote(source, next, map)) {
+      const call = typing && map(typing.start, typing.next);
+      typing = call ? { ...typing, start: call.from, next: call.to } : null;
+      updateSource(next);
+      publishSelection();
+      refresh();
+      return;
+    }
     typing = null;
     readPendingSelection = null;
     const mapped = mapHostSelection(source, next, getSourceSelection(), changes);
@@ -138,7 +182,7 @@ export function createCompilerEditor(host, {
       return selection?.file === file ? selection : null;
     };
     const changes = ChangeSet.of(plan.changes, previousSource.length, "\n");
-    setSource(next, changes);
+    setSource(next, changes, true);
     // The old projection can still receive selection changes while it is
     // locked. Carry those positions through each accepted local edit.
     if (readSelection) readPendingSelection = () => {
@@ -162,7 +206,7 @@ export function createCompilerEditor(host, {
   }
 
   async function draw() {
-    if (disposed || running || !active()) return;
+    if (disposed || running || ime.active || !active()) return;
     running = true;
     const ticket = generation;
     const current = () => !disposed && ticket === generation && active();
@@ -210,17 +254,17 @@ export function createCompilerEditor(host, {
       }
       const page = await compilerPage({ ...input, assets, digests });
       if (!current()) return;
-      if (!page) return fallback();
+      if (!page || page.ok === false) return fallback();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
       const edges = page.map && typstEdges(doc, runs, input);
-      if (!stats.editableBytes && !edges?.size) {
+      if (!stats.editableBytes && !stats.includedBytes && !edges?.size) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
         if (locked || format === "latex") fallback();
         return;
       }
-      if ((format === "markdown" || format === "html") && compilerAssets && Object.keys(digests).length) {
+      if ((format === "markdown" || format === "html" || format === "org") && compilerAssets && Object.keys(digests).length) {
         await resolveImageAssets(doc, main, digests, compilerAssets);
         if (!current()) return;
       }
@@ -234,7 +278,7 @@ export function createCompilerEditor(host, {
       if (restore) {
         const selected = restore.clipboard
           ? pane.selectClipboard(restore.clipboard.from, restore.clipboard.to)
-          : pane.selectSource(restore.anchor, restore.head, restore.focus);
+          : pane.selectSource(restore.anchor, restore.head, restore.focus, restore.flashMs);
         if (!selected && restore.focus) pane.view.focus();
       }
       restore = null;
@@ -262,20 +306,27 @@ export function createCompilerEditor(host, {
 
   function interrupt() { typing = null; }
   function canRunCommands() {
-    return !disposed && !locked && !pane.locked && !pane.composing && active() && !retained;
+    return !disposed && !locked && !pane.locked && !pane.partial && !ime.active && !pane.composing && active() && !retained;
   }
   host.addEventListener("focusout", interrupt);
   host.addEventListener("paste", interrupt, true);
+  const detachIme = ime.attach(pane.view.dom);
   const stop = subscribeProject?.(() => { interrupt(); refresh(); });
   refresh();
   const editor = {
     find: createSearch(pane.view),
-    view: pane.view, getSource: () => source, getSourceSelection, setSource,
+    setReview: ime.setReview, setPresence: pane.setPresence,
+    view: pane.view, getSource: () => ime.active ? ime.getSource() : source,
+    getSourceSelection: ime.getSourceSelection,
+    setSource(next, changes) {
+      if (ime.active) ime.sync(next, changes);
+      else setSource(next, changes);
+    },
     focus: () => pane.view.focus(),
-    selectSource(anchor, head = anchor, focus = true) {
-      if (!locked) return pane.selectSource(anchor, head, focus);
+    selectSource(anchor, head = anchor, focus = true, flashMs = 0) {
+      if (!locked) return pane.selectSource(anchor, head, focus, flashMs);
       readPendingSelection = null;
-      restore = { anchor, head, focus };
+      restore = { anchor, head, focus, flashMs };
       return true;
     },
     resumeDraft(record) {
@@ -290,7 +341,7 @@ export function createCompilerEditor(host, {
       return source.slice(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head));
     },
     insertCitation(key, target) {
-      if (disposed || locked || pane.composing || !active() || retained || target.source !== source || !key) return false;
+      if (!canRunCommands() || target.source !== source || !key) return false;
       const range = pane.getSelection();
       if (!range || range.file !== file || target.selection?.anchor !== range.anchor || target.selection.head !== range.head) return false;
       return insert(range, key);
@@ -303,9 +354,10 @@ export function createCompilerEditor(host, {
       if (canRunCommands()) pane.pasteClipboard(clip);
     },
     command(name) {
-      if (disposed || locked || pane.composing || !active() || retained) return false;
+      if (disposed || locked || ime.active || pane.composing || !active() || retained) return false;
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;
+      if (pane.partial) return false;
       if (name === "select-all") {
         const { state } = pane.view;
         pane.view.dispatch(state.tr.setSelection(new AllSelection(state.doc)));
@@ -335,6 +387,7 @@ export function createCompilerEditor(host, {
       host.removeEventListener("focusout", interrupt);
       host.removeEventListener("paste", interrupt, true);
       stop?.();
+      detachIme();
       overlay.destroy();
       pane.destroy();
     },

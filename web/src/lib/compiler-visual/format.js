@@ -24,9 +24,10 @@ export function toolbarState({ selection, doc, storedMarks }, format, source, he
   }
   let level = Number(/^h([1-6])$/.exec($from.parent.type.name)?.[1] || 0);
   // A compiler may reserve h1 for the title or clamp deeper levels to h6.
-  if (level && $from.parent.content.size && (format === "typst" || format === "latex")) {
+  if (level && $from.parent.content.size && (format === "typst" || format === "latex" || format === "org")) {
     const line = source.slice(source.lastIndexOf("\n", head - 1) + 1, head).trimStart();
-    const native = format === "typst" ? /^(=+)[ \t]/.exec(line)?.[1].length : latexHeadingStart(line)?.level;
+    const native = format === "org" ? /^(\*+)[ \t]/.exec(line)?.[1].length
+      : format === "typst" ? /^(=+)[ \t]/.exec(line)?.[1].length : latexHeadingStart(line)?.level;
     level = native ?? Math.max(1, level - 1);
   }
   return { activeMarks, mixedMarks, maxHeading: maxHeadingLevel(format), level };
@@ -80,6 +81,6 @@ function blankBlock(format, source, at) {
 export function headingEnvelope(format, source, at, text, level) {
   if (!Number.isInteger(level) || level < 1 || level > maxHeadingLevel(format) || !blankBlock(format, source, at)) return null;
   if (format === "html") return { start: at - 3, end: at + 4, insert: `<h${level}>${text}</h${level}>`, prefix: 4 };
-  const open = format === "latex" ? latexHeadingPrefix(level) : (format === "typst" ? "=" : "#").repeat(level) + " ";
+  const open = format === "latex" ? latexHeadingPrefix(level) : (format === "typst" ? "=" : format === "org" ? "*" : "#").repeat(level) + " ";
   return { start: at, insert: open + text + (format === "latex" ? "}" : ""), prefix: open.length };
 }

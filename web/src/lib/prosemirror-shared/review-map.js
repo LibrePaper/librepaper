@@ -5,7 +5,7 @@ const integer = Number.isInteger;
 
 
 /** Only proven visible owners translate native review ranges; hidden gaps do not. */
-export function reviewMap(snapshot, nativeFields, objects, doc) {
+export function reviewMap(snapshot, nativeFields, objects, doc, forceFragments = false) {
   const entries = [], wrappers = new Map(), source = snapshot.source;
   const add = (from, to, start, end, kind, text = "") => {
     entries.push({ from, to, start, end, kind, text });
@@ -72,9 +72,10 @@ export function reviewMap(snapshot, nativeFields, objects, doc) {
       const start = entries[first], end = entries[last];
       return { from: whole(start, Math.max(from, start.from), -1), to: whole(end, Math.min(to, end.to), 1) };
     },
-    /** Null keeps the endpoint fast path for monotone projections. */
+    /** Compiled output can insert generated text between monotone source runs.
+     * Only use endpoint mapping when that text cannot be highlighted by mistake. */
     fragments(from, to) {
-      if (!reordered) return null;
+      if (!reordered && !forceFragments) return null;
       if (!integer(from) || !integer(to) || from < 0 || to > source.length || from >= to) return [];
       let first = lower(from);
       while (first > 0 && entries[first - 1].to > from) first--;

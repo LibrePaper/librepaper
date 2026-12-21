@@ -1,3 +1,4 @@
+import { orgLinkRange } from "./org-objects.js";
 import { htmlElements } from "./html-elements.js";
 import { typstTokenAt } from "../prosemirror-v2/typst.js";
 import { TooDeep } from "../prosemirror-v2/typsttable.js";
@@ -32,10 +33,12 @@ export function linkObjects(doc, runs, project, position, locateHtml = htmlEleme
   const file = project.active || project.main;
   const source = project.texts[file];
   const html = /\.html?$/i.test(file);
-  if (file !== project.main || typeof source !== "string" || !html && !/\.typ$/i.test(file)) return targets;
-  const links = doc.body?.querySelectorAll(html ? "a[href]" : "a[href][data-sourcepos]");
+  const org = /\.org$/i.test(file);
+  if (file !== project.main || typeof source !== "string" || !html && !org && !/\.typ$/i.test(file)) return targets;
+  const links = doc.body?.querySelectorAll(html || org ? "a[href]" : "a[href][data-sourcepos]");
   if (!links?.length) return targets;
-  const locate = html ? link => htmlLinkRange(link, locateHtml) : link => typstLinkRange(source, position(link));
+  const locate = org ? link => orgLinkRange(link, source, file, runs)
+    : html ? link => htmlLinkRange(link, locateHtml) : link => typstLinkRange(source, position(link));
   const claims = new Map();
 
   for (const link of links) {
@@ -45,7 +48,7 @@ export function linkObjects(doc, runs, project, position, locateHtml = htmlEleme
     const { from, to, bodyFrom, bodyTo } = range;
     const key = `${from}:${to}`;
     const previous = claims.get(key);
-    const target = { file, from, to, raw: source.slice(from, to), sourceObject: html ? "html-link" : "typst-link",
+    const target = { file, from, to, raw: source.slice(from, to), sourceObject: org ? "org-link" : html ? "html-link" : "typst-link",
       duplicate: Boolean(previous) };
     if (previous) previous.duplicate = true;
     claims.set(key, target);

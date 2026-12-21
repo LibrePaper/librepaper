@@ -2,7 +2,39 @@ import assert from "node:assert/strict";
 import { until } from "../../web/tests/helpers/deployment.mjs";
 
 const instrumentedPages = new WeakSet();
-const readSource = page => page.evaluate(() => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source ?? null);
+const readSource = page => page.evaluate(() => document.querySelector(".pm-paper")?.visualEditor?.getSource() ?? null);
+
+// A compiler can join several source lines into one paragraph. Home would
+// then target the start of the rendered line, which also depends on wrapping.
+export async function placeWritingCaret(editor, text, within = 0) {
+  const paragraph = editor.locator("p").filter({ hasText: text }).first();
+  await paragraph.waitFor({ state: "visible" });
+  // Reacquire the passage if a peer decoration replaces its text node.
+  // Both authors must have the native and PM caret before transport is held.
+  await until("Visual caret in " + text, () => paragraph.evaluate((element, { text, within }) => {
+    const view = element.closest(".pm-paper").visualEditor.view;
+    const start = element.textContent.indexOf(text);
+    if (start < 0) throw new Error("Missing passage: " + text);
+    let offset = start + within;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      if (offset >= 0 && offset < node.length) {
+        const position = view.posAtDOM(node, offset);
+        const { state } = view;
+        const caret = state.selection.constructor.near(state.doc.resolve(position));
+        view.dispatch(state.tr.setSelection(caret));
+        view.focus();
+        // A mark boundary can normalize to either sibling text node.
+        const native = getSelection();
+        return view.hasFocus() && view.state.selection.empty && view.state.selection.head === position &&
+          native.isCollapsed && view.dom.contains(native.focusNode) &&
+          view.posAtDOM(native.focusNode, native.focusOffset) === position;
+      }
+      offset -= node.length;
+    }
+    throw new Error("Cannot find the insertion site in " + text);
+  }, { text, within }), 10000);
+}
 
 /** Hold real incoming collaboration traffic while both signed-in authors edit. */
 export async function checkWritingSimultaneous(owner, peer, source, format, savedSource) {
@@ -37,7 +69,7 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
   // Install the listener before application socket listeners by creating the
   // real connected Editors again. Authentication stays in each browser context.
   await Promise.all([owner.reload(), peer.reload()]);
-  const editor = page => page.locator(".pm-paper .pmv2-content");
+  const editor = page => page.locator(format === "quarto" ? ".pm-paper .pmv2-content" : ".pm-paper .compiler-visual[aria-readonly=false]");
   for (const page of [owner, peer]) {
     const mode = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
     await mode.waitFor({ state: "visible" });
@@ -49,9 +81,7 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
   assert.equal(source.split(target).length - 1, 1, "one independently authored insertion site");
   try {
     for (const page of [owner, peer]) {
-      const paragraph = editor(page).locator("p").filter({ hasText: "Suppose that" }).first();
-      await paragraph.click({ position: { x: 8, y: 8 } });
-      await page.keyboard.press("Home");
+      await placeWritingCaret(editor(page), "Suppose that");
     }
     await Promise.all([owner, peer].map(page => page.evaluate(() => { window.__writingTransportGate.holding = true; })));
     await Promise.all([owner.keyboard.insertText("Owner "), peer.keyboard.insertText("Peer ")]);
@@ -78,7 +108,7 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
       await readSource(owner) === source && await readSource(peer) === source && await savedSource() === source, 15000);
     for (const page of [owner, peer]) {
       assert.equal(await page.locator(".pm-app-recovery").count(), 0);
-      assert.equal(await editor(page).isVisible(), true, `${format}: requested visual engine remains active`);
+      await editor(page).waitFor({ state: "visible" });
     }
   } finally {
     await Promise.all([owner, peer].map(page => page.evaluate(() => window.__writingTransportGate?.release()).catch(() => {})));

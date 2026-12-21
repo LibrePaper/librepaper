@@ -4,7 +4,7 @@ import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
 import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
-import { searchMatches } from "../../web/src/lib/prosemirror-v2/search.js";
+import { searchMatches } from "../../web/src/lib/prosemirror-shared/search.js";
 
 const keys = "Press [Ctrl]{.kbd}+[C]{.kbd} to copy.";
 const items = blocks => blocks.flatMap(block => block.kind === "opaque" ? [block] : [...(block.inline || []), ...items(block.children || [])]);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 function readSource(wantVisual) {
   return wantVisual
-    ? document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source
+    ? document.querySelector(".pm-paper")?.visualEditor?.getSource()
     : document.querySelector(".cm-content")?.textContent;
 }
 
@@ -68,7 +68,7 @@ export async function checkIncluded(page, deployment, format) {
     await page.getByText(fixture.main, {exact: true}).first().click();
     await page.waitForFunction(wantVisual => {
       const source = wantVisual
-        ? document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source
+        ? document.querySelector(".pm-paper")?.visualEditor?.getSource()
         : document.querySelector(".cm-content")?.textContent;
       return source?.includes("sections/included");
     }, wantVisual);

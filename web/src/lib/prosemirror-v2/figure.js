@@ -3,15 +3,15 @@ import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { bracketEnd } from "./markdown-native.js";
 import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";
-import { sourcePencil } from "./source-control.js";
+import { sourcePencil } from "../prosemirror-shared/source-control.js";
 
 /** A local image path: non-empty, no URL scheme, no absolute path, no control character or backslash. */
-export function safeImagePath(path) {
+function safeImagePath(path) {
   return Boolean(path) && !/[\x00-\x1f\x7f\\]/.test(path) && !/^(?:[A-Za-z][\w+.-]*:|\/)/.test(path);
 }
 
 /** Presentation data only; the parser retains native caption/source ownership. */
-export function imageInfo(source) {
+function imageInfo(source) {
   const raw = source.trim();
   if (!raw.startsWith("![")) return null;
   const captionEnd = bracketEnd(raw, 1, raw.length);

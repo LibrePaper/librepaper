@@ -1,6 +1,6 @@
 import { escapeParagraphStart } from "./prosemirror-shared/native.js";
-import { escapeInlineText } from "./prosemirror-v2/escapes.js";
-import { alternativeStyleDelimiter, styleDelimiter } from "./prosemirror-v2/styles.js";
+import { escapeInlineText } from "./prosemirror-shared/escapes.js";
+import { alternativeStyleDelimiter, styleDelimiter } from "./prosemirror-shared/styles.js";
 
 const marks = ["strong", "em", "subscript", "superscript"];
 const htmlMarks = { strong: "strong", em: "em", subscript: "sub", superscript: "sup" };

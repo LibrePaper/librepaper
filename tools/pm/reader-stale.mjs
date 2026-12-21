@@ -79,7 +79,7 @@ export async function checkReaderStale(page, deployment, format, readSource) {
     if (mode === "visual") {
       assert.equal(await page.evaluate(() => {
         const paper = document.querySelector(".pm-paper");
-        return paper.pmV2.view.state.selection.$head.parent.textContent;
+        return paper.visualEditor.view.state.selection.$head.parent.textContent;
       }),
         duplicate, `${format}: fresh visual click targets the surviving passage`);
     } else {

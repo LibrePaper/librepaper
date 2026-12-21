@@ -93,7 +93,7 @@
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import { DOCUMENTATION_URL } from "../lib/site-links.js";
-  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import { supportsFormat } from "../lib/prosemirror-shared/formats.js";
   import Modal from "./Modal.svelte";
   import Toasts from "./Toasts.svelte";
   import { say, toaster } from "../lib/toast.svelte.js";
@@ -141,7 +141,6 @@
   import { createRenderDiagnostics } from "../lib/reader/render-diagnostics.js";
   import { createRenderCoordinator } from "../lib/reader/render-coordinator.js";
   import { createSourceSchedule, latexTypingInterval } from "../lib/reader/source-schedule.js";
-  import { createVisualTrial } from "../lib/reader/visual-trial.js";
   import { createRenderStatus } from "../lib/reader/render-status.svelte.js";
   import { provide } from "../lib/support/providers.js";
   import { createSteadyBusy } from "../lib/reader/steady-busy.js";
@@ -2677,33 +2676,30 @@
   }
   // Only the mounted live editor can offer drafts to collaborators. Check
   // the current save and permission state again when the compiler returns.
-  const compilerAvailable = import.meta.env.LP_COMPILER_VISUAL || import.meta.env.LP_OXIDE || q2Worker;
-  const liveCompiler = $derived(Boolean(compilerAvailable
-    && session && connected && persistence.joined && mayEdit && !suggestOnly
+  const liveCompiler = $derived(Boolean(session && connected && persistence.joined && mayEdit && !suggestOnly
     && !DEMO && !openedLocally && !comparing && !historySelectedSha));
   let releaseCompilerScope;
 
   // Share the Visual host's draft and any simultaneous Preview paint.
-  const warmCompiler = compilerAvailable
-    ? createCompilerBackground(async current => {
-      const tree = treeNow();
-      const format = sourceFormat;
-      if (!tree.texts[previewPath]?.trim()) return;
-      if (format === "typst" && usesCalepin(tree.texts)) return;
-      const options = { background: true, current: () => !readerDisposed && current() };
-      if (Object.keys(tree.digests).length) {
-        if (format === "latex" || format === "typst" || format === "quarto") {
-          const { held, missing } = await gatherFigures(tree.digests, { urls: false });
-          if (!options.current() || missing.length) return;
-          tree.assets = held.assets;
-        }
+  const warmCompiler = createCompilerBackground(async current => {
+    const tree = treeNow();
+    const format = sourceFormat;
+    if (!tree.texts[previewPath]?.trim()) return;
+    if (format === "typst" && usesCalepin(tree.texts)) return;
+    const options = { background: true, current: () => !readerDisposed && current() };
+    if (Object.keys(tree.digests).length) {
+      if (format === "latex" || format === "typst" || format === "quarto") {
+        const { held, missing } = await gatherFigures(tree.digests, { urls: false });
+        if (!options.current() || missing.length) return;
+        tree.assets = held.assets;
       }
-      if (format === "quarto") await q2Draft(SLUG, tree, options);
-      else await compilerPage(tree, "", options);
-    }) : null;
+    }
+    if (format === "quarto") await q2Draft(SLUG, tree, options);
+    else await compilerPage(tree, "", options);
+  });
 
   $effect(() => {
-    if (!warmCompiler || !liveCompiler || hidden || !shown.source
+    if (!liveCompiler || hidden || !shown.source
       || shownFigure || !previewPath || !compilesHere || localExecution
       || runResults || quartoOutputMode || previewPreferences.backend === "local") return;
     if (sourceFormat === "quarto" ? !q2Worker : !compilerEnabled(sourceFormat)) return;
@@ -3574,11 +3570,7 @@
   }
 
   function setVisual(on) {
-    if (visualTrial.configured) {
-      visualTrial.setVisual(editorFormat, Boolean(on));
-      return;
-    }
-    visualPreference = on;
+    visual = on;
   }
 
   async function editRejectedVisualInSource(recovery) {
@@ -3599,10 +3591,7 @@
   // `reader/preferences.svelte.js` for why those are one act and not two.
   const preferences = createPreferences();
   const prefs = preferences.state;
-  const visualTrial = createVisualTrial(import.meta.env?.VITE_VISUAL_TRIAL_FORMATS);
-  // Outside a trial the Editor preference remains the default. Trial mode
-  // derives synchronously from the current file format and session opt-ins.
-  let visualPreference = $state(prefs.visual);
+  let visual = $state(prefs.visual);
   // Which panes and which panel are on screen, on a desktop and on a phone.
   // `reader/arrangement.svelte.js` owns them and what they add up to.
   const arrangement = createArrangement({
@@ -3969,7 +3958,7 @@
   // The Editor setting also sets the session value, so the change shows at once.
   const setVisualDefault = (on) => {
     preferences.setVisual(on);
-    if (!visualTrial.configured) visualPreference = on;
+    visual = on;
   };
 
   // What ":q" in Vim mode asks for: the document alone, set directly rather
@@ -4329,13 +4318,7 @@
     target: { path: previewPath, reason: previewReason },
   }));
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
-  const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
-  const visualAvailable = $derived(supportsFormat(editorFormat));
-  const showEditorPaneControls = $derived(
-    mayEdit && visualAvailable
-      && (!visualTrial.configured || visualTrial.includes(editorFormat))
-      && !tracking && !suggestOnly,
-  );
+  const showEditorPaneControls = $derived(mayEdit && supportsFormat(editorFormat));
   const visualRunFormat = $derived(target.state.sourceEntry
     ? renderers.formatOf(target.state.sourceEntry)
     : editorFormat);
@@ -4778,7 +4761,7 @@
     doc = found;
     // Install before prepare can paint the initial projection. Readers
     // without an editor session can also consume shared Preview HTML.
-    if (compilerAvailable && !DEMO && !found.local_copy) {
+    if (!DEMO && !found.local_copy) {
       releaseCompilerScope?.();
       releaseCompilerScope = installArtifactScope({
         id: SLUG + ":" + (found.created_at || "unknown"),

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { typedCall, typstCallRange } from "../../src/lib/compiler-visual/typst-edges.js";
-import { compoundBefore } from "../../src/lib/prosemirror-v2/graphemes.js";
+import { compoundBefore } from "../../src/lib/prosemirror-shared/graphemes.js";
 
 test("promote only complete contiguous Typst calls including dotted and nested calls", () => {
   for (const body of ["lorem(10)", "calc.sqrt(81)", "str(calc.sqrt(81))"]) {

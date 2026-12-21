@@ -1,14 +1,38 @@
+import { environmentAt } from "../prosemirror-v2/latexenv.js";
+import { latexFigureCaption } from "../prosemirror-v2/latex-figure.js";
+import { orgSyntax } from "../org-language/syntax.js";
 import { parseDocument } from "../prosemirror-v2/parse.js";
 
 // MathML descendants are presentation, never editable runs. Only examine
 // the native gap adjacent to verified prose when the user opens the dialog.
 // Require one complete formula and one drawing in that gap.
 export function mathRange({ file, from, to, left, right }, project) {
-  const format = ({ tex: "latex", md: "markdown", markdown: "markdown", typ: "typst" })[file.split(".").pop().toLowerCase()];
+  const format = ({ tex: "latex", org: "org", md: "markdown", markdown: "markdown", typ: "typst" })[file.split(".").pop().toLowerCase()];
   if (!format || from >= to || !(left || right)) return null;
   const gap = project.texts[file].slice(from, to);
   const text = gap.trim();
   const offset = from + gap.length - gap.trimStart().length;
+  if (format === "org") {
+    const node = orgSyntax()?.parse(project.texts[file]).resolveInner(offset, 1);
+    return node && (node.name === "InlineMath" || node.name === "DisplayMath") &&
+      node.from === offset && node.to === offset + text.length ? { file, from: node.from, to: node.to } : null;
+  }
+  // A display between a list and a figure may share its verified gap
+  // with environment closers and the start of the next float. Accept only
+  // a complete, standalone display. Never skip arbitrary TeX commands.
+  if (format === "latex" && left && right) {
+    const source = project.texts[file];
+    const at = offset + /^(?:\\end\{[A-Za-z]+\*?\}\s*)*/.exec(text)[0].length;
+    const env = environmentAt(source, at, to);
+    if (/^(?:equation|align|gather|displaymath)\*?$/.test(env?.environment)) {
+      const rest = source.slice(env.end, to);
+      if (!rest.trim()) return { file, from: at, to: env.end };
+      const next = env.end + rest.length - rest.trimStart().length;
+      const figure = environmentAt(source, next, source.length);
+      if (figure?.environment && latexFigureCaption(source, figure)?.from === to)
+        return { file, from: at, to: env.end };
+    }
+  }
   const candidates = [];
   for (const block of parseDocument(text, format).blocks) {
     for (const node of block.inline ?? [block]) {

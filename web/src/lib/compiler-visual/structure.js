@@ -10,7 +10,7 @@ export function structure(project, file, offset, action) {
       !Number.isInteger(offset) || offset < 0 || offset > source.length ||
       !["split", "join", "next"].includes(action)) return null;
   if (/\.html?$/i.test(file)) return htmlStructure(project, file, offset, action);
-  const format = ({ md: "markdown", markdown: "markdown", typ: "typst", tex: "latex" })[file.split(".").pop().toLowerCase()];
+  const format = ({ md: "markdown", markdown: "markdown", typ: "typst", tex: "latex", org: "org" })[file.split(".").pop().toLowerCase()];
   if (!format) return null;
   const snapshot = parseDocument(source, format, { caret: offset });
   const fields = snapshot.fields.filter(f => f.from <= offset && f.to >= offset &&

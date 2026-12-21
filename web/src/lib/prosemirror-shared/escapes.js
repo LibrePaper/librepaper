@@ -1,4 +1,4 @@
-import { escapeNativeText } from "../prosemirror-shared/native.js";
+import { escapeNativeText } from "./native.js";
 import { isMarkdownFamily } from "./formats.js";
 
 export function escapeLiteralText(text, format, before) {

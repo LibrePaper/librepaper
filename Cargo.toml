@@ -30,6 +30,7 @@ install-updater = false
 github-attestations = true
 github-attestations-phase = "host"
 github-build-setup = "../dist-build-setup.yml"
+plan-jobs = ["./visual-compilers"]
 # The desktop app: signed Windows installers, a signed and notarized macOS
 # DMG, and Linux packages (.github/workflows/desktop-*.yml).
 local-artifacts-jobs = ["./desktop-windows", "./desktop-macos", "./desktop-linux"]
@@ -37,7 +38,7 @@ local-artifacts-jobs = ["./desktop-windows", "./desktop-macos", "./desktop-linux
 publish-jobs = ["./publish-updater"]
 # Prereleases get latest.json too, so a test release exercises it. The app only reads releases/latest, which skips prereleases.
 publish-prereleases = true
-github-custom-job-permissions = { "desktop-windows" = { contents = "read", id-token = "write" }, "desktop-macos" = { contents = "read" }, "desktop-linux" = { contents = "read" }, "publish-updater" = { contents = "write" } }
+github-custom-job-permissions = { "visual-compilers" = { contents = "read" }, "desktop-windows" = { contents = "read", id-token = "write" }, "desktop-macos" = { contents = "read" }, "desktop-linux" = { contents = "read" }, "publish-updater" = { contents = "write" } }
 install-success-msg = "The LibrePaper command line is installed. In a new terminal, run: librepaper --help"
 [workspace.metadata.dist.github-action-commits]
 "actions/checkout" = "3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { styleDelimiter } from "../../../src/lib/prosemirror-v2/styles.js";
+import { styleDelimiter } from "../../../src/lib/prosemirror-shared/styles.js";
 import { replay } from "./replay.mjs";
 
 const cases = [];

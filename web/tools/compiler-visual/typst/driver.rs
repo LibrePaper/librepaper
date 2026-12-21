@@ -195,7 +195,8 @@ fn run(input: &Value) -> Result<Value, String> {
     let ms = start.map_or(0., |t| t.elapsed().as_secs_f64() * 1000.);
     match result.compiled.output {
         Some(RenderedDocument::Html(html)) => {
-            let mut result = json!({"ms": ms, "declined": emissions.is_none()});
+            // The HTML source tags use the compiler's table, not the emission file indices.
+            let mut result = json!({"ms": ms, "declined": emissions.is_none(), "sources": result.sources});
             result["html"] = Value::String(html);
             result["emissions"] = Value::Array(emissions.unwrap_or_default());
             Ok(result)

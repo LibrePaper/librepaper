@@ -22,7 +22,7 @@
 
   let host = $state(null);
   let editor;
-  const compiler = untrack(() => Boolean(onvisual) && !review?.tracked && format !== "quarto" && compilerEnabled(format));
+  const compiler = untrack(() => compilerEnabled(format));
   let activeMarks = $state(/** @type {string[]} */ ([]));
   let mixedMarks = $state(/** @type {string[]} */ ([]));
   let pendingSourceSelection = null;
@@ -268,15 +268,17 @@
 
   onMount(() => {
     let disposed = false;
+    const paper = host;
     async function start() {
-      const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
-      const create = compiler ? (await import("../lib/compiler-visual/host.js")).createCompilerEditor : createAppEditor;
+      const appHost = compiler ? null : await import("../lib/prosemirror-v2/host.js");
+      const create = appHost ? appHost.createAppEditor : (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
       if (!live) return;
-      // Org projects unparsed source as an opaque block if its parser is unavailable.
+      // Structural edits and include expansion use the same Org grammar.
       if (format === "org") {
-        await prepareAppEditor(format, live.source);
+        const { orgTreeReady } = await import("../lib/source-trees.js");
+        await orgTreeReady(live.source);
         if (disposed || !host || !isActive(token)) return;
         live = getEditSnapshot();
         if (!live) return;
@@ -332,6 +334,8 @@
           if (!disposed && isActive(token)) onvisual?.(false);
         },
       });
+      // Browser fixtures inspect both editors through the same mounted binding.
+      paper.visualEditor = { getSource: editor.getSource, view: editor.view };
       editor.setPresence?.(peers);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
@@ -355,6 +359,7 @@
         restoreSourceSelection(live.source, selection);
       }
       if (isActive(token)) onPresence(null, token);
+      delete paper.visualEditor;
       editor?.destroy();
       editor = null;
     };
@@ -487,9 +492,6 @@
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
   /* Leave room for the source pencils beside figures and tables. */
   .pm-app-page { box-sizing:border-box; width:100%; min-height:100%; margin:0; padding:calc(var(--spacing) * 6) calc(var(--spacing) * 4); padding-inline-start:calc(var(--spacing) * 8); }
-  :global(.pm-typst-list-item) { position:relative; }
-  :global(.pm-typst-list-item)::before { position:absolute; inset-inline-start:-1.5em; width:1.2em; content:attr(data-list-marker); font-weight:400; }
-  :global(.pm-typst-term) { font-weight:650; }
   @media (pointer:coarse) { .pm-app-page { padding-inline-start:40px; } }
   @container (min-width:901px) {
     :global(main.reader.no-preview.no-comments:not(.adapted)) .pm-app-page {

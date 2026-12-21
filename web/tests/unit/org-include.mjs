@@ -2,7 +2,7 @@
 // files, the :lines and :minlevel options, and the src, example and export forms.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expandOrgIncludes } from "../../src/lib/org-include.js";
+import { expandOrgIncludes, orgIncludeEdits } from "../../src/lib/org-include.js";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 
 await loadOrgSyntaxForTests();
@@ -110,4 +110,19 @@ test("a text with no include is returned unchanged, and other texts are kept", (
   const tree = expandOrgIncludes({ main: "main.org", texts, assets: {} });
   assert.equal(tree.texts["main.org"], "* Plain\n");
   assert.equal(tree.texts["other.org"], "* Other\n");
+});
+
+test("compiler splices identify only verbatim owners and keep original JS offsets", () => {
+  const texts = {
+    "main.org": '🌊\n#+INCLUDE: "a.org"\n#+INCLUDE: "b.org" :lines "1-1"\n#+INCLUDE: "c.org"\n',
+    "a.org": "α",
+    "b.org": "First\nSecond\n",
+    "c.org": '#+INCLUDE: "a.org"\n',
+  };
+  const edits = orgIncludeEdits(texts, "main.org");
+  assert.deepEqual(edits.map(({ file }) => file), ["a.org", undefined, undefined]);
+  assert.equal(edits[0].from, 3);
+  let out = texts["main.org"];
+  for (const { from, to, insert } of edits.reverse()) out = out.slice(0, from) + insert + out.slice(to);
+  assert.equal(out, expand("main.org", texts));
 });

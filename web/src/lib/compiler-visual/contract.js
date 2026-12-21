@@ -87,7 +87,7 @@ function markOverlaps(groups) {
 }
 
 export function validate(doc, map, project, options = {}) {
-  const stats = { bodyBytes: 0, associatedBytes: 0, editableBytes: 0 };
+  const stats = { bodyBytes: 0, associatedBytes: 0, editableBytes: 0, includedBytes: 0 };
   const runs = new Map(), body = new Map(), code = new Set();
   function visit(node) {
     if (node.nodeType === 3) {
@@ -186,6 +186,10 @@ export function validate(doc, map, project, options = {}) {
         ...(inlineCode && editable ? { inlineCode: true } : {}) });
       stats.associatedBytes += output.hi - output.lo;
       if (editable) stats.editableBytes += output.hi - output.lo;
+      // An entry document can consist solely of includes. Its verified
+      // foreign literals can be displayed but never authorize a local edit.
+      if (active === project.main && literal && source.file !== active)
+        stats.includedBytes += output.hi - output.lo;
     }
     if (list.length) runs.set(node, list);
   }
@@ -194,11 +198,12 @@ export function validate(doc, map, project, options = {}) {
 
 function codeSource(project, source, node, span) {
   const file = source.file.toLowerCase();
-  if (!/\.(?:md|markdown|qmd|typ)$/.test(file) || node.parentElement?.localName !== "code") return false;
+  if (!/\.(?:md|markdown|qmd|typ|org)$/.test(file) || node.parentElement?.localName !== "code") return false;
   const text = node.data.slice(span.from, span.to);
   if (!text || text !== node.data || /[\x60\r\n]/.test(text) ||
       text !== project.texts[source.file].slice(source.from, source.to)) return false;
   const original = project.texts[source.file], from = source.from, to = source.to;
-  return from > 0 && to < original.length && original[from - 1] === "`" && original[to] === "`" &&
-    original[from - 2] !== "`" && original[to + 1] !== "`";
+  const delimiter = original[from - 1];
+  if (file.endsWith(".org") ? delimiter !== "=" && delimiter !== "~" : delimiter !== "`") return false;
+  return original[to] === delimiter && original[from - 2] !== delimiter && original[to + 1] !== delimiter;
 }

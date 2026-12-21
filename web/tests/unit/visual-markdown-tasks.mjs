@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { tokenizeSource } from "../../src/lib/visual-markup/core/tokenize.ts";
+import { readTasks } from "../../src/lib/tasks/model.js";
 import { walk } from "../../src/lib/visual-markup/core/tokens.ts";
-import { markdown } from "../../src/lib/visual-markup/languages/markdown/index.ts";
+import { tokenizeMarkdown } from "../../src/lib/visual-markup/languages/markdown/tree.ts";
 
 // Every token of a source, nested children included, in tokenizer order.
 function tokensOf(source) {
   const found = [];
-  walk(tokenizeSource(markdown, source), token => found.push(token));
+  walk(tokenizeMarkdown(source), token => found.push(token));
   return found;
 }
 
@@ -45,12 +45,13 @@ function items(source) {
   assert.equal(items("- plain bullet")[0].meta.box, undefined);
 }
 
-// The task item styles: a checkbox widget and a line class named for the state.
+// Task indexing reports the box position and ignores plain list items.
 {
-  const [item] = items("- [/] Working");
-  assert.deepEqual(markdown.style(item), { widget: "taskbox", lineClass: "cm-lp-task cm-lp-task-doing" });
-  const [plain] = items("- plain bullet");
-  assert.equal(markdown.style(plain).widget, undefined);
+  const source = "- [/] Working\n- plain bullet";
+  const tasks = readTasks(source);
+  assert.deepEqual(tasks.map(({ state, boxAt }) => ({ state, boxAt })), [
+    { state: "doing", boxAt: source.indexOf("/") },
+  ]);
 }
 
 // Fields and tags on a task line, with exact ranges and meta.

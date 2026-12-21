@@ -21,7 +21,7 @@ export function emptyList(source, format, at, kind) {
     const tag = bullet ? "ul" : "ol";
     return atCaret(source, [edit(source, at - 3, at + 4, "<" + tag + "><li></li></" + tag + ">")], at + 5);
   }
-  if (!["latex", "quarto", "markdown", "typst"].includes(format) ||
+  if (!["latex", "quarto", "markdown", "typst", "org"].includes(format) ||
       (at && source[at - 1] !== "\n") || (at < source.length && source[at] !== "\n")) return null;
   const env = bullet ? "itemize" : "enumerate";
   const prefix = format === "latex" ? "\\begin{" + env + "}\n\\item " :
@@ -72,8 +72,9 @@ export function listDepth(source, format, range, lift) {
     const open = "\\begin{" + env + "}\n";
     return atCaret(source, [edit(source, start, start, open), edit(source, end, end, "\n\\end{" + env + "}")], at + open.length);
   }
-  if (!["markdown", "quarto", "typst"].includes(format)) return null;
-  const marker = /^( *)(?:[-+*]|\d+[.)]) /;
+  if (!["markdown", "quarto", "typst", "org"].includes(format)) return null;
+  // A star at column zero is an Org headline, not an item marker.
+  const marker = format === "org" ? /^( *)(?:[-+]|\d+[.)]) / : /^( *)(?:[-+*]|\d+[.)]) /;
   const current = marker.exec(line), previous = marker.exec(prior);
   if (!current || !previous || at < start + current[0].length) return null;
   const width = current[1].length;

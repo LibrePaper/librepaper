@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changedMiddle, edge, snap } from "../../web/src/lib/prosemirror-v2/graphemes.js";
+import { changedMiddle, edge, snap } from "../../web/src/lib/prosemirror-shared/graphemes.js";
 
 for (const cluster of ["e\u0301", "🇨🇦", "👩🏽‍💻", "👨‍👩‍👧‍👦", "\r\n"]) test(`whole-cluster boundaries: ${JSON.stringify(cluster)}`, () => {
   const text = `A${cluster}Z`, left = 1, right = 1 + cluster.length;

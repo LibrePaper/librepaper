@@ -1,5 +1,5 @@
 import { encodeYamlEdit, yamlLiteral } from "./yaml.js";
-import { escapeAt } from "./escapes.js";
+import { escapeAt } from "../prosemirror-shared/escapes.js";
 
 const prefixes = new Map([["mermaid", "%%|"], ["dot", "//|"], ["ojs", "//|"]]);
 // Only escapes that captionEscape decodes are allowed; other values stay protected.

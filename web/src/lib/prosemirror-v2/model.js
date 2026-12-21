@@ -1,6 +1,6 @@
-import { supportsFormat } from "./formats.js";
+import { supportsFormat } from "../prosemirror-shared/formats.js";
 import { guardOrgEdit } from "./org-edit.js";
-import { edge } from "./graphemes.js";
+import { edge } from "../prosemirror-shared/graphemes.js";
 import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
@@ -8,7 +8,7 @@ import { TooDeep } from "./typsttable.js";
 import { typstTokenAt } from "./typst.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
-import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
+import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "../prosemirror-shared/styles.js";
 import { markdownInlineAt, keepsCitationKey, quartoInlineExpression } from "./markdown-native.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
 import { encodeTypstString } from "./typst-string.js";
@@ -17,7 +17,7 @@ import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
-import { escapeLiteralText } from "./escapes.js";
+import { escapeLiteralText } from "../prosemirror-shared/escapes.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
 
 const validText = text => {

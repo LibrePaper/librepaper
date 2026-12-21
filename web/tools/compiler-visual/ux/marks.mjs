@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { styleDelimiter } from "../../../src/lib/prosemirror-v2/styles.js";
+import { styleDelimiter } from "../../../src/lib/prosemirror-shared/styles.js";
 
 const cases = [];
 const labels = { strong: "Bold", em: "Italic", sup: "Superscript", sub: "Subscript" };

@@ -1,4 +1,4 @@
-import { supportsFormat } from "./formats.js";
+import { supportsFormat } from "../prosemirror-shared/formats.js";
 import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror-shared/comments.js";

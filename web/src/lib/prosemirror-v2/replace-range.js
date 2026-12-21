@@ -1,10 +1,10 @@
-import { escapeInlineText } from "./escapes.js";
+import { escapeInlineText } from "../prosemirror-shared/escapes.js";
 import { paragraphStartEscape } from "../prosemirror-shared/native.js";
 import { nativeField } from "./field-spelling.js";
-import { changedMiddle, edge } from "./graphemes.js";
+import { changedMiddle, edge } from "../prosemirror-shared/graphemes.js";
 import { inlineChanges } from "./mark-range.js";
 import { parseDocument } from "./parse.js";
-import { styleDelimiter, styleMarks } from "./styles.js";
+import { styleDelimiter, styleMarks } from "../prosemirror-shared/styles.js";
 
 const editable = item => item.id && nativeField(item) &&
   item.extents.every(extent => extent.mark) && item.marks.every(mark => styleMarks.includes(mark));

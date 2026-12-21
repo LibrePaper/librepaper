@@ -5,7 +5,7 @@ import { isAbsolute, join } from "node:path";
 const worker = "latexml-worker.js";
 // The worker's importScripts, Emscripten binary and CSS_RESOURCES.
 // loadCss fetches LaTeXML.css under the lowercase distribution name.
-const names = [
+export const oxideFiles = [
   worker, "kpse-resolve.js", "bundle-mode.js", "latexml.js", "latexml.wasm",
   "LaTeXML-blue.css", "LaTeXML-marginpar.css", "LaTeXML-navbar-left.css",
   "LaTeXML-navbar-right.css", "latexml.css", "ltx-amsart.css", "ltx-apj.css",
@@ -14,9 +14,9 @@ const names = [
 ];
 
 export function oxideAssets(directory, stage) {
-  if (!directory) return null;
+  if (!directory) throw Error("Missing Oxide compiler directory");
   if (!isAbsolute(directory)) throw Error("LP_OXIDE_WASM must be an absolute directory");
-  const assets = new Map(names.map(name => ["/" + name, readFileSync(join(directory, name))]));
+  const assets = new Map(oxideFiles.map(name => ["/" + name, readFileSync(join(directory, name))]));
   const wasm = new WebAssembly.Module(assets.get("/latexml.wasm"));
   const exports = WebAssembly.Module.exports(wasm);
   const glue = assets.get("/latexml.js").toString();

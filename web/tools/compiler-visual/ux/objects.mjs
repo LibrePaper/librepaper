@@ -183,3 +183,24 @@ for (const [id, body, expected, needle] of [
     await type("Coast");
   } });
 }
+
+// Equal source strings in different scopes must render their own values.
+for (const [format, body] of [
+  ["typst", "#let greet() = [First origin]\n\n#greet()\n\nMiddle paragraph.\n\n#let greet() = [Second origin]\n\n#greet()"],
+  ["latex", "\\newcommand{\\greet}{First origin}\n\n\\greet{}\n\nMiddle paragraph.\n\n\\renewcommand{\\greet}{Second origin}\n\n\\greet{}"],
+]) {
+  cases.push({ id: "duplicate-call-scopes", format, body, expected: body.replace("Middle", "Edited"),
+    async run({ select, type }) {
+      await select("Middle");
+      await type("Edited");
+    },
+    async check({ paper, preview }) {
+      for (const pane of [paper, preview]) {
+        await pane.getByText("Edited paragraph.").first().waitFor({ state: "visible" });
+        for (const value of ["First origin", "Second origin"]) {
+          await pane.getByText(value).first().waitFor({ state: "visible" });
+        }
+      }
+    },
+  });
+}
