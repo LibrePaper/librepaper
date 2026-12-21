@@ -65,14 +65,27 @@ function popupResult(channel, state) {
 function failureFor(response, details) {
   const tag = details?.error?.['.tag'];
   const nestedTag = details?.error?.path?.['.tag'] || details?.error?.path?.reason?.['.tag'];
-  const summaryTag = typeof details?.error_summary === 'string' ? details.error_summary.split('/')[0] : '';
+  const errorSummary = typeof details?.error_summary === 'string' ? details.error_summary : '';
+  const summaryParts = errorSummary.split('/');
+  const summaryTag = summaryParts[0];
+  const summaryNotFound = summaryParts.includes('path') && summaryParts.includes('not_found');
   const safeTag = typeof tag === 'string' && /^[a-z_]+$/.test(tag) ? tag : /^[a-z_]+$/.test(summaryTag) ? summaryTag : undefined;
-  const requiredScope = details?.error?.required_scope;
-  const missingScope = safeTag === 'missing_scope' || ['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(requiredScope);
-  const stale = response.status === 409 || nestedTag === 'not_found';
+  const requiredScope = ['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(details?.error?.required_scope)
+    ? details.error.required_scope : undefined;
+  const missingScope = safeTag === 'missing_scope' || requiredScope !== undefined;
+  let errorTag = safeTag;
+  let stale = false;
+  if (missingScope) errorTag = 'missing_scope';
+  else if (response.status === 401) errorTag = 'expired';
+  else if (nestedTag === 'not_found' || summaryNotFound) errorTag = 'not_found';
+  else if (response.status === 409 && safeTag === 'conflict') {
+    errorTag = 'stale';
+    stale = true;
+  }
   return Object.assign(new Error(`Dropbox request failed (${response.status})`), {
     status: response.status,
-    ...(missingScope ? { tag: 'missing_scope' } : response.status === 401 ? { tag: 'expired' } : nestedTag === 'not_found' ? { tag: 'not_found' } : stale ? { tag: 'stale', stale: true } : safeTag ? { tag: safeTag } : {}),
+    ...(errorTag ? { tag: errorTag } : {}),
+    ...(stale ? { stale: true } : {}),
     ...(requiredScope ? { requiredScope } : {}),
   });
 }
