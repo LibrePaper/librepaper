@@ -17,6 +17,8 @@
   let loading = $state(false);
   let busy = $state(false);
   let error = $state("");
+  let folderError = $state(null);
+  let folderFailureText = $derived(folderError?.tag === "missing_scope" ? m.dropbox_folder_scope_error() : folderError?.status || folderError?.tag ? m.dropbox_folder_error_detail({ status: String(folderError.status || "unknown"), tag: String(folderError.tag || "unknown") }) : m.dropbox_folder_failed());
   let result = $state(null);
   let diff = $state(null);
   let diffBusy = $state(false);
@@ -48,16 +50,16 @@
 
   async function openPicker() {
     previewed = false; error = ""; choosing = true; loading = true; rows = []; diff = null; result = null; confirming = false; draftFolder = folder;
-    try { folders = await client.listFolders(draftFolder); }
-    catch { folders = []; error = m.dropbox_folder_failed(); }
+    try { folders = await client.listFolders(draftFolder); folderError = null; }
+    catch (failure) { folders = []; folderError = failure; }
     finally { loading = false; }
   }
 
   async function browse(path) {
     draftFolder = path;
     error = ""; loading = true;
-    try { folders = await client.listFolders(draftFolder); }
-    catch { error = m.dropbox_folder_failed(); folders = []; }
+    try { folders = await client.listFolders(draftFolder); folderError = null; }
+    catch (failure) { folderError = failure; folders = []; }
     finally { loading = false; }
   }
 
@@ -172,12 +174,14 @@
       <p>{draftFolder || m.dropbox_folder_root()}</p>
       {#if draftFolder}<button class="btn btn-sm lp-control-tonal-brand" onclick={() => browse(parentPath(draftFolder))}>{m.dropbox_folder_up()}</button>{/if}
       {#if loading}<p>{m.dropbox_preview_loading()}</p>
+      {:else if folderError}
+        <p role="alert">{folderFailureText}</p>
+        <button class="btn btn-sm lp-control-brand" onclick={() => browse(draftFolder)}>{m.common_retry()}</button>
       {:else if folders.length}
         <ul>{#each folders as item (item.path)}<li><button class="btn btn-sm lp-control-tonal-brand" onclick={() => browse(item.path)}>{folderName(item)}</button></li>{/each}</ul>
       {:else}<p>{m.dropbox_folder_empty()}</p>{/if}
-      {#if error}<p role="alert">{error}</p>{/if}
-      <button class="btn btn-sm lp-control-brand" disabled={loading || Boolean(error)} onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
-      <button class="btn btn-sm lp-control-tonal-brand" onclick={() => hasFolder ? (choosing = false) : disconnectAccount()} disabled={loading}>{m.common_cancel()}</button>
+      <button class="btn btn-sm lp-control-brand" disabled={loading || Boolean(folderError)} onclick={() => chooseFolder(draftFolder)}>{m.dropbox_choose_folder()}</button>
+      <button class="btn btn-sm lp-control-tonal-brand" onclick={() => hasFolder ? (choosing = false) : disconnectAccount()} disabled={loading}>{hasFolder ? m.common_cancel() : m.dropbox_disconnect()}</button>
     </section>
   {/if}
 

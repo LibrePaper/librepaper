@@ -3898,5 +3898,7 @@
   "dropbox_confirm_title": "确认 Dropbox 同步",
   "dropbox_choose_resolution": "选择如何解决此差异。",
   "dropbox_connected": "已连接到 Dropbox",
-  "dropbox_diff_binary": "此文件不包含可比较的文本。"
+  "dropbox_diff_binary": "此文件不包含可比较的文本。",
+  "dropbox_folder_scope_error": "Dropbox 需要 files.metadata.read 权限。请重新连接 Dropbox 以授予权限。",
+  "dropbox_folder_error_detail": "无法加载文件夹（状态 {status}，{tag}）。"
 }

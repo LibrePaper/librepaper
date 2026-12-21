@@ -3898,5 +3898,7 @@
   "dropbox_confirm_title": "Dropbox同期を確認",
   "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
   "dropbox_connected": "Dropboxに接続済み",
-  "dropbox_diff_binary": "このファイルには比較できるテキストがありません。"
+  "dropbox_diff_binary": "このファイルには比較できるテキストがありません。",
+  "dropbox_folder_scope_error": "Dropboxにはfiles.metadata.readへのアクセスが必要です。Dropboxに再接続して許可してください。",
+  "dropbox_folder_error_detail": "フォルダーを読み込めませんでした（status {status}、{tag}）。"
 }

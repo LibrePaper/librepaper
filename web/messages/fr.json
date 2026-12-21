@@ -3913,5 +3913,7 @@
   "dropbox_confirm_title": "Confirmer la synchronisation Dropbox",
   "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
   "dropbox_connected": "Connecté à Dropbox",
-  "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer."
+  "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
+  "dropbox_folder_scope_error": "Dropbox a besoin de l’accès files.metadata.read. Reconnectez Dropbox pour l’accorder.",
+  "dropbox_folder_error_detail": "Chargement des dossiers impossible (statut {status}, {tag})."
 }

@@ -26,6 +26,7 @@ try {
     window.projectChanges = [];
     window.remoteUploads = [];
     window.remoteFiles = [{'.tag':'folder',name:'Nested',path_display:'/Projects/Nested'}];
+    window.folderFailures = 1;
     window.localSnapshot = { tree:{files:{'local.md':{kind:'text'},'conflict.md':{kind:'text'}}}, texts:{'local.md':'local content','conflict.md':'local version'}, retained:{} };
     const nativeFetch = fetch.bind(globalThis);
     globalThis.fetch = async (url, init={}) => {
@@ -35,6 +36,7 @@ try {
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user'});
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
         const args=JSON.parse(init.body);
+        if (window.folderFailures-- > 0) return json({error:{'.tag':'temporary'}},503);
         return json({entries:args.path==='/Projects/Nested' ? [
           {'.tag':'file',name:'remote.md',path_display:'/Projects/Nested/remote.md',rev:'remote-rev',content_hash:'remote-hash'},
           {'.tag':'file',name:'conflict.md',path_display:'/Projects/Nested/conflict.md',rev:'conflict-rev',content_hash:'conflict-hash'}
@@ -80,7 +82,10 @@ try {
   const clickText = label => q(`[...document.querySelectorAll('button')].find(button=>button.textContent.trim()===${JSON.stringify(label)}).click()`);
   await until('Dropbox panel',()=>q('Boolean(document.querySelector("section[aria-label=Dropbox]"))'));
   await clickText('Connect Dropbox');
-  await until('folder picker',()=>q('Boolean(document.querySelector(".dropbox-picker"))'));
+  await until('folder load error',()=>q('Boolean(document.querySelector(".dropbox-picker [role=alert]"))'));
+  assert.equal(await q('document.querySelector(".dropbox-picker").textContent.includes("No folders here.")'),false);
+  await clickText('Retry');
+  await until('folder picker retry',()=>q('Boolean(document.querySelector(".dropbox-picker li"))'));
   await clickText('Nested'); await until('nested folder picker',()=>q('document.querySelector(".dropbox-picker p")?.textContent.includes("Nested")'));
   await clickText('Choose folder');
   await clickText('Sync with Dropbox');
