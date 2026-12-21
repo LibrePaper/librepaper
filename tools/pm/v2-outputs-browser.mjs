@@ -162,11 +162,20 @@ export async function checkV2Outputs(page) {
       await dialog.locator('[data-pmv2-object="apply"]').click();
       await dialog.waitFor({ state: "hidden" });
       await exact(source.replace(before, after));
-      await checkOutputs();
-      assert.equal(await outputs.first().evaluate(element => element === window.v2OutputPrevious), false,
-        `${label}: changed cell is rematched instead of reusing its old widget`);
-      // An unmatched label still receives an explicitly stale positional result when counts agree.
-      assert.equal(await outputs.first().evaluate(element => element.classList.contains("pm-quarto-cell-stale")), true);
+      if (label === "code") {
+        await checkOutputs();
+        assert.equal(await outputs.first().evaluate(element => element === window.v2OutputPrevious), false,
+          "changed cell is rematched instead of reusing its old widget");
+      } else {
+        // A changed label must not position the old result at the new cell.
+        await page.waitForFunction(() =>
+          document.querySelectorAll(".pmv2-content .pm-quarto-cell-rendered").length === 1);
+        assert.equal(await outputs.count(), 1, "mismatched label removes the old positioned result");
+        assert.ok((await outputs.first().textContent()).includes("PLAIN SAVED"),
+          "mismatched label keeps the unrelated result");
+        assert.equal(await outputs.first().evaluate(element => element.classList.contains("pm-quarto-cell-stale")), true,
+          "unrelated result remains stale");
+      }
       await page.keyboard.press("Control+z");
       await exact(source);
       await checkOutputs();
