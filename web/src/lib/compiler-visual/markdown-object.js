@@ -74,7 +74,7 @@ export function markdownObjects(doc, runs, project, position) {
   }
   let fields;
   function quartoLink(link) {
-    if (link.matches(".quarto-xref,.anchorjs-link,[role=doc-noteref]") ||
+    if (link.matches(".anchorjs-link,[role=doc-noteref]") ||
         link.closest(".citation,.references,.cell-output,.lp-cell-output,.lp-inline-output")) return null;
     const walker = doc.createTreeWalker(link, 4);
     let from = Infinity, to = -1;
@@ -91,6 +91,15 @@ export function markdownObjects(doc, runs, project, position) {
     return field?.extents?.find(e => "link" in e && e.link && e.bodyFrom <= from && e.bodyTo >= to);
   }
   for (const link of doc.querySelectorAll(quarto ? "a[href]" : "a[data-sourcepos][href]")) {
+    if (quarto && link.matches(".quarto-xref")) {
+      // Q2 generates the label. Only expose the authored token when both
+      // neighbouring literals and the link destination agree on its extent.
+      const gap = adjacentLiterals(link, file, source, runs, true);
+      const href = link.getAttribute("href");
+      if (gap && /^#[^\s#]+$/.test(href) && source.slice(gap.from, gap.to) === "@" + href.slice(1))
+        add(link, "xref", gap.from, gap.to);
+      continue;
+    }
     const stamp = quarto ? quartoLink(link) : position(link);
     if (!stamp) continue;
     const { from, to } = stamp;

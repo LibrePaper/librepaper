@@ -38,6 +38,7 @@ import { richKind, richDOM } from "./rich.js";
 import { projectFrameSource } from "./html-frame.js";
 import { codeBlockTargets } from "./code-block.js";
 import { embeddedProjectHtml } from "./shared-html.js";
+import { q2IncludeJumps } from "./q2-include.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
 const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
@@ -151,6 +152,7 @@ function projectBody(doc, runs, project, edges) {
   const imageAtoms = new WeakSet(), indentation = new WeakSet();
   const active = project.active || project.main;
   const quarto = /\.qmd$/i.test(project.main);
+  const includeJumps = quarto ? q2IncludeJumps(project) : null;
   const authoredHtml = /\.html?$/i.test(active);
   const org = /\.org$/i.test(active);
   const locateHtml = htmlElements(project.texts[active]);
@@ -225,7 +227,10 @@ function projectBody(doc, runs, project, edges) {
           origin: run.origin, protectEmpty: run.protectEmpty, inlineCode: run.inlineCode });
         content.push(leaf);
       } else {
-        const jump = latex ? null : run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
+        const include = run?.origin === "literal" && text.trim() && includeJumps
+          ? includeJumps.get(run.file) : null;
+        if (include) includeJumps.delete(run.file);
+        const jump = latex ? null : include ?? run?.jump ?? (run?.file && Number.isInteger(run.from) ? { file: run.file, from: run.from, to: run.to } : null);
         const id = jump ? jumps.push({ ...jump, ...(run?.markSpace ? { markSpace: true } : {}) }) - 1 : -1;
         const leaf = schema.node("locked", { id, text, jump: !!jump }, null, marks);
         if (!run && !el.closest("pre") && /^[\t\n\f\r ]+$/.test(text)) indentation.add(leaf);
@@ -988,14 +993,17 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
         }
         const button = document.createElement("button");
         button.className = block ? "pmv2-figure-source" : "pmv2-link-source";
-        button.title = m.pm_edit_source();
+        const jump = jumps[id];
+        button.title = sourceKind === "q2-include"
+          ? m.markdown_widgets_include_chip({ file: jump?.target ?? "" })
+          : m.pm_edit_source();
         bindSourceControl(button, () => {
           const range = jumpRange(jumps[id], { callOnly });
           if (range) onJump({ ...range, block });
         });
         wrap.append(button);
         return wrap;
-      }, { key: `compiler-source:${id}:${block}:${callOnly}:${sourceKind ?? ""}`, side: -1, marks: [],
+      }, { key: `compiler-source:${id}:${block}:${callOnly}:${sourceKind ?? ""}:${jumps[id]?.target ?? ""}`, side: -1, marks: [],
         stopEvent: event => event.target instanceof HTMLButtonElement }));
     pencilDoc = state.doc;
     pencilJumps = jumps;

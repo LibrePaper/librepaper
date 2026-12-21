@@ -81,3 +81,8 @@
   margin-block: .2rem;
   overflow-wrap: anywhere;
 }
+
+.pm-paper .compiler-visual [data-source-object="q2-include"] {
+  position: relative;
+  .pmv2-link-source { position: absolute; inset-inline-end: .4rem; top: 0; }
+}

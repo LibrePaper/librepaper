@@ -179,6 +179,62 @@ async function editOverlay(page, pencil, source, before, after) {
   return expected;
 }
 
+async function tutorialFigureAndInclude(page) {
+  const figure = '![The LibrePaper icon](librepaper-icon.png){#fig-librepaper fig-alt="The LibrePaper icon"}';
+  const alternateFigure = '![The alternate icon](librepaper-icon.png){#fig-other fig-alt="The alternate icon"}';
+  const include = "{{< include sections/rendering.qmd >}}";
+  const rendering = await readFile(new URL("../../../docs/examples/tutorial-quarto/sections/rendering.qmd", import.meta.url), "utf8");
+  const alternateRendering = rendering.replace("Where rendering happens", "Where rendering happens after the include edit");
+  let source = [
+    "---\ntitle: \"Learn LibrePaper with Quarto\"\nformat: html\n---",
+    figure,
+    alternateFigure,
+    "Welcome to LibrePaper. Keep this main-file sentence unchanged.",
+    "The icon in @fig-librepaper is a relative project asset.",
+    include,
+    "The main file continues after the included section.",
+  ].join("\n\n") + "\n";
+  const onePixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHsQAAAAASUVORK5CYII=";
+  const imageDigest = createHash("sha256").update(Buffer.from(onePixel, "base64")).digest("hex");
+  const files = {
+    ...project,
+    "sections/rendering.qmd": rendering,
+    "sections/rendering-edited.qmd": alternateRendering,
+    "references.bib": "@article{unused, title={Untouched reference}, year={2024}}\n",
+  };
+  const paper = await open(page, "quarto", source, files, {
+    testAssets: { "librepaper-icon.png": { base64: onePixel, digest: imageDigest } },
+  });
+  await paper.locator('img[alt="The LibrePaper icon"]:not(.ProseMirror-separator)').waitFor();
+  await paper.getByText("Where rendering happens", { exact: true }).waitFor();
+  await paper.locator("p").filter({ hasText: /The icon in Figure\s+1/ }).waitFor();
+
+  const otherPaths = ["_quarto.yml", "sections/rendering.qmd", "sections/rendering-edited.qmd", "references.bib"];
+  const otherIds = await page.evaluate(paths => paths.map(path => window.testFileId(path)), otherPaths);
+  assert.ok(otherIds.every(Boolean), "tutorial project files are present in the session");
+  const untouched = await page.evaluate(ids => ids.map(id => window.fileText(id)), otherIds);
+
+  source = await editOverlay(page, paper.locator('[data-source-object="md-xref"] button'), source,
+    "@fig-librepaper", "@fig-other");
+  await paper.locator("p").filter({ hasText: /The icon in Figure\s+2/ }).waitFor();
+  assert.deepEqual(await page.evaluate(ids => ids.map(id => window.fileText(id)), otherIds), untouched,
+    "editing the cross-reference pencil only changes the main file");
+
+  const editedInclude = "{{< include sections/rendering-edited.qmd >}}";
+  source = await editOverlay(page, paper.locator('[data-source-object="q2-include"] button'), source,
+    include, editedInclude);
+  assert.equal(await read(page), source);
+  await paper.getByText("Where rendering happens after the include edit", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(ids => ids.map(id => window.fileText(id)), otherIds), untouched,
+    "editing the include pencil changes only the main include directive");
+
+  await paper.getByText("Where rendering happens after the include edit", { exact: true }).click();
+  await page.keyboard.type("X");
+  assert.equal(await read(page), source, "included body is not directly editable");
+  assert.deepEqual(await page.evaluate(ids => ids.map(id => window.fileText(id)), otherIds), untouched,
+    "typing in included output does not write any project file");
+}
+
 async function sourceFallback(page) {
   const source = "## Fallback fixture\n\nPlain stable prose.\n\n**outer *inner prose***\n";
   const before = await page.evaluate(() => window.q2WorkerPosts);
@@ -709,6 +765,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "editing", interactions);
     await scenario(page, "Vim keys", vimKeys);
     await scenario(page, "Source fallback", sourceFallback);
+    await scenario(page, "tutorial figure and include pencils", tutorialFigureAndInclude);
     await scenario(page, "includes and saved results", includedAndSaved);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
   }
