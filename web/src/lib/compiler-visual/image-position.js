@@ -1,27 +1,11 @@
-import { parse } from "parse5";
+import { htmlElements } from "./html-elements.js";
 import { bracketEnd, markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
 
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
 
-function authoredPositions(source, file) {
-  const html = parse(source, { sourceCodeLocationInfo: true }).childNodes
-    .find(node => "tagName" in node && node.tagName === "html");
-  const body = html && "childNodes" in html && html.childNodes
-    .find(node => "tagName" in node && node.tagName === "body");
+function authoredPositions(source, file, locate) {
   return element => {
-    const path = [];
-    for (let node = element; node !== element.ownerDocument.body; node = node.parentNode) {
-      if (!node.parentNode) return false;
-      path.push(node);
-    }
-    if (!body || !("tagName" in body)) return false;
-    let node = body;
-    for (const child of path.reverse()) {
-      const next = node.childNodes[Array.prototype.indexOf.call(child.parentNode.childNodes, child)];
-      if (!next || !("tagName" in next) || next.tagName !== child.localName ||
-          next.namespaceURI !== child.namespaceURI) return false;
-      node = next;
-    }
+    const node = locate(element);
     const tag = node?.sourceCodeLocation?.startTag;
     if (!tag || node.attrs.find(attr => attr.name === "alt")?.value !==
         (element.getAttribute("alt") ?? undefined)) return false;
@@ -31,7 +15,7 @@ function authoredPositions(source, file) {
   };
 }
 
-export function imagePositions(project, position) {
+export function imagePositions(project, position, locateHtml = htmlElements(project.texts[project.active || project.main])) {
   const file = project.active || project.main;
   const source = project.texts[file];
   const authored = /\.html?$/i.test(file) && typeof source === "string";
@@ -40,7 +24,7 @@ export function imagePositions(project, position) {
   return element => {
     if (element.localName !== "img" || element.namespaceURI !== htmlNamespace) return false;
     if (authored) {
-      locateAuthored ??= authoredPositions(source, file);
+      locateAuthored ??= authoredPositions(source, file, locateHtml);
       return locateAuthored(element);
     }
     if (!markdown) return false;

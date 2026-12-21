@@ -1,4 +1,4 @@
-import { parse } from "parse5";
+import { authoredBody, htmlElements } from "./html-elements.js";
 import { STATE_OF, TASK_LINE } from "../tasks/grammar.js";
 import { m } from "../paraglide/messages.js";
 
@@ -21,27 +21,8 @@ export function sourceTask(source, anchor, latex, renderedPrefix) {
   return { boxAt: end - 2, box: source[end - 2] };
 }
 
-function authoredBody(source) {
-  return parse(source, { sourceCodeLocationInfo: true }).childNodes
-    .find(node => "tagName" in node)?.childNodes
-    .filter(node => "tagName" in node).find(node => node.tagName === "body");
-}
-
-/** @param {ReturnType<typeof authoredBody>} root */
-function authoredInput(source, root, element) {
-  const path = [];
-  for (let node = element; node !== element.ownerDocument.body; node = node.parentNode) {
-    if (!node.parentNode) return null;
-    path.push(node);
-  }
-  /** @type {import("parse5").DefaultTreeAdapterTypes.ChildNode | undefined} */
-  let node = root;
-  for (const child of path.reverse()) {
-    const index = Array.prototype.indexOf.call(child.parentNode.childNodes, child);
-    node = node && "childNodes" in node ? node.childNodes[index] : undefined;
-    if (!node || !("tagName" in node) || node.tagName !== child.localName || node.namespaceURI !== child.namespaceURI) return null;
-  }
-  if (!node || !("tagName" in node)) return null;
+function authoredInput(source, node, element) {
+  if (!node) return null;
   const loc = node.sourceCodeLocation;
   if (!loc?.startTag || node.attrs.find(attr => attr.name === "type")?.value.toLowerCase() !== "checkbox" ||
       node.attrs.some(attr => attr.name === "disabled") ||
@@ -52,7 +33,8 @@ function authoredInput(source, root, element) {
     // keep the control checked after removing the first occurrence.
     const from = source[checked.startOffset - 1] === " " ? checked.startOffset - 1 : checked.startOffset;
     const remainder = source.slice(loc.startOffset, from) + source.slice(checked.endOffset, loc.endOffset);
-    const input = authoredBody(remainder)?.childNodes[0];
+    const body = authoredBody(remainder);
+    const input = body && "childNodes" in body ? body.childNodes[0] : null;
     if (!input || !("tagName" in input) || input.tagName !== "input" ||
         input.attrs.some(attr => attr.name === "checked")) return null;
     return { from, to: checked.endOffset, insert: "" };
@@ -67,13 +49,12 @@ function authoredInput(source, root, element) {
   return { from, to: from, insert: " checked" };
 }
 
-export function taskProjection(project, runs) {
+export function taskProjection(project, runs, locateHtml = htmlElements(project.texts[project.active || project.main])) {
   const file = project.active || project.main;
   const source = project.texts[file];
   const html = /\.html?$/i.test(file) && file === project.main;
   const latex = /\.tex$/i.test(file);
   const literal = latex || /\.(?:typ|md|markdown)$/i.test(file);
-  let root;
   const hidden = new WeakMap();
   function describe(item) {
     const first = item.firstElementChild;
@@ -93,8 +74,7 @@ export function taskProjection(project, runs) {
     }
     visit(item);
     if (element && html) {
-      root ??= authoredBody(source);
-      const edit = authoredInput(source, root, element);
+      const edit = authoredInput(source, locateHtml(element), element);
       return { state: element.checked ? "done" : "todo", target: edit && {
         ...edit, file, expected: source.slice(edit.from, edit.to),
       } };

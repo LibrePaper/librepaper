@@ -32,8 +32,8 @@ test("authored images use the selected body path and exact start tag", () => {
   const source = "<p>🌊</p>" + first + second;
   const project = { main: "main.html", texts: { "main.html": source } };
   const locate = imagePositions(project);
-  const body = { childNodes: [] };
-  const el = Object.assign(image({ alt: "wave > sea" }), { ownerDocument: { body }, parentNode: body });
+  const body = { namespaceURI: "http://www.w3.org/1999/xhtml", childNodes: [] };
+  const el = Object.assign(image({ alt: "wave > sea" }), { ownerDocument: { body }, parentElement: body });
   body.childNodes.push({}, {}, el);
   assert.deepEqual(locate(el), { file: "main.html", from: source.indexOf(second), to: source.length });
   el.getAttribute = () => "other";

@@ -91,3 +91,21 @@ test("Typst numbered headings keep only the literal title editable", () => {
   ], map.files, project.texts);
   assert.equal(read().stats.editableBytes, 0);
 });
+
+test("Typst heading numbering uses compiler byte boundaries for non-ASCII counters", () => {
+  const text = "一、 实验目的";
+  const { map, project, node, read } = fixture("= 实验目的", text);
+  const emissions = [
+    { html: [4, 10], text: "一、", file: main, range: [0, 14], origin: "transformed" },
+    { html: [10, 11], text: " ", origin: "detached" },
+    { html: [11, 23], text: "实验目的", file: main, range: [2, 14], origin: "literal" },
+  ];
+  map.nodes = mapPage("<h2>一、 实验目的</h2>", emissions, map.files, project.texts);
+  assert.deepEqual(read().runs.get(node).map(r => [r.origin, r.from, r.to, r.editable]),
+    [["generated", 0, 1, false], ["literal", 2, 6, true]]);
+
+  // A location on the space cannot establish a detached counter separator.
+  const withOwnedSpace = [emissions[0], { ...emissions[1], file: main, range: [1, 2] }, emissions[2]];
+  map.nodes = mapPage("<h2>一、 实验目的</h2>", withOwnedSpace, map.files, project.texts);
+  assert.equal(read().stats.editableBytes, 0);
+});

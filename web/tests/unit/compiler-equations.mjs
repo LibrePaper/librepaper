@@ -6,8 +6,9 @@ import { mathmlPositions, presentationMathML } from "../../src/lib/compiler-visu
 test("only the complete MathML at the selected body path is writable", () => {
   const formula = '<math display="block"><mi>x</mi></math>';
   const source = "<p>🌊</p>" + formula + formula;
-  const body = { childNodes: [] };
-  const el = { localName: "math", ownerDocument: { body }, parentNode: body };
+  const body = { namespaceURI: "http://www.w3.org/1999/xhtml", childNodes: [] };
+  const el = { localName: "math", namespaceURI: "http://www.w3.org/1998/Math/MathML",
+    ownerDocument: { body }, parentElement: body };
   body.childNodes.push({}, {}, el);
   const range = mathmlPositions(source, "main.html")(el);
   assert.equal(range.from, source.lastIndexOf(formula));

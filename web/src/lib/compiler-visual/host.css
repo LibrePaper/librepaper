@@ -56,3 +56,28 @@
   min-height: 14rem;
   border: 1px solid var(--color-border);
 }
+
+.pm-paper .compiler-visual pre[data-compiler-code] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.pm-paper .compiler-visual pre[data-compiler-code] code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  white-space: inherit;
+}
+
+/* The LaTeXML author wrappers become editable paragraphs in the projection. */
+.pm-paper .compiler-visual p[data-author-line="name"] {
+  font: 500 1rem var(--lp-sans);
+  margin-block: 1.4rem .2rem;
+}
+.pm-paper .compiler-visual p[data-author-line="detail"] {
+  font: .85rem var(--lp-sans);
+  color: var(--lp-muted);
+  margin-block: .2rem;
+  overflow-wrap: anywhere;
+}

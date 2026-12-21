@@ -14,13 +14,15 @@ import blocks from "./blocks.mjs";
 import tables from "./tables.mjs";
 import objects from "./objects.mjs";
 import moves from "./moves.mjs";
+import parity from "./parity.mjs";
+import structures from "./structures.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const filter = new RegExp(process.env.CASES || ".");
 const deep = process.env.DEEP === "1";
 const matrix = deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) => filter.test(format + "/" + id) || filter.test(id));
 if (!tests.length) throw Error("No matching cases");

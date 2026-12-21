@@ -127,16 +127,18 @@ export function mapPage(html, emissions, files, typstTexts) {
 
 // Typst puts the heading's outer syntax span on a generated counter. Narrow
 // that navigation span only when the native emissions establish the exact
-// three-part shape: decimal counter, detached space, literal heading body.
+// three-part shape: counter, detached space, literal heading body. The
+// counter can use any numbering format, so use its emitted byte boundaries.
 function normalizeTypstHeading(text, runs, files, texts, sources) {
   const [number, space, body] = runs;
   if (runs.length !== 3 || number.origin !== "transformed" || space.origin !== "detached" ||
       space.source || body.origin !== "literal" || !body.source ||
       number.source?.file !== body.source.file) return;
-  const prefix = /^([0-9]+(?:\.[0-9]+)*\.?) /.exec(text)?.[1];
-  if (!prefix || number.output[0] !== 0 || number.output[1] !== prefix.length ||
-      space.output[0] !== prefix.length || space.output[1] !== prefix.length + 1 ||
-      body.output[0] !== space.output[1] || body.output[1] !== bytes(text)) return;
+  const output = encoder.encode(text);
+  const counterEnd = number.output[1];
+  if (number.output[0] !== 0 || space.output[0] !== counterEnd ||
+      space.output[1] !== counterEnd + 1 || output[counterEnd] !== 0x20 ||
+      body.output[0] !== space.output[1] || body.output[1] !== output.length) return;
   const [start, end] = number.source.range;
   const [from, to] = body.source.range;
   if (start >= from || end !== to || from - start > 7) return;
@@ -148,7 +150,7 @@ function normalizeTypstHeading(text, runs, files, texts, sources) {
   const input = sources.get(file);
   if (to > input.length) return;
   const marker = String.fromCharCode(...input.subarray(start, from));
-  const title = encoder.encode(text.slice(prefix.length + 1));
+  const title = output.subarray(body.output[0]);
   if (!/^={1,5} +$/.test(marker) || to - from !== title.length ||
       !title.every((byte, i) => input[from + i] === byte)) return;
   number.source.range = [start, start + marker.trimEnd().length];

@@ -10,15 +10,14 @@ Use Node, the web dependencies, local WASM assets and Chromium on PATH (or set `
 audit=$(mktemp -d)
 ux=tools/compiler-visual/ux
 LIST=1 node "$ux/run.mjs" > "$audit/plan.jsonl"
-CASES='^(?!.*equation-cut-paste)' JOBS=3 node "$ux/run.mjs" > "$audit/main.jsonl"
-CASES='^equation-cut-paste$' JOBS=1 node "$ux/run.mjs" > "$audit/move.jsonl"
-node "$ux/report.mjs" "$audit/main.jsonl" "$audit/move.jsonl" > "$audit/index.html"
+JOBS=3 node "$ux/run.mjs" > "$audit/main.jsonl"
+node "$ux/report.mjs" "$audit/main.jsonl" > "$audit/index.html"
 ```
 
 Open `index.html` locally. Select a cell to compare the original document, expected edit and saved source. Keep the raw logs. Case failures are reported as JSON rows, so inspect the report even when Node exits successfully. Compare the plan with completed rows if a run stops early.
 
 - `LIST=1` prints the selected cases without starting a deployment. `CASES` is a JavaScript regular expression matched against both `format/id` and `id`. For example, retry one case with `CASES='^typst/function-prefix$' JOBS=1`. Append the retry file to the report command. The last row for each format and ID wins.
-- `JOBS` limits concurrent tabs. Run equation moves separately and serially because they use keyboard cut and paste. Other paste fixtures dispatch a synthetic clipboard event.
+- `JOBS` limits concurrent tabs. Within each deployment batch, the runner executes native clipboard cases serially before opening tabs for the other cases. This covers the `moves` group and `equation-cut-paste` and keeps keyboard focus and clipboard contents with the active case.
 - Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor.
 
 ## Interpret the evidence
@@ -27,9 +26,18 @@ Each fixture has surrounding sentinel paragraphs. String expectations compare th
 
 Separate setup errors from failed interactions. Inspect changed source for equivalent markup, unexpected deletion or edits to the wrong occurrence. An unchanged document can be correct for cancellation or protected content. Retry timeouts serially before classifying them. Timings include browser automation and waits and should not be read as typing latency.
 
+## Compare formats
+
+Use `CASES='parity-|structure-'` to compare the five formats. These groups exercise analogous source structures and report each format separately.
+
+- `parity` checks multiline code display and attempts a source-overlay edit in a plain fence (Typst, Markdown and Quarto), a `verbatim` block (LaTeX) or `<pre><code>` (HTML). It also checks an accented heading edit and the source overlay on the second of two identical links. Typst and LaTeX generate the heading number. Markdown, HTML and Quarto carry it as authored text in these fixtures.
+- `structures` checks initial scroll position in both panes and edits the second repeated value in a table. Typst uses a string caption on a table figure, LaTeX uses `\caption` inside a table, Quarto uses a table caption line and HTML uses `<caption>`. Markdown uses adjacent prose as the table label. Direct caption or label edits run in LaTeX, Quarto, HTML and Markdown. The Typst fixtures cover a whole-figure edit from the caption pencil and a compiler-numbered Chinese heading.
+
+The matrix covers the listed source spellings. Check the recorded results for which edits each format supports, especially when code display passes and the source control is unavailable.
+
 ## Explore tutorials and formatting regressions
 
-Set `DEEP=1` to run the 103 full-project cases. Each case uploads an independent copy of a tutorial under `docs/examples`, with its bibliography, project image and section file. Some cases add a second figure, repeated citation, repeated inline equation or labelled heading. The runner compares the named main file with the expected source and checks the supporting file digests and project file count. The separate 35 focused cases use short documents to isolate selection and caret behavior.
+Set `DEEP=1` to run the full-project cases. Each case uploads an independent copy of a tutorial under `docs/examples`, with its bibliography, project image and section file. Some cases add a second figure, repeated citation, repeated inline equation or labelled heading. The runner compares the named main file with the expected source and checks the supporting file digests and project file count. Focused cases use short documents to isolate selection and caret behavior.
 
 ```sh
 DEEP=1 JOBS=3 node "$ux/run.mjs" > "$audit/tutorials.jsonl"

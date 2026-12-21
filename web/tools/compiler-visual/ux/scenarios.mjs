@@ -245,3 +245,25 @@ for (const format of ["markdown", "latex", "html"]) {
 }
 move("clipboard-denied", "Keep a generated phrase when clipboard access is denied",
   "Deny clipboard writes, open the generated phrase and choose Cut. Check that the overlay reports the failure and the phrase stays in place.");
+
+const parity = group("parity");
+parity("code-lines", "Read a multiline code block",
+  "Check that the code appears on separate lines, with two spaces before the second line and a blank line before the last line.");
+parity("code-source", "Edit a multiline code block",
+  "Open the source overlay for the code block. Change the second line's 2 to 9 and choose Apply. Check that indentation and line breaks remain.");
+parity("heading", "Rename a numbered heading with accented text",
+  "Replace “résumé” with “révisé” in the heading. Check that “Élan” and the number remain.");
+parity("link-source", "Change the second identical link destination",
+  "Open Edit source for the second of the two “Shared guide” links. Change its destination from https://example.org/guide to https://example.org/manual and choose Apply.");
+
+const structure = group("structure");
+structure("long-open", "Open a long document at the top",
+  "Open the document in split view. Check that the first paragraph is visible in Visual and Preview without scrolling.");
+structure("table-caption-cell", "Edit the second matching value in a captioned table",
+  "Replace the South row's 124 with 302. Check that the North row, caption and neighboring paragraphs remain.");
+structure("table-caption-text", "Rename the caption above or below the table",
+  "Replace “area” with “region” in “Inventory by area.”. Check that the table cells and neighboring paragraphs remain.");
+structure("typst-table-caption-source", "Rename a Typst table through its caption control",
+  "Click Edit source on the caption. In the figure source, replace “Rankings” with “Final rankings” and choose Apply.");
+structure("typst-chinese-heading", "Rename a numbered Chinese heading",
+  "Replace “环境” with “方法” in “实验环境”. Check that “一、” still appears before the heading in Visual and Preview.");
