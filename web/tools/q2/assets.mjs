@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const stockPins = {
   "wasm_quarto_hub_client.js": "fa075deb539c454466e6bf4eae180ea0e3f28cec5b932fc272d767f500195724",
@@ -31,6 +32,20 @@ async function verified(path, digest) {
   return bytes;
 }
 
+// A checked-in build is deliberately not used as a fallback for Q2 itself. This
+// only makes a locally prepared distribution discoverable; release builds still
+// have to opt into Q2 or provide Q2_ROOT explicitly.
+export function q2Root() {
+  return process.env.Q2_ROOT || resolve(import.meta.dirname, "../../wasm/q2");
+}
+
+export function q2Mode(env = process.env, defaultRoot = q2Root()) {
+  if (env.LP_Q2_VISUAL === "0") return null;
+  if (env.LP_Q2_VISUAL === "1") return "visual";
+  if (env.LP_Q2 === "1") return "stock";
+  return existsSync(join(env.Q2_ROOT || defaultRoot, "pkg")) ? "visual" : null;
+}
+
 export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } = {}) {
   const styles = [];
   if (cslDirectory) {
@@ -51,9 +66,9 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
 }
 
 // Serve the selected WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets({ visual = process.env.LP_Q2_VISUAL === "1" } = {}) {
-  const root = process.env.Q2_ROOT;
-  if (!root) {
+export async function q2Assets({ visual = q2Mode() === "visual" } = {}) {
+  const root = q2Root();
+  if (!existsSync(join(root, "pkg"))) {
     const build = visual ? "LP_Q2_VISUAL" : "LP_Q2";
     throw Error(`Set Q2_ROOT to the directory containing the Q2 pkg folder for ${build} builds.`);
   }

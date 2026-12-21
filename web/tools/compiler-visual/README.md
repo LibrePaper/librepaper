@@ -4,8 +4,8 @@ Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual
 
 - `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
 - `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
-- `LP_Q2=1` enables the stock Q2 worker for browser Quarto HTML drafts, with full source locations off.
-- `LP_Q2_VISUAL=1` enables the patched Q2 Visual experiment with a compact text provenance sidecar. See the [Q2 build and package notes](../q2/README.md).
+- A verified patched Q2 package under `Q2_ROOT` (or the conventional local `web/wasm/q2/pkg/`) enables Q2 Visual by default, with a compact text provenance sidecar. Set `LP_Q2_VISUAL=0` to opt out.
+- `LP_Q2=1` explicitly selects the stock Q2 worker for browser Quarto HTML drafts, with full source locations off. `LP_Q2_VISUAL=1` explicitly selects the patched Visual package. See the [Q2 build and package notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## Build locally
@@ -21,7 +21,7 @@ bun run build
 
 To reuse prebuilt assets, set both directory overrides to absolute paths before building. To rebuild individually, run `bash tools/compiler-visual/build.sh` for the four Rust modules or follow the [LaTeXML instructions](WASM-NOTES.md). The Rust build fetches the commits for `wasm-markdown` v0.6.0, `wasm-typst` v0.7.0, `wasm-orgmode` v0.2.6 and `wasm-bibliography` v0.2.3, patches temporary archives and uses each release profile with locked Cargo dependencies. Set `WASM_MARKDOWN`, `WASM_TYPST`, `WASM_ORG` and `WASM_BIBLIOGRAPHY` to local Git clones containing those commits to avoid fetching the archives. Use `LP_VISUAL_TARGET_DIR` with an absolute path to retain Cargo intermediates between builds.
 
-For an isolated build with the optional Q2 worker, use a scratch directory outside the repository.
+For an isolated build with the optional Q2 worker, use a scratch directory outside the repository. Clean checkouts do not contain the ignored `web/wasm` artifacts, so a deployment build has no Q2 worker unless `Q2_ROOT` points at a prepared package. The build leaves production pins unchanged.
 
 ```sh
 set -eu

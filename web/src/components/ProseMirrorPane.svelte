@@ -3,7 +3,6 @@
   import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
-  import { q2VisualFormat } from "../lib/compiler-visual/q2.js";
   import { compilerEnabled } from "../lib/compiler-visual/engine.js";
   import { maxHeadingLevel } from "../lib/prosemirror-v2/headings.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
@@ -12,6 +11,9 @@
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
   let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined, onCompilerVisualUnavailable = undefined } = $props();
+  // Vite replaces this literal at build time. Q2 bundles can therefore erase
+  // the legacy host import graph, while no-Q2 bundles keep their Quarto path.
+  const q2VisualBuild = import.meta.env.LP_Q2_VISUAL === true;
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -273,16 +275,20 @@
 
   onMount(() => {
     let disposed = false;
-    const q2 = q2VisualFormat(format);
+    // Quarto is compiler-backed only in Q2 builds. Keeping this derived from
+    // the selected host means a Q2 session never loads the legacy projection,
+    // while ordinary (no-Q2) builds retain it unchanged.
+    const compilerQuarto = compiler && format === "quarto";
     function switchToSource() {
       if (disposed || !isActive(token)) return;
-      if (q2) onCompilerVisualUnavailable?.();
+      if (compilerQuarto) onCompilerVisualUnavailable?.();
       onvisual?.(false);
     }
     const paper = host;
     async function start() {
-      const appHost = compiler ? null : await import("../lib/prosemirror-v2/host.js");
-      const create = appHost ? appHost.createAppEditor : (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
+      const create = q2VisualBuild || compiler
+        ? (await import("../lib/compiler-visual/host.js")).createCompilerEditor
+        : (await import("../lib/prosemirror-v2/host.js")).createAppEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
       if (!live) return;
@@ -306,7 +312,7 @@
       const options = {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resolved,
-        ...(q2 && { getQuartoResults: resultsFor }),
+        ...(compilerQuarto && { getQuartoResults: resultsFor }),
         review, recoveryDraft,
         initialSourceSelection: selection,
         labels, onChange: plan => {
@@ -360,7 +366,7 @@
       }
       updateNativeCopyAvailability();
     }
-    if (q2) void start().catch(switchToSource);
+    if (compilerQuarto) void start().catch(switchToSource);
     else void start();
     return () => {
       disposed = true;

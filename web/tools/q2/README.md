@@ -1,6 +1,6 @@
 # Q2 browser experiments
 
-`LP_Q2=1` selects the released Q2 2.0.54 browser package. See the [stock build command](../compiler-visual/README.md#build-locally). `LP_Q2_VISUAL=1` selects the patched package and enables the Visual experiment. Each package must reside under `$Q2_ROOT/pkg/`. Vite verifies both the JavaScript glue and the WASM against the selected SHA-256 pins in [assets.mjs](assets.mjs) and stages the worker under a URL derived from its assets.
+`LP_Q2=1` selects the released Q2 2.0.54 browser package. See the [stock build command](../compiler-visual/README.md#build-locally). A verified patched package is selected for Visual automatically when it is available under `$Q2_ROOT/pkg/` or the local `web/wasm/q2/pkg/`. Set `LP_Q2_VISUAL=0` to opt out. Use `LP_Q2_VISUAL=1` to request it explicitly. Each package must reside under the containing root's `pkg/` directory. Vite verifies both the JavaScript glue and the WASM against the selected SHA-256 pins in [assets.mjs](assets.mjs) and stages the worker under a URL derived from its assets. Clean deployment checkouts omit the ignored local package and therefore continue without Q2 unless the build supplies `Q2_ROOT`.
 
 ## Build the patched package
 
@@ -69,7 +69,7 @@ For Q-2-3, Q-2-55 and Q-2-56 the adapter can reorder simple attributes on the re
 
 When Q2 reports Q-2-62, the patched browser path can retry parsed R fences containing only numeric `fig.height` and `fig.width` options. The HTML draft omits these execution settings and pads the header to preserve source offsets. The edit overlay, saved output matching and local CLI retain the original source. The retry costs an extra compiler request.
 
-Q2 Visual is opt-in for Quarto documents. If Q2 cannot provide an editable projection, the editor opens Source with a warning and preserves the document. Select Visual again to retry. Builds without the Q2 Visual flag keep the existing Quarto editor. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
+Q2 Visual is enabled by default only when the verified patched package is present. `LP_Q2_VISUAL=0` keeps the existing Quarto editor. If Q2 cannot provide an editable projection, the editor opens Source with a warning and preserves the document. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
 
 ## Reproduce edits in two deployed Reader sessions
 
