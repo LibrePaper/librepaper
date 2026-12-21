@@ -167,7 +167,6 @@
   import Collaboration from "./reader/Collaboration.svelte";
   import Changes from "./reader/Changes.svelte";
   import Share from "./reader/Share.svelte";
-  import Dropbox from "./reader/Dropbox.svelte";
   import { configured as dropboxConfigured } from "../lib/dropbox/api.js";
   import Diagnostics from "./reader/Diagnostics.svelte";
   import { liveBuild } from "../lib/build-steps.js";
@@ -1601,6 +1600,7 @@
   const lazy = {
     agent: lazyComponent(() => import("./reader/Agent.svelte")),
     git: lazyComponent(() => import("./reader/Git.svelte")),
+    dropbox: lazyComponent(() => import("./reader/Dropbox.svelte")),
     history: lazyComponent(() => import("./reader/History.svelte")),
     historyWorkspace: lazyComponent(() => import("./reader/HistoryWorkspace.svelte")),
     gitConflictWorkspace: lazyComponent(() => import("./reader/git/GitConflictWorkspace.svelte")),
@@ -3694,7 +3694,7 @@
   // A panel's code is fetched when the panel is first mounted.
   $effect(() => {
     for (const id of mountedPanels) {
-      if (id === "agent" || id === "git") lazy[id].load().catch(() => {});
+      if (id === "agent" || id === "git" || id === "dropbox") lazy[id].load().catch(() => {});
       if (id === "history") {
         lazy.history.load().catch(() => {});
         lazy.historyWorkspace.load().catch(() => {});
@@ -5432,7 +5432,10 @@
 
   {#snippet dropboxPanel()}
     <PanelBoundary name="the Dropbox panel">
+    {#if lazy.dropbox.component}
+    {@const Dropbox = lazy.dropbox.component}
     <Dropbox slug={SLUG} configured={dropboxConfigured} />
+    {/if}
     </PanelBoundary>
   {/snippet}
 
