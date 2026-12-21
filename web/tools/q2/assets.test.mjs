@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { q2BridgeAssets, q2Mode } from "./assets.mjs";
+import { q2Assets, q2BridgeAssets, q2PackageNeedsBuild } from "./assets.mjs";
 
 test("staged CSL bytes are registered at exact canonical VFS aliases", async () => {
   const directory = await mkdtemp(join(tmpdir(), "q2-csl-"));
@@ -28,19 +28,33 @@ test("staged CSL bytes are registered at exact canonical VFS aliases", async () 
   }
 });
 
-test("Q2 mode gives Visual precedence and preserves explicit opt-out", () => {
-  assert.equal(q2Mode({ LP_Q2_VISUAL: "1", LP_Q2: "1" }, "/missing"), "visual");
-  assert.equal(q2Mode({ LP_Q2_VISUAL: "0", LP_Q2: "1" }, "/missing"), null);
-  assert.equal(q2Mode({ LP_Q2: "1" }, "/missing"), "stock");
-});
-
-test("Q2 mode discovers a conventional package and stays disabled when absent", async () => {
+test("conventional packages require a current manifest", async () => {
   const directory = await mkdtemp(join(tmpdir(), "q2-mode-"));
   try {
-    assert.equal(q2Mode({}, directory), null);
+    assert.equal(q2PackageNeedsBuild(directory), true);
     await mkdir(join(directory, "pkg"));
-    assert.equal(q2Mode({}, directory), "visual");
+    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client.js"), "");
+    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client_bg.wasm"), "");
+    assert.equal(q2PackageNeedsBuild(directory), true);
+    await writeFile(join(directory, "q2-build-manifest.json"), JSON.stringify({ schema: 1, source_sha256: "bad", patch_sha256: "bad", build_sha256: "bad", outputs: {} }));
+    assert.equal(q2PackageNeedsBuild(directory), true);
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("explicit prebuilt packages reject tampered bytes", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "q2-explicit-"));
+  const previous = process.env.Q2_ROOT;
+  try {
+    await mkdir(join(directory, "pkg"));
+    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client.js"), "tampered");
+    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client_bg.wasm"), "tampered");
+    process.env.Q2_ROOT = directory;
+    await assert.rejects(q2Assets({ visual: true }), /Unexpected local asset/);
+  } finally {
+    if (previous === undefined) delete process.env.Q2_ROOT;
+    else process.env.Q2_ROOT = previous;
     await rm(directory, { recursive: true, force: true });
   }
 });

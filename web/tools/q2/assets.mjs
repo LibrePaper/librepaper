@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const stockPins = {
@@ -32,18 +32,33 @@ async function verified(path, digest) {
   return bytes;
 }
 
-// A checked-in build is deliberately not used as a fallback for Q2 itself. This
-// only makes a locally prepared distribution discoverable; release builds still
-// have to opt into Q2 or provide Q2_ROOT explicitly.
 export function q2Root() {
   return process.env.Q2_ROOT || resolve(import.meta.dirname, "../../wasm/q2");
 }
 
-export function q2Mode(env = process.env, defaultRoot = q2Root()) {
-  if (env.LP_Q2_VISUAL === "0") return null;
-  if (env.LP_Q2_VISUAL === "1") return "visual";
-  if (env.LP_Q2 === "1") return "stock";
-  return existsSync(join(env.Q2_ROOT || defaultRoot, "pkg")) ? "visual" : null;
+export function q2PackageAvailable(root = q2Root()) {
+  return existsSync(join(root, "pkg", "wasm_quarto_hub_client.js")) &&
+    existsSync(join(root, "pkg", "wasm_quarto_hub_client_bg.wasm"));
+}
+
+function normalizedDigest(path) {
+  return createHash("sha256").update(readFileSync(path, "utf8").replaceAll("\r\n", "\n")).digest("hex");
+}
+
+export function conventionalManifest(root) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(root, "q2-build-manifest.json"), "utf8"));
+    const source = readFileSync(join(import.meta.dirname, "source.sha256"), "utf8").trim();
+    const patch = normalizedDigest(join(import.meta.dirname, "q2-text-provenance.patch"));
+    const build = normalizedDigest(join(import.meta.dirname, "build.sh"));
+    return manifest.schema === 1 && manifest.source_sha256 === source &&
+      manifest.patch_sha256 === patch && manifest.build_sha256 === build &&
+      Object.keys(visualPins).every(name => /^[0-9a-f]{64}$/.test(manifest.outputs?.[name])) ? manifest : null;
+  } catch { return null; }
+}
+
+export function q2PackageNeedsBuild(root = q2Root()) {
+  return !q2PackageAvailable(root) || !conventionalManifest(root);
 }
 
 export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } = {}) {
@@ -66,16 +81,19 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
 }
 
 // Serve the selected WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets({ visual = q2Mode() === "visual" } = {}) {
+export async function q2Assets({ visual = true } = {}) {
   const root = q2Root();
-  if (!existsSync(join(root, "pkg"))) {
+  if (!q2PackageAvailable(root)) {
     const build = visual ? "LP_Q2_VISUAL" : "LP_Q2";
     throw Error(`Set Q2_ROOT to the directory containing the Q2 pkg folder for ${build} builds.`);
   }
-  const pins = visual ? visualPins : stockPins;
+  const explicit = Boolean(process.env.Q2_ROOT);
+  const manifest = !explicit && visual ? conventionalManifest(root) : null;
+  if (!explicit && visual && !manifest) throw Error("Q2 conventional package is missing or stale; rebuild it with tools/q2/build.sh.");
+  const pins = manifest?.outputs || (visual ? visualPins : stockPins);
   const assets = await q2BridgeAssets();
-  for (const [name, digest] of Object.entries(pins)) {
-    assets.set("/pkg/" + name, await verified(join(root, "pkg", name), digest));
+  for (const name of Object.keys(visualPins)) {
+    assets.set("/pkg/" + name, await verified(join(root, "pkg", name), pins[name]));
   }
   assets.set("/q2-preview-worker.js", await readFile(join(import.meta.dirname, "q2-preview-worker.js")));
   return assets;

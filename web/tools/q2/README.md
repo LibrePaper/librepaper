@@ -1,20 +1,21 @@
 # Q2 browser experiments
 
-`LP_Q2=1` selects the released Q2 2.0.54 browser package. See the [stock build command](../compiler-visual/README.md#build-locally). A verified patched package is selected for Visual automatically when it is available under `$Q2_ROOT/pkg/` or the local `web/wasm/q2/pkg/`. Set `LP_Q2_VISUAL=0` to opt out. Use `LP_Q2_VISUAL=1` to request it explicitly. Each package must reside under the containing root's `pkg/` directory. Vite verifies both the JavaScript glue and the WASM against the selected SHA-256 pins in [assets.mjs](assets.mjs) and stages the worker under a URL derived from its assets. Clean deployment checkouts omit the ignored local package and therefore continue without Q2 unless the build supplies `Q2_ROOT`.
+Production `vite build` always ships the patched Q2 Visual worker. In a clean checkout it builds the package into ignored `web/wasm/q2/` from the verified source archive and [provenance patch](q2-text-provenance.patch), then records a manifest containing source, patch, build-script and output checksums. Existing conventional packages are rebuilt when that manifest is stale. CI can instead download the `web/wasm/q2` artifact produced by the visual-compilers workflow.
+
+`Q2_ROOT` supplies a prebuilt package. Explicit packages must contain the JS glue and WASM under `pkg/`; both are checked against the pinned SHA-256 values in [assets.mjs](assets.mjs), and a bad package fails the build. The stock Q2 package is retained only for isolated tooling and Preview experiments; it is never selected by the production app.
 
 ## Build the patched package
 
 Install Rustup, Git, Bash, GNU coreutils, tar, curl, Clang, LLVM's `llvm-ar`, and `wasm-bindgen-cli` version 0.2.114. Rustup installs the upstream toolchain, target and components specified by Q2's `rust-toolchain.toml` when Cargo runs. From LibrePaper's `web/` directory, run:
 
 ```sh
-Q2_ROOT=$(bash tools/q2/build.sh)
-export Q2_ROOT LP_Q2_VISUAL=1
-sha256sum "$Q2_ROOT/pkg/wasm_quarto_hub_client.js" "$Q2_ROOT/pkg/wasm_quarto_hub_client_bg.wasm"
+bash tools/q2/build.sh
+sha256sum wasm/q2/pkg/wasm_quarto_hub_client.js wasm/q2/pkg/wasm_quarto_hub_client_bg.wasm
 ```
 
 The script checks the SHA-256 of the Q2 v2.0.54 source archive before unpacking into a new temporary directory, applies [q2-text-provenance.patch](q2-text-provenance.patch), builds with the locked Cargo dependencies and generates a web-target package. Set `Q2_SOURCE_ARCHIVE` to use an existing copy of the same source archive. The extracted sources and binaries stay together in the temporary directory for inspection.
 
-The pinned experimental WASM contains absolute source paths from its original build. A rebuild in a different scratch directory can therefore produce a different SHA-256 even with the same source and toolchain. If either output hash differs, review the toolchain, patch and resulting package, then update the experimental pins in your local worktree. After the hashes match, run `bun run build` and verify the package with the Visual and Preview fixtures before sharing the pin update. The released stock pins are independent.
+Generated output hashes are recorded in `wasm/q2/q2-build-manifest.json`; they are intentionally not universal pins because toolchains may produce different valid bytes. Production verifies the manifest fingerprint and each output before staging it. The released stock pins are independent.
 
 ## Cache selected citation styles
 
@@ -49,7 +50,7 @@ LP_Q2_VISUAL=1 node tools/q2/saved-results.mjs
 Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs
 ```
 
-The groups run exercises selection, undo, structural edits, scrolling and peer changes across paragraph groups. Chromium groups long runs of plain paragraphs when the main QMD contains at least 200,000 UTF-16 code units. Other browsers keep the existing layout.
+The groups run exercises selection, undo, structural edits, scrolling and peer changes across paragraph groups. Browsers supporting `content-visibility: auto` group long runs of plain paragraphs when the main QMD contains at least 200,000 UTF-16 code units. Other browsers keep the existing layout.
 
 The opt-in stress run holds a real worker request while exercising heading changes, undo and redo, and a peer edit during typing. It also checks that Enter and typing at the end of an unquoted title preserve valid YAML. Set `LIBREPAPER_Q2_STRESS_CASE` to `heading`, `history`, `peer` or `title` to isolate a failure. The heading case checks that the new text and caret survive a subsequent peer edit. The title case requires the new paragraph to start after the closing YAML fence.
 
@@ -72,11 +73,15 @@ For Q-2-3, Q-2-55 and Q-2-56 the adapter can reorder simple attributes on the re
 
 When Q2 reports Q-2-62, the patched browser path can retry parsed R fences containing only numeric `fig.height` and `fig.width` options. The HTML draft omits these execution settings and pads the header to preserve source offsets. The edit overlay, saved output matching and local CLI retain the original source. The retry costs an extra compiler request.
 
-Q2 Visual is enabled by default only when the verified patched package is present. `LP_Q2_VISUAL=0` keeps the existing Quarto editor. If Q2 cannot provide an editable projection, the editor opens Source with a warning and preserves the document. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
+Q2 Visual is required by production builds. If Q2 cannot provide an editable projection, the editor opens Source with a warning and preserves the document. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
+
+## Notices and redistribution
+
+Q2 is MIT-licensed. A distribution must include applicable third-party notices for dependencies such as MPL-licensed `cssparser`/`selectors`, CC BY-SA CSL data, OFL font data and EPL-licensed Viz.js/Graphviz components, and provide the corresponding MPL/EPL sources or a written offer. Obtain the notices and source texts from the Q2 source tree and dependency registries before release.
 
 ## Reproduce edits in two deployed Reader sessions
 
-Build the web app with `LP_Q2_VISUAL=1` and `Q2_ROOT` pointing to the patched package above. Keep the usual local WASM assets available for the web build, then embed that build with `cargo build -p librepaper` from the repository root. From `web/`, run with Chromium, Node, and a disposable deployment PostgreSQL connection.
+Build the web app with the conventional package above or a pinned prebuilt via `Q2_ROOT`. Keep the usual local WASM assets available for the web build, then embed that build with `cargo build -p librepaper` from the repository root. From `web/`, run with Chromium, Node, and a disposable deployment PostgreSQL connection.
 
 ```sh
 export LIBREPAPER_TEST_POSTGRES_URL="postgresql://user:password@localhost/postgres"

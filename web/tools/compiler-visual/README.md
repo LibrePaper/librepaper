@@ -4,8 +4,8 @@ Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual
 
 - `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
 - `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
-- A verified patched Q2 package under `Q2_ROOT` (or the conventional local `web/wasm/q2/pkg/`) enables Q2 Visual by default, with a compact text provenance sidecar. Set `LP_Q2_VISUAL=0` to opt out.
-- `LP_Q2=1` explicitly selects the stock Q2 worker for browser Quarto HTML drafts, with full source locations off. `LP_Q2_VISUAL=1` explicitly selects the patched Visual package. See the [Q2 build and package notes](../q2/README.md).
+- Production builds always include the patched Q2 Visual worker. A clean build creates the conventional ignored `web/wasm/q2` package from the verified archive and patch; CI may provide the same directory as a downloaded artifact. Its manifest fingerprints source, patch, build script and generated outputs, and stale conventional packages are rebuilt.
+- `Q2_ROOT` supplies a prebuilt package, but production accepts it only when the JS glue and WASM match the pinned hashes. The stock Q2 worker is available only to isolated tooling and Preview experiments, never through the production Vite route. See the [Q2 build and package notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## Build locally
@@ -21,7 +21,7 @@ bun run build
 
 To reuse prebuilt assets, set both directory overrides to absolute paths before building. To rebuild individually, run `bash tools/compiler-visual/build.sh` for the four Rust modules or follow the [LaTeXML instructions](WASM-NOTES.md). The Rust build fetches the commits for `wasm-markdown` v0.6.0, `wasm-typst` v0.7.0, `wasm-orgmode` v0.2.6 and `wasm-bibliography` v0.2.3, patches temporary archives and uses each release profile with locked Cargo dependencies. Set `WASM_MARKDOWN`, `WASM_TYPST`, `WASM_ORG` and `WASM_BIBLIOGRAPHY` to local Git clones containing those commits to avoid fetching the archives. Use `LP_VISUAL_TARGET_DIR` with an absolute path to retain Cargo intermediates between builds.
 
-For an isolated build with the optional Q2 worker, use a scratch directory outside the repository. Clean checkouts do not contain the ignored `web/wasm` artifacts, so a deployment build has no Q2 worker unless `Q2_ROOT` points at a prepared package. The build leaves production pins unchanged.
+For an isolated tooling run, use a scratch directory outside the repository and select the stock worker explicitly in the harness. Production builds should use the integrated conventional build or CI artifact; arbitrary WASM copied into `web/wasm/q2` is rejected by package verification.
 
 ```sh
 set -eu
@@ -29,7 +29,6 @@ scratch=$(mktemp -d)
 export LP_COMPILER_VISUAL="$scratch/probes"
 bash tools/compiler-visual/build.sh
 
-export LP_Q2=1 Q2_ROOT="$scratch/crates/wasm-quarto-hub-client"
 curl -fL https://github.com/quarto-dev/q2/releases/download/v2.0.54/quarto-hub-client-wasm-2.0.54.tar.gz -o "$scratch/q2.tar.gz"
 echo "a2aa147291626f27bde5fe287b960890ef1cb1e6418bf9aa119edfedc5a37436  $scratch/q2.tar.gz" | sha256sum -c -
 tar -xzf "$scratch/q2.tar.gz" -C "$scratch"
@@ -39,6 +38,8 @@ export LP_OXIDE_WASM="$scratch/oxide/dist"
 bun run build
 (cd .. && cargo build -p librepaper)
 ```
+
+The normal production command is `bun run build`; it invokes `tools/q2/build.sh` when the conventional package is missing or stale. Prerequisites are Rustup, Git, Bash, GNU coreutils, tar, curl, Clang, LLVM's `llvm-ar`, and `wasm-bindgen-cli` 0.2.114. CI uses Node 24, installs the pinned bindgen CLI, builds Q2 once on Linux and uploads `web/wasm/q2` with the other compiler artifacts.
 
 ## Exercise the routes
 
