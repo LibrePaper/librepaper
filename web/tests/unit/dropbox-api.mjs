@@ -83,6 +83,6 @@ test('folder listing exposes only safe structured Dropbox error fields', async (
 });
 
 test('folder listing checks a provided token scope before requesting', async () => {
-  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000, { scope: 'files.content.read' });
-  await assert.rejects(client.listFolders(''), (error) => error.requiredScope === 'files.metadata.read');
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000, 'files.content.read');
+  await assert.rejects(client.listFolders(''), (error) => error.tag === 'missing_scope' && error.requiredScope === 'files.metadata.read');
 });

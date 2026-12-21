@@ -71,15 +71,15 @@ async function request(url, token, body, headers = {}) {
   if (!response.ok) {
     let details;
     try { details = await response.json(); } catch { details = null; }
-    const error = new Error(`Dropbox request failed (${response.status})`);
-    error.status = response.status;
     const tag = details?.error?.['.tag'];
     const summaryTag = typeof details?.error_summary === 'string' ? details.error_summary.split('/')[0] : '';
-    if (typeof tag === 'string' && /^[a-z_]+$/.test(tag)) error.tag = tag;
-    else if (/^[a-z_]+$/.test(summaryTag)) error.tag = summaryTag;
+    const safeTag = typeof tag === 'string' && /^[a-z_]+$/.test(tag) ? tag : /^[a-z_]+$/.test(summaryTag) ? summaryTag : undefined;
     const requiredScope = details?.error?.required_scope;
-    if (['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(requiredScope)) error.requiredScope = requiredScope;
-    throw error;
+    throw Object.assign(new Error(`Dropbox request failed (${response.status})`), {
+      status: response.status,
+      ...(safeTag ? { tag: safeTag } : {}),
+      ...(['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(requiredScope) ? { requiredScope } : {}),
+    });
   }
   return response;
 }
@@ -118,10 +118,10 @@ export async function connect() {
   const accountResponse = await request(`${API}/users/get_current_account`, token);
   const account = await accountResponse.json();
   if (!account.account_id) throw new Error('Dropbox returned an invalid account');
-  return createDropboxClient(token, account.account_id, expiresAt, tokenData);
+  return createDropboxClient(token, account.account_id, expiresAt, tokenData.scope);
 }
 
-export function createDropboxClient(token, accountId, expiresAt, tokenData = null) {
+export function createDropboxClient(token, accountId, expiresAt, scope = null) {
   let disconnected = false;
   const check = () => {
     if (disconnected || Date.now() >= expiresAt) throw new Error('Dropbox connection expired');
@@ -130,10 +130,10 @@ export function createDropboxClient(token, accountId, expiresAt, tokenData = nul
     accountId,
     async listFolders(path) {
       check();
-      if (tokenData?.scope != null && !tokenData.scope.split(/\s+/).includes('files.metadata.read')) {
-        const error = new Error('Dropbox connection is missing the files.metadata.read scope');
-        error.requiredScope = 'files.metadata.read';
-        throw error;
+      if (scope != null && !scope.split(/\s+/).includes('files.metadata.read')) {
+        throw Object.assign(new Error('Dropbox connection is missing the files.metadata.read scope'), {
+          tag: 'missing_scope', requiredScope: 'files.metadata.read',
+        });
       }
       let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: false });
       let page = await result.json();
