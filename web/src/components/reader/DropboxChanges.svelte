@@ -65,16 +65,16 @@
 </script>
 
 {#snippet rowItem(row)}
-  <li class:failed={failedPath === row.path}>
+  <li class="explorer-row" class:failed={failedPath === row.path}>
     <div class="row-main">
       {#if ["conflict", "deletedLocal", "deletedRemote"].includes(row.kind)}
         <button class="row-help" title={row.path} aria-expanded={expanded === row.path}
           onclick={() => expanded = expanded === row.path ? "" : row.path}>
-          <Icon name="chevron-right" /><span class="path">{row.path}</span>
+          <Icon name="chevron-right" /><span class="path explorer-name">{row.path}</span>
         </button>
       {:else}
         <Icon name={iconFor(row)} />
-        <span class="path" title={row.path}>{row.path}</span>
+        <span class="path explorer-name" title={row.path}>{row.path}</span>
       {/if}
       {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}><Icon name="x" /></span>{/if}
     </div>
@@ -165,9 +165,8 @@
   .change-count { margin-inline-start: auto; }
   .change-group { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; min-width: 0; gap: var(--spacing); }
   .change-group > h4 { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--color-divider); padding-block-end: var(--spacing); }
-  ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing); margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(70%); align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; border-radius: var(--radius-base); padding: var(--spacing); }
-  li:hover { background: var(--color-row-hover); }
+  ul { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+  li.explorer-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(70%); align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; cursor: default; }
   li.failed { color: var(--color-error-text); }
   .row-main, .row-choice { display: flex; min-width: 0; align-items: center; gap: var(--spacing); }
   .row-main > :global(svg) { flex: none; color: var(--color-text-secondary); }
