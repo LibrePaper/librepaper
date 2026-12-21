@@ -128,14 +128,14 @@ export async function sync(slug, client, folder, rows, linkKey = "") {
   try {
     return await syncTask(slug, client, folder, rows, linkKey, state);
   } catch (error) {
-    const failure = error instanceof Error ? error : new Error(String(error));
-    if (!(error instanceof Error)) {
-      if (Number.isInteger(error?.status)) failure.status = error.status;
-      if (typeof error?.tag === "string") failure.tag = error.tag;
-    }
-    failure.completed = state.completed;
-    if (state.failedPath && failure.failedPath === undefined) failure.failedPath = state.failedPath;
-    if (failure.stale === undefined) failure.stale = false;
+    const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
+    const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {
+      completed: state.completed,
+      stale: details?.stale ?? false,
+      ...(Number.isInteger(details?.status) ? { status: details.status } : {}),
+      ...(typeof details?.tag === "string" ? { tag: details.tag } : {}),
+      ...(state.failedPath && details?.failedPath === undefined ? { failedPath: state.failedPath } : {}),
+    });
     throw failure;
   }
 }
