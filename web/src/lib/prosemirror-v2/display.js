@@ -1,3 +1,4 @@
+import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
 import { paragraphStartEscape } from "../prosemirror-shared/native.js";
@@ -5,6 +6,10 @@ import { paragraphStartEscape } from "../prosemirror-shared/native.js";
 /** Insert a native display block only within one proven ordinary paragraph. */
 export function planDisplayMath(snapshot, selection) {
   if (!snapshot || typeof snapshot.source !== "string" || !Array.isArray(snapshot.blocks) || !selection || !Number.isInteger(selection.anchor) || !Number.isInteger(selection.head)) return null;
+  return plainDisplay(snapshot, selection) ?? mixedDisplay(snapshot, selection);
+}
+
+function plainDisplay(snapshot, selection) {
   const from = Math.min(selection.anchor, selection.head), to = Math.max(selection.anchor, selection.head);
   const find = blocks => {
     for (const block of blocks) {
@@ -26,4 +31,37 @@ export function planDisplayMath(snapshot, selection) {
   const insert = before + equation + after, start = from + before.length;
   return { source: source.slice(0, from) + insert + source.slice(to), changes: [{ from, to, expected: source.slice(from, to), insert }],
     caret: start + equation.length, object: { from: start, to: start + equation.length }, placeholder: equation.indexOf(nl + "x" + nl) + nl.length };
+}
+
+function bodyBlocks(snapshot) {
+  return snapshot.blocks.flatMap(block => block.documentBody ? block.children : [block]);
+}
+
+// The native planner ordinarily requires a single-field paragraph. At a
+// plain caret we can isolate that field, then verify the complete reparse.
+function mixedDisplay(snapshot, range) {
+  if (!range || range.anchor !== range.head) return null;
+  const at = range.anchor;
+  const block = bodyBlocks(snapshot).find(b => b.kind === "prose" && !b.caption &&
+    b.from <= at && at <= b.to && b.inline.length > 1);
+  if (!block || block.inline.some(f => !f.id || f.value != null)) return null;
+  const field = block.inline.find(f => f.from <= at && at <= f.to);
+  if (!field || field.marks.length || field.extents.length ||
+      (at === field.from && field !== block.inline[0]) ||
+      (at === field.to && field !== block.inline.at(-1))) return null;
+  const isolated = { ...block, from: field.from, to: field.to, inline: [field] };
+  const plan = plainDisplay({ ...snapshot, blocks: [isolated] }, range);
+  if (!plan) return null;
+  const next = parseDocument(plan.source, snapshot.format);
+  const { from, to } = plan.object;
+  if (!bodyBlocks(next).some(b => b.kind === "opaque" && b.from === from && b.to >= to &&
+      !plan.source.slice(to, b.to).trim())) return null;
+  const delta = plan.source.length - snapshot.source.length;
+  for (const sibling of block.inline) {
+    if (sibling === field) continue;
+    const shift = sibling.from >= at ? delta : 0;
+    if (!next.fields.some(f => f.kind === "prose" && f.from === sibling.from + shift &&
+        f.to === sibling.to + shift && f.marks.join() === sibling.marks.join())) return null;
+  }
+  return plan;
 }

@@ -42,6 +42,7 @@ const cases = [
   ...Object.keys(inputs).map(format => ({ name: format + "-keys", format })),
   ...Object.keys(inputs).map(format => ({ name: format + "-split", format })),
   { name: "typst-lorem", format: "typst", typed: " #lorem(10) ", lorem: true },
+  ...Object.keys(inputs).map(format => ({ name: format + "-format", format })),
   ...Object.keys(inputs).map(format => ({ name: format + "-toolbar", format })),
   { name: "html-escape", format: "html", typed: "<&", native: "&lt;&amp;" },
   { name: "latex-unicode", format: "latex", word: "Québec", typed: "é" },
@@ -60,6 +61,7 @@ const cases = [
   { name: "markdown-inline", format: "markdown", equation: "$x^2 + 7$", inline: true },
   { name: "typst-after-call", format: "typst" },
   { name: "typst-empty-call", format: "typst" },
+  { name: "typst-delete", format: "typst" },
   { name: "typst-fresh-call", format: "typst" },
 ];
 const selected = cases.filter(test =>
@@ -95,6 +97,13 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
+  const formatting = name.endsWith("-format");
+  if (formatting) {
+    await page.setViewportSize({ width: 2200, height: 950 });
+    const samples = ["Heading sample", "Bullet sample", "Number sample", "Try heavy slant upper lower."];
+    source = format === "html" ? source.replace("</body>", samples.map(t => "<p>" + t + "</p>").join("") + "</body>")
+      : source.replace("world.", "world.\n\n" + samples.join("\n\n"));
+  }
   const keys = name.endsWith("-keys");
   if (keys) {
     const list = format === "latex" ? "\\begin{itemize}\n\\item Alpha\n\\item Omega\n\\end{itemize}" : "- Alpha\n- Omega";
@@ -125,6 +134,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const freshCall = name === "typst-fresh-call";
   const words = name === "typst-empty-call" ? 0 : 10;
   const call = "#lorem(" + words + ")";
+  if (name === "typst-delete") source = source.replace("Hello world.", "Hello " + call + " world.");
   if (afterCall) source = source.trimEnd() + (freshCall ? "" : "\n\n" + call);
   const active = included ? "chapter.tex" : entry;
   const { slug } = await publish(format, source, included, figure);
@@ -191,6 +201,23 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
     ".compiler-visual[contenteditable=true]:visible");
   await paper.waitFor({ timeout: 60000 });
+  if (name === "typst-delete") {
+    const paragraph = paper.locator("p").filter({ hasText: "Hello" });
+    await paragraph.locator("[data-locked][data-jump]").first().click();
+    const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+    assert.equal(await dialog.locator("textarea").inputValue(), call);
+    await dialog.locator("[data-pmv2-object=delete]").click();
+    await dialog.waitFor({ state: "hidden" });
+    await until(name + " saved only the call deletion", async () =>
+      Object.values((await deployment.snapshot(slug)).texts).includes(source.replace(call, "")));
+    const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+    for (const pane of [paper, preview]) {
+      await pane.locator("p").filter({ hasText: /^Hello\s+world\.$/ }).waitFor();
+    }
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " removed the entire invocation and preserved neighboring prose");
+    return;
+  }
   if (afterCall) {
     const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
     const exact = text => until(name + " exact source", async () => {
@@ -256,6 +283,8 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     const math = atoms.first();
     const adjacent = inline && format !== "latex";
     if (adjacent) await atoms.nth(1).waitFor();
+    if (!inline) assert.ok(await math.evaluate(el => el.clientHeight > 0 && el.scrollHeight <= el.clientHeight),
+      name + " must fit the entire display equation vertically");
     const before = await math.evaluate(el => el.shadowRoot.innerHTML);
     await math.click();
     const dialog = page.locator("dialog.pmv2-source-overlay[open]");
@@ -282,11 +311,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     console.log(name + " displayed bullets and updated a single equation in Visual");
     return;
   }
-  if (name.endsWith("-toolbar")) {
-    await checkModePosition(page, "visual");
-    const bold = page.locator(".pm-app-toolbar .band-items button[aria-label=Bold]:visible");
-    await bold.waitFor();
-    const paragraph = paper.locator("p").filter({ hasText: word }).first();
+  async function selectWord(paragraph, word) {
     await paragraph.evaluate((element, word) => {
       element.closest("[contenteditable=true]").focus();
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -298,6 +323,79 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
       }
       throw Error("Cannot select toolbar test word");
     }, word);
+  }
+  if (formatting) {
+    const toolbar = page.locator(".pm-app-toolbar .band-items:visible");
+    const button = label => toolbar.getByRole("button", { name: label, exact: true });
+    const block = (text, selector = "p") => paper.locator(selector).filter({ hasText: text }).first();
+    const verify = async (label, text, selector, expected) => {
+      await until(name + " saved " + label, async () => {
+        const { texts } = await deployment.snapshot(slug);
+        return Object.values(texts).some(value => value.includes(expected));
+      }, 12000);
+      await block(text, selector).waitFor({ timeout: 12000 });
+    };
+    const title = "Heading sample";
+    for (const style of ["h2", "paragraph"]) {
+      await block(title, style === "h2" ? "p" : "h2,h3").click();
+      await toolbar.locator(".pm-heading-control").click();
+      await page.locator(`.explorer-menu [data-block-style="${style}"]:visible`).click();
+      if (style === "h2") {
+        const heading = { latex: "\\subsection{Heading sample}", typst: "== Heading sample", html: "<h2>Heading sample</h2>" };
+        await verify(style, title, "h2,h3", heading[format] ?? "## Heading sample");
+      } else {
+        await until(name + " restored paragraph", async () => Object.values((await deployment.snapshot(slug)).texts).includes(source));
+        await block(title).waitFor();
+      }
+    }
+    for (const [label, text, tag, env, prefix] of [
+      ["Bulleted list", "Bullet sample", "ul", "itemize", "- "],
+      ["Numbered list", "Number sample", "ol", "enumerate", format === "typst" ? "+ " : "1. "],
+    ]) {
+      await block(text).click();
+      await button(label).click();
+      const expected = format === "html" ? "<" + tag + "><li>" : format === "latex"
+        ? "\\begin{" + env + "}\n\\item " + text : prefix + text;
+      await verify(label, text, format === "quarto" ? 'p[data-kind="item"]' : tag + " li", expected);
+    }
+    for (const [label, text, tag, latex, typst, markdown] of [
+      ["Bold", "heavy", "strong", "textbf", "*heavy*", "**heavy**"],
+      ["Italic", "slant", "em", "emph", "_slant_", "*slant*"],
+      ["Superscript", "upper", "sup", "textsuperscript", "#super[upper]", "^upper^"],
+      ["Subscript", "lower", "sub", "textsubscript", "#sub[lower]", "~lower~"],
+    ]) {
+      await selectWord(block(text), text);
+      await button(label).click();
+      const html = "<" + tag + ">" + text + "</" + tag + ">";
+      const native = { html, typst, latex: "\\" + latex + "{" + text + "}" };
+      const script = format === "markdown" && (tag === "sup" || tag === "sub");
+      await verify(label, text, tag, script ? html : native[format] ?? markdown);
+    }
+    const paragraphEnd = async () => {
+      await selectWord(block(title), title);
+      await page.keyboard.press("ArrowRight");
+    };
+    await paragraphEnd();
+    await page.keyboard.press("Enter");
+    await toolbar.locator(".pm-heading-control").click();
+    await page.locator('.explorer-menu [data-block-style="h2"]:visible').click();
+    await page.keyboard.type("Title");
+    const newHeading = { latex: "\\subsection{Title}", typst: "== Title", html: "<h2>Title</h2>" };
+    await verify("empty heading", "Title", "h2,h3", newHeading[format] ?? "## Title");
+    await paragraphEnd();
+    await button("Bold").click();
+    await page.keyboard.type("Test");
+    const pending = { latex: "\\textbf{Test}", typst: "*Test*", html: "<strong>Test</strong>" };
+    await verify("pending bold", "Test", "strong", title + (pending[format] ?? "**Test**"));
+    console.log(name + " rendered headings, paragraphs, both lists and all inline marks");
+    return;
+  }
+  if (name.endsWith("-toolbar")) {
+    await checkModePosition(page, "visual");
+    const bold = page.locator(".pm-app-toolbar .band-items button[aria-label=Bold]:visible");
+    await bold.waitFor();
+    const paragraph = paper.locator("p").filter({ hasText: word }).first();
+    await selectWord(paragraph, word);
     await bold.click();
     const marked = { typst: "*world*", html: "<strong>world</strong>", latex: "\\textbf{world}" }[format] ?? "**world**";
     await until(name + " saved Bold", async () => {

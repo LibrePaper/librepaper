@@ -54,7 +54,11 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
   position: relative;
   overflow: visible;
 }
+/* Keep a single horizontal scroller. Leave room for tall KaTeX glyphs
+   beyond the baseline so a fraction does not acquire a vertical scrollbar. */
 .pmv2-content .pmv2-display-scroll {
+  padding-block: .4em;
+  overflow-y: hidden;
   display: flex;
   justify-content: safe center;
   overflow-x: auto;

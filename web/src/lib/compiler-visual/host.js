@@ -7,8 +7,10 @@ import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
 import { validate } from "./contract.js";
 import { typstEdges } from "./typst-edges.js";
+import { toggleTyping } from "./pending-style.js";
 import { surface } from "./surface.js";
-import { formatPlan, toolbarState } from "./format.js";
+import { insertPlan } from "./insert.js";
+import { formatPlan, toolbarState, pendingHeading } from "./format.js";
 import { createSearch } from "../prosemirror-v2/search.js";
 import { visualShortcuts } from "./shortcuts.js";
 import "./host.css";
@@ -70,12 +72,7 @@ export function createCompilerEditor(host, {
       typing = null;
       if (active()) direction < 0 ? onUndo() : onRedo();
     },
-    onSelect() {
-      const range = getSourceSelection();
-      if (typing && (range?.anchor !== typing.next || range?.head !== typing.next)) typing = null;
-      if (range) onSelect({ ...range, from: Math.min(range.anchor, range.head),
-        to: Math.max(range.anchor, range.head), ...toolbarState(pane.view.state, format) });
-    },
+    onSelect: publishSelection,
     onJump(jump) {
       if (active() && !locked && !retained && jump.file === file) overlay.open(jump.from, jump.to);
     },
@@ -89,7 +86,9 @@ export function createCompilerEditor(host, {
       else pane.view.focus();
     },
     replace(owner, change) {
-      if (!active() || disposed || locked || source !== owner.baseSource) return false;
+      // A newly inserted equation can be edited while its preview is
+      // compiling. The overlay owns an exact range in the current source.
+      if (!active() || disposed || source !== owner.baseSource) return false;
       const plan = compileSourceEdits(source, [change]);
       if (!plan) return false;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
@@ -99,6 +98,12 @@ export function createCompilerEditor(host, {
     },
   });
 
+  function publishSelection() {
+    const range = getSourceSelection();
+    if (typing && (range?.anchor !== typing.next || range?.head !== typing.next)) typing = null;
+    if (range) onSelect({ ...range, from: Math.min(range.anchor, range.head),
+      to: Math.max(range.anchor, range.head), ...toolbarState(pane.view.state, format, source, range.head) });
+  }
   function getSourceSelection() {
     const range = locked ? restore : pane.getSelection();
     return range ? { anchor: range.anchor, head: range.head } : null;
@@ -187,8 +192,12 @@ export function createCompilerEditor(host, {
       }
       pane.reconcile(doc, runs, input, edges);
       locked = false;
-      if (restore) pane.selectSource(restore.anchor, restore.head, restore.focus);
+      // A new block or mark can leave the numeric selection unchanged.
+      // The PM selection listener won't fire in that case.
+      if (restore && !pane.selectSource(restore.anchor, restore.head, restore.focus) && restore.focus)
+        pane.view.focus();
       restore = null;
+      publishSelection();
     } catch {
       if (current()) fallback();
     } finally {
@@ -196,6 +205,21 @@ export function createCompilerEditor(host, {
       if (!disposed && ticket !== generation) refresh();
     }
   }
+  function insert(range, key = null) {
+    const plan = insertPlan(source, format, range, key);
+    if (!plan) return false;
+    const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
+    if (!accepted) return false;
+    setSource(accepted.source, plan.changes);
+    if (accepted.source !== plan.source) return false;
+    restore = { anchor: plan.caret, head: plan.caret, focus: !plan.object };
+    if (plan.object && overlay.open(plan.object.from, plan.object.to)) {
+      const at = source.slice(plan.object.from, plan.object.from + plan.placeholder).replace(/\r\n/g, "\n").length;
+      host.querySelector(".pmv2-object-source")?.setSelectionRange(at, at + 1);
+    }
+    return true;
+  }
+
   function interrupt() { typing = null; }
   host.addEventListener("focusout", interrupt);
   host.addEventListener("paste", interrupt, true);
@@ -216,11 +240,28 @@ export function createCompilerEditor(host, {
       return true;
     },
     discardDraft() { retained = null; },
+    getSelectedSource() {
+      const range = !locked && pane.getSelection();
+      if (!range || range.file !== file) return "";
+      return source.slice(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head));
+    },
+    insertCitation(key, target) {
+      if (disposed || locked || pane.composing || !active() || retained || target.source !== source || !key) return false;
+      const range = pane.getSelection();
+      if (!range || range.file !== file || target.selection?.anchor !== range.anchor || target.selection.head !== range.head) return false;
+      return insert(range, key);
+    },
     canRunCommands: () => false,
     command(name) {
       if (disposed || locked || pane.composing || !active() || retained) return false;
       const range = pane.getSelection();
       if (!range || range.file !== file) return false;
+      if (name === "displayMath") return insert(range);
+      if (toggleTyping(pane.view, name)) return true;
+      if (pendingHeading(pane.view, format, source, range.head, name)) {
+        publishSelection();
+        return true;
+      }
       const plan = formatPlan(source, format, range, pane.view.state.selection, name);
       if (!plan) return false;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });

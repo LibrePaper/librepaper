@@ -35,7 +35,7 @@
   let vimMode = $state("insert");
   let unsupportedKeys = $state("");
   let searchInput = $state(null);
-  let maxHeading = $state(untrack(() => compiler && format === "html" ? 0 : maxHeadingLevel(format)));
+  let maxHeading = $state(untrack(() => maxHeadingLevel(format)));
   let blockStyle = $state("paragraph");
   let selectedText = $state(false);
   /** @type {{anchor: number, head: number} | null} */
@@ -174,7 +174,7 @@
   }
 
   function updateNativeCopyAvailability() {
-    canCopyNativeSource = Boolean(editor?.view && !editor.view.state.selection.empty);
+    canCopyNativeSource = Boolean(editor?.view && !editor.view.state.selection.empty && (!compiler || editor.getSourceSelection()));
   }
 
   async function openCitationPicker() {
@@ -364,7 +364,7 @@
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <FormattingToolbar visual {onvisual} {keys} {blockStyle} {maxHeading} {activeMarks} {mixedMarks} {canCopyNativeSource}
-      canInsert={!compiler} canList={!compiler || format !== "html"}
+      canInsert={format !== "html"}
       oncommand={id => id === "copy-native" ? copyNativeSource() : id === "citation" ? openCitationPicker() : editor?.command(id)}
       finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined} />
     {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}

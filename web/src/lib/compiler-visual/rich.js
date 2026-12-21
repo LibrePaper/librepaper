@@ -1,8 +1,10 @@
 import DOMPurify from "dompurify";
 import katex from "katex";
 
+const displayMath = ".ltx_equation,.ltx_equationgroup,math[display=block],span[data-math-style=display],.math.display,.katex-display,.typst-equation";
+
 export function richKind(element) {
-  if (element.matches("figure,.ltx_figure,.ltx_equation,.ltx_equationgroup,math[display=block],span[data-math-style=display],.math.display,.katex-display,.typst-equation")) return "block";
+  if (element.matches("figure,.ltx_figure," + displayMath)) return "block";
   if (element.matches("table")) {
     if (element.matches("[role=presentation],[role=none]") || element.querySelector("table")) return "block";
     for (const cell of element.querySelectorAll("[rowspan],[colspan]")) {
@@ -19,8 +21,12 @@ function styles() {
   sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     :host { isolation:isolate; contain:layout paint style; max-width:100%; white-space:normal }
-    :host([data-rich=inline]) { display:inline-block; vertical-align:baseline }
+    :host([data-rich=inline]) { display:inline-block; vertical-align:baseline; overflow:auto }
     :host([data-rich=block]) { display:block; overflow:auto; margin:.75em 0; text-align:center }
+    /* Size to the full equation, including ink outside the line box.
+       Only an equation wider than the column needs a scroll axis. */
+    :host([data-equation]) { display:flex; justify-content:safe center; overflow-y:hidden }
+    :host([data-equation]) > * { flex:none }
     img,svg { max-width:100%; vertical-align:middle }
     figure,p { margin:.4em auto }
     figcaption,caption,[data-missing-image] { font-size:.9em; color:var(--color-text-secondary) }
@@ -113,6 +119,7 @@ export function richDOM(htmlString, kind) {
   host.dataset.rich = kind;
   const shadow = host.attachShadow({ mode: "open" });
   const wrapper = sanitized(htmlString);
+  if (kind === "block" && wrapper.querySelector(displayMath)) host.dataset.equation = "";
   shadow.adoptedStyleSheets = [styles()];
   shadow.append(...wrapper.childNodes);
   return host;

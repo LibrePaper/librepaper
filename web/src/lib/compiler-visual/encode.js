@@ -29,7 +29,7 @@ export function encode(project, file, from, to, text, run) {
   return escaped.slice(left.length, escaped.length - right.length);
 }
 
-function formatFor(project, file) {
+export function formatFor(project, file) {
   const ext = file.split(".").pop().toLowerCase();
   return ({ md: "markdown", markdown: "markdown", qmd: "quarto", tex: "latex", typ: "typst",
     htm: "html", html: "html" })[ext] ?? project.format;

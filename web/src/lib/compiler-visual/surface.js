@@ -3,11 +3,14 @@ import { Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
-import { encode, literalGaps } from "./encode.js";
+import { headingEnvelope } from "./format.js";
+import { typingEnvelope } from "./pending-style.js";
+import { encode, formatFor, literalGaps } from "./encode.js";
 import { snapshot as identity } from "./contract.js";
 import { structure } from "./structure.js";
 import { paragraphAfter } from "./paragraph.js";
 import { mathRange, mathPositions } from "./math.js";
+import { typstCallRange } from "./typst-edges.js";
 import { richKind, richDOM } from "./rich.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
@@ -249,19 +252,32 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     const edge = intervals[lo + 1];
     if (from === to && edge?.callEdge && edge.lo === from) return edge;
     const r = intervals[lo];
+    // A freshly styled insertion has two visible neighbours but only
+    // one source offset matching the caret we just wrote.
+    if (from === to && r?.hi === from && edge?.lo === from && localCaret) {
+      if (localCaret.file === r.file && localCaret.offset === r.to) return r;
+      if (localCaret.file === edge.file && localCaret.offset === edge.from) return edge;
+    }
     if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from && intervals[lo + 1].from !== r.to)) return null;
     return r;
   }
   function getSelection() {
     if (disposed) return null;
     const { anchor, head } = view.state.selection;
-    const a = hit(anchor, anchor), b = hit(head, head);
+    // At a delimiter boundary a selection owns the character on its
+    // inside. A collapsed insertion still needs an unambiguous owner.
+    const direction = Math.sign(head - anchor);
+    const left = hit(Math.min(anchor, head), Math.min(anchor, head) + Math.abs(direction));
+    const right = hit(Math.max(anchor, head) - Math.abs(direction), Math.max(anchor, head));
+    const [a, b] = direction < 0 ? [right, left] : [left, right];
     if (!a || !b || a.file !== b.file) return null;
     return { file: a.file, anchor: a.from + anchor - a.lo, head: b.from + head - b.lo };
   }
   function locate(file, offset, ranges = intervals) {
     const matches = ranges.filter(r => r && r.file === file && r.from <= offset && offset <= r.to);
-    return matches.length === 1 ? matches[0].lo + offset - matches[0].from : null;
+    // Separate compiler emissions can meet at the same mapped point.
+    const positions = new Set(matches.map(r => r.lo + offset - r.from));
+    return positions.size === 1 ? positions.values().next().value : null;
   }
   function rebase(r, a, b, insert, to, visual) {
     lastEscape = null;
@@ -397,6 +413,32 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     const insert = encode(snapshot, r.file, a, b, text, r);
     if (insert == null) return false;
     const tr = view.state.tr;
+    const { storedMarks, selection: { $head } } = view.state;
+    const heading = r.from === r.to && !$head.parent.content.size && /^h([1-6])$/.exec($head.parent.type.name);
+    const style = from === to && insert === text && (heading
+      ? headingEnvelope(formatFor(snapshot, r.file), old, a, text, Number(heading[1]))
+      : storedMarks && typingEnvelope(formatFor(snapshot, r.file), old, a, text, r, storedMarks));
+    if (style) {
+      const marks = heading ? r.marks : [
+        ...storedMarks.filter(mark => mark.type.name !== "run"),
+        ...r.marks.filter(mark => mark.type.name === "run"),
+      ];
+      const { start, end: stop = start, insert, prefix } = style;
+      if (onEdit({ file: r.file, from: start, to: stop, insert, isolateUndo: true }, false) !== true) return false;
+      const caret = from + text.length, end = start + prefix + text.length;
+      tr.replaceWith(from, to, schema.text(text, marks));
+      tr.setSelection(TextSelection.create(tr.doc, caret));
+      rebase(r, start, stop, insert, to, text.length);
+      const parts = [];
+      if (r.lo < from) parts.push({ ...r, hi: from, to: a });
+      parts.push({ file: r.file, lo: from, hi: caret, from: start + prefix, to: end, marks, origin: "literal" });
+      if (r.hi > from) parts.push({ ...r, lo: caret, hi: r.hi + text.length,
+        from: a + insert.length, to: r.to + insert.length });
+      intervals.splice(intervals.indexOf(r), 1, ...parts);
+      localCaret = { file: r.file, offset: end };
+      view.updateState(view.state.apply(tr));
+      return true;
+    }
     if (text) tr.replaceWith(from, to, schema.text(text, r.marks));
     else tr.delete(from, to);
     const selection = input?.selectionSet && input.selection;
@@ -404,6 +446,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     if (selection instanceof TextSelection && selection.from >= from && selection.to <= caret)
       tr.setSelection(TextSelection.create(tr.doc, selection.anchor, selection.head));
     else tr.setSelection(TextSelection.create(tr.doc, caret));
+    if (storedMarks && text && !text.trim() && from === to) tr.setStoredMarks(storedMarks);
     if (!text && from === to) {
       view.updateState(view.state.apply(tr));
       return true;
@@ -434,7 +477,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
   }
   const input = new Plugin({
     view: () => ({ update(current, previous) {
-      if (!current.state.selection.eq(previous.selection)) onSelect?.();
+      if (!current.state.selection.eq(previous.selection) || current.state.storedMarks !== previous.storedMarks) onSelect?.();
     } }),
     props: {
     handleTextInput(current, from, to, text, defaultTransaction) {
@@ -464,7 +507,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
         const target = e.target instanceof Element && e.target.closest("[data-jump]");
         const jump = target && jumps[Number(target.getAttribute("data-jump"))];
         if (locked || !jump || jump.duplicate) return false;
-        const range = jump.math ? mathRange(jump, snapshot) : jump;
+        const range = jump.math ? mathRange(jump, snapshot) : typstCallRange(jump, snapshot);
         if (range) onJump?.(range);
         return true;
       },
@@ -533,7 +576,8 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
         saved.anchor === saved.head && saved.head === localCaret.offset &&
         locate(saved.file, saved.head, projection.intervals) == null &&
         identity(snapshot) === identity(project)) return 0;
-    localCaret = lastEscape = null;
+    if (!saved || saved.head !== localCaret?.offset || saved.anchor !== saved.head) localCaret = null;
+    lastEscape = null;
     snapshot = { ...project, texts: { ...project.texts } };
     intervals = projection.intervals;
     jumps = projection.jumps;

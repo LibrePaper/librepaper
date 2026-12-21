@@ -50,6 +50,8 @@
     if (canInsert) result.push(
       { id: "displayMath", group: "insert", icon: "sigma", label: m.pm_math() },
       { id: "citation", group: "insert", icon: "quote", label: m.pm_insert_citation() },
+    );
+    result.push(
       { id: "copy-native", group: "insert", icon: "copy", label: m.pm_copy_native_source() },
     );
     return result.map((entry) => ({
