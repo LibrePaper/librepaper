@@ -1,14 +1,15 @@
 import DOMPurify from "dompurify";
+import katex from "katex";
 
 export function richKind(element) {
-  if (element.matches("figure,.ltx_figure,.ltx_equation,.ltx_equationgroup,math[display=block],.math.display,.katex-display,.typst-equation")) return "block";
+  if (element.matches("figure,.ltx_figure,.ltx_equation,.ltx_equationgroup,math[display=block],span[data-math-style=display],.math.display,.katex-display,.typst-equation")) return "block";
   if (element.matches("table")) {
     if (element.matches("[role=presentation],[role=none]") || element.querySelector("table")) return "block";
     for (const cell of element.querySelectorAll("[rowspan],[colspan]")) {
       if (cell.rowSpan === 0 || cell.rowSpan > 1 || cell.colSpan > 1) return "block";
     }
   }
-  return element.matches("svg,img,math,.ltx_Math,.math.inline,.katex") ? "inline" : null;
+  return element.matches("svg,img,math,span[data-math-style=inline],.ltx_Math,.math.inline,.katex") ? "inline" : null;
 }
 
 let sheet;
@@ -68,6 +69,19 @@ function sanitized(html) {
   template.innerHTML = html;
   const wrapper = template.content.ownerDocument.createElement("div");
   wrapper.append(template.content);
+  // Comrak emits TeX text. Keep generated MathML inside the same sanitizer.
+  const formula = wrapper.firstElementChild;
+  if (formula?.matches("span[data-math-style=inline],span[data-math-style=display]")) {
+    const tex = formula.textContent;
+    try {
+      katex.render(tex, /** @type {HTMLSpanElement} */ (formula), {
+        output: "mathml", displayMode: formula.getAttribute("data-math-style") === "display",
+        trust: false, throwOnError: true, maxExpand: 1000, maxSize: 20,
+      });
+    } catch {
+      formula.textContent = tex;
+    }
+  }
   DOMPurify.sanitize(wrapper, {
     IN_PLACE: true, ALLOWED_TAGS: tags, ALLOWED_ATTR: attrs,
     ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,

@@ -5,6 +5,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
 import { encode, literalGaps } from "./encode.js";
 import { snapshot as identity } from "./contract.js";
+import { mathRange, mathPositions } from "./math.js";
 import { richKind, richDOM } from "./rich.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
@@ -28,7 +29,11 @@ const cell = tag => ({ content: "block+", attrs: {
 /** @returns {import("prosemirror-model").NodeSpec} */
 const rich = kind => ({
   group: kind, inline: kind === "inline", atom: true, selectable: false,
-  attrs: { html: {} }, toDOM: node => richDOM(node.attrs.html, kind),
+  attrs: { html: {}, jump: { default: null } }, toDOM: node => {
+    const dom = richDOM(node.attrs.html, kind);
+    if (node.attrs.jump != null) dom.dataset.jump = String(node.attrs.jump);
+    return dom;
+  },
 });
 const schema = new Schema({
   nodes: {
@@ -57,17 +62,21 @@ const structural = "p,h1,h2,h3,h4,h5,h6,table,ul,ol,blockquote,figcaption,captio
 const styles = Object.entries({ strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
   s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp", a:"a" });
 
-function richAtom(element, kind) {
+function richAtom(element, kind, jumps, position) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
   // Strip navigation metadata from the copy only, leaving Preview intact.
   const copy = element.cloneNode(true);
   copy.removeAttribute("data-sourcepos");
   for (const child of copy.querySelectorAll("[data-sourcepos]")) child.removeAttribute("data-sourcepos");
-  return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML });
+  const math = element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
+  const target = math && position(element);
+  const jump = target === false ? null : jumps.push(target) - 1;
+  return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
 }
 
 function projectBody(doc, runs, project) {
   const owners = new Map(), intervals = [], jumps = [];
+  const position = mathPositions(project);
   const active = project.active || project.main;
   const omit = /\.tex$/i.test(project.main) ? omitted + ",footer.ltx_page_footer" : omitted;
   // A single writable caption or cell keeps the whole path to that text
@@ -119,14 +128,15 @@ function projectBody(doc, runs, project) {
     function visit(child, textBlock = "p") {
       if (child.nodeType === 3) return appendText(child, pending);
       if (child.nodeType !== 1 || child.matches(omit)) return;
+      if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
       const kind = editable.has(child) ? null : richKind(child);
       if (kind === "inline") {
-        pending.push(richAtom(child, kind));
+        pending.push(richAtom(child, kind, jumps, position));
         return;
       }
       if (kind === "block") {
         flush(textBlock);
-        out.push(richAtom(child, kind));
+        out.push(richAtom(child, kind, jumps, position));
         return;
       }
       const tag = child.localName;
@@ -165,10 +175,25 @@ function projectBody(doc, runs, project) {
     return out.length ? out : [schema.node("p")];
   }
   const model = schema.node("doc", null, blocks(doc.body));
+  // Associate a single drawing between unique, current-file source runs.
+  // Edits before the drawing rebase its bounds with the other jump targets.
+  let left = null, formula = null;
+  function boundary(right) {
+    if (formula != null && formula >= 0 && (left || right)) {
+      jumps[formula] = { math: true, file: active, from: left?.to ?? 0,
+        to: right?.from ?? project.texts[active].length, left: !!left, right: !!right };
+    }
+    left = right;
+    formula = null;
+  }
   model.descendants((n, pos) => {
+    if ((n.type === schema.nodes.richInline || n.type === schema.nodes.richBlock) && n.attrs.jump != null)
+      formula = formula == null && !jumps[n.attrs.jump] ? n.attrs.jump : -1;
     const owner = owners.get(n);
+    if (owner) boundary(owner);
     if (owner) intervals.push(Object.assign(owner, { lo: pos, hi: pos + n.nodeSize }));
   });
+  boundary(null);
   return { model, intervals, jumps };
 }
 
@@ -327,8 +352,9 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       click(_, e) {
         const target = e.target instanceof Element && e.target.closest("[data-jump]");
         const jump = target && jumps[Number(target.getAttribute("data-jump"))];
-        if (locked || !jump) return false;
-        onJump?.(jump);
+        if (locked || !jump || jump.duplicate) return false;
+        const range = jump.math ? mathRange(jump, snapshot) : jump;
+        if (range) onJump?.(range);
         return true;
       },
       compositionend() {

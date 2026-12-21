@@ -1,3 +1,5 @@
 .pm-paper .compiler-visual [data-jump] { cursor: pointer; }
 .pm-paper .compiler-visual [data-jump]:hover { text-decoration: underline dotted; }
 .pm-paper .compiler-visual [data-rich] { max-width: 100%; overflow: auto; }
+/* Restore native markers, including nested lists, after Tailwind's reset. */
+.pm-paper .compiler-visual :is(ul, ol) { list-style-type: revert; }

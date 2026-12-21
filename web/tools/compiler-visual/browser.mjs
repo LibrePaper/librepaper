@@ -47,6 +47,12 @@ const cases = [
   { name: "latex-heading", format: "latex", word: "methods" },
   { name: "latex-table", format: "latex", word: "coast" },
   { name: "latex-overlay", format: "latex" },
+  { name: "latex-math", format: "latex", equation: "\\[\nx^2 + 7\n\\]" },
+  { name: "typst-math", format: "typst", equation: "$ x^2 + 7 $" },
+  { name: "markdown-math", format: "markdown", equation: "$$\nx^2 + 7\n$$" },
+  { name: "latex-inline", format: "latex", equation: "$x^2 + 7$", inline: true },
+  { name: "typst-inline", format: "typst", equation: "$x^2 + 7$", inline: true },
+  { name: "markdown-inline", format: "markdown", equation: "$x^2 + 7$", inline: true },
 ];
 const selected = cases.filter(test =>
   (!process.env.FORMATS || process.env.FORMATS.split(",").includes(test.format)) &&
@@ -67,12 +73,20 @@ async function publish(format, source, included, figure) {
   return result.json();
 }
 
-async function exercise(page, { name, format, word = "world", typed = "x", native = typed, lorem = false, included = false, figure = false }) {
+async function exercise(page, { name, format, word = "world", typed = "x", native = typed, lorem = false, included = false, figure = false, equation = null, inline = false }) {
   const insert = text => word.slice(0, 2) + text + word.slice(2);
   const expected = insert(native);
   const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
+  if (equation) {
+    const list = format === "latex"
+      ? "\\begin{itemize}\n\\item First sample\n\\item Second sample\n\\end{itemize}"
+      : "- First sample\n- Second sample";
+    const next = inline && format !== "latex" ? " $y^2 + 5$" : "";
+    const paragraph = inline ? "Compare " + equation + next + " across samples." : equation + "\n\nNow compare samples.";
+    source = source.replace("world.", () => "world.\n\n" + paragraph + "\n\n" + list);
+  }
   if (included) source = source.replace("\\end{document}", "\\input{chapter}\n\\end{document}");
   if (figure) source = source.replace("\\begin{document}", String.raw`\usepackage{graphicx}
 \begin{document}
@@ -153,6 +167,44 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     const locked = await paper.locator('[data-locked][contenteditable="false"]').allTextContents();
     assert.equal(locked.join("").match(/Canada/g)?.length, 2, "Both macro expansions must be locked");
     assert.equal(await paper.locator("[data-editable]").filter({ hasText: "Canada" }).count(), 0);
+  }
+  if (equation) {
+    const item = paper.locator("ul li").filter({ hasText: "First sample" }).first();
+    const bullet = await item.evaluate(el => {
+      const style = getComputedStyle(el);
+      return style.display === "list-item" && style.listStyleType !== "none" &&
+        !["none", '""'].includes(getComputedStyle(el, "::marker").content);
+    });
+    assert.ok(bullet, name + " list item must show a marker");
+    const atoms = paper.locator(inline ? '[data-rich="inline"]' : "[data-rich]");
+    const math = atoms.first();
+    const adjacent = inline && format !== "latex";
+    if (adjacent) await atoms.nth(1).waitFor();
+    const before = await math.evaluate(el => el.shadowRoot.innerHTML);
+    await math.click();
+    const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+    const input = dialog.locator("textarea");
+    assert.equal(await input.inputValue(), equation);
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    const revised = equation.replace("7", "9");
+    await input.fill(revised);
+    await dialog.locator('[data-pmv2-object="apply"]').click();
+    await dialog.waitFor({ state: "hidden" });
+    const edited = source.replace(equation, () => revised);
+    await until(name + " exact source", async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).length === 1 && Object.values(texts)[0] === edited;
+    });
+    await until(name + " redrawn equation", () =>
+      math.evaluate((el, old) => el.shadowRoot.innerHTML !== old, before));
+    if (adjacent) {
+      await atoms.nth(1).click();
+      assert.equal(await input.inputValue(), "$y^2 + 5$");
+      await dialog.locator('[data-pmv2-object="cancel"]').click();
+    }
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " displayed bullets and updated a single equation in Visual");
+    return;
   }
   if (name === "latex-overlay") {
     // A macro expansion may be split across several locked text nodes.
