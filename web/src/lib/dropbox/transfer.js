@@ -46,7 +46,7 @@ export async function differences(slug, client, folder, row, linkKey = "") {
   };
 }
 
-export async function sync(slug, client, folder, rows, linkKey = "") {
+async function syncTask(slug, client, folder, rows, linkKey, state) {
   const [localFiles, remoteFiles] = await Promise.all([projectFiles(slug, linkKey), client.listFiles(folder)]);
   const localMap = new Map(localFiles.map((file) => [file.path, file]));
   const remoteMap = new Map(remoteFiles.map((file) => [file.path, file]));
@@ -60,7 +60,7 @@ export async function sync(slug, client, folder, rows, linkKey = "") {
     const nowLocal = localMap.get(row.path) || null;
     const nowRemote = remoteMap.get(row.path) || null;
     if (nowLocal?.blocked || nowRemote?.blocked || version(nowLocal) !== version(row.local) || version(nowRemote) !== version(row.remote)) {
-      throw new Error(`Reviewed file changed: ${row.path}`);
+      throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
     }
   }
   for (const row of rows) {
@@ -75,20 +75,25 @@ export async function sync(slug, client, folder, rows, linkKey = "") {
     const nowRemote = remoteMap.get(row.path) || null;
     if (action === "import") {
       if (nowRemote) {
+        state.failedPath = row.path;
         const bytes = await client.download(fullPath(folder, row.path), nowRemote.rev);
         selected.push({ ...row, action: "import", local: nowLocal, remote: { ...nowRemote, kind: nowLocal?.kind || row.remote.kind, bytes } });
         update[row.path] = nowRemote.hash;
         output.imported++;
+        state.failedPath = null;
       } else if (nowLocal) {
         throw new Error(`Remote file is missing: ${row.path}`);
       }
     } else if (action === "export") {
       if (nowLocal) {
         pendingWrites.push(async () => {
+          state.failedPath = row.path;
           const uploaded = await client.upload(fullPath(folder, row.path), nowLocal.bytes, nowRemote?.rev ?? null);
           update[row.path] = uploaded.hash;
           writeBase(slug, client, folder, update);
           output.exported++;
+          state.completed++;
+          state.failedPath = null;
         });
       } else if (nowRemote) {
         throw new Error(`Local file is missing: ${row.path}`);
@@ -97,17 +102,42 @@ export async function sync(slug, client, folder, rows, linkKey = "") {
       selected.push({ ...row, action, local: nowLocal }); delete update[row.path]; output.deleted++;
     } else if (action === "deleteRemote") {
       if (nowRemote) pendingWrites.push(async () => {
+        state.failedPath = row.path;
         await client.remove(fullPath(folder, row.path), nowRemote.rev);
         delete update[row.path]; writeBase(slug, client, folder, update); output.deleted++;
+        state.completed++;
+        state.failedPath = null;
       });
     }
   }
   // Project changes are one checked source-change transaction. If it fails,
   // no baseline is advanced; successful Dropbox writes are discoverable on retry.
-  if (selected.length) await applyChanges(slug, selected, linkKey);
+  if (selected.length) {
+    state.failedPath = selected[0].path;
+    await applyChanges(slug, selected, linkKey);
+    state.completed += selected.length;
+    state.failedPath = null;
+  }
   writeBase(slug, client, folder, update);
   for (const write of pendingWrites) await write();
   return output;
+}
+
+export async function sync(slug, client, folder, rows, linkKey = "") {
+  const state = { completed: 0, failedPath: null };
+  try {
+    return await syncTask(slug, client, folder, rows, linkKey, state);
+  } catch (error) {
+    const failure = error instanceof Error ? error : new Error(String(error));
+    if (!(error instanceof Error)) {
+      if (Number.isInteger(error?.status)) failure.status = error.status;
+      if (typeof error?.tag === "string") failure.tag = error.tag;
+    }
+    failure.completed = state.completed;
+    if (state.failedPath && failure.failedPath === undefined) failure.failedPath = state.failedPath;
+    if (failure.stale === undefined) failure.stale = false;
+    throw failure;
+  }
 }
 
 export { resolve };

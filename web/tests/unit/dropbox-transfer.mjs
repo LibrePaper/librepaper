@@ -38,7 +38,13 @@ test("stale reviewed state is rejected before the Dropbox write", async () => {
   globalThis.fetch = projectFetch([current]);
   let uploads = 0;
   const client = { accountId: "acct", listFiles: async () => [], upload: async () => { uploads++; } };
-  await assert.rejects(sync("paper", client, "/folder", [row("paper.md", "old", "export")]), /Reviewed file changed/);
+  await assert.rejects(sync("paper", client, "/folder", [row("paper.md", "old", "export")]), (error) => {
+    assert.match(error.message, /Reviewed file changed/);
+    assert.equal(error.completed, 0);
+    assert.equal(error.failedPath, "paper.md");
+    assert.equal(error.stale, true);
+    return true;
+  });
   assert.equal(uploads, 0);
 });
 
@@ -50,9 +56,21 @@ test("a successful export keeps its baseline when a later export fails", async (
   let uploads = 0;
   const client = {
     accountId: "acct", listFiles: async () => [],
-    upload: async (_path, _bytes) => { uploads++; if (uploads === 2) throw new Error("network broke"); return { hash: first.hash, rev: "r2" }; },
+    upload: async (_path, _bytes) => {
+      uploads++;
+      if (uploads === 2) throw Object.assign(new Error("network broke"), { status: 503, tag: "temporarily_unavailable" });
+      return { hash: first.hash, rev: "r2" };
+    },
   };
-  await assert.rejects(sync("paper", client, "/folder", [row(first.path, first.hash, "export"), row(second.path, second.hash, "export")]), /network broke/);
+  await assert.rejects(sync("paper", client, "/folder", [row(first.path, first.hash, "export"), row(second.path, second.hash, "export")]), (error) => {
+    assert.match(error.message, /network broke/);
+    assert.equal(error.completed, 1);
+    assert.equal(error.failedPath, "b.md");
+    assert.equal(error.status, 503);
+    assert.equal(error.tag, "temporarily_unavailable");
+    assert.equal(error.stale, false);
+    return true;
+  });
   const saved = Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")));
   assert.deepEqual(saved, [first.hash]);
 });

@@ -85,4 +85,17 @@ test('folder listing exposes only safe structured Dropbox error fields', async (
 test('folder listing checks a provided token scope before requesting', async () => {
   const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000, 'files.content.read');
   await assert.rejects(client.listFolders(''), (error) => error.tag === 'missing_scope' && error.requiredScope === 'files.metadata.read');
+  await assert.rejects(client.listFiles(''), (error) => error.tag === 'missing_scope' && error.requiredScope === 'files.metadata.read');
+});
+
+test('expired and missing Dropbox paths keep safe status tags', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const expired = createDropboxClient('secret-token', 'account', Date.now() - 1);
+  await assert.rejects(expired.listFiles(''), (error) => error.status === 401 && error.tag === 'expired');
+
+  globalThis.fetch = async () => Response.json({ error: { path: { '.tag': 'not_found' } } }, { status: 409 });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.listFiles('/gone'), (error) => error.status === 409 && error.tag === 'not_found');
+  assert.equal(client.displayName, null);
 });
