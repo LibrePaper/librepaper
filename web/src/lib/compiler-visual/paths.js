@@ -93,6 +93,9 @@ export function mapPage(html, emissions, files, typstTexts) {
       output += bytes(text.slice(last, at));
       const finish = output + bytes(value);
       const run = { output: [output, finish], origin, source: undefined };
+      // Org's compiler reports a literal token for both delimiters. Recover
+      // its role only from a parsed code parent, then verify it in contract.
+      if (origin === "literal" && parents.endsWith("/code") && /\.org$/i.test(file)) run.origin = "inline-code";
       if (indices.has(file) && Array.isArray(range) && valid(range)) run.source = { file: indices.get(file), range };
       if (finish <= output) { ok = false; break; }
       runs.push(run);

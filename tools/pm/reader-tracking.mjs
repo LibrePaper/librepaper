@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
  * Exercise review tracking against an already-open, signed-in Reader.
  * The document is expected to contain two paragraphs and Visual mode to be on.
  */
-export async function checkReaderTracking(page, format) {
-  assert.ok(["latex", "typst", "markdown", "quarto"].includes(format), `Unexpected format: ${format}`);
+export async function checkReaderTracking(page, format, second = "Edited: A second paragraph.") {
+  assert.ok(["latex", "typst", "markdown", "quarto", "html", "org"].includes(format), `Unexpected format: ${format}`);
 
   const changesButton = page.locator("button[aria-label='Changes'],button[data-tip='Changes']").first();
   await changesButton.click();
@@ -15,7 +15,11 @@ export async function checkReaderTracking(page, format) {
   const trackingStatus = page.locator("[data-pm-tracking-status]");
   await trackingStatus.waitFor({ state: "visible" });
 
-  const firstParagraph = page.locator(".pm-paper .ProseMirror p").first();
+  const paper = page.locator(format === "quarto" ? ".pm-paper .pmv2-content" : ".pm-paper .compiler-visual[aria-readonly=false]");
+  // The gap review leaves a duplicate after the second paragraph. Anchor to
+  // the original position so the duplicate cannot satisfy the reject check.
+  const firstParagraph = paper.locator("p").filter({ hasText: "The first paragraph." }).first();
+  const before = await page.locator(".pm-paper").evaluate(node => node.visualEditor.getSource());
   await firstParagraph.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" More");
@@ -28,19 +32,18 @@ export async function checkReaderTracking(page, format) {
   await firstParagraph.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Again");
-  await page.waitForFunction(() => {
-    const paragraph = document.querySelector(".pm-paper .ProseMirror p");
-    return paragraph?.textContent?.includes("More Again");
-  });
+  await firstParagraph.filter({ hasText: "More Again" }).waitFor();
 
   await firstInsertion.waitFor({ state: "visible" });
   const firstRow = page.locator(".change-row").filter({ has: page.locator(".insertion").filter({ hasText: "Again" }) }).first();
   await firstRow.locator(".row-main").click();
   await firstRow.locator(".row-action.reject").click();
-  await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent === "The first paragraph.");
+  await firstParagraph.filter({ hasText: /^The first paragraph\.$/ }).waitFor();
+
+  await page.waitForFunction(expected => document.querySelector(".pm-paper")?.visualEditor?.getSource() === expected, before);
 
   // Accept a separate tracked edit and confirm the proposed wording remains.
-  const secondParagraph = page.locator(".pm-paper .ProseMirror p").nth(1);
+  const secondParagraph = paper.locator("p").filter({ hasText: second });
   await secondParagraph.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Accepted");
@@ -50,8 +53,7 @@ export async function checkReaderTracking(page, format) {
   await secondRow.waitFor({ state: "visible" });
   await secondRow.locator(".row-main").click();
   await secondRow.locator(".row-action.accept").click();
-  await page.waitForFunction(() => {
-    const paragraphs = [...document.querySelectorAll(".pm-paper .ProseMirror p")];
-    return paragraphs[0]?.textContent === "The first paragraph." && paragraphs[1]?.textContent === "Edited: A second paragraph. Accepted";
-  });
+  await secondRow.waitFor({ state: "detached" });
+  await firstParagraph.filter({ hasText: /^The first paragraph\.$/ }).waitFor();
+  await paper.getByText(second + " Accepted", { exact: true }).waitFor();
 }

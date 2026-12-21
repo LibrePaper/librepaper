@@ -1,7 +1,10 @@
+import { createLanding } from "../prosemirror-shared/landing.js";
+import { hiddenComment } from "./hidden-comment.js";
+import { compilerReview } from "./review.js";
 import { objectPaste } from "./object-clipboard.js";
 import { importClipboard } from "../clipboard-import.js";
 import { clipboardSource } from "../clipboard-write.js";
-import { compoundBefore } from "../prosemirror-v2/graphemes.js";
+import { compoundBefore } from "../prosemirror-shared/graphemes.js";
 import { emptyList } from "../prosemirror-v2/list-actions.js";
 import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
 import { mathmlPositions } from "./mathml.js";
@@ -11,7 +14,7 @@ import { DOMSerializer, Schema } from "prosemirror-model";
 import { EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import { bindSourceControl } from "../prosemirror-v2/source-control.js";
+import { bindSourceControl } from "../prosemirror-shared/source-control.js";
 import { headingEnvelope } from "./format.js";
 import { typingEnvelope } from "./pending-style.js";
 import { encode, formatFor, literalGaps } from "./encode.js";
@@ -21,7 +24,7 @@ import { paragraphSplice } from "./paragraph-splice.js";
 import { paragraphAfter } from "./paragraph.js";
 import { emptyCellRun } from "./empty-cell.js";
 import { mathRange, mathPositions } from "./math.js";
-import { typstCallRange } from "./typst-edges.js";
+import { typstCallRange, typstCallTargets } from "./typst-edges.js";
 import { latexObjects } from "./latex-objects.js";
 import { markdownObjects } from "./markdown-object.js";
 import { linkObjects } from "./link-objects.js";
@@ -139,6 +142,7 @@ function projectBody(doc, runs, project, edges) {
   const imageAtoms = new WeakSet(), indentation = new WeakSet();
   const active = project.active || project.main;
   const authoredHtml = /\.html?$/i.test(active);
+  const org = /\.org$/i.test(active);
   const locateHtml = htmlElements(project.texts[active]);
   const tasks = taskProjection(project, runs, locateHtml);
   const position = authoredHtml ? mathmlPositions(project.texts[active], active, locateHtml) : mathPositions(project);
@@ -171,6 +175,8 @@ function projectBody(doc, runs, project, edges) {
     sourceObjects.set(element, [{ id: jumps.push(target) - 1 }]);
   for (const [element, target] of linkObjects(doc, runs, project, position, locateHtml))
     sourceObjects.set(element, [{ id: jumps.push(target) - 1 }]);
+  for (const [node, targets] of typstCallTargets(project, runs))
+    sourceObjects.set(node, targets.map(target => ({ id: jumps.push(target) - 1, start: target.start })));
   for (const [node, targets] of latexObjects(doc, runs, project))
     sourceObjects.set(node, targets.map(target => ({ id: jumps.push(target) - 1, start: target.start })));
   function appendText(node, content) {
@@ -238,7 +244,27 @@ function projectBody(doc, runs, project, edges) {
       return (node.isText || node.type === schema.nodes.locked) &&
         !node.attrs.hardBreak && htmlWhitespace.test(node.text ?? node.attrs.text);
     }
+    function trimLiteralTail(pattern) {
+      const tail = pending.at(-1);
+      const owner = owners.get(tail);
+      const suffix = owner && pattern.exec(tail.text);
+      if (!suffix) return;
+      pending.pop();
+      owners.delete(tail);
+      if (suffix.index) {
+        const leaf = tail.cut(0, suffix.index);
+        owners.set(leaf, { ...owner, to: owner.to - suffix[0].length });
+        pending.push(leaf);
+      }
+    }
     function takeBlock(tag, attrs = null) {
+      // Org emits the paragraph's terminating newline with its last text
+      // token. In PM that creates a second caret line and a trailing break.
+      // Keep the separator in source, outside the visible run and its edits.
+      if (org) {
+        if (indentation.has(pending.at(-1))) pending.pop();
+        else trimLiteralTail(/\r?\n$/);
+      }
       const content = pending;
       pending = [];
       if (tag === "p") {
@@ -283,18 +309,7 @@ function projectBody(doc, runs, project, edges) {
         // The browser collapses trailing HTML whitespace before a block.
         // Leave source indentation outside the writable paragraph so a DOM
         // edit at its visual end cannot consume that indentation.
-        const tail = authoredHtml && textBlock !== "pre" && pending.at(-1);
-        const owner = tail && owners.get(tail);
-        const indent = owner && /[\t\f ]*[\r\n][\t\n\f\r ]*$/.exec(tail.text);
-        if (indent) {
-          pending.pop();
-          owners.delete(tail);
-          if (indent.index) {
-            const prefix = tail.cut(0, indent.index);
-            owners.set(prefix, { ...owner, to: owner.to - indent[0].length });
-            pending.push(prefix);
-          }
-        }
+        if (authoredHtml && textBlock !== "pre") trimLiteralTail(/[\t\f ]*[\r\n][\t\n\f\r ]*$/);
         flush(textBlock);
         out.push(richAtom(child, kind, jumps, position, images));
         return;
@@ -383,8 +398,13 @@ function projectBody(doc, runs, project, edges) {
     formula = null;
   }
   model.descendants((n, pos) => {
-    if ((n.type === schema.nodes.richInline || n.type === schema.nodes.richBlock) && n.attrs.jump != null)
-      formula = formula == null && !jumps[n.attrs.jump] ? n.attrs.jump : -1;
+    if ((n.type === schema.nodes.richInline || n.type === schema.nodes.richBlock) && n.attrs.jump != null) {
+      // A LaTeX image with verified caption provenance owns its entire float.
+      // Its opening is a right boundary, not a second possible equation.
+      const target = jumps[n.attrs.jump];
+      if (latex && imageAtoms.has(n) && target?.file === active) boundary(target);
+      else formula = formula == null && !target ? n.attrs.jump : -1;
+    }
     const owner = owners.get(n);
     if (owner) boundary(owner);
     if (owner) intervals.push(Object.assign(owner, { lo: pos, hi: pos + n.nodeSize }));
@@ -423,8 +443,8 @@ function splitLiteral(r, from, start, gaps) {
   return pieces;
 }
 
-export function surface(host, { onEdit, objectClipboard = null, onJump = null, onHistory = null, onSelect = null }) {
-  let localCaret, lastEscape;
+export function surface(host, { onEdit, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null }) {
+  let localCaret, lastEscape, partial = false;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
   // exactly between adjacent leaves, neither owns an insertion.
@@ -458,7 +478,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     const left = hit(Math.min(anchor, head), Math.min(anchor, head) + Math.abs(direction));
     const right = hit(Math.max(anchor, head) - Math.abs(direction), Math.max(anchor, head));
     const [a, b] = direction < 0 ? [right, left] : [left, right];
-    if (!a || !b || a.file !== b.file) return null;
+    if (!a || !b || a.file !== b.file || (partial && a !== b)) return null;
     const range = { file: a.file, anchor: a.from + anchor - a.lo, head: b.from + head - b.lo };
     if (!forMark || !direction) return range;
     const { $from, $to, from, to } = view.state.selection;
@@ -485,6 +505,31 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     // Separate compiler emissions can meet at the same mapped point.
     const positions = new Set(matches.map(r => r.lo + offset - r.from));
     return positions.size === 1 ? positions.values().next().value : null;
+  }
+  // Keep typing in an unchanged literal while a peer's other edits compile.
+  // Drop changed runs and all derived object targets until the next projection.
+  function rebaseRemote(before, after, map) {
+    if (locked || disposed || !snapshot || view.composing) return false;
+    const file = snapshot.active || snapshot.main;
+    const { from, to } = view.state.selection;
+    const owner = hit(from, to);
+    if (snapshot.texts[file] !== before || owner?.file !== file || !map(owner.from, owner.to) ||
+        before.slice(owner.from, owner.to) !== view.state.doc.textBetween(owner.lo, owner.hi)) return false;
+    const mapped = [];
+    for (const run of intervals) {
+      const range = run.file === file && map(run.from, run.to);
+      if (range) mapped.push({ ...run, ...range });
+    }
+    intervals = mapped;
+    jumps = [];
+    lastEscape = pending = null;
+    snapshot.texts[file] = after;
+    partial = true;
+    if (localCaret) {
+      const moved = map(localCaret.offset, localCaret.offset);
+      localCaret = moved ? { file, offset: moved.from } : null;
+    }
+    return true;
   }
   function rebase(r, a, b, insert, to, visual) {
     lastEscape = null;
@@ -530,7 +575,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     return true;
   }
   function boundaryEdit(action) {
-    if (disposed || locked || view.composing) return;
+    if (disposed || locked || partial || view.composing) return;
     const { empty, $head } = view.state.selection;
     const item = $head.depth === 3 && $head.node(2).type === schema.nodes.li;
     if (!empty || (!item && $head.depth !== 1) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
@@ -545,7 +590,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
       caret: after.caret } : structure(snapshot, file, offset, action);
     if (!plan) return;
     const tr = view.state.tr;
-    let pos;
+    let pos, caret = plan.caret;
     if (plan.result === "paragraph") {
       if (!item || $head.node(2).childCount !== 1) return;
       const range = $head.blockRange($head, parent => parent.type === schema.nodes.li);
@@ -557,8 +602,20 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
         tr.insert($head.after(), schema.nodes.p.create());
         pos = $head.after() + 1;
       } else {
-        tr.split($head.pos, item ? 2 : 1);
-        pos = tr.mapping.map($head.pos);
+        // A split copies node attributes by default. Never give the new
+        // checkbox the original item's source target while awaiting a run.
+        const task = item && $head.node(2).attrs.taskState;
+        const after = task ? [{ type: schema.nodes.li, attrs: { taskState: "todo" } },
+          { type: $head.parent.type }] : undefined;
+        tr.split($head.pos, item ? 2 : 1, after);
+        // Enter at the start creates a new, empty left paragraph. Give it
+        // its own writable source position before the inserted separator.
+        // Compilers omit empty paragraphs, so keep that landing selected.
+        const [change] = plan.changes;
+        const before = !item && !$head.parentOffset && $head.parent.type === schema.nodes.p &&
+          plan.changes.length === 1 && change.from === change.to && change.from === offset;
+        pos = tr.mapping.map($head.pos, before ? -1 : 1);
+        if (before) caret = change.from;
       }
     } else {
       if (item) return;
@@ -591,11 +648,11 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
       }
     }
     if (!tr.selection.$head.parent.content.size) {
-      mapped.push({ file, from: plan.caret, to: plan.caret, lo: pos, hi: pos,
+      mapped.push({ file, from: caret, to: caret, lo: pos, hi: pos,
         marks: [schema.mark("run", { id: 0 })], origin: "literal" });
       mapped.sort((a,b) => a.lo - b.lo);
     }
-    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === plan.caret)) return;
+    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === caret)) return;
     if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return;
     intervals = mapped;
     jumps = jumps.map(j => {
@@ -605,11 +662,11 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     });
     snapshot.texts[file] = plan.source;
     pending = lastEscape = null;
-    localCaret = { file, offset: plan.caret };
+    localCaret = { file, offset: caret };
     view.updateState(view.state.apply(tr.scrollIntoView()));
   }
   function replaceParagraphs($from, $to, text) {
-    if (view.composing || $from.depth !== 1 || $to.depth !== 1) return false;
+    if (partial || view.composing || $from.depth !== 1 || $to.depth !== 1) return false;
     const { doc, tr } = view.state;
     const lo = $from.before(), hi = $to.after(), file = snapshot.active || snapshot.main;
     const rows = [];
@@ -662,6 +719,17 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
   }
   function applyEdit(from, to, text, input, direct) {
     if (disposed || locked || !Number.isInteger(from) || !Number.isInteger(to) || from > to || typeof text !== "string") return false;
+    if (from < to && !partial && !hit(from, to)) {
+      const file = snapshot.active || snapshot.main;
+      const left = hit(from, from + 1), right = hit(to - 1, to);
+      if (left?.file === file && right?.file === file && left.to < right.from) {
+        const span = hiddenComment(snapshot.texts[file], formatFor(snapshot, file), left.to, right.from);
+        if (span) {
+          onHiddenComment?.(span, text);
+          return false;
+        }
+      }
+    }
     const doc = view.state.doc;
     if (/[\r\n]/.test(text) || (from < to && !doc.resolve(from).sameParent(doc.resolve(to))))
       return replaceParagraphs(doc.resolve(from), doc.resolve(to), text);
@@ -670,7 +738,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     const undo = !text && lastEscape && from === lastEscape.at && to === from + 1 &&
       view.state.selection.empty && view.state.selection.head === to ? lastEscape : null;
     const r = undo ? undo.range : hit(from, to) ??
-      (from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
+      (!partial && from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
     if (!r) return false;
     const old = snapshot.texts[r.file];
     const replacementEnd = from + text.length;
@@ -710,6 +778,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
         ...r.marks.filter(mark => mark.type.name === "run"),
       ];
       const { start, end: stop = start, insert, prefix } = style;
+      if (partial && (start < r.from || stop > r.to)) return false;
       if (onEdit({ file: r.file, from: start, to: stop, insert, isolateUndo: true }, false) !== true) return false;
       const caret = from + text.length, end = start + prefix + text.length;
       tr.replaceWith(from, to, schema.text(text, marks));
@@ -923,10 +992,10 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
   let plainPaste = false;
   function handleClipboard(current, event, plain) {
     event.preventDefault();
-    if (!plain && pasteEquation(current, event)) return true;
+    if (!partial && !plain && pasteEquation(current, event)) return true;
     if (current.composing || locked || disposed) return true;
     const content = !plain && event.clipboardData ? importClipboard(event.clipboardData) : null;
-    if (content?.blocks && pasteRich(current, content.blocks)) return true;
+    if (!partial && content?.blocks && pasteRich(current, content.blocks)) return true;
     const text = content?.plain || event.clipboardData?.getData("text/plain");
     if (text) edit(current.state.selection.from, current.state.selection.to, text);
     return true;
@@ -1026,9 +1095,15 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
       },
     },
   } });
+  const landing = createLanding();
+  const annotations = compilerReview(format, source, review, () => {
+    if (!snapshot || locked || disposed) return null;
+    const file = snapshot.active || snapshot.main;
+    return { file, source: snapshot.texts[file], intervals, doc: view.state.doc };
+  });
   const view = new EditorView(host, {
     createSelectionBetween: equationSelection,
-    state: EditorState.create({ schema, plugins: [input] }),
+    state: EditorState.create({ schema, plugins: [landing.plugin, annotations.plugin, input] }),
     attributes: () => ({ role: "textbox", spellcheck: "false", "aria-multiline": "true",
       "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
     editable: () => Boolean(snapshot),
@@ -1081,13 +1156,14 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     // Compilers can trim a final space or transform a quote. Replacing PM
     // then moves the next keystroke to an earlier position. Keep the
     // verified local ranges until the compiler represents that caret.
-    if (!locked && localCaret && saved?.file === localCaret.file &&
+    if (!locked && !partial && localCaret && saved?.file === localCaret.file &&
         saved.anchor === saved.head && saved.head === localCaret.offset &&
         locate(saved.file, saved.head, projection.intervals) == null &&
         identity(snapshot) === identity(project)) return 0;
     if (!saved || saved.head !== localCaret?.offset || saved.anchor !== saved.head) localCaret = null;
     lastEscape = null;
     snapshot = { ...project, texts: { ...project.texts } };
+    partial = false;
     intervals = projection.intervals;
     jumps = projection.jumps;
     // Local edits can shift an untouched source gap. Store the formula
@@ -1095,7 +1171,15 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     if (onJump) for (const jump of jumps) {
       if (!jump?.math || jump.duplicate) continue;
       const range = mathRange(jump, snapshot);
-      if (range) jump.pencilMath = { start: range.from - jump.from, end: range.to - jump.from };
+      if (!range) continue;
+      // Once both anchors prove a complete LaTeX display, rebase only
+      // the environment. Adjacent list edits can change the enclosing gap.
+      if (jump.left && jump.right && /\.tex$/i.test(range.file) &&
+          snapshot.texts[range.file].startsWith("\\begin{", range.from)) {
+        jump.from = range.from;
+        jump.to = range.to;
+      }
+      jump.pencilMath = { start: range.from - jump.from, end: range.to - jump.from };
     }
     const before = view.state.doc, after = projection.model;
     const tr = view.state.tr;
@@ -1133,7 +1217,7 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
       changed = Math.max(before.childCount, after.childCount) - start - end;
     }
     if (!changed && !locked) {
-      view.updateState(view.state);
+      annotations.refresh(view);
       return 0;
     }
     if (initialProjection) {
@@ -1147,15 +1231,18 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
     const focus = locked && view.hasFocus();
     locked = false;
     view.updateState(view.state.apply(tr));
+    annotations.refresh(view);
     if (focus) view.focus();
     return changed;
   }
-  function selectSource(anchor, head = anchor, focus = true) {
+  function selectSource(anchor, head = anchor, focus = true, flashMs = undefined) {
     if (disposed || locked || !snapshot) return false;
     const file = snapshot.active || snapshot.main;
     const a = locate(file, anchor), b = locate(file, head);
     if (a == null || b == null) return false;
-    const tr = view.state.tr.setSelection(TextSelection.create(view.state.doc, a, b));
+    const selection = TextSelection.create(view.state.doc, a, b);
+    if (flashMs !== undefined) return landing.select(view, selection, focus, flashMs);
+    const tr = view.state.tr.setSelection(selection);
     view.dispatch(focus ? tr.scrollIntoView() : tr);
     if (focus) view.focus();
     return true;
@@ -1174,11 +1261,16 @@ export function surface(host, { onEdit, objectClipboard = null, onJump = null, o
   }
   return { view, edit, startList, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
     clipboardSelection, prepareCut, pasteClipboard,
+    rebaseRemote, get partial() { return partial; },
+    sourceChanged: annotations.sourceChanged,
+    setReview: next => annotations.setReview(view, next),
+    setPresence: (peers = []) => annotations.setPresence(view, peers),
     get locked() { return locked; },
     get composing() { return view.composing; },
     destroy() {
       if (disposed) return;
       disposed = true;
+      landing.destroy();
       pending = snapshot = null;
       intervals = jumps = [];
       view.dom.removeEventListener("keydown", historyKey, true);

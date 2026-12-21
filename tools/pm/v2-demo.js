@@ -1,5 +1,5 @@
 import { m } from "../../web/src/lib/paraglide/messages.js";
-import { createEditor } from "../../web/src/lib/prosemirror-v2/view.js";
+import { createEditor } from "./v2-view.js";
 import { samples } from "./samples.js";
 
 // Illustrative coefficients for the bundled example, not measured results.

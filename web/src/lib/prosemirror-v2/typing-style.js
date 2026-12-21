@@ -1,11 +1,11 @@
-import { escapeInlineText } from "./escapes.js";
-import { isMarkdownFamily } from "./formats.js";
-import { edge } from "./graphemes.js";
+import { escapeInlineText } from "../prosemirror-shared/escapes.js";
+import { isMarkdownFamily } from "../prosemirror-shared/formats.js";
+import { edge } from "../prosemirror-shared/graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
 import { planReplaceRange } from "./replace-range.js";
-import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleMarks } from "./styles.js";
+import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleMarks } from "../prosemirror-shared/styles.js";
 
 export const typingStyleField = field => nativeField(field) && field.kind === "prose" &&
   field.extents.length === field.marks.length && field.extents.every(extent => extent.mark) &&

@@ -22,7 +22,7 @@
 
   let host = $state(null);
   let editor;
-  const compiler = untrack(() => Boolean(onvisual) && !review?.tracked && format !== "quarto" && compilerEnabled(format));
+  const compiler = untrack(() => compilerEnabled(format));
   let activeMarks = $state(/** @type {string[]} */ ([]));
   let mixedMarks = $state(/** @type {string[]} */ ([]));
   let pendingSourceSelection = null;
@@ -268,15 +268,17 @@
 
   onMount(() => {
     let disposed = false;
+    const paper = host;
     async function start() {
       const appHost = compiler ? null : await import("../lib/prosemirror-v2/host.js");
       const create = appHost ? appHost.createAppEditor : (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
       if (!live) return;
-      // Org projects unparsed source as an opaque block if its parser is unavailable.
-      if (format === "org" && appHost) {
-        await appHost.prepareAppEditor(format, live.source);
+      // Structural edits and include expansion use the same Org grammar.
+      if (format === "org") {
+        const { orgTreeReady } = await import("../lib/source-trees.js");
+        await orgTreeReady(live.source);
         if (disposed || !host || !isActive(token)) return;
         live = getEditSnapshot();
         if (!live) return;
@@ -332,6 +334,8 @@
           if (!disposed && isActive(token)) onvisual?.(false);
         },
       });
+      // Browser fixtures inspect both editors through the same mounted binding.
+      paper.visualEditor = { getSource: editor.getSource, view: editor.view };
       editor.setPresence?.(peers);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
@@ -355,6 +359,7 @@
         restoreSourceSelection(live.source, selection);
       }
       if (isActive(token)) onPresence(null, token);
+      delete paper.visualEditor;
       editor?.destroy();
       editor = null;
     };

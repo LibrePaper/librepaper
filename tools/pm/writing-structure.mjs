@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { chooseBlockStyle } from "./heading-control-browser.mjs";
 
 async function replaceText(page, container, text, replacement) {
-  await page.evaluate(({ selector, text }) => {
-    const root = document.querySelector(selector);
+  const surface = page.locator(container);
+  await surface.waitFor({ state: "visible" });
+  await surface.evaluate((root, text) => {
     root.focus();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
@@ -19,7 +20,7 @@ async function replaceText(page, container, text, replacement) {
       return;
     }
     throw new Error(`Could not locate ${text}`);
-  }, { selector: container, text });
+  }, text);
   await page.waitForFunction(text => getSelection().toString() === text, text);
   await page.keyboard.type(replacement);
 }
@@ -27,7 +28,7 @@ async function replaceText(page, container, text, replacement) {
 export async function checkStructure(page, format, source, variant = "custom") {
   const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format}: starts in Visual mode`);
-  const selector = ".pm-paper .pmv2-content";
+  const selector = ".pm-paper .compiler-visual[aria-readonly=false]";
   const paper = page.locator(selector);
   await paper.waitFor({ state: "visible" });
   let expected = source;
@@ -48,7 +49,7 @@ export async function checkStructure(page, format, source, variant = "custom") {
 
   if (format === "typst" && variant !== "builtin") {
     // User-defined calls stay protected. Their exact native object is editable in its dialog.
-    await paper.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).click();
+    await paper.locator("p").filter({ hasText: "Independence" }).locator(".compiler-source-inline button").first().click();
     const dialog = page.locator(".pmv2-source-overlay"), input = dialog.locator("textarea");
     await dialog.waitFor({ state: "visible" });
     const original = await input.inputValue();
@@ -64,7 +65,7 @@ export async function checkStructure(page, format, source, variant = "custom") {
   }
   const custom = variant !== "builtin";
   if (format === "latex" && custom) {
-    // The theorem's native optional title is not a V2 prose field.
+    // The theorem's native optional title is not a prose field.
     await page.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
     await page.locator(".cm-content").waitFor({ state: "visible" });
     await replaceText(page, ".cm-content", "Independence", "Exogeneity");
@@ -81,7 +82,7 @@ export async function checkStructure(page, format, source, variant = "custom") {
   expected = expected.replace("observed", "measured");
 
   // Add an item, then exit the list and continue with prose.
-  const secondItem = paper.locator("p[data-kind=item]").filter({ hasText: "Treatment is random." }).last();
+  const secondItem = paper.locator("li p").filter({ hasText: "Treatment is random." }).last();
   await secondItem.click();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");

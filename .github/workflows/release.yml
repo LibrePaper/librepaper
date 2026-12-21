@@ -87,12 +87,19 @@ jobs:
           name: artifacts-plan-dist-manifest
           path: plan-dist-manifest.json
 
+  custom-visual-compilers:
+    uses: ./.github/workflows/visual-compilers.yml
+    secrets: inherit
+    permissions:
+      "contents": "read"
+
   # Build and packages all the platform-specific things
   build-local-artifacts:
     name: build-local-artifacts (${{ join(matrix.targets, ', ') }})
     # Let the initial task tell us to not run (currently very blunt)
     needs:
       - plan
+      - custom-visual-compilers
     if: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix.include != null && (needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload') }}
     strategy:
       fail-fast: false
@@ -138,6 +145,8 @@ jobs:
         run: |
           node tools/assets/pins.mjs fetch
         shell: "bash"
+      - name: "Stage Visual compilers"
+        uses: "./.github/actions/visual-compilers"
       - name: "Build the embedded browser app"
         run: |
           cd web
@@ -187,6 +196,7 @@ jobs:
   custom-desktop-windows:
     needs:
       - plan
+      - custom-visual-compilers
     if: ${{ needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload' }}
     uses: ./.github/workflows/desktop-windows.yml
     with:
@@ -199,6 +209,7 @@ jobs:
   custom-desktop-macos:
     needs:
       - plan
+      - custom-visual-compilers
     if: ${{ needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload' }}
     uses: ./.github/workflows/desktop-macos.yml
     with:
@@ -210,6 +221,7 @@ jobs:
   custom-desktop-linux:
     needs:
       - plan
+      - custom-visual-compilers
     if: ${{ needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload' }}
     uses: ./.github/workflows/desktop-linux.yml
     with:

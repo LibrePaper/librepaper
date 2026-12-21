@@ -5,6 +5,12 @@ const workers = [];
 class Worker {
   constructor(url) { this.url = url; this.messages = []; workers.push(this); }
   postMessage(message) { this.messages.push(structuredClone(message)); }
+  replyDraft(route, html) {
+    const { id, route: actual, texts } = this.messages.at(-1);
+    assert.equal(actual, route);
+    const map = { version: 1, files: Object.keys(texts), nodes: [] };
+    this.onmessage({ data: { id, page: { html, map } } });
+  }
   terminate() { this.dead = true; }
   reply(message, result, error) { this.onmessage({ data: { id: message.id, result, error } }); }
 }
@@ -44,16 +50,25 @@ workers[1].reply(workers[1].messages[0], { pdf: Uint8Array.of(1), diagnostics: [
 const recovered = await retry;
 assert.equal(recovered.html, null);
 assert.deepEqual(recovered.pdf, Uint8Array.of(1));
-const html = await renderers.render({
+const htmlTree = {
   main: "pages/main.html",
   texts: {
     "pages/main.html": '<p>HTML</p><img src="../figures/icon.png"><iframe src="notes.html" title="Notes"></iframe>',
     "pages/notes.html": '<p class="note">Nested HTML</p>',
   },
   urls: { "figures/icon.png": "blob:https://example.org/icon#librepaper-asset=abc" },
-}, "Title");
+};
+const htmlPreview = renderers.render(htmlTree, "Title");
+const visual = workers.at(-1);
+assert.ok(visual.url.pathname.endsWith("/compiler-visual/worker.js"));
+visual.replyDraft("html", htmlTree.texts[htmlTree.main]);
+const html = await htmlPreview;
+assert.equal(html.route, "html");
 assert.equal(html.html, '<p>HTML</p><img src="blob:https://example.org/icon#librepaper-asset=abc"><iframe srcdoc="&lt;p class=&quot;note&quot;&gt;Nested HTML&lt;/p&gt;" title="Notes"></iframe>');
-assert.equal(workers.length, 2);
+const exactHtml = await renderers.render(htmlTree, "Title", { exact: true });
+assert.equal(exactHtml.html, html.html);
+assert.equal(visual.messages.length, 1, "exact HTML bypasses draft compilation");
+assert.equal(workers.length, 3);
 console.log("renderer-worker: cloning, reply routing, errors, recovery and HTML passed");
 
 globalThis.LIBREPAPER_MODULES.bibliography = "/bibliography.wasm";
@@ -86,7 +101,15 @@ assert.equal(plainMessage.url, "https://example.org/bibliography.wasm");
 standalone.reply(plainMessage, { entries: [], diagnostics: [] });
 assert.deepEqual((await plain).entries, []);
 const before = workers.length;
-const citing = renderers.render({ main: "paper.md", texts: { "paper.md": "See [@doe]." } }, "Paper");
+const citationTree = { main: "paper.md", texts: { "paper.md": "See [@doe]." } };
+const citationPreview = renderers.render(citationTree, "Paper");
+visual.replyDraft("citations", "<p>Doe</p>");
+const draft = await citationPreview;
+assert.equal(draft.route, "citations");
+assert.deepEqual(draft.sources, ["paper.md"]);
+assert.ok(draft.html.endsWith("<p>Doe</p>") && draft.html.includes("<style data-lp-house>"));
+const citing = renderers.render(citationTree, "Paper", { exact: true });
+assert.equal(visual.messages.length, 2, "exact citation rendering bypasses the Visual worker");
 assert.equal(workers.length, before, "rendering starts no worker: completion already loaded this module");
 const citingMessage = citing1.messages.at(-1);
 assert.equal(citingMessage.url, "https://example.org/citations.wasm");

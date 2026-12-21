@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../../src/lib/digest.js";
 import { renderPreview } from './preview.mjs';
 import { summarizePreview } from './preview.mjs';
 import { inspectVisual, cleanup } from './visual.mjs';
@@ -8,7 +9,9 @@ window.inspectCase = async (tree, format) => {
     const binary = atob(encoded);
     return [path, Uint8Array.from(binary, (char) => char.charCodeAt(0))];
   }));
-  const input = { ...tree, assets };
+  const digests = Object.fromEntries(await Promise.all(Object.entries(assets)
+    .map(async ([path, bytes]) => [path, await sha256Hex(bytes)])));
+  const input = { ...tree, assets, digests };
   cleanup();
   document.querySelector('#preview').srcdoc = '';
   let preview;

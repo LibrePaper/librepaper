@@ -1,15 +1,26 @@
-# Compiler-backed Visual and Preview trial
+# Compiler-backed Visual and Preview
 
-Production builds leave these flags unset and keep the pinned renderers. The flags apply at build time. Rebuild the reader and server after changing them.
+Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write. Rebuild the reader and server after changing build inputs.
 
-- `LP_COMPILER_VISUAL` enables the Markdown, Typst and authored HTML trial. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write.
+- `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
+- `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
 - `LP_Q2=1` independently enables Q2 for browser Quarto HTML drafts. Full source locations are off. Quarto Visual, local execution, saved results and PDF retain their existing paths. Unsupported drafts can fall back, so check which worker replied.
-- `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. It uses the existing `LP_COMPILER_VISUAL` build and the optional `LP_Q2` worker. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
-- `LP_OXIDE_WASM` points to an absolute [experimental LaTeXML build directory](WASM-NOTES.md). LaTeX runs in a browser worker. The reader needs no native compiler or loopback bridge.
+- `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## Build locally
 
-Run from `web/` with the usual web dependencies and pinned assets installed. The probe build uses Rust 1.99.1 with `wasm32-unknown-unknown`, cached Cargo dependencies and sibling clones of `wasm-markdown` (v0.6.0), `wasm-typst` (v0.7.0) and `wasm-bibliography` (v0.2.3). The bibliography clone must contain the **v0.2.3 tag**. Override clone locations with `WASM_MARKDOWN`, `WASM_TYPST` and `WASM_BIBLIOGRAPHY`. The script patches temporary archives.
+Run from `web/` with the usual web dependencies and pinned assets installed. To prepare missing compilers on Linux, install Git, Bash, tar, GNU sed, Rustup and Docker, then run with network access.
+
+```sh
+rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+node tools/compiler-visual/prepare.mjs
+bun run build
+(cd .. && cargo build -p librepaper)
+```
+
+To reuse prebuilt assets, set both directory overrides to absolute paths before building. To rebuild individually, run `bash tools/compiler-visual/build.sh` for the four Rust modules or follow the [LaTeXML instructions](WASM-NOTES.md). The Rust build fetches the commits for `wasm-markdown` v0.6.0, `wasm-typst` v0.7.0, `wasm-orgmode` v0.2.6 and `wasm-bibliography` v0.2.3, patches temporary archives and uses each release profile with locked Cargo dependencies. Set `WASM_MARKDOWN`, `WASM_TYPST`, `WASM_ORG` and `WASM_BIBLIOGRAPHY` to local Git clones containing those commits to avoid fetching the archives. Use `LP_VISUAL_TARGET_DIR` with an absolute path to retain Cargo intermediates between builds.
+
+For an isolated build with the optional Q2 worker, use a scratch directory outside the repository.
 
 ```sh
 set -eu
@@ -24,12 +35,9 @@ tar -xzf "$scratch/q2.tar.gz" -C "$scratch"
 
 bash tools/compiler-visual/oxide/wasm/build.sh "$scratch/oxide"
 export LP_OXIDE_WASM="$scratch/oxide/dist"
-export VITE_VISUAL_TRIAL_FORMATS=markdown,quarto,typst,latex,html
 bun run build
 (cd .. && cargo build -p librepaper)
 ```
-
-If you already have the instrumented worker, skip the Docker build and set `LP_OXIDE_WASM=/absolute/path/to/dist` before building the reader. Leave it unset and omit `latex` from the format list to skip this trial.
 
 ## Exercise the routes
 

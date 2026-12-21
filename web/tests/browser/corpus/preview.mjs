@@ -12,7 +12,6 @@ export async function renderPreview(tree, format) {
   try {
     const result = await render(tree, tree.main, {
       format: "html",
-      ...(format === "latex" ? {} : { configuration: { modules: globals.LIBREPAPER_MODULES || {} } }),
     });
     return { ...result, sources: result?.sources || [], ok: result?.ok !== false };
   } catch (error) {

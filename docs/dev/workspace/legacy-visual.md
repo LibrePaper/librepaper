@@ -7,11 +7,14 @@ trial settings. For supported editable documents, `Editor.svelte` mounts
 The retired paper browser harness attached the `paperVisual` extension to
 CodeMirror. It exercised caret-driven source reveal, fold pills, rendered
 widget overlays and layout and typing measurements for that extension.
-The live app's `prosemirror-browser.mjs` suite exercises Visual typing and
+The `prosemirror-browser.mjs` suite exercises V2 typing and
 navigation, review and search, figures, tables, and source editing of protected
 objects. The standalone `tools/pm/v2-browser-suite.mjs` exercises the same
-editing engine. The browser runner runs `visual-typing-budget-browser.mjs`
-exclusively. The fixture uses the live app benchmark to type 150 keys at each
+editing engine. The V2 harness explicitly selects that host for its historical
+fixtures, including formats now served by the compiler host in the app.
+Use `web/tools/compiler-visual/ux/run.mjs` to exercise production routing.
+The browser runner runs `visual-typing-budget-browser.mjs`
+exclusively. The fixture uses the V2 benchmark to type 150 keys at each
 of three caret positions in 32 KiB synthetic documents for Markdown, Quarto,
 Org, Typst and LaTeX. It gates p95 input-handler and frame latency with limits
 of 25 and 50 ms locally and 50 and 100 ms in CI.
@@ -47,10 +50,13 @@ were retired with their adapters. The example sources remain available to
 the live editor fixtures and the Markdown token corpus. The LaTeXML fragment benchmark calls
 the live `latex/html.js` adapter directly and remains available.
 
-`paper/typst-renderer.js` remains in the live graph. The loader in
-`prosemirror-shared/engines.js` supplies it to the native Typst renderer in
-`prosemirror-v2/view.js`. The Typst renderer tests retain coverage of layout,
-MathML, missing packages and assets, and asynchronous preparation.
+The compiler host replaced the per-block Typst and LaTeX renderers.
+`paper/typst-renderer.js`, `prosemirror-shared/engines.js` and the LaTeX
+fragment engine have retired. The V2 demo and its browser fixtures use
+`tools/pm/v2-view.js` for single-file Typst math. Production Visual uses the
+document compiler for Typst, LaTeX, Markdown and Org, and parse5 source
+locations for HTML. Only Quarto uses the V2 host in the app.
+
 The Markdown tokenizer used by tasks and the Markdown token goldens remains,
 along with the LaTeX metadata helpers used by the document index.
 

@@ -1,3 +1,4 @@
+import { compilerAssets } from "../../../tools/compiler-visual/vite.mjs";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { loroAlias } from "../../helpers/loro.mjs";
 import { createServer } from "node:http";
@@ -13,11 +14,11 @@ const corpusRoot = fileURLToPath(new URL("./", import.meta.url));
 const wasmRoot = resolve(webRoot, "wasm");
 const mime = { ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 
-export async function startServer({ mirror } = {}) {
+export async function startServer({ mirror, entry = resolve(corpusRoot, "page.mjs"), org = false } = {}) {
   const assets = new Map();
   const output = await build({
     configFile: false,
-    plugins: [svelte({ configFile: false })],
+    plugins: [compilerAssets, svelte({ configFile: false })],
     resolve: { alias: loroAlias },
     root: webRoot,
     publicDir: false,
@@ -25,7 +26,7 @@ export async function startServer({ mirror } = {}) {
     worker: { format: "es" },
     build: {
       write: false,
-      rollupOptions: { input: resolve(corpusRoot, "page.mjs") },
+      rollupOptions: { input: entry },
     },
   });
   let jsPath;
@@ -36,7 +37,7 @@ export async function startServer({ mirror } = {}) {
   const cssPaths = [...assets.keys()].filter(path => path.endsWith(".css"));
   if (!jsPath) throw new Error("Vite did not emit the corpus page bundle");
   const localMirror = mirror ? await ephemeralMirror(mirror) : null;
-  const sha = Object.fromEntries(["typst", "typst-syntax"].map(name => {
+  const sha = Object.fromEntries(["typst", "typst-syntax", ...(org ? ["org"] : [])].map(name => {
     const bytes = readFileSync(resolve(wasmRoot, `${name}.wasm`));
     return [name, createHash("sha256").update(bytes).digest("hex")];
   }));
@@ -60,6 +61,7 @@ export async function startServer({ mirror } = {}) {
         <section><h2>HTML preview</h2><iframe id="preview" sandbox=""></iframe></section>
         <script>
           window.LIBREPAPER_MODULES = {
+            ${org ? `org: "/wasm/${sha.org}/org.wasm",` : ""}
             typst: "/wasm/${sha.typst}/typst.wasm",
             "typst-syntax": "/wasm/${sha["typst-syntax"]}/typst-syntax.wasm"
           };
@@ -74,7 +76,7 @@ export async function startServer({ mirror } = {}) {
       response.end(body);
       return;
     }
-    const match = pathname.match(/^\/wasm\/([a-f0-9]{64})\/(typst(?:-syntax)?\.wasm)$/);
+    const match = pathname.match(/^\/wasm\/([a-f0-9]{64})\/((?:typst(?:-syntax)?|org)\.wasm)$/);
     if (match && match[1] === sha[match[2].replace(/\.wasm$/, "")]) {
       const path = resolve(wasmRoot, match[2]);
       if (path.startsWith(wasmRoot + sep) && statSync(path).isFile()) {

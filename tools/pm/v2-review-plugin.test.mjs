@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
-import { createReviewPlugin, updateReview } from "../../web/src/lib/prosemirror-v2/review.js";
+import { createReviewPlugin, updateReview } from "../../web/src/lib/prosemirror-shared/review.js";
 
 const schema = new Schema({ nodes: { doc: { content: "paragraph+" }, paragraph: { content: "text*", toDOM: () => ["p", 0] }, text: {} } });
 const source = "Alpha beta.", doc = schema.node("doc", null, [schema.node("paragraph", null, [schema.text(source)])]);
@@ -133,4 +133,15 @@ test("comment and change decoration clicks preserve host callback routing", () =
     }
     assert.deepEqual(events, [["comment", "note"], ["change", "addition"]]);
   } finally { if (original === undefined) delete globalThis.Element; else globalThis.Element = original; }
+});
+
+test("peer presence without review annotations still displays selections and carets", () => {
+  const peers = [{ anchor: 0, head: 5, name: "Alex", colorClassName: "blue", peer: "a" }];
+  const lookup = () => ({ ...candidate, map: { ...map, fit: (from, to) => ({ from, to }) } });
+  const { plugin, state } = stateFor({ source, format: "markdown", peers }, lookup);
+  const data = decorationData(plugin, state);
+  assert.equal(data.length, 2);
+  assert.equal(data.find(item => item.widget)?.from, 6);
+  const selection = data.find(item => item.attrs?.["data-peer-name"] === "Alex");
+  assert.deepEqual([selection.from, selection.to], [1, 6]);
 });

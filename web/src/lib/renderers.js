@@ -232,7 +232,7 @@ function compilerTaskPreview(html, format) {
   return doctype + doc.documentElement.outerHTML;
 }
 
-// Only browser HTML drafts use the experimental compilers. Keep the
+// Only browser HTML drafts use these compilers. Keep the
 // established renderer for unsupported projects and execution results.
 async function compilerDraft(format, tree, project) {
   if (format === "quarto") {
@@ -257,11 +257,14 @@ async function compilerDraft(format, tree, project) {
   if (!html) return null;
   if (!page.shared && (format === "typst" || format === "latex")) html = compilerTaskPreview(html, format);
   if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());
-  if (format === "latex") html = latexmlWithHouseStyle(html, await houseStyleCss());
-  if (format === "markdown") html = withHouseStyle(html);
+  // Drop the hidden generator credit from Preview's searchable text only.
+  // Visual needs the original compiler DOM for its provenance paths.
+  if (format === "latex") html = latexmlWithHouseStyle(latexHtml.withoutFooter(html), await houseStyleCss());
+  if (format === "markdown" || format === "org") html = withHouseStyle(html);
   if (page.shared) return { html, diagnostics: [], shared: true };
-  if (format === "markdown" || format === "html") html = resolveHtmlAssetUrls(html, tree);
-  return { diagnostics: [], ...page, html };
+  if (format === "markdown" || format === "html" || format === "org") html = resolveHtmlAssetUrls(html, tree);
+  const result = { diagnostics: [], ...page, html };
+  return format === "markdown" ? withMainSource(result, tree.main) : result;
 }
 
 /// Renders a document into the page a save would store, and says what the
@@ -356,7 +359,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   // cache identity names the renderer that actually runs.
   const capturedModules = configuration && Object.prototype.hasOwnProperty.call(configuration, "modules")
     ? configuration.modules : urls();
-  const draftHtml = format === "html"
+  const draftHtml = format === "html" || format === "org"
     || ((format === "quarto" || format === "markdown") && buildPreferences?.output !== "pdf")
     || ((format === "latex" || format === "typst") && requestedFormat === "html");
   if (draftHtml && !configuration && !exact && (format === "quarto" ? q2Worker : compilerEnabled(format))) {

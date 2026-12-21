@@ -1,4 +1,4 @@
-import { styleDelimiter } from "../prosemirror-v2/styles.js";
+import { styleDelimiter } from "../prosemirror-shared/styles.js";
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planTypingStyle } from "../prosemirror-v2/typing-style.js";
 

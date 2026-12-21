@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 
 /** Signed-in Reader fixture from visual-review-browser: two paragraphs, Visual on. */
 export async function checkV2Orphans(page) {
-  const surface = page.locator(".pm-paper .pmv2-content");
+  const surface = page.locator(".pm-paper .ProseMirror");
   await surface.waitFor({ state: "visible" });
-  const source = () => page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source);
+  const source = () => page.locator(".pm-paper").evaluate(node => node.visualEditor.getSource());
   const original = await source();
-  const active = async () => assert.equal(await surface.count(), 1, "orphan review must retain V2");
+  const active = async () => assert.equal(await surface.count(), 1, "orphan review must retain Visual");
   const first = "The first paragraph.", second = "A second paragraph.";
   const select = async text => {
     await surface.locator("p").filter({ hasText: text }).first().selectText();
@@ -25,7 +25,7 @@ export async function checkV2Orphans(page) {
   const mapped = await makeThread(second, "V2 mapped thread");
   await select(first);
   await page.keyboard.press("Backspace");
-  await page.waitForFunction(() => ![...document.querySelectorAll(".pmv2-content [data-review-comment]")]
+  await page.waitForFunction(() => ![...document.querySelectorAll(".ProseMirror [data-review-comment]")]
     .some(node => node.textContent.includes("The first paragraph.")));
   await active();
   assert.equal(await source(), original.replace(first, ""));
@@ -48,14 +48,14 @@ export async function checkV2Orphans(page) {
   await select(second);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.type("X");
-  await page.waitForFunction(() => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === "A second paragraph.X"));
+  await page.waitForFunction(() => [...document.querySelectorAll(".ProseMirror p")].some(node => node.textContent === "A second paragraph.X"));
   await active();
   await page.locator(".change-row .insertion").filter({ hasText: "X" }).first().waitFor({ state: "visible" });
   await surface.locator(".pm-review-added").filter({ hasText: "X" }).first().waitFor({ state: "visible" });
   assert.equal(await source(), original.replace(first, "").replace(second, second + "X"));
   const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
   await page.keyboard.press(`${modifier}+z`);
-  await page.waitForFunction(() => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === "A second paragraph."));
+  await page.waitForFunction(() => [...document.querySelectorAll(".ProseMirror p")].some(node => node.textContent === "A second paragraph."));
   assert.equal(await source(), original.replace(first, ""));
   await active();
 }

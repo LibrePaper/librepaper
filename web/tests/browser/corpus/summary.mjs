@@ -28,6 +28,13 @@ export function writeReport(rows, out) {
     ]]), '');
     const html = group.filter(row => row.preview);
     if (html.length) {
+      lines.push('### Visual edit fidelity', '', table(['Exact insertion and restoration', 'Mismatch', 'No prose selection', 'Visual errors', 'Median editable characters (% of source)'], [[
+        html.filter(row => row.visual?.editStatus === 'ok').length,
+        html.filter(row => row.visual?.editStatus?.endsWith('mismatch')).length,
+        html.filter(row => row.visual?.editStatus === 'no-prose-selection').length,
+        html.filter(row => row.visual?.error).length,
+        number(percentile(html.map(row => 100 * row.visual?.editableChars / row.visual?.sourceChars), .5)),
+      ]]), '');
       lines.push('### HTML', '', table(['HTML returned', 'Empty bodies', 'OK', 'Degraded', 'Missing input', 'Dependency', 'Unavailable', 'Preview errors', 'Row errors'], [[
         group.filter(row => row.preview?.hasHtml).length, group.filter(row => row.preview?.empty).length,
         ...['ok', 'degraded', 'missing-input', 'dependency', 'unavailable', 'error'].map(status => group.filter(row => row.preview?.status === status).length),
@@ -51,7 +58,7 @@ export function writeReport(rows, out) {
         })), '');
     }
     const zeroFields = group.filter(row => row.source?.fields === 0);
-    lines.push('### No editable fields', '', ...(zeroFields.length ? zeroFields.map(row => `- ${row.path}`) : ['- None']), '');
+    lines.push('### No structural planner fields', '', ...(zeroFields.length ? zeroFields.map(row => `- ${row.path}`) : ['- None']), '');
     if (!html.length) continue;
     lines.push('### Preview cases', '', table(['Path', 'Status', 'Diagnostic', 'Edit', 'Open ms', 'Typing ms', 'Recall', 'Screenshot'], group.filter(row => row.preview).map(row => [row.path, row.preview.status, row.preview.diagnostic, row.visual?.editStatus, number(row.visual?.openMs), number(row.visual?.typingMs), number(row.comparison?.recall, 3), row.screenshot ? `[image](${row.screenshot})` : '—'])), '');
     lines.push('### Lowest recall examples', '', table(['Path', 'Recall', 'Precision', 'Screenshot'], [...comparable].sort((a, b) => a.comparison.recall - b.comparison.recall).slice(0, 10).map(row => [row.path, number(row.comparison.recall, 3), number(row.comparison.precision, 3), row.screenshot ? `[image](${row.screenshot})` : '—'])), '');

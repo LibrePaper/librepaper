@@ -1,6 +1,6 @@
-import { supportsFormat } from "./formats.js";
+import { supportsFormat } from "../prosemirror-shared/formats.js";
 import { parseDocument } from "./parse.js";
-import { styleExtents } from "./styles.js";
+import { styleExtents } from "../prosemirror-shared/styles.js";
 import { nativeField } from "./field-spelling.js";
 import { latexHeadingPrefix, latexHeadingStart, maxLatexHeadingLevel } from "./latex.js";
 import { projectComments } from "../prosemirror-shared/comments.js";

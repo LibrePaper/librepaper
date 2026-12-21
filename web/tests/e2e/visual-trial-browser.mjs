@@ -1,5 +1,4 @@
-// Exercise the build-time Visual trial policy in a signed-in Reader. The
-// server binary must have been built with VITE_VISUAL_TRIAL_FORMATS=markdown,typst.
+// Exercise the default Visual editor routing in a signed-in Reader.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -24,6 +23,8 @@ function sourceFor(format) {
 One editable sentence.
 \end{document}
 `;
+  if (format === "html") return "<h1>Trial</h1>\n<p>One editable sentence.</p>\n";
+  if (format === "org") return "* Trial\n\nOne editable sentence.\n";
   if (format === "typst") return "= Trial\n\nOne editable sentence.\n";
   if (format === "quarto") return "---\ntitle: Trial\nformat: html\n---\n\n# Trial\n\nOne editable sentence.\n";
   return "# Trial\n\nOne editable sentence.\n";
@@ -55,8 +56,7 @@ try {
   const chromiumPath = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
   browser = await chromium.launch({ executablePath: chromiumPath, headless: true, args: ["--ignore-certificate-errors"] });
   const context = await browser.newContext({ viewport: { width: 1400, height: 950 }, ignoreHTTPSErrors: true });
-  // The legacy preference must not silently opt an included trial format in.
-  await context.addInitScript(() => localStorage.setItem("librepaper-editor-visual", "true"));
+  await context.addInitScript(() => localStorage.setItem("librepaper-editor-visual", "false"));
   await context.addCookies([{
     name: "librepaper_session",
     value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
@@ -67,7 +67,10 @@ try {
 
   const wasmDirectory = join(root, "web/wasm");
   await page.route("**/*.wasm", async route => {
-    const name = basename(new URL(route.request().url()).pathname);
+    const path = new URL(route.request().url()).pathname;
+    // Bundled Visual compilers must use the exact binaries from this build.
+    if (path.startsWith("/assets/")) return route.continue();
+    const name = basename(path);
     const file = join(wasmDirectory, name);
     if (!existsSync(file)) return route.continue();
     return route.fulfill({
@@ -78,7 +81,7 @@ try {
     });
   });
 
-  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const format of ["latex", "typst", "markdown", "quarto", "html", "org"]) {
     const source = sourceFor(format);
     const project = await deployment.publish({ title: `Visual trial ${format}`, source_format: format, source });
     await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
@@ -86,19 +89,12 @@ try {
 
     const visual = page.locator('.editor-mode-picker button[data-mode="visual"]');
     const sourceMode = page.locator('.editor-mode-picker button[data-mode="source"]');
-    const included = format === "markdown" || format === "typst";
-    if (!included) {
-      assert.equal(await visual.count(), 0, `${format}: excluded format has no Visual mode button`);
-      assert.equal(await page.locator(".pm-paper .ProseMirror:visible").count(), 0, `${format}: opens in Source mode`);
-      continue;
-    }
-
-    assert.equal(await sourceMode.getAttribute("aria-pressed"), "true", `${format}: legacy preference does not enable Visual`);
+    assert.equal(await sourceMode.getAttribute("aria-pressed"), "true", `${format}: Source preference is respected`);
     assert.equal(await page.locator(".pm-paper .ProseMirror:visible").count(), 0, `${format}: opens in Source mode`);
     await visual.click();
-    const prose = page.locator(".pm-paper .ProseMirror");
+    const prose = page.locator(format === "quarto" ? ".pm-paper .pmv2-content" : ".pm-paper .compiler-visual[aria-readonly=false]");
     await prose.waitFor({ state: "visible" });
-    const paragraph = prose.getByText("One editable sentence.", { exact: true });
+    const paragraph = prose.locator("p").filter({ hasText: "One editable sentence." });
     await paragraph.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" More.");
@@ -111,12 +107,8 @@ try {
     const line = page.locator(".cm-content .cm-line").filter({ hasText: "One editable sentence. More." });
     await line.click();
     await page.keyboard.press("End");
-    await page.keyboard.press("Shift+ArrowLeft");
-    await page.keyboard.press("Shift+ArrowLeft");
-    await page.keyboard.press("Shift+ArrowLeft");
-    await page.keyboard.press("Shift+ArrowLeft");
-    await page.keyboard.press("Shift+ArrowLeft");
-    await page.keyboard.press("Shift+ArrowLeft");
+    if (format === "html") for (const _ of "</p>") await page.keyboard.press("ArrowLeft");
+    for (const _ of " More.") await page.keyboard.press("Shift+ArrowLeft");
     assert.equal(await page.evaluate(() => window.getSelection()?.toString()), " More.", `${format}: native source selection is exact`);
     await page.keyboard.press("Control+z");
     await until(`${format} undo restores exact original source`, async () => (await snapshot(project.slug)).includes(source), 30000);
@@ -125,9 +117,9 @@ try {
     await page.reload();
     await page.locator(".cm-content").waitFor({ state: "visible", timeout: 60000 });
     assert.equal(await page.locator('.editor-mode-picker button[data-mode="source"]').getAttribute("aria-pressed"), "true",
-      `${format}: a reopened Reader starts in Source despite the legacy preference`);
+      `${format}: a reopened Reader starts in Source per the saved preference`);
     assert.equal(await page.locator(".pm-paper .ProseMirror:visible").count(), 0, `${format}: reopened Reader stays in Source`);
-    console.log(`${format}: trial opt-in, source round trip, undo, and reopen passed`);
+    console.log(`${format}: Visual routing, source round trip, undo, and reopen passed`);
   }
 
   await context.close();

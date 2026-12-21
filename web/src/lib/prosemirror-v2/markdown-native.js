@@ -1,5 +1,5 @@
 import { TASK_LINE } from "../tasks/grammar.js";
-import { styleMark, scriptMark } from "./styles.js";
+import { styleMark, scriptMark } from "../prosemirror-shared/styles.js";
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { markdownEntityAt } from "../prosemirror-shared/markdown-inline-source.js";
 import { latexEnvironment } from "../prosemirror-shared/advanced.js";

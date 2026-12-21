@@ -64,13 +64,13 @@ export async function checkLinkedWheel(page, format) {
     await preview.locator('[data-linked-scroll-test-offset="true"]').evaluate(el => el.remove());
   }
   const active = await page.evaluate(() => ({tag: document.activeElement?.tagName, cls: document.activeElement?.className}));
-  const selection = await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").pmV2.view.state.selection.toJSON()));
+  const selection = await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").visualEditor.view.state.selection.toJSON()));
   const p0 = await previewScroll(), s0 = await sourceScroll();
   await frame.hover(); await page.mouse.wheel(0, -100); await page.waitForTimeout(300);
   assert.ok(await previewScroll() < p0, `${format}: preview wheel scrolls preview`);
   assert.ok(await sourceScroll() < s0, `${format}: linked preview wheel scrolls source`);
   assert.deepEqual(await page.evaluate(() => ({tag: document.activeElement?.tagName, cls: document.activeElement?.className})), active, `${format}: wheel preserves focus`);
-  assert.equal(await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").pmV2.view.state.selection.toJSON())), selection, `${format}: wheel preserves selection`);
+  assert.equal(await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").visualEditor.view.state.selection.toJSON())), selection, `${format}: wheel preserves selection`);
   await toggle.click();
   const detached = await sourceScroll();
   await frame.hover(); await page.mouse.wheel(0, 420); await page.waitForTimeout(300);

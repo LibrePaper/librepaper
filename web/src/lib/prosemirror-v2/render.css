@@ -25,20 +25,3 @@
   background: var(--lp-code-bg);
   color: var(--lp-code-ink);
 }
-
-/* A Typst call or a LaTeX block drawn by the compiler: block-level, scrolls rather than overflowing the column. */
-.pmv2-rendered-typst-block > .pmv2-rendered-block,
-.pmv2-rendered-latex-block > .pmv2-rendered-block {
-  /* Compiled output reads as document text, not as the source font of an opaque block. */
-  font: var(--lp-prose-font);
-  white-space: normal;
-  display: block;
-  overflow-x: auto;
-  /* Keeps fixed-position descendants of drawn HTML inside the block. */
-  contain: layout paint;
-}
-/* Drawn by a compiler, not editable text: a faint tint on hover or focus says so, beside the pencil. */
-.pmv2-content :is(.pmv2-rendered-typst-block, .pmv2-rendered-latex-block):is(:hover, :focus-visible) > .pmv2-rendered-block {
-  border-radius: 4px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
-}

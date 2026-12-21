@@ -1,3 +1,4 @@
+import { createLanding } from "../prosemirror-shared/landing.js";
 import { importClipboard } from "../clipboard-import.js";
 import { clipboardSource } from "../clipboard-write.js";
 import { listDepth } from "./list-actions.js";
@@ -6,11 +7,11 @@ import { nativeField } from "./field-spelling.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { planTaskCycle, taskDecorations } from "./tasks.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
-import { snap, changedMiddle, compoundBefore } from "./graphemes.js";
+import { snap, changedMiddle, compoundBefore } from "../prosemirror-shared/graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
-import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } from "./review.js";
-import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
+import { presenceDecorations, createReviewPlugin, isReviewUpdate, updateReview } from "../prosemirror-shared/review.js";
+import { reviewMap, fitReview, shiftAuthors } from "../prosemirror-shared/review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
 import { createKatexMacros } from "./katex-macros.js";
@@ -26,91 +27,23 @@ import { parseDocument, commentIndex } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan, planDeleteParagraphs, planMove } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText, selectedClipboardText } from "./clipboard.js";
 import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
-import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
+import { scriptMark, styleDelimiter, styleMarks } from "../prosemirror-shared/styles.js";
 import { markState, planMarkRange } from "./mark-range.js";
 import { planReplaceRange } from "./replace-range.js";
 import { continueTypingStyle, planTypingStyle, typingStyleField } from "./typing-style.js";
-import { createSourceOverlay } from "./overlay.js";
+import { createSourceOverlay } from "../prosemirror-shared/overlay.js";
 import { renderObject } from "./render.js";
 import { resolvedText } from "./resolved.js";
-import { latexFragment, latexRenderable } from "./latex-blocks.js";
-import { createSearch } from "./search.js";
+import { createSearch } from "../prosemirror-shared/search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
-import { bindSourceControl } from "./source-control.js";
-import { loadTypst } from "../prosemirror-shared/engines.js";
-import { typstHasTemplate, typstSetupPrefix } from "./typst-blocks.js";
+import { bindSourceControl } from "../prosemirror-shared/source-control.js";
 import "./view.css";
-
-function presenceDecorations(peers, map, length) {
-  return peers.flatMap(peer => {
-    const sourceHead = peer.head ?? peer.anchor;
-    const classes = String(peer.colorClassName || "");
-    const decorations = [];
-    if (sourceHead !== peer.anchor) {
-      const range = map.fit(Math.min(peer.anchor, sourceHead), Math.max(peer.anchor, sourceHead));
-      if (range) addSourceHighlight(decorations, map, length, range, {
-        class: `pm-peer-selection ${classes}`, "data-peer-name": peer.name || "",
-      });
-    }
-    const head = map.toVisual(sourceHead, sourceHead > peer.anchor ? -1 : 1);
-    if (!Number.isInteger(head)) return decorations;
-    decorations.push(Decoration.widget(head, () => {
-      const dom = document.createElement("span");
-      dom.className = `pm-peer-caret ${classes}`; dom.dataset.peerName = peer.name || ""; return dom;
-    }, { side: 1, key: `peer:${peer.peer}:${peer.name || ""}:${classes}` }));
-    return decorations;
-  });
-}
 
 // Decoded escape fields expose only their two proven native endpoints.
 const nativeLocal = (field, offset) => field.value == null ? offset
   : offset === 0 ? 0 : field.text.length;
 const visualLocal = (field, offset) => field.value == null ? offset
   : offset <= 0 ? 0 : visibleText(field).length;
-
-/** Lazily own the same native Typst compiler used by V1 previews. */
-export function createNativeMathRenderer(project = null, getSource = () => "") {
-  let pending, owned, destroyed = false;
-  // Math and blocks share one prepared preamble: a different one per call would re-prepare every time.
-  let preamble = "";
-  const load = () => {
-    pending ??= loadTypst(project).then(renderer => {
-      if (destroyed) { renderer.destroy(); return null; }
-      owned = renderer;
-      return renderer;
-    });
-    return pending;
-  };
-  const files = () => project?.() ?? { main: "main.typ", texts: { "main.typ": getSource() }, assets: {} };
-  return {
-    async render(source, { signal }) {
-      const renderer = await load();
-      if (!renderer || destroyed || signal.aborted) return null;
-      await renderer.prepare(files(), preamble, () => {});
-      if (destroyed || signal.aborted) return null;
-      return renderer.render(source);
-    },
-    // One block of a document, compiled after the document's setup `prefix`.
-    // The prefix's own output and any frame it writes around the body are removed.
-    async renderBlock(source, { prefix = "", signal }) {
-      const renderer = await load();
-      if (!renderer || destroyed || signal.aborted) return null;
-      preamble = prefix;
-      await renderer.prepare(files(), prefix, () => {});
-      if (destroyed || signal.aborted) return null;
-      const setup = prefix.trim() !== "";
-      let html = renderer.render(setup ? prefix + "\n\n" + source : source);
-      if (!html) return null;
-      if (setup) {
-        if (typstHasTemplate(prefix)) html = renderer.unframe(html, prefix);
-        const alone = renderer.render(prefix);
-        if (alone && html.startsWith(alone)) html = html.slice(alone.length);
-      }
-      return html.trim() ? html : null;
-    },
-    destroy() { destroyed = true; owned?.destroy(); owned = null; },
-  };
-}
 
 /**
  * @typedef {Object} EditorOptions
@@ -130,8 +63,6 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {() => void} [onSearch]
  * @property {(path: string) => string | null | Promise<string | null>} [resolveImage]
  * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
- * @property {(source: string, options: {signal: AbortSignal, prefix?: string}) => string | null | Promise<string | null>} [renderTypstBlock] Draws one Typst call after the document's setup rules.
- * @property {(documentSource: string, blockSource: string, options: {signal: AbortSignal, blockFrom?: number}) => string | null | Promise<string | null>} [renderLatexBlock] Draws one allow-listed LaTeX block of the document with the LaTeX engine.
  * @property {import("./resolved.js").Resolved | null} [resolved] Preview-resolved reference and citation text.
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null, activeMarks: string[], mixedMarks: string[]}) => void} [onSelection]
  */
@@ -142,26 +73,12 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, renderTypstBlock, renderLatexBlock, resolveImage, includeProject, cellOutputOptions = null, resolved = null } = {}) {
-  let snapshot, previousProjection, objects, view, overlay, renderContext = "";
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, includeProject, cellOutputOptions = null, resolved = null } = {}) {
+  let snapshot, previousProjection, objects, view, overlay;
   // The table is read by object views; each re-renders only when its own resolved text changes.
   let resolvedTable = resolved;
-  // Bumped when other project files change: a drawn LaTeX block compiles with them.
-  let projectTexts = format === "latex" ? includeProject?.()?.texts ?? null : null, projectVersion = 0;
-  // Bumped by the debounced pass after LaTeX source edits: a drawn block re-checks its document context once per pass.
-  let latexContextVersion = 0, latexContextTimer = null;
-  const LATEX_CONTEXT_DELAY = 800;
-  const scheduleLatexContext = () => {
-    clearTimeout(latexContextTimer);
-    latexContextTimer = setTimeout(() => {
-      latexContextTimer = null;
-      latexContextVersion++;
-      for (const refresh of objectRefreshers) refresh();
-    }, LATEX_CONTEXT_DELAY);
-  };
   let inputScrollFrame = 0;
-  let landing = null, landingTimer = null;
-  const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
+  const landing = createLanding();
 
   installEditorDocumentCss(host.ownerDocument);
   const editStatus = document.createElement("div");
@@ -200,8 +117,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     map: mappedReview ??= reviewMap(snapshot, nativeFields, objects, reviewDoc) });
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
-    [...(landing ? [landing] : []),
-    ...(presencePeers.length ? presenceDecorations(presencePeers, lookupReview().map, state.doc.content.size) : []),
+    [...(presencePeers.length ? presenceDecorations(presencePeers, lookupReview().map, state.doc.content.size) : []),
     ...(reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
       lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
@@ -212,10 +128,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const katexMacroSet = createKatexMacros();
   let macroSet = katexMacroSet.resolve(source, format, includeProject);
   const figureRefreshers = new Set();
-  const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
-  const renderNative = renderTypst ?? nativeMath?.render;
-  // A Typst call is drawn after the document's setup rules, read from the current snapshot.
-  const renderBlockNative = renderTypstBlock ?? nativeMath?.renderBlock;
   let nativeFields = [], visualFields = [], tasks = [];
   // Native order and visual order can differ inside spanning grid cells.
   // Inclusive endpoints intentionally keep the original first/last tie rules.
@@ -330,7 +242,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const pending = preserveMarks && caret && typeof caret === "object" && nextFormat === format && view && !view.composing && view.state.storedMarks &&
       view.state.selection instanceof TextSelection && view.state.selection.empty &&
       typingStyleField(fieldFor(view.state.selection.from)) ? view.state : null;
-    clearLanding();
     if (nextFormat !== format) nativeVimRegister = null;
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
@@ -340,7 +251,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     if (next !== source || nextFormat !== format) reviewSource = null;
     if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
-    const latexSourceChanged = nextFormat === "latex" && next !== source;
     source = next;
     format = nextFormat;
     const previousMacroKey = macroSet.key;
@@ -375,8 +285,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     reviewDoc = projected.doc;
     mappedReview = null;
-    const contextChanged = renderContext !== projected.context;
-    renderContext = projected.context;
     const selection = transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, nativeSelection ?? 0);
     const storedMarks = pending && selection instanceof TextSelection && selection.empty &&
       pending.selection.$from.parentOffset === selection.$from.parentOffset && pending.selection.$from.parent.eq(selection.$from.parent) &&
@@ -384,8 +292,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(), selection, storedMarks });
     if (view) {
       view.updateState(state);
-      if (contextChanged || macroSet.key !== previousMacroKey) for (const refresh of objectRefreshers) refresh();
-      if (latexSourceChanged) scheduleLatexContext();
+      if (macroSet.key !== previousMacroKey) for (const refresh of objectRefreshers) refresh();
       notify();
     }
     if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
@@ -736,41 +643,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
-    const blockFrom = () => node.isInline ? undefined : objects.get(node.attrs.owner)?.from;
-    let renderedFrom = blockFrom();
-    // Only an inline object's text depends on the reference table; a block the compiler draws ignores it.
     const resolvedAt = () => node.isInline ? resolvedText(node.attrs.text, format, resolvedTable) : null;
-    const projectAt = () => !node.isInline && format === "latex" ? projectVersion : 0;
-    let renderedProject = projectAt();
-    // A drawn LaTeX block is compiled with its document context: the preamble and the definitions and captions before it.
-    // The node text has comments stripped, so the block is read from the document's own text.
-    const drawnBlockText = text => {
-      const object = objects.get(node.attrs.owner);
-      return typeof object?.from === "number" && typeof object?.to === "number" && object.to > object.from
-        ? source.slice(object.from, object.to) : text;
-    };
-    // The context key of a drawn LaTeX block; undefined when the engine does not draw this object.
-    const latexContextKey = () => {
-      if (node.isInline || node.attrs.include || format !== "latex") return undefined;
-      if (!latexRenderable({ source: node.attrs.text, format, inline: false, presentation: node.attrs.presentation })) return undefined;
-      const object = objects.get(node.attrs.owner);
-      if (typeof object?.from !== "number") return null;
-      return latexFragment(source, drawnBlockText(node.attrs.text), { blockFrom: object.from })?.key ?? null;
-    };
-    let renderedLatexVersion = latexContextVersion;
-    let renderedFragment = latexContextKey() ?? null;
-    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedAt();
+    let renderedAttrs = node.attrs, renderedFormat = format, renderedMacros = macroSet.key, renderedResolved = resolvedAt();
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
     let included = readInclude(undefined);
     const render = () => {
       if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
         inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, {
-          renderTypst: renderNative, macros: macroSet.macros, resolved: resolvedTable,
-          renderTypstBlock: renderBlockNative && ((text, options) =>
-            renderBlockNative(text, { ...options, prefix: typstSetupPrefix(source, snapshot, blockFrom()) })),
-          renderLatexBlock: renderLatexBlock && ((text, options) =>
-            renderLatexBlock(source, drawnBlockText(text), { ...options, blockFrom: blockFrom() })),
+          renderTypst, macros: macroSet.macros, resolved: resolvedTable,
         });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
@@ -785,27 +666,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const refresh = (project = undefined) => {
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
-      // Ordinary refreshes never read the document context; only the debounced pass does.
-      let contextKey;
-      if (latexContextVersion !== renderedLatexVersion) {
-        renderedLatexVersion = latexContextVersion;
-        contextKey = latexContextKey();
-      }
-      const contextChanged = contextKey !== undefined && contextKey !== renderedFragment;
-      if (!contextChanged && text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
-          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && renderedProject === projectAt() && nextIncluded === included && blockFrom() === renderedFrom) return;
+      if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
+          count === renderedAttrs.count && format === renderedFormat && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && nextIncluded === included) return;
       included = nextIncluded;
       cleanup();
       renderedAttrs = node.attrs;
       renderedFormat = format;
-      renderedContext = renderContext;
       renderedMacros = macroSet.key;
       renderedResolved = resolvedAt();
-      renderedProject = projectAt();
-      renderedFrom = blockFrom();
       cleanup = render();
-      // A redraw compiles with today's context, so record it: one scan, only for a block that redrew.
-      renderedFragment = (contextKey === undefined ? latexContextKey() : contextKey) ?? null;
     };
     objectRefreshers.add(refresh);
     if (node.attrs.include) includeRefreshers.add(refresh);
@@ -910,7 +779,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   const taskBoxes = new Plugin({ props: { decorations: state =>
     taskDecorations(state.doc, tasks, task => commit(planTaskCycle(source, task), true)) } });
-  const plugins = () => [taskBoxes, createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  const plugins = () => [landing.plugin, taskBoxes, createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
@@ -1089,9 +958,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       const previousMacroKey = macroSet.key;
       macroSet = katexMacroSet.resolve(source, format, () => project);
-      const textsChanged = format === "latex" && (project?.texts ?? null) !== projectTexts;
-      if (textsChanged) { projectTexts = project?.texts ?? null; projectVersion++; }
-      if ((macroSet.key !== previousMacroKey || textsChanged) && view) for (const refresh of objectRefreshers) refresh();
+      if (macroSet.key !== previousMacroKey && view) for (const refresh of objectRefreshers) refresh();
       if (!includeRefreshers.size) return;
       for (const refresh of includeRefreshers) refresh(project);
     },
@@ -1133,20 +1000,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
     selectSource(anchor, head = anchor, focus = true, flashMs = 0) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
-      clearLanding();
-      const selection = selectionFor(view.state.doc, { anchor, head }), { $head } = selection;
-      if (Number.isFinite(flashMs) && flashMs > 0 && $head.depth && $head.parent.isTextblock) {
-        landing = Decoration.node($head.before(), $head.after(), { class: "pm-landing-flash" });
-        landingTimer = setTimeout(() => { clearLanding(); view.dispatch(view.state.tr); }, flashMs);
-      }
-      view.dispatch(view.state.tr.setSelection(selection));
-      const scroller = view.dom.closest(".pm-app-scroll");
-      if (scroller) {
-        const { top, bottom } = scroller.getBoundingClientRect(), caret = view.coordsAtPos(view.state.selection.head);
-        if (caret.top < top + 24 || caret.bottom > bottom - 24) scroller.scrollTop += (caret.top + caret.bottom - top - bottom) / 2;
-      }
-      if (focus) view.focus();
-      return true;
+      return landing.select(view, selectionFor(view.state.doc, { anchor, head }), focus, flashMs);
     },
-    destroy() { clearTimeout(outputTimer); clearTimeout(latexContextTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearTimeout(outputTimer); outputVersion++; outputSaved = outputDoc = null; landing.destroy(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); } };
 }

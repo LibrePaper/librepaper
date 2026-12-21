@@ -46,17 +46,22 @@ function syntaxOf(snapshot) {
   return tokens;
 }
 
+// Plain prose cannot acquire an Org delimiter when both versions of
+// the line start with a letter and contain no structural punctuation.
+export function simpleOrgEdit(source, from, to, insert) {
+  const start = from ? source.lastIndexOf("\n", from - 1) + 1 : 0;
+  const newline = source.indexOf("\n", from), end = newline < 0 ? source.length : newline;
+  const proseLine = /^\p{L}[\p{L}\p{M}\p{N} .,!?'’-]*\r?$/u;
+  return to <= end && proseLine.test(source.slice(start, end)) &&
+    proseLine.test(source.slice(start, from) + insert + source.slice(to, end));
+}
+
 /** Verify the native grammar still owns each delimiter and protected region after a semantic edit. */
 export function guardOrgEdit(snapshot, op, field, plan) {
   const { changes } = plan;
   if (op.kind === "replace" && field.kind === "prose" && !field.marks.length && !field.extents.length && changes.length === 1) {
-    const { from, to, insert } = changes[0], source = snapshot.source;
-    const start = source.lastIndexOf("\n", from - 1) + 1;
-    const newline = source.indexOf("\n", from), end = newline < 0 ? source.length : newline;
-    // Ordinary prose with no Org introducers stays prose. Keep the fallback for punctuation or structural edits.
-    const proseLine = /^\p{L}[\p{L}\p{M}\p{N} .,!?'’-]*\r?$/u;
-    if (to <= end && proseLine.test(source.slice(start, end)) &&
-        proseLine.test(source.slice(start, from) + insert + source.slice(to, end))) return plan;
+    const { from, to, insert } = changes[0];
+    if (simpleOrgEdit(snapshot.source, from, to, insert)) return plan;
   }
   const next = syntaxOf(parseDocument(plan.source, "org"));
   const delta = change => change.insert.length - (change.to - change.from);

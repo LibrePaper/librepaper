@@ -235,13 +235,14 @@ function build(exports) {
 
 /**
  * Load the module once. `source` is a URL, bytes, or omitted for the page's
- * `LIBREPAPER_MODULES.org`. Resolves to the API or null.
+ * compiler asset or `LIBREPAPER_MODULES.org`. Resolves to the API or null.
  * @param {string | ArrayBuffer | Uint8Array} [source]
  */
 export function loadOrgSyntax(source) {
   if (api) return Promise.resolve(api);
   if (loading) return loading;
-  const where = source ?? globalThis.LIBREPAPER_MODULES?.org;
+  const root = import.meta.env?.LP_COMPILER_VISUAL;
+  const where = source ?? (root ? root + "/org-probe.wasm" : globalThis.LIBREPAPER_MODULES?.org);
   if (!where) return Promise.resolve(null);
   const attempt = (async () => {
     try {

@@ -1,6 +1,6 @@
 import { latexSectionCommands, latexSectionDepth } from "../latex-language/sections.js";
-import { escapeAt } from "./escapes.js";
-import { styleMark } from "./styles.js";
+import { escapeAt } from "../prosemirror-shared/escapes.js";
+import { styleMark } from "../prosemirror-shared/styles.js";
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { latexEnvironment } from "../prosemirror-shared/advanced.js";
 

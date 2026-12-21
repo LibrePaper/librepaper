@@ -7,9 +7,7 @@ import { snapshot } from "./contract.js";
 const root = import.meta.env?.LP_COMPILER_VISUAL;
 
 export function compilerEnabled(format) {
-  if (format === "latex") return Boolean(import.meta.env?.LP_OXIDE?.root);
-  if (!root) return false;
-  return format === "markdown" || format === "typst" || format === "html";
+  return format === "org" || format === "markdown" || format === "typst" || format === "html" || format === "latex";
 }
 
 let client;
@@ -41,6 +39,14 @@ function request(input) {
       resolve(null);
     }
   });
+}
+
+async function requestDraft(input) {
+  if (input.route !== "org" || !/include/i.test(input.texts[input.main])) return request(input);
+  const { orgIncludeEdits } = await import("../org-include.js");
+  const { orgTreeReady } = await import("../source-trees.js");
+  if (!await orgTreeReady(input.texts[input.main])) return null;
+  return request({ ...input, includes: orgIncludeEdits(input.texts, input.main) });
 }
 
 let session;
@@ -193,7 +199,7 @@ export async function compilerPage(tree, title = "", options = {}) {
       if (entry?.key !== key) {
         const work = route === "latex"
           ? oxideCompiler.compile({ main, texts, assets }, configuration)
-          : request({ main, texts, title, assets, route });
+          : requestDraft({ main, texts, title, assets, route });
         entry = { key, page: work.catch(() => null) };
         if (inScope()) latest = entry;
       }

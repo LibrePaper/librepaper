@@ -1,10 +1,39 @@
 import { typstTokenAt } from "../prosemirror-v2/typst.js";
+import { TooDeep } from "../prosemirror-v2/typsttable.js";
 import { mathPositions } from "./math.js";
 
 function callAt(source, start) {
-  if (source[start] !== "#" || !/^#[\p{ID_Start}_][\p{ID_Continue}-]*(?:\.[\p{ID_Start}_][\p{ID_Continue}-]*)*\(/u.test(source.slice(start))) return null;
+  if (source[start] !== "#" || !/^#[\p{ID_Start}_][\p{ID_Continue}-]*(?:\.[\p{ID_Start}_][\p{ID_Continue}-]*)*[(\[]/u.test(source.slice(start))) return null;
   const token = typstTokenAt(source, start, source.length);
-  return token?.kind === "opaque" && source[token.to - 1] === ")" ? token : null;
+  return token?.kind === "opaque" && [")", "]"].includes(source[token.to - 1]) ? token : null;
+}
+
+// A custom call may produce no transformed span at all. A unique literal
+// immediately inside its first bracket identifies the opening of a standalone
+// call. Attach the pencil to that run without unlocking any repeated body.
+export function typstCallTargets(project, runs) {
+  const targets = new Map();
+  const file = project.active ?? project.main;
+  if (!/\.typ$/i.test(file)) return targets;
+  const source = project.texts[file];
+  for (const [node, entries] of runs) for (const run of entries) {
+    if (run.file !== file || !run.editable || run.inlineCode || source[run.from - 1] !== "[") continue;
+    const line = source.lastIndexOf("\n", run.from - 1) + 1;
+    const prefix = source.slice(line, run.from - 1).trimStart();
+    if (!prefix.startsWith("#") || prefix.includes("[")) continue;
+    const from = run.from - 1 - prefix.length;
+    try {
+      const token = callAt(source, from);
+      if (!token || token.to <= run.to || source[token.to - 1] !== "]") continue;
+      const target = { file, from, to: token.to, start: run.start,
+        raw: source.slice(from, token.to), sourceObject: "typst-call" };
+      if (!targets.has(node)) targets.set(node, []);
+      targets.get(node).push(target);
+    } catch (error) {
+      if (!(error instanceof TooDeep)) throw error;
+    }
+  }
+  return targets;
 }
 
 // Only characters typed consecutively after a fresh hash can promote

@@ -1,6 +1,6 @@
-import { edge, segments } from "./graphemes.js";
-import { escapeAt, escapeLiteralText } from "./escapes.js";
-import { styleDelimiter } from "./styles.js";
+import { edge, segments } from "../prosemirror-shared/graphemes.js";
+import { escapeAt, escapeLiteralText } from "../prosemirror-shared/escapes.js";
+import { styleDelimiter } from "../prosemirror-shared/styles.js";
 import { planReplaceRange } from "./replace-range.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";

@@ -4,13 +4,14 @@ import { compilerEnabled } from "../compiler-visual/engine.js";
 import { q2Worker } from "../compiler-visual/q2.js";
 import { previewFormatOf } from "../formats.js";
 
-// Isolate opt-in pages both on first paint and on subsequent in-memory hits.
+// Isolate pages by compiler version both on first paint and on subsequent in-memory hits.
 export function previewScope(path) {
   const format = previewFormatOf(path);
   if (format === "quarto") return q2Worker ? q2Worker + "|" : "";
   if (!compilerEnabled(format)) return "";
   const root = import.meta.env?.LP_COMPILER_VISUAL;
-  return format === "latex" ? `${import.meta.env?.LP_OXIDE?.root}|` : `${root}|`;
+  const identity = format === "latex" ? import.meta.env?.LP_OXIDE?.root : root;
+  return identity ? identity + "|" : "";
 }
 
 // Capture before asynchronous figure collection. Keep binary assets shared.

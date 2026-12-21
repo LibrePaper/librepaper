@@ -17,14 +17,14 @@ export async function checkWriting(page, deployment, format, snapshot) {
       const url = new URL(`/docs/${published.slug}`, deployment.browserBase);
       console.log(format, variant, startingMode);
       await page.goto(url.href);
-      const surface = page.locator(".pm-paper .pmv2-content");
+      const surface = page.locator(".pm-paper .compiler-visual[aria-readonly=false]");
       const reopen = async expected => {
         await page.goto(url.href);
         await visual.waitFor();
         if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
         await surface.waitFor({ state: "visible" });
-        await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, expected);
-        assert.equal(await page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source), expected, `${format}/${variant}: reopened source bytes`);
+        await page.waitForFunction(expected => document.querySelector(".pm-paper")?.visualEditor?.getSource() === expected, expected);
+        assert.equal(await page.locator(".pm-paper").evaluate(node => node.visualEditor.getSource()), expected, `${format}/${variant}: reopened source bytes`);
       };
       await visual.waitFor();
       if (startingMode === "source") {
@@ -38,13 +38,17 @@ export async function checkWriting(page, deployment, format, snapshot) {
       }
       if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
       await surface.waitFor();
-      await surface.locator(".pmv2-figure > img").evaluate(async img => { await img.decode(); });
+      await surface.locator("[data-rich] img").evaluate(async img => { await img.decode(); });
       if (variant === "duplicate") {
         await until("original Typst source persisted", async () => {
           assert.equal((await snapshot(published.slug))["main.typ"], published.source);
           return true;
         }, 5000);
-        await surface.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).first().click();
+        const repeated = surface.locator("li").filter({ hasText: "Treatment is random." });
+        await repeated.nth(1).waitFor();
+        assert.equal(await repeated.count(), 2, "the custom call renders its body twice");
+        assert.equal(await repeated.locator("[data-editable]").count(), 0, "neither repeated source is directly writable");
+        await surface.locator("p").filter({ hasText: "Independence" }).locator(".compiler-source-inline button").first().click();
         const dialog = page.locator(".pmv2-source-overlay[open]");
         assert.match(await dialog.locator("textarea").inputValue(), /^#assumption\[Independence\]/);
         await dialog.getByRole("button", { name: "Cancel", exact: true }).click();

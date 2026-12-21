@@ -8,62 +8,12 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
-import { isAbsolute, resolve } from "node:path";
-import { createHash } from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { KATEX_PATH } from "./tools/katex-path.mjs";
 import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
-import { oxideAssets } from "./tools/compiler-visual/oxide/assets.mjs";
-
-// Keep experimental compilers separate from the pinned renderer URLs.
-// Group worker assets under one digest so relative imports stay valid.
-const experimentalFiles = new Map();
-const compilerAssets = {
-  name: "librepaper-compiler-assets",
-  apply: "build",
-  async config() {
-    experimentalFiles.clear();
-    const stage = (name, files) => {
-      const hash = createHash("sha256");
-      for (const [path, bytes] of files) hash.update(path).update(bytes);
-      const dir = "assets/" + name + "-" + hash.digest("hex").slice(0, 16);
-      for (const [path, bytes] of files) experimentalFiles.set(dir + path, bytes);
-      return "/" + dir;
-    };
-    const root = process.env.LP_COMPILER_VISUAL;
-    let visual = "", worker = "";
-    if (root) {
-      if (!isAbsolute(root)) throw Error("LP_COMPILER_VISUAL must be an absolute directory");
-      visual = stage("compiler-visual", ["typst", "markdown", "citations"].map(name => {
-        const file = name + "-probe.wasm";
-        return ["/" + file, readFileSync(resolve(root, file))];
-      }));
-    }
-    if (process.env.LP_Q2 === "1") {
-      // Import outside Vite's config bundle to keep paths relative to the helper.
-      const file = resolve(import.meta.dirname, "tools/q2/assets.mjs");
-      const { q2Assets } = await import(pathToFileURL(file).href);
-      const files = await q2Assets();
-      for (const [path, bytes] of files) {
-        if (!path.endsWith(".js")) continue;
-        // Preserve the absolute keys in wasm-bindgen's import dictionary.
-        const source = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
-        files.set(path, source.replace(/(from ["'])\/pkg\//g, "$1./pkg/").replace(/(from ["'])\/src\//g, "$1../src/"));
-      }
-      worker = stage("q2", files) + "/q2-preview-worker.js";
-    }
-    return { define: {
-      "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
-      "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
-      "import.meta.env.LP_OXIDE": JSON.stringify(oxideAssets(process.env.LP_OXIDE_WASM, stage)),
-    } };
-  },
-  buildStart() {
-    for (const [fileName, source] of experimentalFiles) this.emitFile({ type: "asset", fileName, source });
-  },
-};
+import { compilerAssets } from "./tools/compiler-visual/vite.mjs";
 
 // Mirror URLs are supplied by the adapter; leave the same-origin worker asset
 // alone while preventing Vite from copying the two unused large defaults.

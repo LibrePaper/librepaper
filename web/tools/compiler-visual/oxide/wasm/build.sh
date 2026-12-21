@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage the experimental compiler outside LibrePaper and build its browser ABI.
+# Stage the pinned compiler outside LibrePaper and build its browser ABI.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 trial=${1:?Usage: bash build.sh EMPTY_DIRECTORY [--stage-only]}
@@ -8,18 +8,7 @@ trial=$(cd "$trial" && pwd)
 [[ -z $(ls -A "$trial") ]] || { echo "Expected empty scratch directory: $trial" >&2; exit 1; }
 ref="$here/../oxide.ref"
 
-# Local Git repositories can supply the exact pinned trees without a fetch.
-stage() {
-  local source=$1 revision=$2 dest=$3
-  if [[ -d "$source" ]]; then
-    mkdir "$dest"
-    git -C "$source" archive "$revision" | tar -x -C "$dest"
-  else
-    git init -q "$dest"
-    git -C "$dest" fetch --depth 1 "$source" "$revision"
-    git -C "$dest" checkout -q --detach "$revision"
-  fi
-}
+source "$here/../../stage.sh"
 
 stage "${WASM_LATEX:-https://github.com/LibrePaper/wasm-latex.git}" \
   551da9a80a43bb056a598a59a0bffd8828a0ffa0 "$trial/src"

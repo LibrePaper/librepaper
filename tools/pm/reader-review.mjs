@@ -6,7 +6,7 @@ export async function checkReaderReview(page, format) {
   const surface = page.locator(".pm-paper .ProseMirror");
   await surface.waitFor({ state: "visible" });
   assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format} opens in Visual mode`);
-  const readVisualSource = () => page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source);
+  const readVisualSource = () => page.locator(".pm-paper").evaluate(node => node.visualEditor.getSource());
   const originalNativeSource = await readVisualSource();
 
   const selectPassage = async (text) => {

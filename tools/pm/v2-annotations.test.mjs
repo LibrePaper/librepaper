@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { fitReview, reviewMap, shiftAuthors } from "../../web/src/lib/prosemirror-v2/review-map.js";
+import { fitReview, reviewMap, shiftAuthors } from "../../web/src/lib/prosemirror-shared/review-map.js";
 
 const mapFor = (source, format = "markdown") => {
   const snapshot = parseDocument(source, format), projected = projection(snapshot);

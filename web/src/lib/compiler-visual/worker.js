@@ -1,4 +1,5 @@
 import { call, validateExports } from "../renderer-wasm.js";
+import { compileOrg } from "./org.js";
 import { authored, mapPage } from "./paths.js";
 
 const modules = new Map();
@@ -11,7 +12,7 @@ function binaryString(bytes) {
   return value;
 }
 
-async function compile({ root, route, main, texts, title, assets }) {
+async function compile({ root, route, main, texts, title, assets, includes }) {
   const files = Object.keys(texts);
   if (route === "html") {
     const { html, nodes } = authored(main, texts);
@@ -28,6 +29,7 @@ async function compile({ root, route, main, texts, title, assets }) {
       wasm = validateExports(instance.exports, url);
       modules.set(route, wasm);
     }
+    if (route === "org") return compileOrg(wasm, main, texts, title, includes);
     const binary = Object.fromEntries(Object.entries(assets).map(([path, bytes]) => [path, binaryString(bytes)]));
     const input = JSON.stringify({ main, texts, title: title || undefined, assets: binary, capture: true });
     reply = JSON.parse(call(wasm, "provenance_probe", input).text);
@@ -38,7 +40,12 @@ async function compile({ root, route, main, texts, title, assets }) {
   }
   if (reply.error || reply.declined || typeof reply.html !== "string") return null;
   const nodes = mapPage(reply.html, reply.emissions, files, route === "typst" ? texts : undefined);
-  return { html: reply.html, map: { version: 1, files, nodes } };
+  // Typst's data-sourcepos tags index the compiler's own file table.
+  // Keep its indices, including null slots for non-project sources.
+  const page = { html: reply.html, map: { version: 1, files, nodes } };
+  if (route === "typst" && Array.isArray(reply.sources))
+    page.sources = reply.sources.map(path => typeof path === "string" && Object.hasOwn(texts, path) ? path : null);
+  return page;
 }
 
 // Preserve compiler state across edits and never interleave two compilations.

@@ -1,6 +1,6 @@
-# Local LaTeXML trial
+# LaTeXML compiler
 
-For the reader, [build the experimental WASM worker](../WASM-NOTES.md) and set `LP_OXIDE_WASM=/absolute/path/to/dist` alongside `LP_COMPILER_VISUAL` before building. The app runs the compiler in the browser and needs no native bridge. Production pins stay unchanged.
+The [reader build](../README.md) uses the [WASM worker](../WASM-NOTES.md) in `web/wasm/oxide` or the absolute path in `LP_OXIDE_WASM`. The app runs the compiler in the browser and needs no native bridge.
 
 ## Standalone native comparison
 

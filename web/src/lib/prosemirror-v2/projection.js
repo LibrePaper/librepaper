@@ -96,7 +96,7 @@ function linkTarget(format, source, extent) {
 }
 
 export function projection(snapshot, previousDoc = null) {
-  const context = [], objects = new Map(), visualFields = [], tasks = [];
+  const objects = new Map(), visualFields = [], tasks = [];
   let ordered = true;
   // Only objects need an ordinal in PM; literal ownership stays in field entries.
   const own = ({ from, to }) => {
@@ -183,7 +183,6 @@ export function projection(snapshot, previousDoc = null) {
           : schema.nodes.paragraph.create(block.kind === "prose" && !continues && !role ? null : { kind: block.kind, ...itemAttrs(block), continues, role }, content);
       } else if (block.kind === "opaque") {
         const text = block.text ?? snapshot.source.slice(block.from, block.to);
-        if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
         node = schema.nodes.opaque.create({ text, owner: own(block), presentation: block.presentation, displayText: block.displayText, include: block.include, count: block.count });
       } else if (block.kind === "cell" && !block.children?.length) {
         node = cellType(block).create(cellAttrs(block), schema.nodes.paragraph.create(null, inline(block, pos + 2)));
@@ -221,7 +220,7 @@ export function projection(snapshot, previousDoc = null) {
     nativeFields = snapshot.fields.map(field => entries.get(field.id)).filter(Boolean);
     if (nativeFields.length === visualFields.length && nativeFields.every((entry, index) => entry === visualFields[index])) nativeFields = visualFields;
   }
-  return { doc, objects, nativeFields, visualFields, tasks, context: context.join("\0") };
+  return { doc, objects, nativeFields, visualFields, tasks };
 }
 
 /** Increment the projection for one character edit in a plain top-level prose block. */

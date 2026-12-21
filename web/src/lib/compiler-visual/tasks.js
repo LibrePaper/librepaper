@@ -1,3 +1,4 @@
+import { orgSyntax } from "../org-language/syntax.js";
 import { authoredBody, htmlElements } from "./html-elements.js";
 import { STATE_OF, TASK_LINE } from "../tasks/grammar.js";
 import { m } from "../paraglide/messages.js";
@@ -19,6 +20,16 @@ export function sourceTask(source, anchor, latex, renderedPrefix) {
   if (renderedPrefix ? anchor !== end - 3 || renderedPrefix[1] !== match[latex ? 1 : 2]
     : anchor < end || !/^[ \t]*$/.test(source.slice(end, anchor))) return null;
   return { boxAt: end - 2, box: source[end - 2] };
+}
+
+// The Org tree owns the checkbox even when the first literal is inside
+// emphasis, or the bullet uses an alphabetic counter.
+function orgTask(source, anchor) {
+  let node = orgSyntax()?.parse(source).resolveInner(anchor, 1);
+  while (node && node.name !== "ListItem") node = node.parent;
+  const box = node?.getChild("Checkbox");
+  if (!box || box.to > anchor || box.to !== box.from + 3 || !STATE_OF[source[box.from + 1]]) return null;
+  return { boxAt: box.from + 1, box: source[box.from + 1] };
 }
 
 function authoredInput(source, node, element) {
@@ -54,6 +65,7 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
   const source = project.texts[file];
   const html = /\.html?$/i.test(file) && file === project.main;
   const latex = /\.tex$/i.test(file);
+  const org = /\.org$/i.test(file);
   const literal = latex || /\.(?:typ|md|markdown)$/i.test(file);
   const hidden = new WeakMap();
   function describe(item) {
@@ -85,7 +97,7 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
     for (const node of prefix) {
       for (const run of runs.get(node) ?? []) {
         if (!run.editable || run.file !== file || marker && (node !== prefix[0] || run.start !== 0)) continue;
-        const task = sourceTask(source, run.from, latex, marker);
+        const task = org ? orgTask(source, run.from) : sourceTask(source, run.from, latex, marker);
         if (task && (!element || (STATE_OF[task.box] === "done") === element.checked)) {
           target = { file, from: task.boxAt - 1, to: task.boxAt + 2, box: task.box };
           break;
@@ -101,6 +113,7 @@ export function taskProjection(project, runs, locateHtml = htmlElements(project.
       hidden.set(node, skip);
       remaining -= skip;
     }
+    if (org && target) return { state: target.box === "-" ? "doing" : STATE_OF[target.box], target };
     return { state: marker ? STATE_OF[marker[1]] : element.checked ? "done" : "todo", target };
   }
   return { describe, hidden };
@@ -110,7 +123,7 @@ export function taskEdit(source, target) {
   if (target.box != null) {
     const { from, to, box } = target;
     if (source.slice(from, to) !== `[${box}]`) return null;
-    return { from: from + 1, to: to - 1, expected: box, insert: STATE_OF[box] === "done" ? " " : "x" };
+    return { from: from + 1, to: to - 1, expected: box, insert: STATE_OF[box] === "done" ? " " : /\.org$/i.test(target.file) ? "X" : "x" };
   }
   const { from, to, insert, expected } = target;
   return source.slice(from, to) === expected ? { from, to, insert, expected } : null;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
-import { reviewMap } from "../../web/src/lib/prosemirror-v2/review-map.js";
+import { reviewMap } from "../../web/src/lib/prosemirror-shared/review-map.js";
 
 const project = (source, format) => { const snapshot = parseDocument(source, format); return { snapshot, ...projection(snapshot) }; };
 /** The node type and exact source of every block with a pencil of its own. */

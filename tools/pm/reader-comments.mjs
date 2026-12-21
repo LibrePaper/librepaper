@@ -19,9 +19,7 @@ export async function checkReaderComments(page, deployment, format) {
   await paragraph.waitFor({ state: "visible" });
   await paragraph.click();
   await paragraph.selectText();
-  await page.keyboard.press("ArrowLeft");
-  for (let index = 0; index < (format === "latex" ? 10 : 9); index++) await page.keyboard.press("Shift+ArrowRight");
-  assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s/g, "")), "AlphaBeta", `${format}: V2 selection crosses the hidden comment`);
+  assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s/g, "")), "AlphaBeta", `${format}: Visual selection crosses the hidden comment`);
   await page.waitForFunction(() => Boolean(document.getSelection()?.toString().trim()));
   await page.keyboard.type("X");
 

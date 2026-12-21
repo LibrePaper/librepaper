@@ -200,13 +200,13 @@ async function checkRenameAcrossVisualFormats(page) {
   await page.waitForFunction(initial => window.currentText() === initial, initial);
   await page.evaluate(select);
 
-  assert.equal(await rename("paper.html"), null);
+  assert.equal(await rename("paper.txt"), null);
   await source.getByText(initial, { exact: true }).waitFor();
   await assertSelection();
 
-  assert.equal(await rename("moved.html"), null);
+  assert.equal(await rename("moved.txt"), null);
   await assertSelection();
-  assert.match(await source.getAttribute("aria-label"), /moved\.html/);
+  assert.match(await source.getAttribute("aria-label"), /moved\.txt/);
 
   assert.equal(await rename("renamed.md"), null);
   await visual.getByText(initial, { exact: true }).waitFor();
@@ -218,7 +218,7 @@ async function checkRenameAcrossVisualFormats(page) {
   await page.keyboard.press("Control+z");
   await page.waitForFunction(initial => window.currentText() === initial, initial);
 
-  assert.equal(await rename("edited.html"), null);
+  assert.equal(await rename("edited.txt"), null);
   await source.getByText(initial, { exact: true }).waitFor();
   await source.focus();
   await page.keyboard.press("End");
@@ -604,7 +604,7 @@ const pageSource = [
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createEditor as createNativeVisualEditor } from ${JSON.stringify(join(root, "web/src/lib/prosemirror-v2/view.js"))}; window.createNativeVisualEditor = createNativeVisualEditor;`,
-  `import { loadTypst } from ${JSON.stringify(join(root, "web/src/lib/prosemirror-shared/engines.js"))};`,
+  `import { renderTypst } from ${JSON.stringify(join(root, "tools/pm/v2-view.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
@@ -639,12 +639,7 @@ const pageSource = [
   `window.editorComponent = () => current.component;`,
   `window.renderTypstDocument = async () => {
     const source = current.session.textOf(current.file).toString();
-    const project = { main: "paper.typ", texts: { "paper.typ": source } };
-    const renderer = await loadTypst(() => project);
-    try {
-      await renderer.prepare(project, "", () => {});
-      return renderer.render(source);
-    } finally { renderer.destroy(); }
+    return renderTypst(source);
   };`,
   `const quartoResults = new SvelteMap();
   window.readQuartoResults = path => quartoResults.get(path) ?? null;
@@ -789,12 +784,27 @@ const pageSource = [
 ].join("\n");
 writeFileSync(entry, pageSource);
 
+// This suite exercises the V2 DOM and editor API, including the standalone
+// demo's historical format fixtures. Production compiler hosts run in the
+// compiler-visual UX matrix. Keep these aliases local to this harness.
+const v2Engine = join(temporary, "v2-engine.js");
+writeFileSync(v2Engine, `export * from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/engine.js"))};
+export const compilerEnabled = () => false;`);
+const v2Fixtures = {
+  name: "v2-fixtures",
+  enforce: "pre",
+  resolveId(id, importer) {
+    if (id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
+    if (id === "./view.js" && importer?.endsWith("/prosemirror-v2/host.js")) return join(root, "tools/pm/v2-view.js");
+  },
+};
+
 let server, browser, desktopTrial;
 try {
   await build({
     configFile: false, root: join(root, "web"),
     define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
-    plugins: [tailwindcss(), svelte(), ...(profileV2 ? [projectionProbe] : [])], logLevel: "error",
+    plugins: [v2Fixtures, tailwindcss(), svelte(), ...(profileV2 ? [projectionProbe] : [])], logLevel: "error",
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "prosemirror-check.js", cssFileName: "prosemirror-check" } },
   });
   server = createServer((request, response) => {

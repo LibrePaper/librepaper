@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { createImeHost } from "../../src/lib/prosemirror-v2/ime.js";
+import { createImeHost } from "../../src/lib/prosemirror-shared/ime.js";
 
 const insert = (baseSource, text) => ({
   baseSource,

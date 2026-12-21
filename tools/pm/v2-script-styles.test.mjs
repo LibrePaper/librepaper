@@ -3,7 +3,7 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
-import { styleDelimiter } from "../../web/src/lib/prosemirror-v2/styles.js";
+import { styleDelimiter } from "../../web/src/lib/prosemirror-shared/styles.js";
 
 for (const format of ["latex", "typst", "markdown", "quarto"]) for (const mark of ["superscript", "subscript"]) {
   test(`${format} ${mark}: native insertion, projection, typing and removal preserve neighbors`, () => {

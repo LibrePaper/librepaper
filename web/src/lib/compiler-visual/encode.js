@@ -1,10 +1,15 @@
+import { simpleOrgEdit } from "../prosemirror-v2/org-edit.js";
+import { orgLabelEdit } from "./org-objects.js";
+import { parseDocument } from "../prosemirror-v2/parse.js";
+import { planEdit } from "../prosemirror-v2/model.js";
 import { escapeParagraphStart } from "../prosemirror-shared/native.js";
-import { escapeInlineText } from "../prosemirror-v2/escapes.js";
+import { escapeInlineText } from "../prosemirror-shared/escapes.js";
 
 // The edit owns only [from,to). Refuse a new block marker if disarming it
 // would require rewriting a neighbouring character outside that interval.
 export function encode(project, file, from, to, text, run) {
   if (/[\r\n\t\0]/.test(text) || !text.isWellFormed()) return null;
+  if (formatFor(project, file) === "org") return orgLiteral(project.texts[file], from, to, text);
   if (run?.inlineCode) {
     const ext = file.split(".").pop().toLowerCase();
     if (!/^(md|markdown|qmd|typ)$/.test(ext) || !/^[\p{L}\p{N}]*$/u.test(text)) return null;
@@ -32,10 +37,25 @@ export function encode(project, file, from, to, text, run) {
 export function formatFor(project, file) {
   const ext = file.split(".").pop().toLowerCase();
   return ({ md: "markdown", markdown: "markdown", qmd: "quarto", tex: "latex", typ: "typst",
-    htm: "html", html: "html" })[ext] ?? project.format;
+    org: "org", htm: "html", html: "html" })[ext] ?? project.format;
+}
+
+// Reuse the native Org delimiter guard for structural lines and punctuation.
+// On ordinary prose the same simple-line invariant keeps typing local.
+function orgLiteral(source, from, to, text) {
+  if (simpleOrgEdit(source, from, to, text)) return text;
+  const snapshot = parseDocument(source, "org", { caret: from });
+  const field = snapshot.fields.find(f => f.from <= from && f.to >= to);
+  if (!field) return orgLabelEdit(source, from, to, text);
+  const plan = planEdit(snapshot, { kind: "replace", id: field.id, from: from - field.from,
+    to: to - field.from, text });
+  if (plan?.changes.length !== 1) return null;
+  const [edit] = plan.changes;
+  return edit.from === from && edit.to === to && edit.insert === text ? text : null;
 }
 
 function literalText(text, format) {
+  if (format === "org") return text;
   if (format === "html") return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   if (!["markdown", "quarto", "typst", "latex"].includes(format)) return null;
   const encoded = escapeInlineText(text, format);

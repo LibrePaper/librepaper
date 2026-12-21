@@ -1,7 +1,7 @@
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planMarkRange } from "../prosemirror-v2/mark-range.js";
-import { styleExtents } from "../prosemirror-v2/styles.js";
-import { edge } from "../prosemirror-v2/graphemes.js";
+import { styleExtents } from "../prosemirror-shared/styles.js";
+import { edge } from "../prosemirror-shared/graphemes.js";
 import { compileSourceEdits } from "../source-edits.js";
 
 const marks = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" };

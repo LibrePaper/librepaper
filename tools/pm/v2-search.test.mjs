@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
-import { searchMatches } from "../../web/src/lib/prosemirror-v2/search.js";
+import { searchMatches } from "../../web/src/lib/prosemirror-shared/search.js";
 
 const spellings = {
   latex: { bold: ["\\textbf{", "}"], escape: "\\%", comment: "% secretword" },
