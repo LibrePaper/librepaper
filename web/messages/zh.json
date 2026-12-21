@@ -3859,11 +3859,10 @@
   "dropbox_choose_folder": "选择文件夹",
   "dropbox_change_folder": "更改文件夹",
   "dropbox_folder_root": "Dropbox 根目录",
-  "dropbox_folder_up": "上级文件夹",
-  "dropbox_folder_empty": "这里没有文件夹。",
+  "dropbox_folder_empty": "没有子文件夹。",
   "dropbox_folder_failed": "无法加载 Dropbox 文件夹。",
   "dropbox_connect_failed": "无法连接 Dropbox。",
-  "dropbox_disconnect": "断开连接",
+  "dropbox_disconnect": "断开 Dropbox",
   "dropbox_last_sync": "上次同步时间：{time}",
   "dropbox_never_synced": "尚未同步",
   "dropbox_preview_loading": "正在检查文件…",
@@ -3889,7 +3888,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_title": "确认 Dropbox 同步",
   "dropbox_choose_resolution": "选择如何解决此差异。",
-  "dropbox_connected": "已连接到 Dropbox",
   "dropbox_diff_binary": "此文件不包含可比较的文本。",
   "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 {scope}，然后断开连接并重新连接。",
   "dropbox_folder_error_detail": "无法加载文件夹（状态 {status}，{tag}）。",
@@ -4051,5 +4049,9 @@
   "dropbox_download_all": "下载所有符合条件的文件",
   "dropbox_skip_all": "全部跳过",
   "dropbox_reset": "重置操作",
-  "dropbox_failed": "同步失败。"
+  "dropbox_failed": "同步失败。",
+  "dropbox_change": "更改…",
+  "dropbox_use_folder": "使用此文件夹",
+  "dropbox_filter_folders": "筛选文件夹",
+  "dropbox_no_matches": "没有匹配的文件夹。"
 }

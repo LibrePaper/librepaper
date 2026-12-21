@@ -3874,11 +3874,10 @@
   "dropbox_choose_folder": "Escolher pasta",
   "dropbox_change_folder": "Alterar pasta",
   "dropbox_folder_root": "Raiz do Dropbox",
-  "dropbox_folder_up": "Pasta superior",
-  "dropbox_folder_empty": "Não há pastas aqui.",
+  "dropbox_folder_empty": "Não há subpastas.",
   "dropbox_folder_failed": "Não foi possível carregar as pastas do Dropbox.",
   "dropbox_connect_failed": "Não foi possível conectar ao Dropbox.",
-  "dropbox_disconnect": "Desconectar",
+  "dropbox_disconnect": "Desconectar do Dropbox",
   "dropbox_last_sync": "Última sincronização: {time}",
   "dropbox_never_synced": "Ainda não sincronizado",
   "dropbox_preview_loading": "Verificando arquivos…",
@@ -3904,7 +3903,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_title": "Confirmar sincronização do Dropbox",
   "dropbox_choose_resolution": "Escolha como resolver esta diferença.",
-  "dropbox_connected": "Conectado ao Dropbox",
   "dropbox_diff_binary": "Este arquivo não contém texto para comparar.",
   "dropbox_folder_scope_error": "Ative {scope} nas configurações do app do Dropbox e desconecte-se e conecte-se novamente.",
   "dropbox_folder_error_detail": "Não foi possível carregar as pastas (status {status}, {tag}).",
@@ -4076,5 +4074,9 @@
   "dropbox_download_all": "Baixar todos os arquivos elegíveis",
   "dropbox_skip_all": "Ignorar tudo",
   "dropbox_reset": "Redefinir ações",
-  "dropbox_failed": "Falha na sincronização."
+  "dropbox_failed": "Falha na sincronização.",
+  "dropbox_change": "Alterar…",
+  "dropbox_use_folder": "Usar esta pasta",
+  "dropbox_filter_folders": "Filtrar pastas",
+  "dropbox_no_matches": "Nenhuma pasta correspondente."
 }

@@ -3859,11 +3859,10 @@
   "dropbox_choose_folder": "フォルダーを選択",
   "dropbox_change_folder": "フォルダーを変更",
   "dropbox_folder_root": "Dropboxのルート",
-  "dropbox_folder_up": "親フォルダー",
-  "dropbox_folder_empty": "ここにフォルダーはありません。",
+  "dropbox_folder_empty": "サブフォルダーはありません。",
   "dropbox_folder_failed": "Dropboxのフォルダーを読み込めませんでした。",
   "dropbox_connect_failed": "Dropboxに接続できませんでした。",
-  "dropbox_disconnect": "接続を解除",
+  "dropbox_disconnect": "Dropboxの接続を解除",
   "dropbox_last_sync": "最終同期: {time}",
   "dropbox_never_synced": "未同期",
   "dropbox_preview_loading": "ファイルを確認中…",
@@ -3889,7 +3888,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_title": "Dropbox同期を確認",
   "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
-  "dropbox_connected": "Dropboxに接続済み",
   "dropbox_diff_binary": "このファイルには比較できるテキストがありません。",
   "dropbox_folder_scope_error": "Dropboxアプリの設定で{scope}を有効にし、接続を解除してから再接続してください。",
   "dropbox_folder_error_detail": "フォルダーを読み込めませんでした（status {status}、{tag}）。",
@@ -4051,5 +4049,9 @@
   "dropbox_download_all": "対象ファイルをすべてダウンロード",
   "dropbox_skip_all": "すべてスキップ",
   "dropbox_reset": "操作をリセット",
-  "dropbox_failed": "同期に失敗しました。"
+  "dropbox_failed": "同期に失敗しました。",
+  "dropbox_change": "変更…",
+  "dropbox_use_folder": "このフォルダーを使用",
+  "dropbox_filter_folders": "フォルダーを絞り込む",
+  "dropbox_no_matches": "一致するフォルダーはありません。"
 }

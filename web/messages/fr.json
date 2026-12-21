@@ -3874,11 +3874,10 @@
   "dropbox_choose_folder": "Choisir un dossier",
   "dropbox_change_folder": "Changer de dossier",
   "dropbox_folder_root": "Racine de Dropbox",
-  "dropbox_folder_up": "Dossier parent",
-  "dropbox_folder_empty": "Aucun dossier ici.",
+  "dropbox_folder_empty": "Aucun sous-dossier.",
   "dropbox_folder_failed": "Impossible de charger les dossiers Dropbox.",
   "dropbox_connect_failed": "Impossible de se connecter à Dropbox.",
-  "dropbox_disconnect": "Déconnecter",
+  "dropbox_disconnect": "Déconnecter Dropbox",
   "dropbox_last_sync": "Dernière synchronisation : {time}",
   "dropbox_never_synced": "Pas encore synchronisé",
   "dropbox_preview_loading": "Vérification des fichiers…",
@@ -3904,7 +3903,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_title": "Confirmer la synchronisation Dropbox",
   "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
-  "dropbox_connected": "Connecté à Dropbox",
   "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
   "dropbox_folder_scope_error": "Activez {scope} dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
   "dropbox_folder_error_detail": "Chargement des dossiers impossible (statut {status}, {tag}).",
@@ -4076,5 +4074,9 @@
   "dropbox_download_all": "Télécharger tous les fichiers admissibles",
   "dropbox_skip_all": "Tout ignorer",
   "dropbox_reset": "Réinitialiser les actions",
-  "dropbox_failed": "Échec de la synchronisation."
+  "dropbox_failed": "Échec de la synchronisation.",
+  "dropbox_change": "Changer…",
+  "dropbox_use_folder": "Utiliser ce dossier",
+  "dropbox_filter_folders": "Filtrer les dossiers",
+  "dropbox_no_matches": "Aucun dossier correspondant."
 }

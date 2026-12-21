@@ -3874,11 +3874,10 @@
   "dropbox_choose_folder": "Elegir carpeta",
   "dropbox_change_folder": "Cambiar carpeta",
   "dropbox_folder_root": "Raíz de Dropbox",
-  "dropbox_folder_up": "Carpeta superior",
-  "dropbox_folder_empty": "No hay carpetas aquí.",
+  "dropbox_folder_empty": "No hay subcarpetas.",
   "dropbox_folder_failed": "No se pudieron cargar las carpetas de Dropbox.",
   "dropbox_connect_failed": "No se pudo conectar con Dropbox.",
-  "dropbox_disconnect": "Desconectar",
+  "dropbox_disconnect": "Desconectar Dropbox",
   "dropbox_last_sync": "Última sincronización: {time}",
   "dropbox_never_synced": "Aún no se ha sincronizado",
   "dropbox_preview_loading": "Comprobando archivos…",
@@ -3904,7 +3903,6 @@
   "dropbox_local_side": "LibrePaper",
   "dropbox_confirm_title": "Confirmar sincronización de Dropbox",
   "dropbox_choose_resolution": "Elige cómo resolver esta diferencia.",
-  "dropbox_connected": "Conectado a Dropbox",
   "dropbox_diff_binary": "Este archivo no contiene texto para comparar.",
   "dropbox_folder_scope_error": "Activa {scope} en los ajustes de tu aplicación de Dropbox. Después, desconéctate y vuelve a conectarte.",
   "dropbox_folder_error_detail": "No se pudieron cargar las carpetas (estado {status}, {tag}).",
@@ -4076,5 +4074,9 @@
   "dropbox_download_all": "Descargar todos los archivos aptos",
   "dropbox_skip_all": "Omitir todo",
   "dropbox_reset": "Restablecer acciones",
-  "dropbox_failed": "Error de sincronización."
+  "dropbox_failed": "Error de sincronización.",
+  "dropbox_change": "Cambiar…",
+  "dropbox_use_folder": "Usar esta carpeta",
+  "dropbox_filter_folders": "Filtrar carpetas",
+  "dropbox_no_matches": "No hay carpetas coincidentes."
 }

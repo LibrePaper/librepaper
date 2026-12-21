@@ -30,7 +30,6 @@
   "accountsettings_type_after": "to confirm",
   "accountsettings_type_before": "Type",
   "dropbox_title": "Dropbox",
-  "dropbox_connected": "Connected to Dropbox",
   "dropbox_local_side": "LibrePaper",
   "dropbox_preview_failed": "Could not compare the project with Dropbox.",
   "dropbox_diff_failed": "Could not load this text comparison.",
@@ -44,11 +43,10 @@
   "dropbox_choose_folder": "Choose folder",
   "dropbox_change_folder": "Change folder",
   "dropbox_folder_root": "Dropbox root",
-  "dropbox_folder_up": "Parent folder",
-  "dropbox_folder_empty": "No folders here.",
+  "dropbox_folder_empty": "No subfolders.",
   "dropbox_folder_failed": "Could not load Dropbox folders.",
   "dropbox_connect_failed": "Could not connect to Dropbox.",
-  "dropbox_disconnect": "Disconnect",
+  "dropbox_disconnect": "Disconnect Dropbox",
   "dropbox_last_sync": "Last synced {time}",
   "dropbox_never_synced": "Not synced yet",
   "dropbox_preview_loading": "Checking files…",
@@ -4076,5 +4074,9 @@
   "dropbox_download_all": "Download all eligible files",
   "dropbox_skip_all": "Skip all",
   "dropbox_reset": "Reset actions",
-  "dropbox_failed": "Sync failed."
+  "dropbox_failed": "Sync failed.",
+  "dropbox_change": "Change…",
+  "dropbox_use_folder": "Use this folder",
+  "dropbox_filter_folders": "Filter folders",
+  "dropbox_no_matches": "No matching folders."
 }
