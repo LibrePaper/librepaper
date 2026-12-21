@@ -66,3 +66,23 @@ test('Dropbox client rejects stale download revisions and missing delete revisio
   await assert.rejects(client.download('/doc.tex', 'older'), /revision changed/);
   await assert.rejects(client.remove('/doc.tex', null), /revision are required/);
 });
+
+test('folder listing exposes only safe structured Dropbox error fields', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => Response.json({ error: { '.tag': 'missing_scope', required_scope: 'files.metadata.read', token: 'secret' }, error_summary: 'also/bad' }, { status: 403 });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.listFolders(''), (error) => {
+    assert.equal(error.status, 403);
+    assert.equal(error.tag, 'missing_scope');
+    assert.equal(error.requiredScope, 'files.metadata.read');
+    assert.equal(JSON.stringify(error).includes('secret'), false);
+    assert.equal(error.token, undefined);
+    return true;
+  });
+});
+
+test('folder listing checks a provided token scope before requesting', async () => {
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000, { scope: 'files.content.read' });
+  await assert.rejects(client.listFolders(''), (error) => error.requiredScope === 'files.metadata.read');
+});
