@@ -135,10 +135,10 @@ try {
     const source = texts[main];
     const record = await run(texts);
     const original = JSON.stringify(record);
-    const render = (text, saved, direct = false) => page.evaluate(async input => {
+    const render = (text, saved, direct = false, config = {}) => page.evaluate(async input => {
       const { render } = await import("/client.js");
       return render(input);
-    }, { main, texts: { ...texts, [main]: text }, record: saved, direct });
+    }, { main, texts: { ...texts, ...config, [main]: text }, record: saved, direct });
 
     const fresh = await render(source, record);
     assert.equal(fresh.houseStyle, true);
@@ -151,6 +151,33 @@ try {
     assert.equal(fresh.png, 1);
     assert.equal(fresh.table, true);
     assert.equal(fresh.stale, 0);
+
+    const projectConfig = "project:\n  type: default\n  render: ['**/*.qmd']\n";
+    const configured = (metadata) => render(source, record, false, {
+      "_quarto.yml": projectConfig + metadata,
+    });
+    const hidden = await configured("execute:\n  include: false # hide cells entirely\n");
+    assert.match(hidden.prose, /Native Q2 heading/);
+    assert.doesNotMatch(hidden.prose, /trial-result-703|37 \* 19|trial-row/);
+    assert.deepEqual(hidden.outputs, []);
+    assert.equal(hidden.png, 0);
+    assert.equal(hidden.table, false);
+
+    const noEcho = await configured("execute: {echo: false}\n");
+    assert.doesNotMatch(noEcho.prose, /37 \* 19/);
+    assert.deepEqual(noEcho.outputs, fresh.outputs);
+
+    const noOutput = await configured("execute:\n  output: false\n");
+    assert.match(noOutput.prose, /37 \* 19/);
+    assert.doesNotMatch(noOutput.prose, /trial-result-703/);
+    // The knitr table's local output: asis overrides the project default.
+    assert.deepEqual(noOutput.outputs, language === "r" ? [fresh.outputs[2]] : []);
+    assert.equal(noOutput.png, 0);
+    assert.equal(noOutput.table, language === "r");
+
+    const restored = await configured("execute:\n  include: true\n");
+    assert.deepEqual(restored.outputs, fresh.outputs);
+    assert.equal(restored.stale, 0);
 
     if (visual) {
       const expected = [

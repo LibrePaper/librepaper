@@ -166,3 +166,60 @@ test("unscoped Q2 callers share pending work and discard results independently",
   assert.equal(await paint, page);
   assert.equal(await cachedDraft(input, noCompile, { retain: true }), page);
 });
+
+for (const previewFirst of [false, true]) {
+  const firstPane = previewFirst ? "Preview" : "Visual";
+  test(`scoped Q2 ${firstPane} receives its own result while a newer draft retains the cache`, async t => {
+    const scope = draftScope(t, async () => new Response(null, { status: 404 }));
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const firstInput = { source: "first" };
+    const newerInput = { source: "newer", results: true };
+    const firstPage = { html: "<p>first</p>" };
+    const newerPage = { html: "<p>newer</p>" };
+    const first = cachedDraft(firstInput, () => {
+      started.resolve();
+      return release.promise;
+    }, { retain: true, preview: previewFirst });
+    await started.promise;
+    try {
+      assert.equal(await cachedDraft(newerInput, () => newerPage, {
+        retain: true, private: true, preview: !previewFirst,
+      }), newerPage);
+    } finally {
+      release.resolve(firstPage);
+    }
+    assert.equal(await first, firstPage);
+    assert.equal(await readArtifact(scope, await artifactKey({ version: 1, fields: firstInput })), null);
+    assert.equal(await cachedDraft(newerInput, () => assert.fail("expected retained newer draft"), {
+      retain: true, private: true,
+    }), newerPage);
+  });
+}
+
+test("scoped Q2 callers share pending work when Visual is canceled", async t => {
+  draftScope(t, () => assert.fail("expected local work"));
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const joined = Promise.withResolvers();
+  const input = { source: "same input" };
+  const page = { html: "<p>shared</p>" };
+  let current = true;
+  const visual = cachedDraft(input, () => {
+    started.resolve();
+    return release.promise;
+  }, { retain: true, current: () => current });
+  await started.promise;
+  let checks = 0;
+  const noCompile = () => assert.fail("expected shared work");
+  const paint = cachedDraft(input, noCompile, { retain: true, preview: true, current() {
+    if (++checks === 2) joined.resolve();
+    return true;
+  } });
+  await joined.promise;
+  current = false;
+  release.resolve(page);
+  assert.equal(await visual, null);
+  assert.equal(await paint, page);
+  assert.equal(await cachedDraft(input, noCompile, { retain: true }), page);
+});

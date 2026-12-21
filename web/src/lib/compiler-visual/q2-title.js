@@ -14,7 +14,8 @@ export function q2Title(source) {
   const title = yamlFrontMatter(source, end.index, "quarto")?.find(block => block.role === "title");
   if (!title || title.parts.length !== 1 || "value" in title.parts[0] || title.yaml.style === "block") return null;
   const text = source.slice(title.yaml.from, title.yaml.to);
-  return text === text.trim() && simpleTitle.test(text) ? { yaml: title.yaml, text } : null;
+  return text === text.trim() && simpleTitle.test(text)
+    ? { yaml: title.yaml, text, frontMatterEnd: end.index + end[0].replace(/\r$/, "").length } : null;
 }
 
 export function q2TitleEdit(source, from, to, text, run) {
@@ -24,4 +25,15 @@ export function q2TitleEdit(source, from, to, text, run) {
   if (value !== value.trim() || !simpleTitle.test(value)) return null;
   const change = encodeYamlEdit(source, title, from, to, text);
   return change?.from === from && change.to === to && change.insert === text ? text : null;
+}
+
+// Require an existing blank line after the closing fence. Insert at the
+// start of the body so typing in the new paragraph never reaches YAML.
+export function q2TitleParagraph(source, run) {
+  const title = q2Title(source);
+  if (!title || title.yaml.from !== run.from || title.yaml.to !== run.to) return null;
+  const separator = /^(\r?\n)[ \t]*\r?\n/.exec(source.slice(title.frontMatterEnd));
+  if (!separator) return null;
+  const at = title.frontMatterEnd + separator[0].length;
+  return { at, insert: separator[1].repeat(2), caret: at };
 }

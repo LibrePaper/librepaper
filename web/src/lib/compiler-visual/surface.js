@@ -22,6 +22,7 @@ import { snapshot as identity } from "./contract.js";
 import { structure } from "./structure.js";
 import { paragraphSplice } from "./paragraph-splice.js";
 import { paragraphAfter } from "./paragraph.js";
+import { q2TitleParagraph } from "./q2-title.js";
 import { emptyCellRun } from "./empty-cell.js";
 import { mathRange, mathPositions } from "./math.js";
 import { typstCallRange, typstCallTargets } from "./typst-edges.js";
@@ -590,6 +591,49 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     view.focus();
     return true;
   }
+  function projectHeading(name, file, plan) {
+    const { selection, storedMarks, tr } = view.state;
+    const { $from, $to, anchor, head } = selection;
+    if (formatFor(snapshot, file) !== "quarto" || $from.depth !== 1 || !$from.sameParent($to) ||
+        !/^(?:p|h[1-6])$/.test($from.parent.type.name) ||
+        (name !== "paragraph" && !/^h[1-6]$/.test(name))) return null;
+    // A Q2 document title is source metadata with a generated heading.
+    if (intervals.some(r => r.origin === "q2-title" && r.lo >= $from.start() && r.hi <= $from.end())) return null;
+    const native = new StepMap(plan.changes.flatMap(c => [c.from, c.to - c.from, c.insert.length]));
+    const mapped = [];
+    for (const run of intervals) {
+      if (run.file !== file) {
+        mapped.push(run);
+        continue;
+      }
+      const from = native.map(run.from), to = native.map(run.to, -1);
+      if (to - from === run.hi - run.lo &&
+          plan.source.slice(from, to) === snapshot.texts[file].slice(run.from, run.to)) {
+        mapped.push({ ...run, from, to });
+      } else if (run.lo >= $from.start() && run.hi <= $from.end()) return null;
+    }
+    if (locate(file, plan.caret.anchor, mapped) !== anchor ||
+        locate(file, plan.caret.head, mapped) !== head) return null;
+
+    // Changing the block type leaves inline positions intact.
+    tr.setBlockType($from.pos, $to.pos, schema.nodes[name === "paragraph" ? "p" : name]);
+    if (!tr.docChanged) return null;
+    tr.setSelection(TextSelection.create(tr.doc, anchor, head)).setStoredMarks(storedMarks);
+    if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return false;
+    intervals = mapped;
+    jumps = jumps.map(j => {
+      if (!j || j.file !== file) return j;
+      const from = native.map(j.from), to = native.map(j.to, -1);
+      return to >= from && plan.source.slice(from, to) === snapshot.texts[file].slice(j.from, j.to)
+        ? { ...j, from, to } : null;
+    });
+    snapshot.texts[file] = plan.source;
+    pending = lastEscape = null;
+    localCaret = selection.empty ? { file, offset: plan.caret.head } : null;
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+    view.focus();
+    return true;
+  }
   function boundaryEdit(action) {
     if (disposed || locked || partial || view.composing) return;
     const { empty, $head } = view.state.selection;
@@ -600,7 +644,13 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
         snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
     const file = r.file, offset = r.from + $head.pos - r.lo;
     const append = action === "split" && !item && $head.pos === $head.end();
-    const after = append && paragraphAfter(snapshot, file, offset);
+    const title = r.origin === "q2-title";
+    const after = append && (title ? q2TitleParagraph(snapshot.texts[file], r) : paragraphAfter(snapshot, file, offset));
+    if (title && !after) return;
+    if (action !== "split" && !item) {
+      const neighbor = action === "next" ? $head.after() + 1 : $head.before() - 1;
+      if (hit(neighbor, neighbor)?.origin === "q2-title") return;
+    }
     const plan = after ? { changes: [{ from: after.at, to: after.at, insert: after.insert, expected: "" }],
       source: snapshot.texts[file].slice(0, after.at) + after.insert + snapshot.texts[file].slice(after.at),
       caret: after.caret } : structure(snapshot, file, offset, action);
@@ -957,6 +1007,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       const range = getSelection();
       if (range?.file !== file) return true;
       const { $head } = current.state.selection;
+      if (hit($head.pos, $head.pos)?.origin === "q2-title") return true;
       const change = objectPaste(snapshot.texts[file], range.head, moved, {
         html: /\.html?$/i.test(file),
         emptyParagraph: $head.depth === 1 && $head.parent.type === schema.nodes.p && !$head.parent.content.size,
@@ -1275,7 +1326,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     }
     return selectSource(to);
   }
-  return { view, edit, startList, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
+  return { view, edit, startList, projectHeading, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
     clipboardSelection, prepareCut, pasteClipboard,
     rebaseRemote, get partial() { return partial; },
     sourceChanged: annotations.sourceChanged,

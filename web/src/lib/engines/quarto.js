@@ -59,6 +59,11 @@ export function scalar(value) {
   return text;
 }
 
+function yamlValue(value) {
+  const comment = /"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|(?:^|\s)#.*$/g;
+  return scalar(value.replace(comment, (part) => part.trimStart().startsWith("#") ? "" : part));
+}
+
 // Small YAML reader for front matter and #| options.  Unknown YAML is kept as
 // a diagnostic; the source itself is never reserialized.
 export function parseFrontMatter(source) {
@@ -79,7 +84,7 @@ export function parseFrontMatter(source) {
   let arrayItem = null;
   let arrayIndent = -1;
   for (let i = 1; i < close; i += 1) {
-    const line = lines[i];
+    const line = lines[i].replace(/\r$/, "");
     if (!line.trim() || /^\s*#/.test(line)) continue;
     const list = /^(\s*)-\s*(.*)$/.exec(line);
     if (list && arrayKey) {
@@ -99,22 +104,22 @@ export function parseFrontMatter(source) {
     }
     const indent = match[1].length;
     const key = match[2].trim();
-    const rest = match[3] || "";
+    const rest = (match[3] || "").replace(/^#.*$/, "").trim();
     if (indent === 0) {
       current = value;
       currentKey = key;
       arrayKey = !rest && /^(authors?|keywords?|bibliography|csl|filters?)$/i.test(key) ? key : null;
       arrayItem = null;
       arrayIndent = -1;
-      if (rest) current[key] = scalar(rest);
+      if (rest) current[key] = yamlValue(rest);
       else current[key] = arrayKey ? [] : {};
     } else if (arrayItem && indent > arrayIndent && typeof arrayItem === "object" && !Array.isArray(arrayItem)) {
-      arrayItem[key] = scalar(rest);
+      arrayItem[key] = yamlValue(rest);
       current = arrayItem;
     } else if (currentKey && typeof value[currentKey] === "object" && !Array.isArray(value[currentKey])) {
       arrayKey = null;
       current = value[currentKey];
-      current[key] = scalar(rest);
+      current[key] = yamlValue(rest);
     } else {
       diagnostics.push({ severity: "warning", message: m.quarto_yaml_nesting(), line: i + 1, column: indent + 1 });
     }
@@ -146,7 +151,7 @@ function languageOf(info) {
   return value.split(/\s+/)[0].replace(/^\./, "").replace(/[,{].*$/, "").toLowerCase();
 }
 
-function optionValue(value) { return scalar(value); }
+function optionValue(value) { return yamlValue(value); }
 
 function headingOf(line) {
   const match = /^ {0,3}#{1,6}\s+(.+?)\s+\{#([A-Za-z][\w:.-]*)\}\s*$/.exec(line);
@@ -367,8 +372,7 @@ function parseQuartoUncached(source, { path = "main.qmd" } = {}) {
 // `execute:` defaults. The shared-results splitter and the draft both count
 // cells this way, so they agree on which output belongs to which cell.
 export function executedCells(parsed) {
-  const meta = parsed.metadata?.execute;
-  const defaults = meta && typeof meta === "object" ? meta : {};
+  const defaults = executeOptions(parsed.metadata);
   return parsed.cells.filter((cell) => ({ ...defaults, ...cell.options }).include !== false);
 }
 
@@ -397,6 +401,41 @@ function resolveInclude(name, from, lookup) {
   return typeof text === "string" ? { path: requested, text } : null;
 }
 
+function executeOptions(metadata) {
+  const value = metadata?.execute;
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function documentExecute(path, lookup, metadata) {
+  const directories = [""];
+  for (const part of path.split("/").slice(0, -1)) {
+    directories.push(directories.at(-1) + part + "/");
+  }
+  const read = (directory, name) => {
+    const text = lookup(directory + name + ".yml") ?? lookup(directory + name + ".yaml");
+    if (typeof text !== "string") return null;
+    const body = text.replace(/^\uFEFF/, "").replace(/^---[ \t]*\r?\n/, "");
+    return parseFrontMatter(`---\n${body}\n---\n`).value;
+  };
+
+  let root = directories.length - 1;
+  let project = read(directories[root], "_quarto");
+  while (root > 0 && !project) {
+    root--;
+    project = read(directories[root], "_quarto");
+  }
+  // Includes are spliced into the rendered document and use its defaults.
+  const defaults = { ...executeOptions(project) };
+  for (const directory of directories.slice(root)) {
+    Object.assign(defaults, executeOptions(read(directory, "_metadata")));
+  }
+  return Object.assign(defaults, executeOptions(metadata));
+}
+
+function showsOutput(options) {
+  return options.include !== false && options.output !== false && options.results !== "hide";
+}
+
 // One pass over the document in document order: the main file and its
 // block-level `{{< include >}}` files, expanded like the renderer does. Yields
 // the executed cells and the inline values of the prose (front matter and
@@ -408,8 +447,8 @@ function walkDocument(source, { path = "main.qmd", files = null } = {}) {
     : files && typeof files === "object" ? (name) => (Object.hasOwn(files, name) ? files[name] : undefined)
     : () => undefined;
   const mainParsed = parseQuarto(source, { path });
-  const meta = mainParsed.metadata?.execute;
-  const defaults = meta && typeof meta === "object" ? meta : {};
+  const defaults = documentExecute(path, lookup, mainParsed.metadata);
+  const documentDefaults = executeOptions(mainParsed.metadata);
   const cells = [];
   const parsedCells = new Map();
   const inlines = [];
@@ -430,7 +469,13 @@ function walkDocument(source, { path = "main.qmd", files = null } = {}) {
       const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
       if (open) {
         const cell = cellAt.get(i);
-        if (cell && ({ ...defaults, ...cell.options }).include !== false) cells.push({ ...cell, file, main: isMain });
+        if (cell) {
+          const options = { ...defaults, ...cell.options };
+          // Keep every cell as a match candidate, even when its output is hidden.
+          // Older records omit cells hidden by source-level include options.
+          const legacyIncluded = ({ ...documentDefaults, ...cell.options }).include !== false;
+          cells.push({ ...cell, options, file, main: isMain, legacyIncluded });
+        }
         fence = { char: open[1][0], length: open[1].length };
         continue;
       }
@@ -449,7 +494,7 @@ function walkDocument(source, { path = "main.qmd", files = null } = {}) {
 // The executed cells of the whole document in document order. Each cell
 // carries `file` (its normalized path) and `main`.
 export function expandedCells(source, options = {}) {
-  return walkDocument(source, options).cells;
+  return walkDocument(source, options).cells.filter((cell) => cell.options.include !== false);
 }
 
 // The inline values of the whole document in document order, in the same walk
@@ -478,25 +523,36 @@ export function matchResults(results, cells) {
   if (!saved.length) return matched;
   const used = new Set();
   const queues = new Map();
+  const keyOf = (file, fingerprint) => JSON.stringify([file, fingerprint]);
   saved.forEach((entry, index) => {
-    if (!queues.has(entry.fingerprint)) queues.set(entry.fingerprint, []);
-    queues.get(entry.fingerprint).push(index);
+    const key = keyOf(entry.path ?? "", entry.fingerprint);
+    if (!queues.has(key)) queues.set(key, []);
+    queues.get(key).push(index);
   });
   for (const cell of cells) {
-    const queue = cell.source_sha256 ? queues.get(cell.source_sha256) : null;
+    const queue = cell.source_sha256 ? queues.get(keyOf(cell.main ? "" : cell.file ?? "", cell.source_sha256)) : null;
     if (!queue?.length) continue;
     const index = queue.shift();
     used.add(index);
     matched.set(cell, { html: saved[index].html, stale: false });
   }
-  cells.forEach((cell, position) => {
-    if (matched.has(cell)) return;
-    let index = cell.label ? saved.findIndex((entry, at) => !used.has(at) && entry.label === cell.label) : -1;
-    if (index < 0 && saved.length === cells.length && !used.has(position)) index = position;
-    if (index < 0) return;
+  for (const cell of cells) {
+    if (matched.has(cell) || !cell.label) continue;
+    const file = cell.main ? "" : cell.file ?? "";
+    const index = saved.findIndex((entry, at) => !used.has(at) && entry.label === cell.label && (entry.path ?? "") === file);
+    if (index < 0) continue;
     used.add(index);
     matched.set(cell, { html: saved[index].html, stale: true });
-  });
+  }
+  const positional = saved.length === cells.length ? cells : cells.filter((cell) => cell.legacyIncluded !== false);
+  if (saved.length === positional.length) {
+    positional.forEach((cell, index) => {
+      const entry = saved[index];
+      if (matched.has(cell) || used.has(index) || (entry.path ?? "") !== (cell.main ? "" : cell.file ?? "") ||
+          (entry.label && entry.label !== cell.label)) return;
+      matched.set(cell, { html: entry.html, stale: true });
+    });
+  }
   return matched;
 }
 
@@ -543,7 +599,7 @@ function sidecarOf(cells, inlines, { results, strings }) {
   const ordered = [];
   for (const [cell, output] of matched) {
     // An empty output is a silent cell: nothing is placed under it.
-    if (!String(output.html ?? "")) continue;
+    if (!showsOutput(cell.options) || !String(output.html ?? "")) continue;
     const entry = { line: cell.startLine + 1, html: String(output.html ?? "").replace(/\r?\n/g, " "), stale: output.stale };
     if (!cell.main) entry.path = cell.file;
     ordered.push({ entry, order: cells.indexOf(cell) });

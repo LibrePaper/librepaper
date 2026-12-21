@@ -48,7 +48,7 @@ LP_Q2_VISUAL=1 node tools/q2/saved-results.mjs
 Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs
 ```
 
-The opt-in stress run holds a real worker request while exercising heading changes, undo and redo, and a peer edit during typing. It also checks that Enter and typing at the end of an unquoted title preserve valid YAML. Set `LIBREPAPER_Q2_STRESS_CASE` to `heading`, `history`, `peer` or `title` to isolate a failure. The heading and title cases currently reproduce lost input and a write inside front matter respectively. Both fail the run.
+The opt-in stress run holds a real worker request while exercising heading changes, undo and redo, and a peer edit during typing. It also checks that Enter and typing at the end of an unquoted title preserve valid YAML. Set `LIBREPAPER_Q2_STRESS_CASE` to `heading`, `history`, `peer` or `title` to isolate a failure. The heading case checks that the new text and caret survive a subsequent peer edit. The title case requires the new paragraph to start after the closing YAML fence.
 
 The matrix exercised local edits and caret, main-file and include updates, saved outputs, unsupported-project fallback, and the Preview artifact cache. Its cases use small synthetic project trees and a single tab with injected peer updates. Cache publication timing measures a locally intercepted PUT. The R and Python saved-results harness generates outputs with the Quarto CLI and checks their placement in the browser.
 

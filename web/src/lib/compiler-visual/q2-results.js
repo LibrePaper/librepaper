@@ -147,10 +147,9 @@ export async function q2ResultsDraft(tree, render) {
         const cellOptions = { ...defaults, ...cell.options };
         const key = locationKey(file, cell.startLine + 1);
         const hide = cellOptions.include === false || cellOptions.echo === false;
-        const suppressOutput = cellOptions.include === false || cellOptions.output === false || cellOptions.results === "hide";
-        const entry = suppressOutput ? null : outputs.get(key);
+        const entry = outputs.get(key);
         outputs.delete(key);
-        if (hide && /^(?:fig|tbl|lst)-/.test(cell.label)) return null;
+        if (hide && entry && /^(?:fig|tbl|lst)-/.test(cell.label)) return null;
         if (!hide && !entry) continue;
         if (!add(file, hide ? cell.sourceStart : cell.sourceEnd, cell.sourceEnd, false, entry)) return null;
       }

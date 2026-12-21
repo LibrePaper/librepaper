@@ -129,16 +129,25 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
     generation.finish();
   }
   const { key } = generation;
-  const current = async () => {
+  const callerCurrent = () => inScope() && (options.current?.() ?? true);
+  const newestNow = () => callerCurrent() &&
+    (installed.newest === generation || (key && installed.newest.key === key));
+  const newest = async () => {
     // A newer request may still be hashing exactly the same tree.
     while (inScope() && installed.newest.key === undefined) {
       await installed.newest.ready;
     }
-    return inScope() && (options.current?.() ?? true) &&
-      (installed.newest === generation || (key && installed.newest.key === key));
+    return newestNow();
   };
+  // A foreground caller with its own lifetime can still use an older
+  // generation. Only the newest input may update the document cache.
+  const independent = options.retain && !options.background;
+  const current = independent ? callerCurrent : newest;
   if (!await current()) return null;
-  if (!key) return compile();
+  if (!key) {
+    const page = await compile();
+    return await current() ? page : null;
+  }
   installed.firstKey ??= key;
   const read = () => options.retain && installed.retained?.key === key ? installed.retained.page
     : options.private ? null : readArtifact(scope, key);
@@ -167,23 +176,20 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
   }
   if (!page) {
     if (!pending.has(key)) {
-      pending.set(key, Promise.resolve().then(async () => {
-        const result = await compile();
-        if (options.retain && result && result.ok !== false && await current()) {
-          installed.retained = { key, page: result };
-        }
-        return result;
-      }).finally(() => pending.delete(key)));
+      pending.set(key, Promise.resolve().then(compile).finally(() => pending.delete(key)));
     }
     page = await pending.get(key);
     if (!page || !await current()) return null;
     if (page.ok === false) return page;
     // Keep the full compiler log and worker timings on the live result only.
     const stored = page.log != null ? { ...page, log: undefined, timings: undefined } : page;
-    if (!options.private) await writeArtifact(scope, key, stored);
+    if (independent ? newestNow() : await newest()) {
+      if (options.retain) installed.retained = { key, page };
+      if (!options.private) await writeArtifact(scope, key, stored);
+    }
   }
   const last = installed.lastPublished;
-  if (!options.private && options.background && await current() && scope.canShare?.() &&
+  if (!options.private && options.background && await newest() && scope.canShare?.() &&
       (last?.key !== key || Date.now() - last.at >= REPUBLISH_MS)) {
     const publication = { key, at: Date.now() };
     installed.lastPublished = publication;
@@ -191,7 +197,7 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
       installed.lastPublished = null;
     }
   }
-  return page;
+  return await current() ? page : null;
 }
 
 // One entry shares in-flight and completed work between the two panes.

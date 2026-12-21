@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { snapshot, validate } from "../../src/lib/compiler-visual/contract.js";
-import { q2Title, q2TitleEdit } from "../../src/lib/compiler-visual/q2-title.js";
+import { q2Title, q2TitleEdit, q2TitleParagraph } from "../../src/lib/compiler-visual/q2-title.js";
 import { q2Map } from "../../src/lib/compiler-visual/q2-map.js";
 
 function read(project, map, ...values) {
@@ -133,4 +133,22 @@ test("Q2 binds the unique title template to a single literal YAML title", () => 
   }
   assert.equal(map("---\ntitle: Learn with Quarto\ntitle: Learn with Quarto\n---\n").nodes.length, 0);
   assert.equal(map("---\ntitle: >\n  Learn with Quarto\n---\n").nodes.length, 0);
+});
+
+test("Q2 title paragraph insertion starts after the front matter", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    const frontMatter = ["---", 'title: "My Title"', "format: html", "---  ", "", ""].join(eol);
+    const body = "Original body." + eol;
+    const source = frontMatter + body;
+    const { yaml } = q2Title(source);
+    const { at, insert, caret } = q2TitleParagraph(source, yaml);
+    assert.equal(at, frontMatter.length);
+    assert.equal(caret, at);
+    assert.equal(insert, eol.repeat(2));
+    assert.equal(source.slice(0, at) + "New paragraph." + insert + source.slice(at),
+      frontMatter + "New paragraph." + eol.repeat(2) + body);
+    assert.equal(q2TitleParagraph(source, { ...yaml, to: yaml.to - 1 }), null);
+    const tight = frontMatter.slice(0, -eol.length) + body;
+    assert.equal(q2TitleParagraph(tight, q2Title(tight).yaml), null);
+  }
 });

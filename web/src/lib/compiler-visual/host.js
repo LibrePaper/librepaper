@@ -393,6 +393,11 @@ export function createCompilerEditor(host, {
       }
       const plan = formatPlan(source, format, range, pane.view.state.selection, name);
       if (!plan) return false;
+      const projected = pane.projectHeading(name, file, plan);
+      if (projected !== null) {
+        if (projected) publishSelection();
+        return projected;
+      }
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
       if (!accepted) return false;
       if (!applyLocalSource(accepted.source, plan)) return false;

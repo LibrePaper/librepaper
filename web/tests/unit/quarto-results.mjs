@@ -64,6 +64,50 @@ const defaultedResult = await splitResults(one, defaulted);
 assert.equal(defaultedResult.ok, true);
 assert.equal(defaultedResult.record.cells.length, 1);
 
+// Reuse the same published results after editing project settings. All cells
+// keep their original matching slot, including suppressed, unlabelled cells.
+{
+  const { quartoResultsDocument, quartoSidecarSync } = await import("../../src/lib/engines/quarto.js");
+  const path = "chapters/deep/paper.qmd";
+  const source = [
+    "---", "execute:", "  echo: true # the document wins", "---", "",
+    "```{r}", "1", "```", "",
+    "```{r}", "#| include: true", "#| output: true # the cell wins", "2", "```", "",
+    "```{r}", "#| include: true", "#| results: hide", "3", "```", "",
+    "```{r}", "#| include: true", "4", "```", "",
+  ].join("\n");
+  const cells = parseQuarto(source, { path }).cells;
+  const results = { cells: await Promise.all(cells.map(async (cell, index) => ({
+    fingerprint: await cellFingerprint(cell), html: "<p>Output " + (index + 1) + "</p>",
+  }))) };
+  const files = {
+    "_quarto.yml": "\uFEFF---\r\nexecute:\r\n  include: false\r\n  echo: false\r\n  output: false\r\n",
+    "_metadata.yml": "execute:\n  output: true\n",
+    "chapters/_metadata.yml": "execute:\n  output: false # closer directory wins\n",
+    "chapters/deep/_metadata.yaml": "execute:\n  echo: false\n",
+  };
+  const options = { path, files, results };
+  const { sidecar, defaults } = await quartoResultsDocument(source, options);
+  assert.deepEqual(defaults, { include: false, echo: true, output: false });
+  assert.deepEqual(sidecar.outputs.map((entry) => entry.html), ["<p>Output 2</p>"]);
+  assert.deepEqual(quartoSidecarSync(source, options), sidecar);
+
+  const crlf = source.replaceAll("\n", "\r\n");
+  const parsed = parseQuarto(crlf, { path });
+  assert.equal(parsed.frontMatter.raw, crlf.slice(0, crlf.indexOf("\r\n\r\n") + 2));
+  assert.equal(parsed.cells[0].sourceStart, crlf.indexOf("```{r}"));
+
+  const restored = { ...files, "chapters/deep/_metadata.yaml": "execute: { include: true, output: true }\n" };
+  assert.deepEqual(quartoSidecarSync(source, { ...options, files: restored }).outputs.map((entry) => entry.html), [
+    "<p>Output 1</p>", "<p>Output 2</p>", "<p>Output 4</p>",
+  ]);
+
+  const edited = source.replace("\n1\n", "\n10\n").replace("\n2\n", "\n20\n");
+  assert.deepEqual(quartoSidecarSync(edited, options).outputs.map((entry) => [entry.html, entry.stale]), [
+    ["<p>Output 2</p>", true],
+  ]);
+}
+
 assert.deepEqual(await splitResults(html, qmd.replace(/```\{r\}\nx <- 1:3[\s\S]*?```\n/, "")), { ok: false, reason: "count-mismatch" });
 assert.deepEqual(await splitResults("<main id=\"quarto-document-content\"><p>none</p></main>", qmd), { ok: false, reason: "no-cells" });
 assert.deepEqual(await splitResults(html, "No code here.\n"), { ok: false, reason: "no-cells" });

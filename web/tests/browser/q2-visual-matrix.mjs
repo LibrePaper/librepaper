@@ -427,9 +427,14 @@ async function stress(page, exercise) {
       const editedTitle = splice(title, offset, burst);
       const expected = splice(changed, titleAt + 1, burst);
       assert.equal(await read(page), expected, "typing immediately after relevel");
+      const peer = "Peer paragraph.";
+      const suffix = "\n" + peer + "\n";
+      await page.evaluate(({ text, offset }) => window.remoteInsert(text, offset),
+        { text: suffix, offset: expected.length });
       await release();
+      await paper.locator("p").getByText(peer, { exact: true }).waitFor();
       await paper.locator("h3").getByText(editedTitle, { exact: true }).waitFor();
-      await verify(expected, titleAt + 1 + burst.length, "reconciled heading typing");
+      await verify(expected + suffix, titleAt + 1 + burst.length, "reconciled heading typing");
     } else if (exercise === "history") {
       await clickText(paper.locator("h2"), title, offset);
       assert.equal(await relevel(), true);
@@ -473,16 +478,14 @@ async function stressTitle(page) {
   await page.keyboard.press("Enter");
   await page.keyboard.type(word);
 
-  const actual = await read(page);
-  const appended = source.slice(0, at) + word + source.slice(at);
   const inserted = frontMatter + word + "\n\n" + body;
-  assert.ok(actual === appended || actual === inserted, "title and body retain valid front matter and exact surrounding bytes");
-  const target = actual === appended ? title + word : word;
-  await paper.getByText(target, { exact: true }).waitFor();
+  assert.equal(await read(page), inserted, "Enter after the title starts a paragraph after front matter");
+  await paper.getByText(title, { exact: true }).waitFor();
+  await paper.locator("p").getByText(word, { exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => {
     const selection = window.editorComponent().activeSelection();
     return selection && [selection.anchor, selection.head];
-  }), Array(2).fill((actual === appended ? at : frontMatter.length) + word.length));
+  }), Array(2).fill(frontMatter.length + word.length));
   assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0);
 }
 
