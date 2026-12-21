@@ -34,7 +34,7 @@ test("requires an explicit choice for deletions and handles both sides deleted",
   ));
   assert.deepEqual([rows["deleted-local.md"].kind, rows["deleted-local.md"].action], ["deletedLocal", null]);
   assert.deepEqual([rows["deleted-remote.md"].kind, rows["deleted-remote.md"].action], ["deletedRemote", null]);
-  assert.deepEqual([rows.gone.kind, rows.gone.action], ["same", "skip"]);
+  assert.deepEqual([rows["gone.md"].kind, rows["gone.md"].action], ["same", "skip"]);
   assert.equal(resolve(rows["deleted-local.md"], "local"), "deleteRemote");
   assert.equal(resolve(rows["deleted-local.md"], "remote"), "import");
   assert.equal(resolve(rows["deleted-remote.md"], "local"), "export");
