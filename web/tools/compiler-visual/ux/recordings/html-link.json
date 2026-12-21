@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "recorded-html-link",
+  "format": "html",
+  "body": "<p>Read <a href='https://example.org/guide'>Shared guide</a>.</p><p>The old address.</p>",
+  "expected": "<p>Read <a href='https://example.org/manual'>Shared guide</a>.</p><p>The new address.</p>",
+  "steps": [
+    ["overlay", 0, "<a href='https://example.org/guide'>Shared guide</a>", "<a href='https://example.org/manual'>Shared guide</a>"],
+    ["select", "old", 0, 3, 0],
+    ["type", "new"]
+  ]
+}

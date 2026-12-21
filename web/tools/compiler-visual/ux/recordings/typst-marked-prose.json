@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "recorded-typst-marked-prose",
+  "format": "typst",
+  "body": "Today _Beta_ again.\n\nThe map stays.",
+  "expected": "Today _BeNewta_ again.\n\nThe map folds.",
+  "steps": [
+    ["select", "Beta", 2, 2, 0],
+    ["type", "New"],
+    ["select", "stays", 0, 5, 0],
+    ["type", "folds"]
+  ]
+}

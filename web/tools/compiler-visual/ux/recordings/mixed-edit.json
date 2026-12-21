@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "recorded-mixed-edit",
+  "format": "markdown",
+  "body": "Today Beta again.\n\nRead [guide](https://example.org) here.",
+  "expected": "Today **Beta** today.\n\nRead [guide](https://example.org/manual) here.",
+  "steps": [
+    [
+      "select",
+      "Start sentinel.Today Beta again.Read guide here.E",
+      21,
+      25,
+      0
+    ],
+    [
+      "button",
+      "Bold"
+    ],
+    [
+      "wait",
+      809
+    ],
+    [
+      "select",
+      "art sentinel.Today Beta again.Read guide here.End sen",
+      24,
+      29,
+      0
+    ],
+    [
+      "type",
+      "today"
+    ],
+    [
+      "wait",
+      791
+    ],
+    [
+      "overlay",
+      0,
+      "[guide](https://example.org)",
+      "[guide](https://example.org/manual)"
+    ]
+  ]
+}

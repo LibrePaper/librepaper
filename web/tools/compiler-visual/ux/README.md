@@ -20,6 +20,32 @@ Open `index.html` locally. Select a cell to compare the original document, expec
 - `JOBS` limits concurrent tabs. Within each deployment batch, the runner executes native clipboard cases serially before opening tabs for the other cases. This covers the `moves` group and `equation-cut-paste` and keeps keyboard focus and clipboard contents with the active case.
 - Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor.
 
+## Record a Visual editing interaction
+
+Recording is an opt-in development tool. Use the same build and disposable database as the audit, plus a graphical session for scratch Chromium. Supply a UTF-8 source fragment. The runner adds sentinel text and any required document wrapper. Use `FORMAT=markdown`, `quarto`, `typst`, `latex` or `html`.
+
+```sh
+RECORD="$audit/edit-heading.json" FORMAT=markdown BODY=/path/to/fixture.md \
+  node "$ux/run.mjs"
+```
+
+Perform the edit in Visual, then press F8 with any source overlay closed. Escape outside a source overlay aborts the recording. The runner captures the saved source, replays the steps on a fresh copy and writes the JSON file only if replay reproduces the saved source. Use a new lowercase filename with hyphens for every capture. Pauses of at least 400 ms are replayed for up to 1.5 seconds. Time spent inside a source dialog is excluded.
+
+Capture supports text clicks and selections, typing, common editing and navigation keys, supported shortcuts, direct toolbar buttons and link or figure source overlays. It is meant for single-file Visual interactions. Source and Preview interactions, toolbar menus, clipboard actions, drag-and-drop and IME composition are outside its supported actions. Replay locates text selections by their nearby Visual text and occurrence, so changed rendering can invalidate a locator even when the source still matches.
+
+Read `body`, `expected` and `steps` before sharing or adding a recording to `recordings/` for the regular UX matrix. Check that `expected` is the source you intended, including which occurrence changed. Reproducing a saved result can reproduce a bug. Use synthetic fixtures only. Recordings, logs and reports can contain source and typed text in plaintext.
+
+## Replay recordings
+
+Use `REPLAY=1` for bundled recordings, or set `REPLAY` to one JSON file or a directory of JSON files. Replay exits nonzero if a case fails. Run it after changes to the Visual path or when triaging a captured interaction.
+
+```sh
+REPLAY="$audit/edit-heading.json" node "$ux/run.mjs" > "$audit/replay.jsonl"
+node "$ux/report.mjs" "$audit/replay.jsonl" > "$audit/replay.html"
+```
+
+Click the case result to see numbered recorded steps alongside the original, expected and actual source. For a manual retry, start with the original source and follow the steps in order. Selection offsets count UTF-16 code units relative to the displayed context, and occurrence numbers and overlay indices start at zero. An overlay step with a null result cancels the dialog.
+
 ## Interpret the evidence
 
 Each fixture has surrounding sentinel paragraphs. String expectations compare the full saved source, including those paragraphs. Predicates and regular expressions check only their stated conditions. The runner also checks that Visual remains open, collects page errors and runs case-specific assertions. Visual text, Preview text and the DOM caret are diagnostic snapshots unless explicitly asserted. A pass does not certify pixel fidelity, compiler identity or every possible source spelling.

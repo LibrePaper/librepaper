@@ -1,8 +1,9 @@
 // Run against a compiler-visual build, using the same environment as ../browser.mjs.
 // DEEP=1 uses complete tutorial projects. LIST=1 prints the matrix. CASES='typst/|table' filters it. JOBS=3 limits open tabs.
+// RECORD=path.json FORMAT=markdown BODY=fixture.md records a headed session. REPLAY=1 uses bundled recordings.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { ephemeralMirror } from "../../../tests/helpers/ephemeral-mirror.mjs";
@@ -16,15 +17,25 @@ import objects from "./objects.mjs";
 import moves from "./moves.mjs";
 import parity from "./parity.mjs";
 import structures from "./structures.mjs";
+import { record } from "./record.mjs";
+import { replay, validateId, validateRecording } from "./replay.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
+const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
+const recordPath = process.env.RECORD;
+const replayPath = process.env.REPLAY;
+if (recordPath && replayPath) throw Error("Choose either RECORD or REPLAY");
 const filter = new RegExp(process.env.CASES || ".");
-const deep = process.env.DEEP === "1";
-const matrix = deep ? await Promise.all(
+const deep = !recordPath && !replayPath && process.env.DEEP === "1";
+const capture = recordPath ? await captureInput() : null;
+const recordings = capture || deep ? [] : await loadRecordings(replayPath);
+const matrix = capture ? [["recordings", [capture]]] :
+  replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
   ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures });
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
-  rows.map(row => ({ group, ...row }))).filter(({ format, id }) => filter.test(format + "/" + id) || filter.test(id));
+  rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
+    capture || replayPath || filter.test(format + "/" + id) || filter.test(id));
 if (!tests.length) throw Error("No matching cases");
 if (process.env.LIST === "1") {
   for (const { group, id, format } of tests) console.log(JSON.stringify({ group, id, format }));
@@ -34,15 +45,83 @@ const jobs = Number(process.env.JOBS || 3);
 if (!Number.isInteger(jobs) || jobs < 1) throw Error("JOBS must be a positive integer");
 let mirror, deployment, browser;
 
-function wrap(format, body) {
-  if (format === "html") return "<!doctype html><html><body><p>Start sentinel.</p>" + body + "<p>End sentinel.</p></body></html>\n";
-  const inner = "Start sentinel.\n\n" + body + "\n\nEnd sentinel.\n";
-  if (format === "latex") return "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n" + inner + "\\end{document}\n";
-  if (format === "quarto") return "---\ntitle: Trial\nformat: html\n---\n\n" + inner;
-  return inner;
+async function captureInput() {
+  const { FORMAT: format, BODY: bodyPath } = process.env;
+  if (!recordPath.endsWith(".json") || !Object.hasOwn(extensions, format) || !bodyPath)
+    throw Error("Recording requires RECORD=/path/name.json FORMAT=<format> BODY=/path/to/fixture");
+  if (existsSync(recordPath)) throw Error("Recording path already exists: " + recordPath);
+  const id = basename(recordPath, ".json");
+  validateId(id);
+  return { version: 1, id, format, body: await readFile(bodyPath, "utf8") };
 }
 
-const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
+async function loadRecordings(path) {
+  const bundled = !path || path === "1";
+  const directory = bundled ? join(import.meta.dirname, "recordings") : path;
+  let files;
+  if (!bundled && !(await stat(path)).isDirectory()) files = [path];
+  else {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
+      if (bundled && error.code === "ENOENT") return [];
+      throw error;
+    });
+    files = entries.filter(entry => entry.isFile() && entry.name.endsWith(".json"))
+      .map(entry => join(directory, entry.name)).sort();
+  }
+  return Promise.all(files.map(async file => {
+    const recording = validateRecording(JSON.parse(await readFile(file, "utf8")));
+    return { ...recording, run: env => replay(env, recording.steps) };
+  }));
+}
+
+function wrapper(format) {
+  const start = "Start sentinel.\n\n";
+  const end = "\n\nEnd sentinel.\n";
+  if (format === "html") return ["<!doctype html><html><body><p>Start sentinel.</p>", "<p>End sentinel.</p></body></html>\n"];
+  if (format === "latex") return ["\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n" + start, end + "\\end{document}\n"];
+  if (format === "quarto") return ["---\ntitle: Trial\nformat: html\n---\n\n" + start, end];
+  return [start, end];
+}
+
+function wrap(format, body) {
+  const [start, end] = wrapper(format);
+  return start + body + end;
+}
+
+async function captureRecording(context) {
+  const { format, body } = capture;
+  const { slug } = await publish(format, wrap(format, body), null, []);
+  const page = await context.newPage();
+  try {
+    const env = await open(page, slug, format);
+    const steps = await record(env);
+    // Allow the last edit to reach persistence, then wait for saved source to stabilize.
+    const read = async () => Object.values((await deployment.snapshot(slug, AbortSignal.timeout(5000))).texts)[0];
+    await env.wait(1000);
+    let actual = await read();
+    const deadline = Date.now() + 3800;
+    while (true) {
+      await env.wait(600);
+      const next = await read();
+      if (next === actual) break;
+      if (Date.now() >= deadline) throw Error("Saved source did not settle");
+      actual = next;
+    }
+    const [start, end] = wrapper(format);
+    if (typeof actual !== "string" || actual.length < start.length + end.length ||
+      !actual.startsWith(start) || !actual.endsWith(end))
+      throw Error("Saved source changed the fixture wrapper");
+    const expected = actual.slice(start.length, actual.length - end.length);
+    const recording = validateRecording({ ...capture, expected, steps });
+    // Keep the headed window alive until the fresh tab finishes replaying.
+    const verified = await exercise(context, { ...recording, group: "recordings", run: env => replay(env, steps) });
+    if (!verified) throw Error("Fresh replay did not reproduce the recording");
+    await writeFile(recordPath, JSON.stringify(recording, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+    console.error("Wrote " + recordPath);
+  } finally {
+    await page.close();
+  }
+}
 
 async function addSupportFiles(body, dir, main, paths, overrides, prefix = "") {
   for (const file of await readdir(dir, { withFileTypes: true })) {
@@ -146,6 +225,7 @@ async function exercise(context, test) {
     want instanceof RegExp ? want.test(actual) : want === actual;
   const row = { id, group, format, status: "fail", phase: "setup", source,
     expected: typeof want === "string" ? want : String(want), errors: [] };
+  if (group === "recordings") row.steps = test.steps;
   const start = Date.now();
   let page, env, slug;
   const snapshot = () => deployment.snapshot(slug, AbortSignal.timeout(5000));
@@ -212,15 +292,18 @@ async function exercise(context, test) {
     }
     if (slug && row.status === "fail") row.actual = await read().catch(() => row.actual);
     row.ms = Date.now() - start;
-    console.log(JSON.stringify(row));
+    if (!recordPath) console.log(JSON.stringify(row));
+    else if (row.status === "fail") console.error("Fresh replay failed during " + row.phase);
     await page?.close().catch(() => {});
   }
+  return row.status === "pass";
 }
 
 try {
   if (tests.some(test => test.format === "latex"))
     mirror = await ephemeralMirror(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });
+  browser = await chromium.launch({ headless: !capture,
+    executablePath: process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim() });
   const context = await browser.newContext({ viewport: { width: 2200, height: 950 }, ignoreHTTPSErrors: true, serviceWorkers: "block" });
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -239,11 +322,18 @@ try {
       advanced: mirror ? "[assets]\nmirror = " + JSON.stringify(mirror.url) + "\n" : null });
     if (!deployment?.browserBase) throw Error(deployment?.unavailable || "Missing test binary");
     await context.addCookies([{ name: "librepaper_session", value: deployment.cookie.split("=").slice(1).join("="), url: deployment.browserBase }]);
-    // Native clipboard tests must keep keyboard focus and own the clipboard until paste.
+    // Keep keyboard focus during recordings and native clipboard tests.
     const batch = ordered.slice(i, i + 20);
-    const clipboard = test => test.group === "moves" || test.id === "equation-cut-paste";
-    for (const test of batch.filter(clipboard)) await exercise(context, test);
-    const queue = batch.filter(test => !clipboard(test)).values();
+    if (capture) {
+      await captureRecording(context);
+      break;
+    }
+    const serial = test => test.group === "moves" || test.group === "recordings" || test.id === "equation-cut-paste";
+    for (const test of batch.filter(serial)) {
+      const passed = await exercise(context, test);
+      if (!passed && replayPath) process.exitCode = 1;
+    }
+    const queue = batch.filter(test => !serial(test)).values();
     await Promise.all(Array.from({ length: jobs }, async () => {
       for (const test of queue) await exercise(context, test);
     }));

@@ -116,6 +116,23 @@ function report(rows, descriptions) {
       el(body, "h3", "Try it in Visual");
       el(body, "p", info.steps);
     }
+    if (Array.isArray(r.steps) && r.steps.length) {
+      el(body, "h3", "Recorded steps");
+      const list = el(body, "ol");
+      const actions = new Map([
+        ["select", "Select text (context, anchor, focus, occurrence)"],
+        ["type", "Type text"],
+        ["key", "Press key"],
+        ["button", "Click toolbar button"],
+        ["heading", "Set block style"],
+        ["overlay", "Edit source overlay (index, before, after)"],
+        ["wait", "Wait (ms)"],
+      ]);
+      for (const [action, ...args] of r.steps) {
+        const item = el(list, "li", actions.get(action) ?? action);
+        el(item, "code", args.map(arg => JSON.stringify(arg)).join(", "));
+      }
+    }
     const time = n => Number.isFinite(n) ? n + " ms" : "—";
     el(body, "p", [labels[r.outcome], "Total " + time(r.ms), "Setup " + time(r.setupMs), "Action " + time(r.actionMs)].join(" · "));
     for (const error of [r.error, ...(r.errors || [])]) if (error) el(body, "pre", error).className = "problem";

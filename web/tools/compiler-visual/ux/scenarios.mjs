@@ -267,3 +267,17 @@ structure("typst-table-caption-source", "Rename a Typst table through its captio
   "Click Edit source on the caption. In the figure source, replace “Rankings” with “Final rankings” and choose Apply.");
 structure("typst-chinese-heading", "Rename a numbered Chinese heading",
   "Replace “环境” with “方法” in “实验环境”. Check that “一、” still appears before the heading in Visual and Preview.");
+
+const recorded = group("recorded");
+recorded("markdown-undo", "Undo and edit another paragraph",
+  "Type X before the s in winds and undo. Then replace quiet with busy in the next paragraph.");
+recorded("quarto-repeat", "Edit repeated words in two paragraphs",
+  "Select the second Red backward and type Blue. Replace the first rose with tulip.");
+recorded("latex-format", "Edit prose and format another paragraph",
+  "Replace stays with folds. Select Beta backward and choose Bold.");
+recorded("html-link", "Edit link source and neighboring prose",
+  "Open the link source and change its destination from guide to manual. Apply, then replace old with new in the next paragraph.");
+recorded("typst-marked-prose", "Type inside italics and continue in prose",
+  "Type New after Be in italic Beta. Then replace stays with folds in the next paragraph.");
+recorded("mixed-edit", "Format prose and retarget a link",
+  "Select Beta and choose Bold. Replace again with today. Use the pencil beside guide to append /manual to the destination.");
