@@ -253,13 +253,14 @@ async function compilerDraft(format, tree, project) {
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
   const page = await compilerPage(tree, "", { preview: true });
   if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
-  let html = page.shared ? sharedPreviewHtml(page.html) : page.html;
+  // Remove the searchable generator credit before shared-page sanitization
+  // strips its class. Keep the original DOM for Visual provenance paths.
+  const preview = format === "latex" ? latexHtml.withoutFooter(page.html) : page.html;
+  let html = page.shared ? sharedPreviewHtml(preview) : preview;
   if (!html) return null;
   if (!page.shared && (format === "typst" || format === "latex")) html = compilerTaskPreview(html, format);
   if (format === "typst") html = typstWithHouseStyle(html, await houseStyleCss());
-  // Drop the hidden generator credit from Preview's searchable text only.
-  // Visual needs the original compiler DOM for its provenance paths.
-  if (format === "latex") html = latexmlWithHouseStyle(latexHtml.withoutFooter(html), await houseStyleCss());
+  if (format === "latex") html = latexmlWithHouseStyle(html, await houseStyleCss());
   if (format === "markdown" || format === "org") html = withHouseStyle(html);
   if (page.shared) return { html, diagnostics: [], shared: true };
   if (format === "markdown" || format === "html" || format === "org") html = resolveHtmlAssetUrls(html, tree);
