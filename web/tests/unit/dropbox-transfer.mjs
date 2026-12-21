@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { sync } from "../../src/lib/dropbox/transfer.js";
+import { contentHash } from "../../src/lib/dropbox/api.js";
+
+function storage() {
+  const values = new Map();
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  return values;
+}
+function projectFetch(files) {
+  return async (url) => {
+    if (url.includes("/project?")) {
+      return new Response(JSON.stringify({ tree: { files: Object.fromEntries(files.map((file) => [file.path, { kind: "text" }])) }, texts: Object.fromEntries(files.map((file) => [file.path, new TextDecoder().decode(file.bytes)])) }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+}
+const file = async (path, text) => {
+  const bytes = new TextEncoder().encode(text);
+  return { path, kind: "text", hash: await contentHash(bytes), bytes };
+};
+const row = (path, hash, action, kind = "export") => ({ path, kind, action, local: { path, kind: "text", hash }, remote: null });
+
+test("same reviewed files advance the shared hash, while a skipped conflict does not", async () => {
+  storage();
+  const local = await file("paper.md", "same");
+  globalThis.fetch = projectFetch([local]);
+  const client = { accountId: "acct", listFiles: async () => [{ path: "paper.md", hash: local.hash, rev: "r1", kind: "text" }] };
+  const result = await sync("paper", client, "/folder", [{ path: "paper.md", kind: "same", action: "skip", local, remote: { path: local.path, hash: local.hash, rev: "r1" } }]);
+  assert.equal(result.skipped, 1);
+  assert.equal([...Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")))][0], local.hash);
+});
+
+test("stale reviewed state is rejected before the Dropbox write", async () => {
+  storage();
+  const current = await file("paper.md", "new");
+  globalThis.fetch = projectFetch([current]);
+  let uploads = 0;
+  const client = { accountId: "acct", listFiles: async () => [], upload: async () => { uploads++; } };
+  await assert.rejects(sync("paper", client, "/folder", [row("paper.md", "old", "export")]), /Reviewed file changed/);
+  assert.equal(uploads, 0);
+});
+
+test("a successful export keeps its baseline when a later export fails", async () => {
+  storage();
+  const first = await file("a.md", "A");
+  const second = await file("b.md", "B");
+  globalThis.fetch = projectFetch([first, second]);
+  let uploads = 0;
+  const client = {
+    accountId: "acct", listFiles: async () => [],
+    upload: async (_path, _bytes) => { uploads++; if (uploads === 2) throw new Error("network broke"); return { hash: first.hash, rev: "r2" }; },
+  };
+  await assert.rejects(sync("paper", client, "/folder", [row(first.path, first.hash, "export"), row(second.path, second.hash, "export")]), /network broke/);
+  const saved = Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")));
+  assert.deepEqual(saved, [first.hash]);
+});
+
+test("blocked skipped rows do not prevent an explicit export", async () => {
+  storage();
+  const local = await file("paper.md", "paper");
+  globalThis.fetch = projectFetch([local]);
+  let uploads = 0;
+  const client = {
+    accountId: "acct",
+    listFiles: async () => [{ path: "odd.bin", hash: "remote", rev: "r1", kind: "blocked", blocked: true }],
+    upload: async (_path, bytes) => { uploads++; assert.deepEqual(bytes, local.bytes); return { hash: local.hash, rev: "r2" }; },
+  };
+  const result = await sync("paper", client, "/folder", [
+    { path: "odd.bin", kind: "blocked", action: "skip", local: null, remote: { path: "odd.bin", hash: "remote", rev: "r1", blocked: true } },
+    { path: local.path, kind: "export", action: "export", local, remote: null },
+  ]);
+  assert.equal(uploads, 1);
+  assert.equal(result.exported, 1);
+  assert.equal(result.skipped, 1);
+});
