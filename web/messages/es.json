@@ -3870,7 +3870,6 @@
   "common_upload_check_failed": "No se pudo comprobar el almacenamiento disponible. Inténtelo de nuevo.",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Conectar Dropbox",
-  "dropbox_reconnect": "Volver a conectar Dropbox",
   "dropbox_folder_label": "Carpeta del proyecto",
   "dropbox_choose_folder": "Elegir carpeta",
   "dropbox_change_folder": "Cambiar carpeta",
@@ -3914,6 +3913,6 @@
   "dropbox_choose_resolution": "Elige cómo resolver esta diferencia.",
   "dropbox_connected": "Conectado a Dropbox",
   "dropbox_diff_binary": "Este archivo no contiene texto para comparar.",
-  "dropbox_folder_scope_error": "Dropbox necesita acceso a files.metadata.read. Vuelve a conectar Dropbox para concederlo.",
+  "dropbox_folder_scope_error": "Activa files.metadata.read en los ajustes de tu aplicación de Dropbox; después, desconéctate y vuelve a conectarte.",
   "dropbox_folder_error_detail": "No se pudieron cargar las carpetas (estado {status}, {tag})."
 }

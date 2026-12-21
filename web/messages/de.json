@@ -3870,7 +3870,6 @@
   "common_upload_check_failed": "Der verfügbare Speicherplatz konnte nicht geprüft werden. Bitte versuchen Sie es erneut.",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Dropbox verbinden",
-  "dropbox_reconnect": "Dropbox erneut verbinden",
   "dropbox_folder_label": "Projektordner",
   "dropbox_choose_folder": "Ordner auswählen",
   "dropbox_change_folder": "Ordner wechseln",
@@ -3914,6 +3913,6 @@
   "dropbox_choose_resolution": "Wähle aus, wie dieser Unterschied aufgelöst werden soll.",
   "dropbox_connected": "Mit Dropbox verbunden",
   "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen.",
-  "dropbox_folder_scope_error": "Dropbox benötigt Zugriff auf files.metadata.read. Verbinde Dropbox erneut, um ihn zu gewähren.",
+  "dropbox_folder_scope_error": "Aktiviere files.metadata.read in den Einstellungen deiner Dropbox-App und trenne dann die Verbindung und verbinde dich erneut.",
   "dropbox_folder_error_detail": "Ordner konnten nicht geladen werden (Status {status}, {tag})."
 }

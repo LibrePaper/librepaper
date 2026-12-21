@@ -3870,7 +3870,6 @@
   "common_upload_check_failed": "Impossible de vérifier l’espace de stockage disponible. Veuillez réessayer.",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Connecter Dropbox",
-  "dropbox_reconnect": "Reconnecter Dropbox",
   "dropbox_folder_label": "Dossier du projet",
   "dropbox_choose_folder": "Choisir un dossier",
   "dropbox_change_folder": "Changer de dossier",
@@ -3914,6 +3913,6 @@
   "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
   "dropbox_connected": "Connecté à Dropbox",
   "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
-  "dropbox_folder_scope_error": "Dropbox a besoin de l’accès files.metadata.read. Reconnectez Dropbox pour l’accorder.",
+  "dropbox_folder_scope_error": "Activez files.metadata.read dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
   "dropbox_folder_error_detail": "Chargement des dossiers impossible (statut {status}, {tag})."
 }

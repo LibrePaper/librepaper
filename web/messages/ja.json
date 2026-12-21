@@ -3855,7 +3855,6 @@
   "common_upload_check_failed": "利用可能なストレージを確認できませんでした。もう一度お試しください。",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Dropboxに接続",
-  "dropbox_reconnect": "Dropboxに再接続",
   "dropbox_folder_label": "プロジェクトフォルダー",
   "dropbox_choose_folder": "フォルダーを選択",
   "dropbox_change_folder": "フォルダーを変更",
@@ -3899,6 +3898,6 @@
   "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
   "dropbox_connected": "Dropboxに接続済み",
   "dropbox_diff_binary": "このファイルには比較できるテキストがありません。",
-  "dropbox_folder_scope_error": "Dropboxにはfiles.metadata.readへのアクセスが必要です。Dropboxに再接続して許可してください。",
+  "dropbox_folder_scope_error": "Dropboxアプリの設定でfiles.metadata.readを有効にし、接続を解除してから再接続してください。",
   "dropbox_folder_error_detail": "フォルダーを読み込めませんでした（status {status}、{tag}）。"
 }

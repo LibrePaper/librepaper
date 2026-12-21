@@ -3870,7 +3870,6 @@
   "common_upload_check_failed": "Não foi possível verificar o espaço de armazenamento disponível. Tente novamente.",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "Conectar ao Dropbox",
-  "dropbox_reconnect": "Reconectar ao Dropbox",
   "dropbox_folder_label": "Pasta do projeto",
   "dropbox_choose_folder": "Escolher pasta",
   "dropbox_change_folder": "Alterar pasta",
@@ -3914,6 +3913,6 @@
   "dropbox_choose_resolution": "Escolha como resolver esta diferença.",
   "dropbox_connected": "Conectado ao Dropbox",
   "dropbox_diff_binary": "Este arquivo não contém texto para comparar.",
-  "dropbox_folder_scope_error": "O Dropbox precisa de acesso a files.metadata.read. Reconecte o Dropbox para concedê-lo.",
+  "dropbox_folder_scope_error": "Ative files.metadata.read nas configurações do app do Dropbox e desconecte-se e conecte-se novamente.",
   "dropbox_folder_error_detail": "Não foi possível carregar as pastas (status {status}, {tag})."
 }

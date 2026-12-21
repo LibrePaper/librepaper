@@ -41,7 +41,6 @@
   "dropbox_confirm_summary": "This will import {imported}, export {exported}, skip {skipped}, and delete {deleted} files.",
   "dropbox_choose_resolution": "Choose how to resolve this difference.",
   "dropbox_connect": "Connect Dropbox",
-  "dropbox_reconnect": "Reconnect Dropbox",
   "dropbox_folder_label": "Project folder",
   "dropbox_choose_folder": "Choose folder",
   "dropbox_change_folder": "Change folder",
@@ -3914,6 +3913,6 @@
   "common_project_storage_full": "The project owner doesn’t have enough storage for this file. Free up space or choose a smaller file.",
   "common_server_storage_full": "The server doesn’t have enough storage for this upload. Try again later.",
   "common_upload_check_failed": "Could not check the available storage. Please try again.",
-  "dropbox_folder_scope_error": "Dropbox needs files.metadata.read access. Reconnect Dropbox to grant it.",
+  "dropbox_folder_scope_error": "Enable files.metadata.read in your Dropbox app settings, then disconnect and connect again.",
   "dropbox_folder_error_detail": "Could not load folders (status {status}, {tag})."
 }

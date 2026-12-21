@@ -78,7 +78,7 @@
 
   async function disconnectAccount() {
     try { await client?.disconnect(); } catch { /* the remote session may already be gone */ }
-    client = null; account = ""; rows = []; result = null; choosing = false; diff = null; confirming = false; previewed = false;
+    client = null; account = ""; rows = []; result = null; choosing = false; folders = []; folderError = null; error = ""; loading = false; diff = null; confirming = false; previewed = false;
   }
 
   async function loadPreview() {
@@ -162,7 +162,6 @@
     <p class="dropbox-last-sync">{lastSync ? m.dropbox_last_sync({ time: formattedSyncTime(lastSync) }) : m.dropbox_never_synced()}</p>
     <div class="dropbox-actions">
       <button class="btn btn-sm lp-control-brand" onclick={loadPreview} disabled={busy || loading || choosing || confirming}>{m.dropbox_sync()}</button>
-      <button class="btn btn-sm lp-control-tonal-brand" onclick={connectAccount} disabled={busy || loading || confirming}>{m.dropbox_reconnect()}</button>
     </div>
     {/if}
     <div class="dropbox-actions">

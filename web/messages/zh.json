@@ -3855,7 +3855,6 @@
   "common_upload_check_failed": "无法检查可用存储空间。请重试。",
   "dropbox_title": "Dropbox",
   "dropbox_connect": "连接 Dropbox",
-  "dropbox_reconnect": "重新连接 Dropbox",
   "dropbox_folder_label": "项目文件夹",
   "dropbox_choose_folder": "选择文件夹",
   "dropbox_change_folder": "更改文件夹",
@@ -3899,6 +3898,6 @@
   "dropbox_choose_resolution": "选择如何解决此差异。",
   "dropbox_connected": "已连接到 Dropbox",
   "dropbox_diff_binary": "此文件不包含可比较的文本。",
-  "dropbox_folder_scope_error": "Dropbox 需要 files.metadata.read 权限。请重新连接 Dropbox 以授予权限。",
+  "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 files.metadata.read，然后断开连接并重新连接。",
   "dropbox_folder_error_detail": "无法加载文件夹（状态 {status}，{tag}）。"
 }
