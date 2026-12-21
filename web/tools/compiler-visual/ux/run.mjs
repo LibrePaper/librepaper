@@ -17,6 +17,7 @@ import objects from "./objects.mjs";
 import moves from "./moves.mjs";
 import parity from "./parity.mjs";
 import structures from "./structures.mjs";
+import liveWorkflows from "./live-workflows.mjs";
 import { record } from "./record.mjs";
 import { replay, validateId, validateRecording } from "./replay.mjs";
 
@@ -31,8 +32,8 @@ const capture = recordPath ? await captureInput() : null;
 const recordings = capture || deep ? [] : await loadRecordings(replayPath);
 const matrix = capture ? [["recordings", [capture]]] :
   replayPath ? [["recordings", recordings]] : deep ? await Promise.all(
-  ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
-) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, recordings });
+  ["figures", "refs", "equations", "rich", "polish", "md-objects", "tex-objects", "science-workflows"].map(async group => [group, (await import("./" + group + ".mjs")).default]),
+) : Object.entries({ prose, marks: [...marks, ...typstMarks], blocks, tables, objects, moves, parity, structures, liveWorkflows, recordings });
 const tests = matrix.flatMap(([group, rows]) =>
   rows.map(row => ({ group, ...row }))).filter(({ format, id }) =>
     capture || replayPath || filter.test(format + "/" + id) || filter.test(id));
@@ -228,6 +229,20 @@ async function exercise(context, test) {
   if (group === "recordings") row.steps = test.steps;
   const start = Date.now();
   let page, env, slug;
+  const peers = [];
+  const monitor = tab => {
+    tab.setDefaultTimeout(3500);
+    tab.on("pageerror", error => {
+      if (row.errors.length < 3) row.errors.push(error.message.slice(0, 200));
+    });
+  };
+  const openWithPeer = async tab => ({ ...await open(tab, slug, format), openPeer });
+  async function openPeer() {
+    const peer = await context.newPage();
+    peers.push(peer);
+    monitor(peer);
+    return openWithPeer(peer);
+  }
   const snapshot = () => deployment.snapshot(slug, AbortSignal.timeout(5000));
   const read = async () => {
     const project = await snapshot();
@@ -244,8 +259,7 @@ async function exercise(context, test) {
   };
   try {
     page = await context.newPage();
-    page.setDefaultTimeout(3500);
-    page.on("pageerror", e => { if (row.errors.length < 3) row.errors.push(e.message.slice(0, 200)); });
+    monitor(page);
     ({ slug } = await publish(format, source, main, supportPaths, test.supportOverrides ?? {}));
     if (deep) {
       const original = await snapshot();
@@ -255,7 +269,7 @@ async function exercise(context, test) {
       }
       originalFiles = original.files;
     }
-    env = await open(page, slug, format);
+    env = await openWithPeer(page);
     row.setupMs = Date.now() - start;
     row.phase = "action";
     await test.run(env);
@@ -291,6 +305,11 @@ async function exercise(context, test) {
       ]);
     }
     if (slug && row.status === "fail") row.actual = await read().catch(() => row.actual);
+    await Promise.all(peers.map(peer => peer.close().catch(() => {})));
+    if (row.status === "pass" && row.errors.length) {
+      row.status = "fail";
+      row.error = "Page error";
+    }
     row.ms = Date.now() - start;
     if (!recordPath) console.log(JSON.stringify(row));
     else if (row.status === "fail") console.error("Fresh replay failed during " + row.phase);
@@ -328,7 +347,8 @@ try {
       await captureRecording(context);
       break;
     }
-    const serial = test => test.group === "moves" || test.group === "recordings" || test.id === "equation-cut-paste";
+    const serial = test => test.group === "moves" || test.group === "recordings" ||
+      test.group === "liveWorkflows" || test.id === "equation-cut-paste";
     for (const test of batch.filter(serial)) {
       const passed = await exercise(context, test);
       if (!passed && replayPath) process.exitCode = 1;

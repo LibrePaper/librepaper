@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "workflow-01-writer",
+  "format": "markdown",
+  "body": "The sun rose.The fog lifted.\n\nTraffic resumed.",
+  "expected": "The sun rose. The mist lifted.\n\nTraffic resumed.",
+  "steps": [
+    ["select", "The fog lifted.", 0, 0, 0],
+    ["key", "Enter"],
+    ["paragraph", "The sun rose.", true],
+    ["paragraph", "The fog lifted.", true],
+    ["key", "Backspace"],
+    ["paragraph", "The sun rose.The fog lifted.", true],
+    ["type", " "],
+    ["select", "fog", 0, 3, 0],
+    ["type", "mist"]
+  ]
+}

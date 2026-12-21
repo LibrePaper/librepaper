@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "workflow-07-programmer",
+  "format": "markdown",
+  "body": "Run the example.\n\n```\nfirst := 1\n  second := 2\n\nlast := 3\n```\n\nCheck the result.",
+  "expected": "Run the example.\n\n```\nfirst := 1\n  second := 9\n\nlast := 3\n```\n\nCheck the output.",
+  "steps": [
+    ["overlay", 0, "```\nfirst := 1\n  second := 2\n\nlast := 3\n```", "```\nfirst := 1\n  second := 9\n\nlast := 3\n```"],
+    ["wait", 500],
+    ["select", "result", 0, 6, 0],
+    ["type", "output"]
+  ]
+}

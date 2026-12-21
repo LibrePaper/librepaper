@@ -1,3 +1,4 @@
+import { ChangeSet } from "@codemirror/state";
 import { presentationMathML } from "./mathml.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
@@ -27,6 +28,7 @@ export function createCompilerEditor(host, {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
+  let readFormattingSelection = null;
   const file = project().main;
   installEditorDocumentCss(host.ownerDocument);
   host.setAttribute("aria-label", labels.document);
@@ -108,6 +110,7 @@ export function createCompilerEditor(host, {
   }
   function setSource(next, changes = null) {
     typing = null;
+    readFormattingSelection = null;
     const mapped = mapHostSelection(source, next, getSourceSelection(), changes);
     restore = mapped && { ...mapped, focus: false };
     locked = true;
@@ -192,6 +195,9 @@ export function createCompilerEditor(host, {
         await resolveImageAssets(doc, main, digests, compilerAssets);
         if (!current()) return;
       }
+      const newerSelection = readFormattingSelection?.();
+      readFormattingSelection = null;
+      if (newerSelection) restore = newerSelection;
       pane.reconcile(doc, runs, input, edges);
       locked = false;
       // A new block or mark can leave the numeric selection unchanged.
@@ -233,6 +239,7 @@ export function createCompilerEditor(host, {
     focus: () => pane.view.focus(),
     selectSource(anchor, head = anchor, focus = true) {
       if (!locked) return pane.selectSource(anchor, head, focus);
+      readFormattingSelection = null;
       restore = { anchor, head, focus };
       return true;
     },
@@ -268,11 +275,23 @@ export function createCompilerEditor(host, {
       }
       const plan = formatPlan(source, format, range, pane.view.state.selection, name);
       if (!plan) return false;
+      const previousSource = source;
+      const previousSelection = pane.view.state.selection;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
       if (!accepted) return false;
       setSource(accepted.source, plan.changes);
       if (accepted.source !== plan.source) return false;
       restore = { ...plan.caret, focus: true };
+      // The old projection remains focusable while the formatter recompiles.
+      // Map a selection made there through the formatting edit.
+      readFormattingSelection = () => {
+        if (pane.view.state.selection.eq(previousSelection)) return null;
+        const selection = pane.getSelection();
+        if (selection?.file !== file) return null;
+        const changes = ChangeSet.of(plan.changes, previousSource.length, "\n");
+        const mapped = mapHostSelection(previousSource, source, selection, changes);
+        return mapped && { ...mapped, focus: pane.view.hasFocus() };
+      };
       return true;
     },
     destroy() {

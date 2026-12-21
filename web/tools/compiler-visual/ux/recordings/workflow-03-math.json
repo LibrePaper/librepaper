@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "workflow-03-math",
+  "format": "latex",
+  "body": "Compare both sample sizes.\n\n\\begin{equation}\nn\n\\end{equation}\n\nThe second sample has size\n\n\\begin{equation}\nn\n\\end{equation}\n\nReport the estimate.",
+  "expected": "Compare both sample sizes.\n\n\\begin{equation}\nn\n\\end{equation}\n\nThe second sample has size\n\n\\begin{equation}\nk\n\\end{equation}\n\nReport the interval.",
+  "steps": [
+    ["overlay", 1, "\\begin{equation}\nn\n\\end{equation}", "\\begin{equation}\nk\n\\end{equation}"],
+    ["wait", 500],
+    ["select", "estimate", 0, 8, 0],
+    ["type", "interval"]
+  ]
+}

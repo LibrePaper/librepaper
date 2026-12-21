@@ -281,3 +281,37 @@ recorded("typst-marked-prose", "Type inside italics and continue in prose",
   "Type New after Be in italic Beta. Then replace stays with folds in the next paragraph.");
 recorded("mixed-edit", "Format prose and retarget a link",
   "Select Beta and choose Bold. Replace again with today. Use the pencil beside guide to append /manual to the destination.");
+
+const liveWorkflows = group("workflow");
+liveWorkflows("11-collaboration", "Undo one collaborator's change",
+  "Open the same document in two pages. Change tide to current in the first page and wind to pressure in the second. Undo in the first page and check that both pages keep pressure and restore tide.");
+liveWorkflows("12-paste", "Paste and revise two paragraphs",
+  "Select summary and paste “report follows.”, a blank line, “Waves fell.”, a blank line, and “Wind held steady. See”. Change fell to rose.");
+
+const scienceWorkflows = group("workflow");
+scienceWorkflows("05-figure", "Resize a Typst image and revise its caption",
+  "Use Edit source to change the figure width from 24% to 48%, then to 12%. Check both panes after each resize. Replace “loaded” with “linked” in the caption.");
+scienceWorkflows("06-bibliography", "Retarget a repeated citation and revise the surrounding prose",
+  "Use Edit source to change only the second Lovelace citation to hopper1952. Replace “algebraic patterns” with “symbolic calculations”. Check that Preview shows both citations and bibliography entries.");
+scienceWorkflows("09-front-matter", "Revise a LaTeX title and abstract",
+  "Replace “Learn LibrePaper” with “Explore LibrePaper” in the title while preserving the inline math. Replace “introduces” with “explains” in the abstract. Verify that the body stays intact.");
+
+const objectWorkflows = group("workflow");
+objectWorkflows("03-math", "Revise an equation and its explanation",
+  "Open the second n equation and change it to k. Then replace estimate with interval in the surrounding prose.");
+objectWorkflows("04-table", "Correct a count and update its region",
+  "Replace the South count of 124 with 302. Use Shift+Tab to return to the region cell and prefix South with “Far ”.");
+objectWorkflows("07-programmer", "Update a code example and its instructions",
+  "Open the code block source and change the indented line’s 2 to 9. Then replace result with output below the block.");
+objectWorkflows("10-multilingual", "Rename a numbered Chinese heading and revise French prose",
+  "Replace 环境 with 方法 in the heading. Then replace “le résumé” with “la synthèse” in the paragraph.");
+
+const writerWorkflows = group("workflow");
+writerWorkflows("01-writer", "Split, rejoin and revise a paragraph",
+  "Press Enter before the second sentence. Press Backspace at the start of that sentence, insert a space at the join, then change fog to mist.");
+writerWorkflows("02-formatting", "Add italics within bold and format a second paragraph",
+  "Select Beta backward and choose Italic. In the next paragraph, replace summary with report, select report and choose Bold.");
+writerWorkflows("08-architect", "Promote and rename a section",
+  "Change Notes to Heading 1 and rename it Observations. In the appendix, replace measurements with trials. Check that the Observations body remains.");
+writerWorkflows("13-breakage", "Recover an accidentally deleted paragraph",
+  "Select the full pressure sentence and press Backspace. Undo the deletion, then replace morning with afternoon in the next paragraph.");

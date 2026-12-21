@@ -56,6 +56,9 @@ test("rejects malformed steps and disallowed commands", () => {
     ["heading", 'h2"] *[data-block-style="h2'],
     ["overlay", ".pmv2-link-source", "old", "new"],
     ["overlay", 0, "old", 42],
+    ["paragraph", "", true],
+    ["paragraph", "A rose", "visible"],
+    ["paragraph", "A rose", true, "extra"],
     ["wait", 5001],
     ["evaluate", "arbitrary code"],
     [],
@@ -121,4 +124,25 @@ test("overlay checks the original textarea value before applying or cancelling",
     ["open", 0], ["click", '[data-pmv2-object="cancel"]'], ["wait", { state: "hidden" }],
     ["open", 2],
   ]);
+});
+
+test("paragraph matches literal whole text and waits for visibility or detachment", async () => {
+  const calls = [];
+  const content = "Report [draft].*";
+  const paper = {
+    locator(selector) {
+      assert.equal(selector, "p");
+      return {
+        filter({ hasText }) {
+          assert.equal(hasText.test(content), true);
+          assert.equal(hasText.test("Report d appended"), false);
+          assert.equal(hasText.test("Before " + content), false);
+          assert.equal(hasText.test(content + "\n"), false);
+          return { waitFor: async options => calls.push(options) };
+        },
+      };
+    },
+  };
+  await replay({ paper }, [["paragraph", content, true], ["paragraph", content, false]]);
+  assert.deepEqual(calls, [{ state: "visible" }, { state: "detached" }]);
 });

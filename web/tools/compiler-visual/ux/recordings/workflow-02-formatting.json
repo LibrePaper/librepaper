@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "workflow-02-formatting",
+  "format": "markdown",
+  "body": "Today **Alpha Beta Gamma** again.\n\nReview the summary.",
+  "expected": "Today **Alpha *Beta* Gamma** again.\n\nReview the **report**.",
+  "steps": [
+    ["select", "Beta", 4, 0, 0],
+    ["button", "Italic"],
+    ["select", "summary", 0, 7, 0],
+    ["type", "report"],
+    ["select", "report", 0, 6, 0],
+    ["button", "Bold"]
+  ]
+}

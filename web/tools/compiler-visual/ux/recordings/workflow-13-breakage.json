@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "workflow-13-breakage",
+  "format": "quarto",
+  "body": "The pressure held overnight.\n\nLog the morning readings.",
+  "expected": "The pressure held overnight.\n\nLog the afternoon readings.",
+  "steps": [
+    ["select", "The pressure held overnight.", 0, 28, 0],
+    ["key", "Backspace"],
+    ["paragraph", "The pressure held overnight.", false],
+    ["wait", 400],
+    ["key", "Control+z"],
+    ["paragraph", "The pressure held overnight.", true],
+    ["wait", 650],
+    ["select", "morning", 0, 7, 0],
+    ["type", "afternoon"]
+  ]
+}

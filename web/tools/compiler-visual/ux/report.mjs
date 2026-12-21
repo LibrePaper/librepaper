@@ -126,6 +126,7 @@ function report(rows, descriptions) {
         ["button", "Click toolbar button"],
         ["heading", "Set block style"],
         ["overlay", "Edit source overlay (index, before, after)"],
+        ["paragraph", "Check paragraph (exact text, present)"],
         ["wait", "Wait (ms)"],
       ]);
       for (const [action, ...args] of r.steps) {

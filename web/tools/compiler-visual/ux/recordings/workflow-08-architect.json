@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "workflow-08-architect",
+  "format": "typst",
+  "body": "= Results\n\n== Notes\n\nAll three samples remained stable overnight.\n\n= Appendix\n\nRaw measurements follow.",
+  "expected": "= Results\n\n= Observations\n\nAll three samples remained stable overnight.\n\n= Appendix\n\nRaw trials follow.",
+  "steps": [
+    ["select", "Notes", 2, 2, 0],
+    ["heading", "h1"],
+    ["select", "Notes", 0, 5, 0],
+    ["type", "Observations"],
+    ["select", "measurements", 0, 12, 0],
+    ["type", "trials"]
+  ]
+}

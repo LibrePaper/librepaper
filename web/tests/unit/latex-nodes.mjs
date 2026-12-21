@@ -45,3 +45,33 @@ test("malformed or indirect provenance never becomes editable by matching text",
     assert.equal(read([{ ...literal, ...patch }]).bytes, 0);
   }
 });
+
+test("only the unique authored prefix of a stored LaTeX title is editable", () => {
+  const data = "Learn LibrePaper with ";
+  const invocation = { file: "/work/main.tex", line: 1, start: 1, end: 7 };
+  const run = { start: 0, end: data.length, origin: "MacroDefinition",
+    invocation, source: { ...invocation, start: 8, end: 8 + data.length } };
+  const render = (input, provenance = run, { repeat = false, title = true } = {}) => {
+    const project = { main, texts: { [main]: input } };
+    const parentElement = { matches: selector => selector === "h1,h2,h3,h4,h5,h6,td,th" ||
+      (title && selector === "h1.ltx_title_document"),
+    getAttribute: name => name === "class" && title ? "ltx_title_document" : null };
+    const node = { nodeType: 3, data, parentElement };
+    const doc = { body: { nodeType: 1, childNodes: repeat ? [node, { ...node }] : [node] } };
+    const rows = doc.body.childNodes.map((_, index) => ({ root: "body", path: [index], text: data, runs: [provenance] }));
+    const nodes = latexNodes(rows, [main], project.texts, "/work");
+    return validate(doc, { version: 1, snapshot: snapshot(project), files: [main], nodes }, project).runs.get(node)?.[0];
+  };
+  const input = `\\title{${data}\\LaTeX}`;
+  const accepted = render(input);
+  assert.equal(accepted.editable, true);
+  assert.equal(accepted.origin, "argument");
+  assert.equal(accepted.protectEmpty, true);
+  assert.equal(accepted.from, 7);
+  assert.equal(render(input, run, { repeat: true }).editable, false);
+  assert.equal(render(input, run, { title: false }).editable, false);
+  assert.equal(render(`\\other{${data}\\LaTeX}`).editable, false);
+  assert.equal(render(`\\newcommand{\\mytitle}{\n${input}\n}`, {
+    ...run, invocation: { ...invocation, line: 2 }, source: { ...run.source, line: 2 },
+  }).editable, false);
+});

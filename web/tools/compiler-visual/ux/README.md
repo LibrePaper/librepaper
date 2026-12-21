@@ -17,7 +17,7 @@ node "$ux/report.mjs" "$audit/main.jsonl" > "$audit/index.html"
 Open `index.html` locally. Select a cell to compare the original document, expected edit and saved source. Keep the raw logs. Case failures are reported as JSON rows, so inspect the report even when Node exits successfully. Compare the plan with completed rows if a run stops early.
 
 - `LIST=1` prints the selected cases without starting a deployment. `CASES` is a JavaScript regular expression matched against both `format/id` and `id`. For example, retry one case with `CASES='^typst/function-prefix$' JOBS=1`. Append the retry file to the report command. The last row for each format and ID wins.
-- `JOBS` limits concurrent tabs. Within each deployment batch, the runner executes native clipboard cases serially before opening tabs for the other cases. This covers the `moves` group and `equation-cut-paste` and keeps keyboard focus and clipboard contents with the active case.
+- `JOBS` limits concurrent cases. Within each deployment batch, the runner executes recordings, live workflows, the `moves` group and `equation-cut-paste` serially to keep keyboard focus and clipboard contents with the active case. The collaboration case opens a second tab on the same document.
 - Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor.
 
 ## Record a Visual editing interaction
@@ -45,6 +45,16 @@ node "$ux/report.mjs" "$audit/replay.jsonl" > "$audit/replay.html"
 ```
 
 Click the case result to see numbered recorded steps alongside the original, expected and actual source. For a manual retry, start with the original source and follow the steps in order. Selection offsets count UTF-16 code units relative to the displayed context, and occurrence numbers and overlay indices start at zero. An overlay step with a null result cancels the dialog.
+
+## Run the workflow audit
+
+Run both selections to cover all 13 workflows. The normal matrix includes bundled recordings and live workflows. The deep matrix uses full tutorial projects.
+
+```sh
+CASES='^workflow-' node "$ux/run.mjs" > "$audit/workflows.jsonl"
+DEEP=1 CASES='^workflow-' node "$ux/run.mjs" > "$audit/science-workflows.jsonl"
+node "$ux/report.mjs" "$audit/workflows.jsonl" "$audit/science-workflows.jsonl" > "$audit/workflows.html"
+```
 
 ## Interpret the evidence
 

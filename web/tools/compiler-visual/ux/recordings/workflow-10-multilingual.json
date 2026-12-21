@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "workflow-10-multilingual",
+  "format": "typst",
+  "body": "#set heading(numbering: \"一、\")\n\n= 实验环境\n\nRelire le résumé avant de publier.",
+  "expected": "#set heading(numbering: \"一、\")\n\n= 实验方法\n\nRelire la synthèse avant de publier.",
+  "steps": [
+    ["select", "环境", 0, 2, 0],
+    ["type", "方法"],
+    ["wait", 500],
+    ["select", "le résumé", 0, 9, 0],
+    ["type", "la synthèse"]
+  ]
+}

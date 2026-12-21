@@ -31,6 +31,8 @@ function validStep(step) {
     case "overlay":
       return step.length === 4 && index(first) && text(second) &&
         (third === null || text(third));
+    case "paragraph":
+      return step.length === 3 && text(first) && first.length > 0 && typeof second === "boolean";
     case "wait":
       return step.length === 2 && index(first) && first <= maxWait;
     default:
@@ -80,11 +82,18 @@ async function overlay({ paper, page }, position, before, after) {
   await dialog.waitFor({ state: "hidden" });
 }
 
+async function paragraph({ paper }, content, present) {
+  const literal = content.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await paper.locator("p").filter({ hasText: new RegExp("^" + literal + "(?![\\s\\S])") })
+    .waitFor({ state: present ? "visible" : "detached" });
+}
+
 export async function replay(env, steps) {
   validateSteps(steps);
   for (const [i, [action, ...args]] of steps.entries()) {
     try {
       if (action === "overlay") await overlay(env, ...args);
+      else if (action === "paragraph") await paragraph(env, ...args);
       else await env[action](...args);
     } catch (cause) {
       throw Error(`Recording step ${i + 1} (${action}) failed: ${cause?.message ?? cause}`, { cause });

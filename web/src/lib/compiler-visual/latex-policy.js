@@ -53,11 +53,23 @@ function safeArgument(node, output, text, source, input, invocation, fields) {
 // and overlap. Only the argument path needs additional DOM evidence.
 export function editability(project, { latexArguments = true } = {}) {
   if (!/\.tex$/i.test(project.main)) return (_, output) => output.origin === "literal";
-  let byOffset;
+  let parsed, byOffset;
   return (node, output, span, source, invocation) => {
     if (output.origin === "literal") return !output.hasInvocation;
-    return latexArguments && output.origin === "argument" &&
-      safeArgument(node, output, node.data.slice(span.from, span.to), source, project.texts[source.file], invocation,
-        () => byOffset ??= new Map(parseDocument(project.texts[source.file], "latex").fields.map(f => [f.from, f])));
+    if (!latexArguments) return false;
+    const input = project.texts[source.file];
+    const document = () => parsed ??= parseDocument(input, "latex");
+    if (output.origin === "definition") {
+      // LaTeXML stores the authored title in a macro. Only accept text
+      // immediately inside the original, top-level title argument.
+      if (source.file !== project.main || invocation?.file !== source.file ||
+          input.slice(invocation.from, invocation.to) !== "\\title" ||
+          invocation.to + 1 !== source.from ||
+          !node.parentElement?.matches("h1.ltx_title_document") ||
+          !document().blocks.some(block => block.extents?.some(extent =>
+            extent.from === invocation.from && extent.bodyFrom === source.from && extent.bodyTo >= source.to))) return false;
+    } else if (output.origin !== "argument") return false;
+    return safeArgument(node, output, node.data.slice(span.from, span.to), source, input, invocation,
+      () => byOffset ??= new Map(document().fields.map(f => [f.from, f])));
   };
 }
