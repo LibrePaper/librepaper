@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 const parse = source => parseDocument(source, "typst");
 const visible = snapshot => snapshot.fields.map(field => field.value ?? field.text);
@@ -50,15 +49,10 @@ test("named arguments keep their bytes", () => {
   }
 });
 
-test("literal enum and list content arguments edit and copy exactly", () => {
+test("literal enum and list content arguments edit exactly", () => {
   for (const call of ["#enum([Skipping], [Ahead])", "#enum(start: 3, [Skipping], [Ahead])", "#list([Skipping], [Ahead])"]) for (const newline of newlines) {
     const source = native(`Before.\n\n${call}\n\nAfter.`, newline), snapshot = parse(source);
     assert.deepEqual(visible(snapshot), ["Before.", "Skipping", "Ahead", "After."]);
-    const first = snapshot.fields.find(field => field.text === "Skipping"), second = snapshot.fields.find(field => field.text === "Ahead");
-    const selected = sourceRange(snapshot, [{ id: first.id, from: 0, to: 8 }]);
-    assert.equal(source.slice(selected.from, selected.to), "Skipping");
-    const crossing = sourceRange(snapshot, [{ id: first.id, from: 2, to: 8 }, { id: second.id, from: 0, to: 3 }]);
-    assert.equal(source.slice(crossing.from, crossing.to), "[Skipping], [Ahead]");
     const edited = replace(source, "Skipping", "Walking");
     assert.equal(edited?.source, source.replace("[Skipping]", "[Walking]"));
     const next = replace(edited.source, "Ahead", "Onward");
@@ -98,20 +92,4 @@ test("Enter and join are refused inside an item", () => {
   assert.equal(planEdit(snapshot, { kind: "split", id: field.id, from: 3, to: 3 }), null);
   assert.equal(planEdit(snapshot, { kind: "join", id: snapshot.fields[1].id, from: 0, to: 0 }), null);
   assert.equal(planEdit(snapshot, { kind: "split", id: snapshot.fields[1].id, from: 3, to: 3 }), null);
-});
-
-test("copying inside a body gives its text and across an item edge gives the whole item", () => {
-  for (const newline of newlines) {
-    const source = native(fixture("typst.terms.item-element"), newline), snapshot = parse(source), [, term, description, term2] = snapshot.fields;
-    const within = sourceRange(snapshot, [{ id: description.id, from: 2, to: 8 }]);
-    assert.equal(source.slice(within.from, within.to), "merged");
-    const across = sourceRange(snapshot, [{ id: term.id, from: 3, to: 8 }, { id: description.id, from: 0, to: 4 }]);
-    assert.equal(source.slice(across.from, across.to), "terms.item[Ligature][A merged glyph.]");
-    const items = sourceRange(snapshot, [{ id: description.id, from: 2, to: 8 }, { id: term2.id, from: 0, to: 3 }]);
-    assert.equal(source.slice(items.from).startsWith("terms.item[Ligature]"), true);
-    assert.equal(source.slice(items.from, items.to).endsWith("terms.item[Kerning][A spacing adjustment.]"), true);
-    const enumeration = native(fixture("typst.enum.item-number"), newline), numbered = parse(enumeration);
-    const item = sourceRange(numbered, [{ id: numbered.fields[2].id, from: 0, to: 5 }, { id: numbered.fields[3].id, from: 0, to: 5 }]);
-    assert.equal(enumeration.slice(item.from, item.to).startsWith("enum.item(5)[Fifth step]"), true);
-  }
 });

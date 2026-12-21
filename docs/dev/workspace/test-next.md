@@ -24,7 +24,7 @@ The [seeded collaboration campaign](../../../web/tests/unit/collaboration-campai
 
 The [editing mutation catalogue](../../../tools/test/mutations-editing.mjs) adds six cases covering document-session observer and snapshot guards, controller selection and Insert-target invalidation, and the Insert rebase boundary.
 
-Stage 13 retired the old CodeMirror Visual harness and moved typing qualification to a [live Visual fixture](legacy-visual.md). Source keeps native CodeMirror input and Visual keeps ProseMirror input. Both use the shared editing core.
+Stage 13 retired the old CodeMirror Visual harness and moved typing qualification to a [ProseMirror fixture that has since retired](legacy-visual.md). Source keeps native CodeMirror input and Visual keeps ProseMirror input. Both use the shared editing core.
 
 ## 1. Test discussion and history together
 

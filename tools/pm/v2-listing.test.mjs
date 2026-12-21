@@ -4,7 +4,6 @@ import test from "node:test";
 
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { sourceRange } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 
 for (const format of ["markdown", "quarto"]) {
   for (const newline of ["\n", "\r\n"]) {
@@ -29,9 +28,6 @@ for (const format of ["markdown", "quarto"]) {
       }
       assert.equal(planEdit(fresh, { kind: "split", id: updated.id, from: 2 }) === null, true);
       const following = fresh.fields.find(field => field.text === "Following.");
-      const range = sourceRange(fresh, [{ id: updated.id, from: 0, to: updated.text.length }, { id: following.id, from: 0, to: 4 }]);
-      assert.equal(range.from, listing.from);
-      assert.equal(expected.slice(range.from, range.to).includes('let untouched = "kept";'), true);
       assert.equal(planEdit(fresh, { kind: "replace", id: following.id, from: 9, to: 9, text: "X" })?.source, expected.replace("Following.", "FollowingX."));
     });
   }
@@ -53,16 +49,13 @@ test("malformed, computed and unknown HTML captions remain protected", () => {
 });
 
 
-test("cross-block copy includes the real Listing owner and clearing a marked caption keeps its quotes", () => {
+test("clearing a marked caption keeps its quotes", () => {
   const source = 'Before.\n\n<Listing id="original" caption="**Words**">\n```text\nkept\n```\n</Listing>\n\nFollowing.';
   const snapshot = parseDocument(source, "markdown"), field = snapshot.fields.find(item => item.text === "Words");
   const listing = snapshot.blocks.find(block => block.role === "listing");
   assert.equal(listing.extents.length, 1);
   assert.equal(listing.extents[0].from, source.indexOf("<Listing"));
   assert.equal(source.slice(listing.extents[0].from, listing.extents[0].to), '<Listing id="original" caption="**Words**">\n```text\nkept\n```\n</Listing>\n');
-  const following = snapshot.fields.find(item => item.text === "Following.");
-  const copied = sourceRange(snapshot, [{ id: field.id, from: 2, to: 5 }, { id: following.id, from: 0, to: 4 }]);
-  assert.equal(source.slice(copied.from, copied.to), '<Listing id="original" caption="**Words**">\n```text\nkept\n```\n</Listing>\n\nFoll');
   const cleared = planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 5, text: "" });
   assert.equal(cleared?.source, source.replace('caption="**Words**"', 'caption=""'));
   assert.equal(cleared.changes[0].expected, "**Words**");

@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { createReviewPlugin, updateReview } from "../../web/src/lib/prosemirror-shared/review.js";
@@ -99,21 +97,6 @@ test("blank rows and repeated prose use the supplied positional structure exactl
   const mapping = { toVisual: (at, assoc) => at <= 4 ? at + 1 : at >= 8 && at <= 12 ? at + 1 : assoc < 0 ? 6 : 8 };
   const item = stateFor(data, () => ({ source: data.source, format: data.format, doc: document, map: mapping }), document);
   assert.equal(decorationData(item.plugin, item.state).some(value => value.attrs?.["data-review-comment"] === "later" && value.from === 9 && value.to === 13), true);
-});
-test("actual V2 view dependency closure excludes the V1 parser, mapper and review fallback", () => {
-  const root = fileURLToPath(new URL("../../", import.meta.url));
-  const report = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("./v2-size.mjs", import.meta.url)), root],
-    { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }));
-  assert.deepEqual(report.directLegacyEdges, []);
-  assert.deepEqual(report.unintendedLegacyDependencies.paths, []);
-  assert.deepEqual(report.currentV1.paths, []);
-  const { retirement, accounting } = report;
-  assert.equal(retirement.achieved, true);
-  assert.equal(retirement.handwrittenFootprint, report.currentV2.lines + report.currentShared.lines + accounting.outsideProductionDelta);
-  assert.equal(retirement.savings, report.baseline.handwritten - retirement.handwrittenFootprint);
-  assert.equal(retirement.minimumSavingsTarget, 10000);
-  assert.equal(retirement.targetMet, retirement.savings >= 10000);
-  assert.equal(accounting.actualCombinedDelta, -retirement.savings);
 });
 test("comment and change decoration clicks preserve host callback routing", () => {
   const original = globalThis.Element;

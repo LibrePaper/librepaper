@@ -16,18 +16,16 @@ as elements such as headings, tables, and code. Keep their shared presentation i
 the applicable editor projections. Derive colours from each surface's paper and ink tokens.
 Keep source edit buttons, selection states, and other editor controls in editor styles.
 Keep HTML-only renderer adapters and print rules in `document.css`, except the LaTeXML adapter (`ltx_*` rules), which lives in `document-latexml.css` so Visual can draw LaTeX tables, lists and algorithms with the same rules the preview uses.
-The browser cases in `tools/pm/v2-org-browser.mjs` and `tools/pm/v2-preview-browser.mjs`
-compare computed styles against HTML rendered with the actual `houseCss` bundle.
 
-Run the visual comparison for the five tutorial projects from `web/` with the pinned browser
-test dependencies and WASM assets available:
+Run the Q2 production Visual matrix from `web/` with the pinned browser
+test dependencies and WASM assets installed.
 
 ```sh
-LIBREPAPER_PM_V2_EXPLORE=1 node tests/browser/prosemirror-browser.mjs
+node tests/browser/prosemirror-browser.mjs
 ```
 
-The comparison covers narrow and wide viewports in light and dark mode. Set
-`LIBREPAPER_PM_V2_EXPLORE_SCREENSHOTS` to an output directory to save the editor screenshots.
+The matrix covers production Q2 Visual behavior. Set `LIBREPAPER_CHROMIUM` to
+select a Chromium executable.
 
 ## Tokens
 - `--lp-serif`: "Source Serif 4", Charter, "Bitstream Charter", "Source Serif Pro", "Sitka Text", "Noto Serif", Cambria, Georgia, serif  (drop "Iowan Old Style": old-style face)

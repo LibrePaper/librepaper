@@ -8,32 +8,11 @@
   container-type: inline-size;
 }
 .pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
-/* The figure's margin already supplies the space below the title block. */
-.pm-paper .pm-content.pmv2-content > .pmv2-title-block:has(+ .pmv2-figure) { padding-block-end: 0; }
-/* The source lines of one paragraph. */
-.pm-content.pmv2-content p[data-continues] { margin-block-start: 0; }
-.pm-content.pmv2-content p[data-continued] { margin-block-end: 0; }
-.pm-content.pmv2-content [data-kind="item"] { --pmv2-list-padding: max(var(--lp-list-indent), calc(var(--pmv2-marker-width, 2ch) + .4rem)); position: relative; padding-inline-start: calc(var(--pmv2-list-indent, 0ch) + var(--pmv2-list-padding)); margin-block: 0; }
-.pmv2-content [data-kind="item"]::before { content: attr(data-marker); position: absolute; inset-inline-start: var(--pmv2-list-indent, 0ch); inline-size: calc(var(--pmv2-list-padding) - .4rem); text-align: end; }
-.pm-content.pmv2-content [data-kind="item"] + [data-kind="item"] { margin-block-start: var(--lp-list-gap); }
-.pm-content.pmv2-content [data-kind="item"] + p:not([data-kind="item"], [data-continues]) { margin-block-start: var(--lp-paragraph-gap); }
-.pmv2-content section:where(:not(.pmv2-document-body, .pmv2-list, .pmv2-quote, .pmv2-footnote, .pmv2-title-block)) { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
-/* LaTeX wraps each field separately. YAML keeps the fields in a single header. */
-.pmv2-content section:has(> :is(.pmv2-document-title, .pmv2-document-subtitle, .pmv2-document-author, .pmv2-document-affiliation, .pmv2-document-date)) {
-  margin: 0;
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
+.pmv2-content section { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
 .pm-content.pmv2-content :is(td,th) > p { margin: 0; white-space: pre-wrap; }
 .pm-content.pmv2-content tr:hover > td { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pm-accent, Highlight) 28%, transparent); }
-:where(.pmv2-opaque) { font: .85em/1.5 var(--lp-mono); white-space: pre-wrap; }
-.pmv2-content pre:where(.pmv2-opaque:not(.pmv2-code-block)) { margin-block: var(--lp-code-block-margin); }
-/* The separator between the lines of a \makecell stays visible, faintly, and ends its line. */
-td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none; white-space: nowrap; }
-.pmv2-content td .pmv2-break::after { content: "\A"; white-space: pre; }
 .pmv2-content .ProseMirror-selectednode { outline: 2px solid Highlight; }
 .pmv2-content .pmv2-search-match { background: Highlight; color: HighlightText; scroll-margin-block: 5rem; }
-.pmv2-opaque[role="button"] { cursor: pointer; }
 .pmv2-source-overlay { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(80rem, max(80vw, 52rem), calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, GrayText); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
 .pmv2-source-overlay[open] { display: flex; flex-direction: column; }
 .pmv2-source-overlay--compact { width: min(48rem, calc(100vw - 2rem)); }
@@ -51,27 +30,6 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
   .pmv2-source-actions button { flex: 1 1 0; }
   .pmv2-source-actions [data-pmv2-object="apply"] { flex-basis: 100%; }
 }
-.pmv2-figure { position: relative; max-width: 100%; }
-.pmv2-sourced { position: relative; min-width: 0; max-width: 100%; }
-/* Only NodeViews own source activation. Serialized include children have no role. */
-.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill) {
-  position: relative;
-  overflow: visible;
-}
-/* Keep a single horizontal scroller. Leave room for tall KaTeX glyphs
-   beyond the baseline so a fraction does not acquire a vertical scrollbar. */
-.pmv2-content .pmv2-display-scroll {
-  padding-block: .4em;
-  overflow-y: hidden;
-  display: flex;
-  justify-content: safe center;
-  overflow-x: auto;
-}
-.pmv2-display-scroll > * { flex-shrink: 0; }
-
-.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before { content: "✎" / ""; }
-.pmv2-figure figcaption { min-height: 1.5em; }
-
 /* Shared review classes, scoped to the V2 projection. */
 .pm-paper .pmv2-content .pm-review-comment { text-decoration: underline 1px var(--color-brand); text-underline-offset: 2px; }
 .pm-paper .pmv2-content .pm-review-highlight {
@@ -101,27 +59,13 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
   outline-offset: 1px;
 }
 
-.pmv2-option-end { margin-inline-end: .5em; }
-
-.pmv2-content .pmv2-inline-note { font-size: .9em; background: color-mix(in srgb, currentColor 9%, transparent); border-block-end: 1px dotted currentColor; border-radius: .15em; }
-
-.pmv2-edit-status { position: fixed; box-sizing: border-box; inset-inline-end: 1rem; bottom: 1rem; z-index: 50; max-width: min(28rem, calc(100vw - 2rem)); padding: .5rem .75rem; border: 1px solid var(--color-border, GrayText); border-radius: .4rem; background: var(--color-raised, Canvas); color: var(--color-text, CanvasText); font: .875rem/1.4 system-ui; pointer-events: none; }
-.pmv2-edit-status:empty { opacity: 0; padding: 0; border: 0; }
-
 @media (pointer: coarse) {
-  #v2-visual .pmv2-content { padding-inline-start: 44px; }
   .pm-app-page .pm-paper .pm-content.pmv2-content { padding-inline-start: 4px; }
-  .pmv2-sourced, .pmv2-figure,
-  .pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill) { min-height: 44px; }
   .pmv2-object-source { font-size: max(16px, .9rem); }
 }
 
-/* Isolate formula layout without clipping tall equations. */
-.pmv2-content p:has(.pmv2-rendered-math) { contain: layout style; }
 .pmv2-content .pmv2-task-box {
   position: absolute;
-  inset-inline-start: var(--pmv2-list-indent, 0ch);
-  inline-size: calc(var(--pmv2-list-padding) - .4rem);
   border: 0;
   padding: 0;
   color: inherit;
@@ -130,8 +74,6 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
   text-align: end;
   cursor: pointer;
 }
-.pmv2-include-preview { font: inherit; white-space: normal; padding: .5em 1em; }
-
 /* Live collaborator presence. */
 .pmv2-content .pm-peer-selection { background: color-mix(in srgb, var(--presence, var(--color-brand)) 24%, transparent); }
 .pmv2-content .pm-peer-caret { display: inline-block; position: relative; width: 0; height: 1em; margin-inline-start: -2px; vertical-align: text-bottom; border-inline-start: 2px solid var(--presence, var(--color-brand)); pointer-events: none; }

@@ -40,7 +40,7 @@ cases.push({
   body: "The estimate is $n$ samples.",
   expected: "The estimate is $k$ samples.",
   async run(ctx) {
-    await overlay(ctx, ctx.paper.locator("[data-rich], .pmv2-rendered-math").first(), "$n$", "$k$");
+    await overlay(ctx, ctx.paper.locator("[data-rich]").first(), "$n$", "$k$");
     await visible(ctx, "k");
   },
 });

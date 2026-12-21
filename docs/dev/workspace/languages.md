@@ -1,6 +1,6 @@
 # Language capabilities in the live visual editor
 
-This independent, optional chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The target is the ProseMirror editor selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/compiler-visual`, `prosemirror-v2` and `prosemirror-shared`. The former CodeMirror `paperVisual` extension and its fold layer have been removed. [The work order](work-order.md) governs any shared editor extraction.
+This independent, optional chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The ProseMirror editor is selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/compiler-visual` and `web/src/lib/prosemirror-shared`. [The work order](work-order.md) governs any shared editor extraction.
 
 The migration should keep document storage, collaboration messages and wire protocols unchanged. It should not rewrite existing parsers. It should make the live parse, view, model and projection responsibilities easier to extend while preserving current behavior.
 
@@ -8,7 +8,7 @@ The migration should keep document storage, collaboration messages and wire prot
 
 For Markdown, Typst and LaTeX, Visual uses document renders from Comrak, Typst and LaTeXML-Oxide respectively. Org uses the HTML and source ranges emitted together by `wasm-orgmode`. HTML uses the same host with source locations from parse5. The compiler host validates associations between rendered text and source ranges before allowing direct text edits. Tracked changes use the same format routing.
 
-Only Quarto uses the V2 host. It parses source into a format-aware model and projects that model into ProseMirror. Source parsers and planners also serve compiler-backed editing when a command needs to understand delimiters or document structure. CodeMirror remains the Source editor.
+Quarto uses the Q2 compiler path for rendered Visual content and source associations. Source parsers and planners continue to handle commands that need format-specific delimiters or document structure. CodeMirror remains the Source editor.
 
 The per-block Typst paper renderer and LaTeX fragment renderer have retired. The Markdown tokenizer used for task indexing and LaTeX metadata helpers used for the document index still have live consumers.
 
@@ -44,13 +44,13 @@ LaTeX has macro arguments, environments, comments, custom commands and package-d
 
 Typst mixes markup, math, function calls and scripting. Headings use equals markers, while numbering may depend on `set` and `show` rules. Tables and figures are function calls, labels use angle-bracket names, and content blocks may mix markup and code. A planner should preserve call style and labels. Unknown expressions remain source. Reuse shared table presentation only when the adapter can identify exact cell ranges and make a local edit safely.
 
-Quarto combines YAML front matter, Markdown, executable cells, directives and project conventions. Markdown behavior can be reused where syntax and source offsets agree. Cell options and engines need Quarto-aware ownership. A heading edit must retain attributes and identifiers, while a code-cell edit must distinguish code from its options. Quarto uses the V2 Markdown scanner with separate handling for executable cells.
+Quarto combines YAML front matter, Markdown, executable cells, directives and project conventions. Markdown behavior can be reused where syntax and source offsets agree. Cell options and engines need Quarto-aware ownership. A heading edit must retain attributes and identifiers, while a code-cell edit must distinguish code from its options. The Q2 compiler supplies rendered content and source associations; LibrePaper planners retain the edit policy.
 
 Rnw and MyST are design exercises outside the implementation scope. For Rnw, distinguish LaTeX prose, Sweave chunks, labels and chunk options. Consider whether LaTeX projection can be reused outside chunks and keep executable code as source until its ranges are reliable. For MyST, consider directives, roles, fenced code, cross references and front matter. Markdown paragraphs and emphasis may share capabilities, while directive bodies and role targets need MyST-aware parsing and ownership. Begin with source-preserving parse and projection before offering edit commands.
 
 ## Migration and proof
 
-The [live language inventory](language-inventory.md) maps both Visual hosts and the source editing modules by responsibility. The [legacy dependency audit](legacy-visual.md) records the retired harnesses and the live engine dependencies. Record which formats and constructs are supported on the live path, which use shared code, and which depend on existing parsers or metadata and task services. Add capability declarations around existing behavior only where that inventory finds a shared need. Move one behavior at a time, keeping call sites and output stable. Format-specific parsers and syntax stay in their current owners.
+The [live language inventory](language-inventory.md) maps the compiler Visual host and the source editing modules by responsibility. The [legacy dependency audit](legacy-visual.md) records the retired harnesses and the live engine dependencies. Record which formats and constructs are supported on the live path, which use shared code, and which depend on existing parsers or metadata and task services. Add capability declarations around existing behavior only where that inventory finds a shared need. Move one behavior at a time, keeping call sites and output stable. Format-specific parsers and syntax stay in their current owners.
 
 The standard LaTeX section hierarchy is shared by tokenization, outline, folding and live Visual parsing. Visual’s ordinary editable headings have levels one through three for section through subsubsection. Its front-block parser also recognizes class-specific heading commands and uses its own level. The live parser and projection corpus covers LaTeX, Org and Typst examples after retirement of the legacy tokenizers. The task scanner retains its own golden fixtures.
 

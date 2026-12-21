@@ -1,17 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { q2BridgeAssets } from "../../tools/q2/assets.mjs";
+import { q2Assets } from "../../tools/q2/assets.mjs";
 
 export async function q2VisualAssets() {
-  const root = process.env.Q2_ROOT;
-  assert.ok(root, "Set Q2_ROOT to the patched Q2 distribution containing pkg/");
-  const assets = await q2BridgeAssets();
-  for (const file of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
-    assets.set("/pkg/" + file, await readFile(join(root, "pkg", file)));
-  }
-  let worker = await readFile(new URL("../../tools/q2/q2-preview-worker.js", import.meta.url), "utf8");
+  const assets = await q2Assets();
+  let worker = assets.get("/q2-preview-worker.js").toString("utf8");
   if (process.env.LIBREPAPER_Q2_VISUAL === "sustained") {
     worker = worker.replace("await init();", "self.q2Wasm = await init();")
       .replace("const result = await render(data.args);", `

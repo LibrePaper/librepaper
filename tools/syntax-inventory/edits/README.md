@@ -57,10 +57,10 @@ node tools/pm/v2-inventory.mjs
 node tools/pm/v2-fidelity.mjs --json
 ```
 
-These reports describe current V2 parsing, projection, ownership and source safety. Read individual statuses; aggregate counts do not prove that every expected visual workflow works or that rendering matches a compiler.
+These reports describe shared source parsing, ownership and edit safety. Read individual statuses. Aggregate counts do not prove that every expected visual workflow works or that rendering matches a compiler.
 
 ## Extending evidence
 
 Read the actual construct example and its setup before choosing targets. Keep expected behavior independent of the current projection. Add focused planner regressions when implementing direct editing: check the intended native splice, source outside the authorized range, undo and fresh parsing. Source-dialog cases model source attribute changes; they do not prove a browser dialog works.
 
-Use browser scenarios for keyboard selection, overlays, real shared-history undo, clipboard and collaboration. See [`tools/pm/README.md`](../../pm/README.md) for current V2 evidence and evaluation limits. Independently annotated manuscript spans measure ordinary-prose coverage separately from inventory name or fixture coverage. Neither report counts nor complete fixture registration establish human workflow acceptance.
+Use browser scenarios for keyboard selection, overlays, real shared-history undo, clipboard and collaboration. See [`tools/pm/README.md`](../../pm/README.md) for the planner checks. Independently annotated manuscript spans measure ordinary-prose coverage separately from inventory name or fixture coverage. Neither report counts nor complete fixture registration establish human workflow acceptance.

@@ -1,10 +1,10 @@
 const selectors = {
   heading: "h1,h2,h3,h4,h5,h6",
-  listItem: "li, p[data-kind='item']",
+  listItem: "li",
   table: "table:not(.ltx_equation,.ltx_equationgroup,.ltx_eqn_table)",
-  equation: ".pmv2-rendered-math, .katex-display, .MathJax_Display, math, .equation",
-  citation: "cite, .citation, [role='doc-biblioref'], .ltx_cite, .pmv2-resolved[title*='cite']",
-  figure: ".pmv2-figure, figure:not(.ltx_table), .figure",
+  equation: ".katex-display, .MathJax_Display, math, .equation",
+  citation: "cite, .citation, [role='doc-biblioref'], .ltx_cite",
+  figure: "figure:not(.ltx_table), .figure",
 };
 
 function textOf(root) {
@@ -23,11 +23,7 @@ function measure(root) {
 export function compare(html, visualRoot) {
   const parsed = new DOMParser().parseFromString(String(html), "text/html");
   parsed.querySelectorAll("style,script,template").forEach((node) => node.remove());
-  // An opaque source block can contain the entire manuscript. Including its
-  // raw TeX would give a good score even if Visual drew no paragraphs at all.
-  const rendered = (visualRoot.querySelector(".pmv2-content") ?? visualRoot).cloneNode(true);
-  const raw = rendered.querySelectorAll("pre.pmv2-opaque:not(.pmv2-rendered-math,.pmv2-rendered-typst-block,.pmv2-rendered-latex-block,.pmv2-code-block)");
-  raw.forEach(node => node.replaceWith(" "));
+  const rendered = (visualRoot.querySelector(".compiler-visual") ?? visualRoot).cloneNode(true);
   rendered.querySelectorAll(".katex-html, .pmv2-link-source, annotation").forEach(node => node.remove());
   parsed.querySelectorAll(".ltx_page_footer,.ltx_nodisplay,annotation").forEach(node => node.remove());
   for (const root of [rendered, parsed.body]) {
@@ -37,7 +33,7 @@ export function compare(html, visualRoot) {
   const preview = measure(parsed.body);
   const { recall, precision, text } = overlap(visual.text, preview.text);
   return {
-    recall, precision, sourceBlocksExcluded: raw.length,
+    recall, precision,
     counts: {
       visual: visual.counts,
       preview: preview.counts,

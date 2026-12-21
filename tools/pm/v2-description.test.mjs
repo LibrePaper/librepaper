@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 
 function objects(blocks) {
@@ -84,23 +82,4 @@ test("only description literal labels are exposed, other optional arguments stay
   const snapshot = parseDocument(source, "latex");
   assert.equal(snapshot.fields.some(field => field.text.includes("Label") || field.text.includes("Hidden option")), false);
   assert.equal(snapshot.fields.some(field => field.text.includes("Visible body.")), true);
-});
-
-
-test("description label spacing keeps projection offsets exact and cross-boundary copying owns brackets", () => {
-  const source = "\\begin{description}\n\\item[Label] Body.\n\\end{description}\n";
-  const snapshot = parseDocument(source, "latex"), label = snapshot.fields.find(field => field.text === "Label");
-  const body = snapshot.fields.find(field => field.text.trim() === "Body.");
-  assert.equal(Boolean(label?.optionEnd), true);
-  const projected = projection(snapshot), labelRange = projected.visualFields.find(entry => entry.field === label)?.range, bodyRange = projected.visualFields.find(entry => entry.field === body)?.range;
-  assert.equal(labelRange.to - labelRange.from, label.text.length);
-  assert.equal(bodyRange.from, labelRange.to, "spacing introduces no source-less PM character");
-  const marked = projected.doc.nodeAt(labelRange.from);
-  assert.equal(marked.marks.some(mark => mark.type.name === "option_end"), true);
-  assert.equal(JSON.stringify(marked.marks.find(mark => mark.type.name === "option_end").type.spec.toDOM()),
-    JSON.stringify(["span", { class: "pmv2-option-end" }, 0]));
-  const labelOnly = sourceRange(snapshot, [{ id: label.id, from: 0, to: label.text.length }]);
-  assert.equal(source.slice(labelOnly.from, labelOnly.to), "Label");
-  const crossing = sourceRange(snapshot, [{ id: label.id, from: 2, to: label.text.length }, { id: body.id, from: 0, to: 2 }]);
-  assert.equal(source.slice(crossing.from, crossing.to), "[Label] Bo");
 });

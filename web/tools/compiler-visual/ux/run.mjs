@@ -186,19 +186,14 @@ async function open(page, slug, format) {
     await page.keyboard.press("Escape");
   }
   if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
-  const q2 = format === "quarto";
   const compilerPaper = ".compiler-visual[contenteditable=true]:visible";
   const paper = page.locator(compilerPaper);
   const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
   const ready = paper.filter({ hasText: deep ? "Welcome to LibrePaper" : "End sentinel." });
-  if (q2) {
-    const legacy = page.locator(".pm-paper .ProseMirror:not(.compiler-visual):visible");
-    await ready.or(legacy).first().waitFor({ timeout: 20000 });
-    if (!await ready.isVisible()) throw Error("Quarto opened the legacy Visual editor instead of Q2 Visual");
-  } else await ready.waitFor({ timeout: 20000 });
+  await ready.waitFor({ timeout: 20000 });
   const toolbar = page.locator(".pm-app-toolbar .band-items:visible");
   return {
-    page, paper, preview, visual, format, q2,
+    page, paper, preview, visual, format,
     key: key => page.keyboard.press(key),
     type: text => page.keyboard.type(text),
     wait: ms => page.waitForTimeout(ms),

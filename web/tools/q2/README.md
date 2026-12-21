@@ -36,10 +36,10 @@ The patch captures affine source ranges for literal text emitted by the HTML wri
 
 ## Reproduce the browser trial
 
-Run from `web/` with the usual web dependencies, local WASM assets, Chromium, and `Q2_ROOT` pointing to the patched package. Use `LIBREPAPER_CHROMIUM` for a custom executable in the matrix and benchmark, or `BROWSER` for the saved-results and corpus harnesses. The saved-results trial also needs Quarto CLI, R with knitr, and Jupyter with matplotlib.
+Run from `web/` with the usual web dependencies, local WASM assets, Chromium and the patched package in `web/wasm/q2` or `Q2_ROOT`. The saved-results trial also requires `Q2_ROOT`. `prosemirror-browser.mjs` runs the production matrix by default. Set `LIBREPAPER_Q2_VISUAL` for a focused scenario. Use `LIBREPAPER_CHROMIUM` for a custom executable in the matrix and benchmark, or `BROWSER` for the saved-results and corpus harnesses. The saved-results trial also needs Quarto CLI, R with knitr, and Jupyter with matplotlib.
 
 ```sh
-LIBREPAPER_Q2_VISUAL=matrix node tests/browser/prosemirror-browser.mjs
+node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=bench node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=sustained node tests/browser/prosemirror-browser.mjs
 LIBREPAPER_Q2_VISUAL=sustained LIBREPAPER_Q2_SUSTAINED_BYTES=500000 node tests/browser/prosemirror-browser.mjs

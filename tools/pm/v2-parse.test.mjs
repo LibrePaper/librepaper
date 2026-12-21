@@ -78,11 +78,21 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) test(`${format}: 
   assert.equal(parsed.blocks[0].to, source.length);
 });
 
-test("Typst compiler demo retains visible manuscript after bounded preamble", async () => {
-  const { samples } = await import("./samples.js");
-  const parsed = parseDocument(samples.typst.source, "typst");
+test("Typst parser retains visible text after bounded preamble", () => {
+  const source = `#set document(title: "Hidden title")
+#let assumption(title, body) = block[
+  #set text(weight: "bold")
+  Assumption: #title
+  #body
+]
+
+= Identification
+
+We study how assignment changes outcomes.`;
+  const parsed = parseDocument(source, "typst");
   assert.equal(parsed.fields.some(field => field.kind === "heading" && field.text === "Identification"), true);
   assert.equal(parsed.fields.some(field => field.text.startsWith("We study how assignment")), true);
+  assert.equal(parsed.fields.some(field => field.text.includes("Hidden title")), false);
   assert.equal(parsed.fields.some(field => field.text.includes("Assumption: #title")), false);
 });
 test("quoted delimiters do not end Typst program protection", () => {

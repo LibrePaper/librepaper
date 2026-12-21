@@ -30,7 +30,7 @@ UX_Q2=1 DEEP=1 JOBS=1 node "$ux/run.mjs" "$server" > "$audit/q2-deep.jsonl"
 node "$ux/report.mjs" "$audit/q2-normal.jsonl" "$audit/q2-deep.jsonl" > "$audit/q2.html"
 ```
 
-Use `LIST=1` with either invocation to list the planned cases. Q2 mode reports legacy Visual fallback as a failure and continues through the remaining cases. Each failed case makes the run exit nonzero. Cross-format clipboard cases still open donor documents in their original formats.
+Use `LIST=1` with either invocation to list the planned cases. All runs wait for the compiler Visual surface. Q2 mode selects Quarto cases and continues through failures. Each failed case makes the run exit nonzero. Cross-format clipboard cases still open donor documents in their original formats.
 
 ## Record a Visual editing interaction
 

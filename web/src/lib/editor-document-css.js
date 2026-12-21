@@ -23,8 +23,6 @@ export function installEditorDocumentCss(document) {
       ${content}
       ${latexml}
       figure img[hidden] { display: none; }
-      .pmv2-figure-missing { display: block; padding: 1rem; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); color: var(--color-text-secondary, GrayText); text-align: center; }
-      .pmv2-figure-missing[hidden] { display: none; }
     }
     .pm-paper .pm-content.pmv2-content, .pm-content.pmv2-content {
       :is(h1,h2,h3,h4,h5,h6) { padding: 0; }

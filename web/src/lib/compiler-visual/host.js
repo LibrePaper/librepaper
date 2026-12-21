@@ -31,7 +31,6 @@ import { loadTypstSyntax } from "../typst-language/module.js";
 import { iconElement } from "../icons.js";
 import { m } from "../paraglide/messages.js";
 import "katex/dist/katex.min.css";
-import "../prosemirror-v2/render.css";
 import "../prosemirror-v2/view.css";
 import "./host.css";
 

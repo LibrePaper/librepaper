@@ -142,7 +142,7 @@ try {
 
   for (const format of formats) {
     const requireVisual = async (...clients) => {
-      const selector = format === "quarto" ? ".pm-paper .pmv2-content:not(.compiler-visual)" : ".pm-paper .compiler-visual[aria-readonly=false]";
+      const selector = ".pm-paper .compiler-visual[aria-readonly=false]";
       for (const client of clients) {
         // A newly opened project may restore the account's Source preference.
         const visual = client.locator('.editor-mode-picker button[data-mode="visual"]:visible');

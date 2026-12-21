@@ -204,9 +204,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     await page.locator('.filelist [role="treeitem"]').filter({ hasText: active }).click();
   }
   if (await picker("visual").getAttribute("aria-pressed") !== "true") await picker("visual").click();
-  // Quarto deliberately exercises the existing Visual path.
-  const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
-    ".compiler-visual[contenteditable=true]:visible");
+  const paper = page.locator(".compiler-visual[contenteditable=true]:visible");
   await paper.waitFor({ timeout: 60000 });
   if (name === "typst-delete") {
     const paragraph = paper.locator("p").filter({ hasText: "Hello" });
@@ -351,7 +349,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   if (tight) {
     const button = page.locator(".pm-app-toolbar .band-items:visible")
       .getByRole("button", { name: "Bulleted list", exact: true });
-    const items = paper.locator(format === "quarto" ? 'p[data-kind="item"]' : "ul li");
+    const items = paper.locator("ul li");
     for (const text of ["Alpha", "Omega"]) {
       await paper.locator("p").filter({ hasText: text }).click();
       await button.click();
@@ -405,7 +403,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
       await button(label).click();
       const expected = format === "html" ? "<" + tag + "><li>" : format === "latex"
         ? "\\begin{" + env + "}\n\\item " + text : prefix + text;
-      await verify(label, text, format === "quarto" ? 'p[data-kind="item"]' : tag + " li", expected);
+      await verify(label, text, tag + " li", expected);
     }
     for (const [label, text, tag, latex, typst, markdown] of [
       ["Bold", "heavy", "strong", "textbf", "*heavy*", "**heavy**"],
@@ -531,7 +529,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     console.log(name + " cancelled and applied a single invocation while staying in Visual");
     return;
   }
-  const target = format === "quarto" ? paper : paper.locator("[data-editable]").filter({ hasText: word }).first();
+  const target = paper.locator("[data-editable]").filter({ hasText: word }).first();
   await target.waitFor();
   await target.evaluate((element, word) => {
     element.closest("[contenteditable=true]").focus();
@@ -579,7 +577,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
       const { texts } = await deployment.snapshot(slug);
       return Object.values(texts).length === 1 && Object.values(texts)[0] === expected;
     }, 5000);
-    const item = 'li,p[data-kind="item"]';
+    const item = "li";
     const caret = (label, text, inList, count) => until(name + " " + label, () => paper.evaluate((root, args) => {
       const sel = window.getSelection();
       const anchor = sel.anchorNode;

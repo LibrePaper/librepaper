@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
-import { projection, visibleText } from "../fixtures/legacy-visual/projection.js";
 import { fillTemplate } from "../../src/lib/starter.js";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
@@ -57,22 +56,17 @@ const editableExamples = new Map([
   ["web/tests/fixtures/typst-corpus/paper.typ", "This fixture exercises imported definitions"],
 ]);
 
-function assertEditableSnippet(source, nativeFields, snippet) {
+function assertEditableSnippet(source, fields, snippet) {
   const from = source.indexOf(snippet);
   assert.notEqual(from, -1, `fixture no longer contains "${snippet}"`);
   const to = from + snippet.length;
   let coveredTo = from;
-  for (const { field } of nativeFields) {
+  for (const field of fields) {
     if (field.from > coveredTo) break;
     coveredTo = Math.max(coveredTo, field.to);
     if (coveredTo >= to) return;
   }
-  assert.fail(`"${snippet}" must be editable in Visual`);
-}
-
-function assertRange({ from, to }, length, description) {
-  assert.ok(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from <= to && to <= length,
-    `${description} has invalid range [${from}, ${to}) for length ${length}`);
+  assert.fail(`"${snippet}" must be represented by parsed source fields`);
 }
 
 for (const entry of entries) {
@@ -83,29 +77,15 @@ for (const entry of entries) {
       ? fillTemplate([{ path: entry.path, text: raw }], format, { title: blankMarkdownTitle })[0].text
       : raw;
     const snapshot = parseDocument(source, format);
-    const { doc, nativeFields, objects, visualFields } = projection(snapshot);
-    assert.ok(doc.childCount > 0);
-
-    for (const { field, range } of visualFields) {
-      assertRange(field, source.length, field.id);
+    assert.ok(snapshot.blocks.length > 0);
+    for (const field of snapshot.fields) {
+      assert.ok(Number.isInteger(field.from) && Number.isInteger(field.to) && field.from >= 0 && field.from <= field.to && field.to <= source.length,
+        `${field.id} has an invalid source range`);
       assert.equal(source.slice(field.from, field.to), field.text, field.id);
-      assertRange(range, doc.content.size, field.id);
-      assert.equal(doc.textBetween(range.from, range.to), visibleText(field), field.id);
     }
-    for (const [id, range] of objects) assertRange(range, source.length, id);
-    doc.descendants(node => {
-      if (node.attrs.owner != null) assert.ok(objects.has(node.attrs.owner));
-      if (node.attrs.source != null) assert.ok(objects.has(node.attrs.source));
-      if (node.type.name === "figure") {
-        const { from, to } = objects.get(node.attrs.owner);
-        assert.equal(node.attrs.raw, source.slice(from, to));
-      }
-    });
-    assert.ok(objects.size || visualFields.some(({ field }) => field.text.trim()),
-      "the fixture projects editable text or a protected source object");
     const template = /^web\/src\/templates\/([^/]+)\/(?:latex|typst)\/(.+)\.(?:tex|typ)$/.exec(entry.path);
     const snippet = editableExamples.get(entry.path) ?? (template && templateProse.get(`${template[1]}/${template[2]}`));
-    if (snippet) assertEditableSnippet(source, nativeFields, snippet);
+    if (snippet) assertEditableSnippet(source, snapshot.fields, snippet);
   });
 }
 
@@ -124,17 +104,9 @@ if (orgEdge) {
     assertEdit(snapshot, field, "gamma");
   });
 
-  test("Visual Org projects the corpus figure and edits the caption in place", () => {
+  test("Visual Org edits a figure caption in place", () => {
     const snapshot = parseDocument(readCorpusSource(orgEdge), "org");
-    const { doc } = projection(snapshot);
-    const figures = [];
-    doc.descendants(node => {
-      if (node.type.name === "figure") figures.push(node);
-    });
-    const figure = figures.find(node => node.attrs.image?.path === "images/plot.png");
-    assert.ok(figure);
-    assert.equal(figure.textContent, "A captioned figure");
-    const field = snapshot.fields.find(field => field.text === figure.textContent);
+    const field = snapshot.fields.find(field => field.text === "A captioned figure");
     assertEdit(snapshot, field, "An updated caption");
   });
 }
@@ -164,6 +136,12 @@ if (markdownEdge) {
     const snapshot = parseDocument(readCorpusSource(markdownEdge), "markdown");
     const field = snapshot.fields.find(field => field.kind === "cell" && field.text === "alpha");
     assertEdit(snapshot, field, "gamma");
+  });
+
+  test("Visual Org edits a figure caption in place", () => {
+    const snapshot = parseDocument(readCorpusSource(orgEdge), "org");
+    const field = snapshot.fields.find(field => field.text === "A captioned figure");
+    assertEdit(snapshot, field, "An updated caption");
   });
 }
 

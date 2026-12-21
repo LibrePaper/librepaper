@@ -31,10 +31,8 @@ async function edit({ select, type }, before, after, occurrence = 0) {
   await type(after);
 }
 
-async function waitForEdits({ format, paper, q2 }) {
-  if (format !== "quarto" || q2) {
-    await paper.and(paper.page().locator('[aria-readonly="false"]')).waitFor({ timeout: 9000 });
-  }
+async function waitForEdits({ paper }) {
+  await paper.and(paper.page().locator('[aria-readonly="false"]')).waitFor({ timeout: 9000 });
 }
 
 async function apply({ page }, button, before, after) {
@@ -216,7 +214,7 @@ async function editPreamble(ctx, before, after) {
   await apply(ctx, button, before, after);
 }
 
-for (const format of process.env.UX_Q2 === "1" ? ["quarto"] : ["markdown"]) {
+for (const format of ["markdown", "quarto"]) {
   const body = tutorial(format);
   const before = "bibliography-style: apa";
   const after = "bibliography-style: chicago-author-date";

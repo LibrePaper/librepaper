@@ -14,7 +14,7 @@ The browser benchmark used a 300-file project with 131,092 characters in the act
 
 Across 450 keys, directory projections fell from 1,800 to zero and active text reads from 3,600 to 2,700. The updated harness verifies the directory counter at startup. Six full reads per key remain. Profile their cost before changing the live source comparisons that reject stale writes.
 
-Run from the repository root with browser dependencies and assets available.
+The following command used the retired V2 harness. To reproduce this historical measurement, use the Stage 22 revision.
 
 ```sh
 LIBREPAPER_PM_V2_BENCH=1 LIBREPAPER_PM_V2_FILES=300 \

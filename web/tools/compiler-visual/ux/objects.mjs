@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 const cases = [];
 export default cases;
-const math = paper => paper.locator("[data-rich],.pmv2-rendered-math");
+const math = paper => paper.locator("[data-rich]");
 const dialog = page => page.locator("dialog.pmv2-source-overlay[open]");
 const field = page => dialog(page).locator("textarea");
 async function open(page, atom, expected) {

@@ -7,25 +7,13 @@ trial settings. For supported editable documents, `Editor.svelte` mounts
 The retired paper browser harness attached the `paperVisual` extension to
 CodeMirror. It exercised caret-driven source reveal, fold pills, rendered
 widget overlays and layout and typing measurements for that extension.
-The `prosemirror-browser.mjs` suite exercises V2 typing and
-navigation, review and search, figures, tables, and source editing of protected
-objects. The standalone `tools/pm/v2-browser-suite.mjs` exercises the same
-editing engine. The V2 harness explicitly selects that host for its historical
-fixtures. The V2 view, projection and renderers live under
-`web/tests/fixtures/legacy-visual/`. The app uses the compiler host and shares
-the source-edit planners and styles in `web/src/lib/prosemirror-v2/`.
-Production modules must never import the historical fixture.
-Use `web/tools/compiler-visual/ux/run.mjs` to exercise production routing.
-The browser runner runs `visual-typing-budget-browser.mjs`
-exclusively. The fixture uses the V2 benchmark to type 150 keys at each
-of three caret positions in 32 KiB synthetic documents for Markdown, Quarto,
-Org, Typst and LaTeX. It gates p95 input-handler and frame latency with limits
-of 25 and 50 ms locally and 50 and 100 ms in CI.
+The `prosemirror-browser.mjs` entry point runs the production Q2 Visual matrix
+by default. Set `LIBREPAPER_Q2_VISUAL` to select a Q2 scenario. Use
+`web/tools/compiler-visual/ux/run.mjs` to exercise production routing.
 
-The retired budget measured p50 and p95 main-thread work per keystroke in
-tutorial-derived documents. The synthetic workload and timing metrics in the
-Visual app fixture establish a separate baseline. The legacy `BUDGET_P50`
-and `BUDGET_P95` overrides do not apply.
+The historical V2 browser suite and its synthetic typing budget have been
+retired. Their timing results remain historical evidence and are not a current
+performance gate.
 
 
 The standalone CodeMirror formatting helper and its browser harness were
@@ -55,8 +43,7 @@ the live `latex/html.js` adapter directly and remains available.
 
 The compiler host replaced the per-block Typst and LaTeX renderers.
 `paper/typst-renderer.js`, `prosemirror-shared/engines.js` and the LaTeX
-fragment engine have retired. The V2 demo and its browser fixtures use
-`tools/pm/v2-view.js` for single-file Typst math. Production Visual uses the
+fragment engine have retired. Production Visual uses the
 document compiler for Typst, LaTeX, Markdown and Org, and parse5 source
 locations for HTML. Quarto uses the patched Q2 worker for Visual and Preview.
 

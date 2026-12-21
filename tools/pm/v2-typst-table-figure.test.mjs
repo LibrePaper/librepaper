@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 
 const table = `table(
@@ -22,10 +21,6 @@ for (const captionFirst of [true, false]) for (const content of [false, true]) {
     assert.ok(figure);
     assert.equal(figure.children.some(block => block.kind === "table"), true);
     assert.equal(snapshot.fields.some(field => field.text.includes("Protected note")), false);
-    const projected = projection(snapshot);
-    let tableCount = 0;
-    projected.doc.descendants(node => { if (node.type.name === "table") tableCount++; });
-    assert.equal(tableCount, 1);
     for (const [word, replacement] of [["Planet", "World"], ["Mercury", "Venus"], ["Orbital data", "Measured data"], ["Following prose.", "Later prose."]]) {
       const field = snapshot.fields.find(field => field.text === word);
       assert.ok(field);

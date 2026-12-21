@@ -1,32 +1,5 @@
 .pmv2-content img.ProseMirror-separator { display: inline; margin: 0; }
-.pmv2-content .pmv2-latex-tie {
-  font: inherit;
-}
-.pmv2-content .pmv2-source-chip[role="button"] {
-  padding-inline: .25em;
-  border-radius: 3px;
-  background: var(--lp-code-bg);
-  color: var(--lp-code-ink);
-}
-.pmv2-content :is(code.pmv2-opaque, .pmv2-source-chip)[role="button"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
-}
-.pmv2-content :is(code.pmv2-opaque, .pmv2-source-chip)[role="button"]:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--pm-accent, var(--color-brand, LinkText)) 16%, var(--lp-code-bg));
-  box-shadow: inset 0 0 0 1px var(--pm-accent, var(--color-brand, LinkText));
-}
-.pmv2-content pre.pmv2-source-pill {
-  display: table;
-  margin-block: .5rem;
-  padding: .2rem .65rem;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 999px;
-  color: var(--pm-accent, var(--color-brand, LinkText));
-  background: color-mix(in srgb, currentColor 7%, transparent);
-  font: 600 .8rem/1.4 var(--lp-sans);
-}
-.pmv2-figure-source,
-.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before {
+.pmv2-figure-source {
   position: absolute;
   inset-inline-start: -1.6rem;
   inset-block-start: 0;
@@ -42,13 +15,12 @@
   font: .833rem/1.3 var(--lp-sans, sans-serif);
   text-align: center;
 }
-:is(.pmv2-figure-source, .pmv2-opaque[role="button"]):focus-visible {
+.pmv2-figure-source:focus-visible {
   outline: 2px solid Highlight;
   outline-offset: 2px;
 }
 @media (pointer: coarse) {
-  .pmv2-figure-source,
-  .pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before {
+  .pmv2-figure-source {
     inset-inline-start: -44px;
     inline-size: 44px;
     block-size: 44px;
@@ -66,9 +38,7 @@
   font: .85em/1.2 var(--lp-sans, sans-serif);
   user-select: none;
 }
-.pmv2-content .pmv2-link-source::before {
-  content: "✎";
-}
+.pmv2-content .pmv2-link-source::before { content: "✎"; }
 .pmv2-content .pmv2-link-source:focus-visible {
   outline: 2px solid Highlight;
   outline-offset: 2px;

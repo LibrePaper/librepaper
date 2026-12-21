@@ -5,7 +5,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
-const { sourceRange } = await import("../../web/tests/fixtures/legacy-visual/clipboard.js");
 const fixtures = JSON.parse(readFileSync(fileURLToPath(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url)), "utf8"));
 const fixture = id => fixtures.find(item => item.id === id).source;
 const hasField = (source, word) => parseDocument(source, "latex").fields.some(field => field.text.includes(word));
@@ -104,19 +103,6 @@ test("\\textfrench at a line start is editable prose", () => {
   const first = edit(source, "Bonjour", "Salut");
   assert.equal(first, source.replace("Bonjour", "Salut"));
   assert.equal(edit(first, "monde", "Monde"), first.replace("monde", "Monde"));
-});
-
-test("copying part of a \\textfrench body gives only its text", () => {
-  const source = fixture("latex.layout.polyglossia-setotherlanguage");
-  const snapshot = parseDocument(source, "latex");
-  const body = snapshot.fields.find(field => field.text === "Bonjour tout le monde");
-  const tail = snapshot.fields.find(field => field.text.startsWith(" is in French"));
-  assert.ok(body && tail);
-  const text = pieces => { const range = sourceRange(snapshot, pieces); return source.slice(range.from, range.to); };
-  assert.equal(text([{ id: body.id, from: 0, to: 7 }]), "Bonjour");
-  assert.equal(text([{ id: body.id, from: 0, to: body.text.length }]), "Bonjour tout le monde");
-  assert.equal(text([{ id: body.id, from: 2, to: body.text.length }, { id: tail.id, from: 0, to: 3 }]),
-    String.raw`\textfrench{Bonjour tout le monde} is`);
 });
 
 for (const name of ["citefoo", "textklingon"]) test(`unknown \\${name} at a line start stays protected`, () => {

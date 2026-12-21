@@ -5,7 +5,7 @@ export default cases;
 
 const lorem = "#lorem(10)";
 const generated = paper => paper.locator("[data-locked][data-jump]").filter({ hasText: "Lorem" });
-const display = paper => paper.locator('[data-rich="block"][data-equation],.pmv2-rendered-display');
+const display = paper => paper.locator('[data-rich="block"][data-equation]');
 
 async function cut(page, atom, expected) {
   const overlay = page.locator("dialog.pmv2-source-overlay[open]");

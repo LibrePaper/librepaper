@@ -3,7 +3,6 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading, headingState } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 for (const newline of ["\n", "\r\n"]) {
   for (const suffix of ["\\label{sec:one}", " \\label{sec:one} \\label{sec:two}% retained"]) {
@@ -29,10 +28,6 @@ for (const newline of ["\n", "\r\n"]) {
       assert.equal(planEdit(fresh, { kind: "split", id: updated.id, from: 4 }) === null, true);
       assert.equal(planEdit(fresh, { kind: "join", id: updated.id }) === null, true);
       const following = fresh.fields.find(field => field.text.includes("Following prose."));
-      const range = sourceRange(fresh, [{ id: updated.id, from: 0, to: updated.text.length },
-        { id: following.id, from: 0, to: "Following".length }]);
-      assert.equal(range?.from, expected.indexOf("\\section{"));
-      assert.equal(expected.slice(range.from, range.to).includes(suffix), true);
       assert.equal(planEdit(fresh, { kind: "replace", id: following.id, from: 0, to: 9, text: "Next" })?.source,
         expected.replace("Following", "Next"));
     });

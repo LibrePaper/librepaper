@@ -3,8 +3,6 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
-import { projection, schema } from "../../web/tests/fixtures/legacy-visual/projection.js";
 
 const fixtures = new Map(JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"))
   .map(fixture => [fixture.id, fixture.source]));
@@ -104,22 +102,4 @@ test("cells without spans carry no span", () => {
   assert.deepEqual(snapshot.blocks[0].children.map(row => row.children.map(cell => Object.keys(cell))),
     Array(2).fill(Array(2).fill(["kind", "from", "to", "inline"])));
   assert.deepEqual(rows("#table(columns: 1000000000, [A])"), undefined);
-});
-
-test("a copied body is text, and a copy across cells takes the whole table", () => {
-  const source = "#table(columns: 3, [Water], table.cell(colspan: 2)[374 to 647])", snapshot = parse(source), [first, second] = snapshot.fields;
-  const copy = pieces => { const range = sourceRange(snapshot, pieces); return source.slice(range.from, range.to); };
-  assert.equal(copy([{ id: second.id, from: 0, to: 3 }]), "374");
-  assert.equal(copy([{ id: second.id, from: 0, to: 10 }]), "374 to 647");
-  assert.equal(copy([{ id: first.id, from: 0, to: 5 }, { id: second.id, from: 0, to: 3 }]), source);
-});
-test("spans reach the cell node, also around a list, and ordinary cells keep a bare td", () => {
-  const source = "#table(columns: 2, table.cell(colspan: 2)[\n  - Draft\n  - Review\n], table.cell(rowspan: 2)[A], [B], [C])";
-  const cells = [];
-  projection(parse(source)).doc.descendants(node => { if (node.type === schema.nodes.cell) cells.push(node); });
-  assert.deepEqual(cells.map(cell => [cell.attrs.colspan, cell.attrs.rowspan]), [[2, 1], [1, 2], [1, 1], [1, 1]]);
-  assert.deepEqual(cells.map(cell => schema.nodes.cell.spec.toDOM(cell)), [
-    ["td", { colspan: 2, rowspan: null }, 0], ["td", { colspan: null, rowspan: 2 }, 0],
-    ["td", { colspan: null, rowspan: null }, 0], ["td", { colspan: null, rowspan: null }, 0]]);
-  assert.equal(cells[0].childCount, 2);
 });

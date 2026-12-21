@@ -4,7 +4,7 @@ import parity from "./parity.mjs";
 const cases = [];
 export default cases;
 
-const display = '[data-rich="block"][data-equation], .pmv2-rendered-display';
+const display = '[data-rich="block"][data-equation]';
 const firstTarget = "https://example.org/archive";
 const secondTarget = "https://example.org/current";
 const rejectedTarget = "https://example.org/draft";

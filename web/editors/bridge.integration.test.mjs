@@ -483,7 +483,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     };
     const expectBrowserSource = (label, expected) => until(label, async () => {
       const source = await page.evaluate('Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")');
-      const visual = await visualPage.evaluate("document.querySelector('.pm-paper')?.pmV2?.getSnapshot()?.source");
+      const visual = await visualPage.evaluate("document.querySelector('.pm-paper')?.visualEditor?.getSource()");
       const rendered = await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror')?.textContent");
       return source === expected && visual === expected && typeof rendered === "string"
         && ["headless Neovim", sourceEdit.trim(), visualEdit.trim()].every(edit => rendered.includes(edit) === expected.includes(edit));

@@ -62,7 +62,7 @@ Stages 0–9 established the safety probes and reader baseline, then moved lifec
 | 10 | Anchor regressions became required assertions and long cold histories use batched replay. Release-runner timing remains open. [Operator notes](test-stage-10.md) · [Replay follow-up](test-next.md) |
 | 11 | Reader extraction gave placement, review, navigation and preview responsibilities narrower owners. [Reader audit](reader-ownership.md) |
 | 12 | The shipped Visual caller inventory guided pruning and selective language sharing. [Language inventory](language-inventory.md) |
-| 13 | The old CodeMirror paper editor and its harness were retired. A live ProseMirror fixture covers Visual typing. [Retirement evidence](legacy-visual.md) |
+| 13 | The old CodeMirror paper editor and its harness were retired. The later V2 typing fixture has also been retired. [Retirement evidence](legacy-visual.md) |
 | 14–15 | The editing import guard, shared document session and browser controller landed. Source binding batches, guarded offscreen writes, Visual plans and bridge edits use the shared document core. [Editing contract](editing.md) |
 | 16 | Local qualification and the seeded collaboration campaign ran. Remaining evidence includes released-version rollback, discussion and history interactions, anchor intent and cross-runtime cases, and isolated replay. [Qualification and open work](test-next.md) |
 | 17 | The browser collaboration session retains history, revisions, and Visual recovery across editor unmounts. |

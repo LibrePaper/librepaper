@@ -24,7 +24,7 @@ const latexCases = new Set([
 const exclusive = new Set([
   "agent-compile-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
   "offline-reload-browser.mjs", "transport-browser.mjs",
-  "typst-viewer.mjs", "viewer.mjs", "tip-browser.mjs", "visual-typing-budget-browser.mjs",
+  "typst-viewer.mjs", "viewer.mjs", "tip-browser.mjs", "prosemirror-browser.mjs",
 ]);
 
 const longCases = [

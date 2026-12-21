@@ -43,8 +43,8 @@ test("runs each selection once with isolated temporary directories and Chromium 
   assert.notEqual(latex.temporary, ordinary.temporary);
 });
 
-test("runs ordinary fixtures concurrently and drains workers before the typing budget", async (t) => {
-  const typing = "visual-typing-budget-browser.mjs";
+test("runs ordinary fixtures concurrently and drains workers before the Q2 Visual matrix", async (t) => {
+  const matrix = "prosemirror-browser.mjs";
   const script = `
     import { appendFileSync, readFileSync } from "node:fs";
     import { basename } from "node:path";
@@ -52,7 +52,7 @@ test("runs ordinary fixtures concurrently and drains workers before the typing b
     const name = basename(process.argv[1]);
     const events = process.env.EVENTS;
     appendFileSync(events, "start " + name + "\\n");
-    if (name !== "${typing}") {
+    if (name !== "${matrix}") {
       for (let attempt = 0; attempt < 250; attempt++) {
         if (readFileSync(events, "utf8").split("\\n").filter((line) => line.startsWith("start ")).length === 2) break;
         if (attempt === 249) process.exit(3);
@@ -61,13 +61,13 @@ test("runs ordinary fixtures concurrently and drains workers before the typing b
     }
     appendFileSync(events, "end " + name + "\\n");
   `;
-  const { directory, options } = fixture(t, { "a.mjs": script, "b.mjs": script, [typing]: script });
+  const { directory, options } = fixture(t, { "a.mjs": script, "b.mjs": script, [matrix]: script });
   const events = join(directory, "events");
   options.env.EVENTS = events;
   assert.equal(await runBrowserSuite(options), 0);
   const lines = readFileSync(events, "utf8").trim().split("\n");
   assert.deepEqual(lines.slice(0, 2).sort(), ["start a.mjs", "start b.mjs"]);
-  assert.deepEqual(lines.slice(-2), ["start " + typing, "end " + typing]);
+  assert.deepEqual(lines.slice(-2), ["start " + matrix, "end " + matrix]);
 });
 
 test("retains failure logs and reports optional skips and missing pinned assets", async (t) => {

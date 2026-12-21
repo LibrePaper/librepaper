@@ -23,10 +23,10 @@ const fixtures = [
 const dialog = page => page.locator("dialog.pmv2-source-overlay[open]");
 const field = page => dialog(page).locator("textarea");
 
-const displaySelector = ':is([data-rich="block"][data-equation], .pmv2-rendered-display)';
+const displaySelector = '[data-rich="block"][data-equation]';
 const displayAtom = paper => paper.locator(displaySelector);
 const inlineAtom = paper => paper
-  .locator('[data-rich="inline"],.pmv2-rendered-math:not(.pmv2-rendered-display)')
+  .locator('[data-rich="inline"]')
   .filter({ has: paper.page().locator("math") });
 
 function edit(atom, before, after, action = "apply") {

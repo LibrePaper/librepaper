@@ -24,7 +24,7 @@ export function equationClipboard() {
   };
 }
 
-const display = '[data-rich="block"][data-equation][data-jump],.pmv2-rendered-display';
+const display = '[data-rich="block"][data-equation][data-jump]';
 
 // Normalizing a DOM range around a single drawing as a TextSelection
 // collapses it to the preceding text before the clipboard event fires.

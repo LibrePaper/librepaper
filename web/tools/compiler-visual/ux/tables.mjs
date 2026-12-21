@@ -21,12 +21,9 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   const withCell = (index, value) => original.map((text, i) => i === index ? value : text);
   function add(id, index, value, run, { native = value, start = original, mark } = {}) {
     const visible = withCell(index, value);
-    // Legacy Quarto puts the caret after both spaces of an empty pipe cell.
-    // Filling it preserves those spaces before the text and none after it.
-    const empty = process.env.UX_Q2 !== "1" && format === "quarto" && ["clear-retype", "fill-empty"].includes(id);
     const expected = table(format, withCell(index, native));
     cases.push({
-      id: "table-" + id, format, body: table(format, start), expected: empty ? expected.replace("| " + native + " |", "|  " + native + "|") : expected, run,
+      id: "table-" + id, format, body: table(format, start), expected, run,
       async check({ paper, preview, wait }) {
         // Check the whole grid. Identical numbers in two different rows make
         // writing to the first matching cell a particularly easy mistake.

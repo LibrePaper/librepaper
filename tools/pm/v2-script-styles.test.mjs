@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 import { styleDelimiter } from "../../web/src/lib/prosemirror-shared/styles.js";
 
 for (const format of ["latex", "typst", "markdown", "quarto"]) for (const mark of ["superscript", "subscript"]) {
-  test(`${format} ${mark}: native insertion, projection, typing and removal preserve neighbors`, () => {
+  test(`${format} ${mark}: native insertion, typing and removal preserve neighbors`, () => {
     let snapshot = parseDocument("H2O remains.\n\nFollowing prose.", format);
     const field = snapshot.fields[0], [open, close] = styleDelimiter(format, mark);
     const marked = `H${open}2${close}O remains.\n\nFollowing prose.`;
@@ -15,12 +14,6 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) for (const mark o
     snapshot = parseDocument(marked, format);
     let target = snapshot.fields.find(field => field.text === "2");
     assert.equal(target.marks.includes(mark), true);
-    const { doc, visualFields } = projection(snapshot), range = visualFields.find(entry => entry.field === target)?.range;
-    assert.ok(range);
-    assert.equal(range.to - range.from, 1);
-    let projected = false;
-    doc.descendants(node => { if (node.isText && node.text === "2" && node.marks.some(item => item.type.name === mark)) projected = true; });
-    assert.equal(projected, true);
     const edited = marked.replace(`${open}2${close}`, `${open}23${close}`);
     assert.equal(planEdit(snapshot, { kind: "replace", id: target.id, from: 1, to: 1, text: "3" })?.source, edited);
     snapshot = parseDocument(edited, format);

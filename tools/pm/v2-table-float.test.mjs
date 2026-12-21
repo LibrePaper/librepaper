@@ -3,7 +3,6 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit, planParagraph } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);
@@ -446,14 +445,4 @@ test("a note label is protected, marks the end of a label, and adds no character
   const math = items(inside(`${tabular}\n\\begin{tablenotes}\n\\item $x$, then.\n\\end{tablenotes}`))[0].inline[0];
   assert.equal(math.kind, "opaque");
   assert.equal(math.optionEnd, undefined);
-  const projected = projection(snapshot);
-  let text = null, first = null;
-  projected.doc.descendants(node => {
-    if (node.isTextblock && node.attrs.kind === "item" && text == null) {
-      text = node.textBetween(0, node.content.size, "", leaf => leaf.attrs.text);
-      first = node.firstChild;
-    }
-  });
-  assert.equal(text, `[a]${body.text}`);
-  assert.deepEqual(first.marks.map(mark => mark.type.name), ["option_end"]);
 });

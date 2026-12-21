@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { projection } from "../../web/tests/fixtures/legacy-visual/projection.js";
-import { searchMatches } from "../../web/src/lib/prosemirror-shared/search.js";
 
 const keys = "Press [Ctrl]{.kbd}+[C]{.kbd} to copy.";
 const items = blocks => blocks.flatMap(block => block.kind === "opaque" ? [block] : [...(block.inline || []), ...items(block.children || [])]);
@@ -114,21 +111,13 @@ for (const format of ["markdown", "quarto"]) {
     const rule = "+-----------+----+";
     accepts(`${rule}\n| [a¦]{.x}   | b  |\n${rule}`, "z", `${rule}\n| [az]{.x}  | b  |\n${rule}`, "azb");
   });
-  test(`${format}: search crosses span edges and copying keeps spans whole`, () => {
-    const snapshot = parseDocument(keys, format), { doc } = projection(snapshot);
-    assert.deepEqual(searchMatches(doc, "trl+c").map(({ from, to }) => doc.textBetween(from, to)), ["trl+C"]);
+  test(`${format}: a replacement cannot cross two keyboard spans`, () => {
+    const snapshot = parseDocument(keys, format);
     const pieces = (first, last) => {
       const from = keys.indexOf(first), to = keys.indexOf(last, from) + last.length;
       return items(snapshot.blocks).filter(item => Math.max(from, item.from) < Math.min(to, item.to))
         .map(item => ({ id: item.id, from: Math.max(from, item.from) - item.from, to: Math.min(to, item.to) - item.from }));
     };
-    for (const [first, last, expected] of [
-      ["tr", "tr", "tr"], ["Ctrl", "Ctrl", "Ctrl"], ["ss ", "Ct", "ss [Ctrl]{.kbd}"], ["trl", "+", "[Ctrl]{.kbd}+"],
-      ["trl", "C]", "[Ctrl]{.kbd}+[C]{.kbd}"],
-    ]) {
-      const range = sourceRange(snapshot, pieces(first, last));
-      assert.equal(keys.slice(range.from, range.to), expected, `${first}..${last}`);
-    }
     assert.equal(planSpan(snapshot, { pieces: pieces("trl", "C]"), text: "x" }), null);
   });
 }

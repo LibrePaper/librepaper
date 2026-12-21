@@ -89,7 +89,7 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
     p(b("Harbour")), ({ paper }) => marked(paper, "Harbour", bold));
   add("rtf-fallback", { "text/rtf": "{broken", "text/plain": "Harbour log" },
     p("Harbour log"), text("Harbour log"));
-  add("html-only", rich("<em>Survey copy</em>"), p(process.env.UX_Q2 !== "1" && format === "quarto" ? "*Survey copy*" : i("Survey copy")),
+  add("html-only", rich("<em>Survey copy</em>"), p(i("Survey copy")),
     ({ paper }) => marked(paper, "Survey copy", italic));
   add("mismatched-text", rich("<strong>Superseded</strong>", "Approved"),
     p("Approved"), async ({ paper }) => {
@@ -116,8 +116,8 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   add("tsv", { "text/plain": "Area\tCount\nNorth\t7" }, table, checkGrid);
   add("list", rich("<ul><li>Check tide</li><li>Log wind</li></ul>", "Check tide\nLog wind"),
     list, async ({ paper, preview }) => {
-      for (const [pane, selector] of [[paper, format === "quarto" ? 'p[data-kind="item"],li' : "li"], [preview, "li"]]) {
-        const items = pane.locator(selector);
+      for (const pane of [paper, preview]) {
+        const items = pane.locator("li");
         await items.filter({ hasText: "Log wind" }).first().waitFor({ timeout: 6000 });
         assert.deepEqual((await items.allTextContents()).map(value => value.trim().replace(/^•\s*/, "")), ["Check tide", "Log wind"]);
       }

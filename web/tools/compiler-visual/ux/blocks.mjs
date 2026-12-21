@@ -22,8 +22,8 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
     : tex ? bullets("Alpha\n" + bullets("Beta")) : "- Alpha\n  - Beta";
   const two = bullets("Alpha", "Beta");
   const para = p("Alpha"), pair = join(para, p("Beta"));
-  const checkRows = (...rows) => async ({ paper, q2 }) => {
-    const nodes = paper.locator(format === "quarto" && !q2 ? 'p[data-kind="item"]' : "li");
+  const checkRows = (...rows) => async ({ paper }) => {
+    const nodes = paper.locator("li");
     await nodes.nth(rows.length - 1).waitFor({ timeout: 3000 });
     // LaTeXML emits an explicit number inside each ordered list item.
     const ordered = tex && await paper.locator("ol li").count() === rows.length;
@@ -79,15 +79,15 @@ for (const format of ["markdown", "quarto", "typst", "latex", "html"]) {
   });
   add("rejoin-list", two, bullets("AlphaX", "Beta"), "Alpha", 5,
     ["Enter", "Backspace", 400, "Backspace", "+X"], checkRows("AlphaX", "Beta"));
-  add("indent", two, nested, "Beta", 0, ["Tab"], shows('li li, p[data-kind="item"]', "Beta"));
+  add("indent", two, nested, "Beta", 0, ["Tab"], shows("li li", "Beta"));
   add("outdent", nested, two, "Beta", 0, ["Shift+Tab"], checkRows("Alpha", "Beta"));
   add("numbered", para, list(true, "Alpha"), "Alpha", 2, ["Numbered list"], checkRows("Alpha"));
   add("continue-numbered", list(true, "Alpha", "Beta"), list(true, "Alpha", "Beta", "Gamma"), "Beta", 4,
     ["Enter", "+Gamma"], checkRows("Alpha", "Beta", "Gamma"));
   add("convert-bullet", bullets("Alpha"), list(true, "Alpha"), "Alpha", 2,
-    ["Numbered list"], ctx => shows(format === "quarto" && !ctx.q2 ? 'p[data-kind="item"]' : "ol li", "Alpha")(ctx));
+    ["Numbered list"], shows("ol li", "Alpha"));
   add("unwrap-bullet", bullets("Alpha"), para, "Alpha", 2, ["Bulleted list"], async ({ paper }) => {
-    assert.equal(await paper.locator('li,p[data-kind="item"]').count(), 0);
+    assert.equal(await paper.locator("li").count(), 0);
   });
   add("edit-quote", quote("Alpha"), quote("AlXpha"), "Alpha", 2, ["+X"], shows("p,blockquote", "AlXpha"));
 }

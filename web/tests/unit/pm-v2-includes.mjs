@@ -1,29 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { includedSource } from "../../src/lib/prosemirror-v2/includes.js";
+import { literalInclude } from "../../src/lib/prosemirror-v2/includes.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
-import { projection } from "../fixtures/legacy-visual/projection.js";
 
-test("literal includes project as one owner of the original directive", () => {
-  for (const [format, directive, path, main] of [
-    ["latex", "\\input{sections/rendering.tex}", "sections/rendering.tex", "main.tex"],
-    ["typst", '#include "sections/rendering.typ"', "sections/rendering.typ", "main.typ"],
-    ["quarto", "{{< include sections/rendering.qmd >}}", "sections/rendering.qmd", "main.qmd"],
+test("literal include blocks retain their exact directive source range", () => {
+  for (const [format, directive, path] of [
+    ["latex", "\\input{sections/rendering.tex}", "sections/rendering.tex"],
+    ["typst", '#include "sections/rendering.typ"', "sections/rendering.typ"],
+    ["quarto", "{{< include sections/rendering.qmd >}}", "sections/rendering.qmd"],
   ]) {
     const source = directive + "\n";
-    const snapshot = parseDocument(source, format);
-    const { doc, objects } = projection(snapshot);
-    assert.equal(snapshot.fields.length, 0, format);
-    assert.equal(doc.firstChild.attrs.include, path, format);
-    const { from, to } = objects.get(doc.firstChild.attrs.owner);
-    assert.equal(source.slice(from, to), directive);
-    const project = { main, texts: { [path]: "first" } };
-    assert.equal(includedSource(project, path, format), "first");
-    project.texts[path] = "replacement";
-    assert.equal(includedSource(project, path, format), "replacement");
-    delete project.texts[path];
-    assert.equal(includedSource(project, path, format), null);
+    const block = parseDocument(source, format).blocks.find(block => block.include);
+    assert.equal(block?.include, path, format);
+    assert.equal(source.slice(block.from, block.to), directive, format);
   }
+  assert.deepEqual(literalInclude('#+include: "sections/rendering.org"', "org"), { path: "sections/rendering.org", command: null });
 });
 
 test("fenced, commented, dynamic and non-local directives get no preview", () => {
@@ -34,9 +25,10 @@ test("fenced, commented, dynamic and non-local directives get no preview", () =>
     ["latex", "\\input{\\filename}"],
     ["latex", "\\renewcommand{\\input}[1]{ignored}\n\\input{example.tex}"],
   ]) {
-    const { doc } = projection(parseDocument(source, format));
-    doc.descendants(node => assert.equal(node.attrs.include ?? null, null));
+    const snapshot = parseDocument(source, format);
+    assert.equal(snapshot.blocks.some(block => block.include), false);
+    for (const block of snapshot.blocks.filter(block => block.kind === "opaque")) {
+      assert.equal(source.slice(block.from, block.to), block.text);
+    }
   }
-  assert.equal(includedSource({ main: "main.typ", texts: { "main.typ": "self" } }, "main.typ", "typst"), null);
-  assert.equal(includedSource({ main: "chapters/main.typ", texts: { "chapters/a.typ": "nested" } }, "a.typ", "typst"), "nested");
 });

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { sourceRange } from "../../web/tests/fixtures/legacy-visual/clipboard.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);
@@ -114,17 +113,6 @@ test("Enter and joining are refused", () => {
     assert.equal(planEdit(snapshot, { kind: "split", id: field.id, from: 1 }), null);
     assert.equal(planEdit(snapshot, { kind: "join", id: field.id, from: 0 }), null);
   }
-});
-
-test("copying stays inside the call until it crosses the edge", () => {
-  const source = row(String.raw`\makecell[c]{Estimate\\(SE)}`), snapshot = parse(source), [x, estimate, se] = snapshot.fields;
-  const separator = inlineAt(source, 0, 1)[1], object = { from: separator.from, to: separator.to };
-  const copy = pieces => { const range = sourceRange(snapshot, pieces); return range && source.slice(range.from, range.to); };
-  assert.equal(copy([{ id: estimate.id, from: 2, to: 5 }]), "tim");
-  assert.equal(copy([{ id: se.id, from: 0, to: 4 }]), "(SE)");
-  assert.equal(copy([{ id: estimate.id, from: 4, to: 8 }, object, { id: se.id, from: 0, to: 3 }]), String.raw`mate\\(SE`);
-  assert.equal(copy([{ id: estimate.id, from: 0, to: 8 }, object, { id: se.id, from: 0, to: 4 }]), String.raw`Estimate\\(SE)`);
-  assert.equal(copy([{ id: x.id, from: 0, to: 1 }, { id: estimate.id, from: 0, to: 2 }]), source);
 });
 
 test("nested commands follow the ordinary inline reader", () => {
