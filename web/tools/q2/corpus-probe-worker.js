@@ -23,9 +23,9 @@ function result(raw) {
 }
 
 let wasm;
-function load({ texts }, metadata) {
+function load({ texts, config }, metadata) {
   result(q2.vfs_clear());
-  result(q2.vfs_add_file("/_quarto.yml", 'project:\n  type: default\n  render: ["**/*.qmd"]\nlink-citations: true\n' + metadata));
+  result(q2.vfs_add_file("/_quarto.yml", config));
   for (const [name, text] of Object.entries(texts)) result(q2.vfs_add_file("/" + name, text));
   result(q2.vfs_set_runtime_metadata(metadata));
 }

@@ -1,17 +1,20 @@
 // One Q2 instance per preview worker. Only this queue can mutate its VFS.
 import init, * as q2 from "/pkg/wasm_quarto_hub_client.js";
 
-const metadata = `format:
-  html:
-    theme: none
-    source-location: none
+const metadata = `format: html
+theme: none
+source-location: none
 `;
 const hasProvenance = typeof q2.provenance_begin === "function";
 const config = `project:
   type: default
   render: ["**/*.qmd"${hasProvenance ? ', "**/*.md"' : ""}]
 link-citations: true
-` + metadata;
+format:
+  html:
+    theme: none
+    source-location: none
+`;
 
 function result(raw) {
   const value = typeof raw === "string" ? JSON.parse(raw) : raw;

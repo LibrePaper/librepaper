@@ -120,6 +120,57 @@ async function legacyFallback(page) {
   await edit(page, legacy, source, "p", "Plain stable prose.", 5);
 }
 
+async function htmlTargetAndKnitr(page) {
+  const fence = [
+    "```{r fig.height=15, fig.width=15}",
+    'cat(paste0("EXECUTION_", "SENTINEL"))',
+    "```",
+  ].join("\n");
+  let source = [
+    "---\nformat: typst\n---",
+    "## Compatibilité",
+    "Avant 😀 le bloc.",
+    fence,
+    "Après 🐈 le bloc.",
+  ].join("\n\n") + "\n";
+  const paper = await open(page, "quarto", source);
+  await paper.locator("h2").getByText("Compatibilité", { exact: true }).waitFor();
+  const codeBlock = paper.locator('[data-source-object="code-block"]');
+  await codeBlock.locator("button").waitFor();
+  assert.match(await paper.locator("pre code").innerText(), /EXECUTION_/);
+  assert.doesNotMatch(await paper.innerText(), /#\|/);
+  assert.equal(await paper.getByText("EXECUTION_SENTINEL", { exact: false }).count(), 0);
+  await codeBlock.locator("button").click();
+  const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+  assert.equal(await dialog.locator("textarea").inputValue(), fence);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+
+  source = await edit(page, paper, source, "p", "Avant 😀 le bloc.", "Avant 😀 le".length);
+  source = await edit(page, paper, source, "p", "Après 🐈 le bloc.", "Après 🐈 le".length);
+
+  const rerender = await page.evaluate(async ({ source, project }) => {
+    const main = "compat.qmd";
+    const result = await window.compilerPage({ main, texts: { ...project, [main]: source } }, "", {
+      project: "q2-html-target-rerender",
+    });
+    const html = new DOMParser().parseFromString(result?.html ?? "", "text/html");
+    return {
+      mapped: Boolean(result?.map),
+      heading: html.querySelector("h2")?.textContent,
+      editedBefore: html.body.textContent.includes("Avant 😀 leX bloc."),
+      editedAfter: html.body.textContent.includes("Après 🐈 leX bloc."),
+      code: [...html.querySelectorAll("pre code")].some(node => node.textContent.includes("EXECUTION_")),
+      executed: html.body.textContent.includes("EXECUTION_SENTINEL"),
+    };
+  }, { source, project });
+  assert.deepEqual(rerender, {
+    mapped: true, heading: "Compatibilité",
+    editedBefore: true, editedAfter: true, code: true, executed: false,
+  });
+  assert.equal(await read(page), source);
+}
+
 async function includedAndSaved(page) {
   const chapterPath = "_chapter.qmd";
   const chapter = "Included chapter prose.\n";
@@ -337,6 +388,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "editing", interactions);
     await scenario(page, "legacy fallback", legacyFallback);
     await scenario(page, "includes and saved results", includedAndSaved);
+    await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
   }
   if (mode !== "matrix") await scenario(page, "benchmark", benchmark);
 }

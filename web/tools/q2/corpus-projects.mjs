@@ -54,7 +54,11 @@ function siblingNames(source) {
     let list = false;
     for (const line of frontMatter[1].split(/\r?\n/)) {
       const entry = /^bibliography\s*:\s*(.*)$/.exec(line);
-      if (entry) {
+      const csl = /^csl\s*:\s*(.*)$/.exec(line);
+      if (csl) {
+        list = false;
+        add(csl[1], ".csl");
+      } else if (entry) {
         const value = entry[1].trim();
         list = !value;
         if (value.startsWith("[") && value.endsWith("]")) {

@@ -64,8 +64,16 @@ export async function q2Page(project, tree, options = {}) {
 async function render(project, { main, texts, assets }) {
   const url = new URL(q2Worker, globalThis.location.href);
   if (url.origin !== globalThis.location.origin) return null;
-  return rendererRequest(url.href, "render", { tree: { main, texts, assets }, project },
+  const request = tree => rendererRequest(url.href, "render", { tree, project },
     (href) => new Worker(href, { type: "module" }));
+  const tree = { main, texts, assets };
+  try {
+    return await request(tree);
+  } catch (error) {
+    if (!q2Visual || !/\bQ-2-62\b/.test(error.message)) throw error;
+    const { retryLegacyKnitr } = await import("./q2-compat.js");
+    return retryLegacyKnitr(tree, request, error);
+  }
 }
 
 export function q2PreviewHtml(page, tree) {

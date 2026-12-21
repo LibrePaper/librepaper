@@ -20,7 +20,15 @@ const safeMetadata = `execute:
   eval: false
 filters: []
 `;
-const metadata = `format:
+const metadata = `format: html
+theme: none
+source-location: none
+` + safeMetadata;
+const config = `project:
+  type: default
+  render: ["**/*.qmd"]
+link-citations: true
+format:
   html:
     theme: none
     source-location: none
@@ -30,7 +38,7 @@ for (const name of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm
   assets.set("/pkg/" + name, await readFile(join(Q2_ROOT, "pkg", name)));
 }
 const worker = await readFile(new URL("./q2-preview-worker.js", import.meta.url), "utf8");
-const marker = "    source-location: none\n";
+const marker = "\nsource-location: none\n";
 if (!worker.includes(marker)) throw Error("Q2 worker metadata anchor missing");
 assets.set(editorWorker, worker.replace(marker, marker + safeMetadata));
 assets.set("/corpus-probe-worker.js", await readFile(new URL("./corpus-probe-worker.js", import.meta.url)));
@@ -77,18 +85,10 @@ function stripFences(source) {
 
 const frontMatter = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m;
 
-function neutralTypstFormat(source) {
-  return source.replace(frontMatter, (header, offset) => {
-    if (offset !== 0 || /^x-lp-f:/m.test(header)) return header;
-    return header.replace(/^format:(?=\s+(?:poster-)?typst:)/m, "x-lp-f:");
-  });
-}
-
 function variants(source) {
   return [
     ["normalized-lf", source.replace(/\r\n?/g, "\n"), metadata],
     ["no-front-matter", source.replace(frontMatter, (match, offset) => offset === 0 ? "" : match), metadata],
-    ["no-typst-format-same-width", neutralTypstFormat(source), metadata],
     ["toc-disabled", source, metadata + "toc: false\n"],
     ["no-fences", stripFences(source), metadata],
   ].filter(([, changed, override]) => changed !== source || override !== metadata);
@@ -131,15 +131,14 @@ try {
     }
     try {
       const original = texts[main];
-      const baseline = await measure({ main, texts }, metadata, true);
+      const baseline = await measure({ main, texts, config }, metadata, true);
       report({ name, sourceBytes: Buffer.byteLength(original), corpus, ...baseline });
       if (baseline.error) {
         for (const [variant, changed, override] of variants(original)) {
           const variantTexts = { ...texts, [main]: changed };
-          if (variant === "toc-disabled") {
-            variantTexts["_quarto.yml"] = 'project:\n  type: default\n  render: ["**/*.qmd"]\nlink-citations: true\n' + override;
-          }
-          const probe = await measure({ main, texts: variantTexts }, override, true);
+          const variantConfig = variant === "toc-disabled" ? config + "toc: false\n" : config;
+          if (variant === "toc-disabled") variantTexts["_quarto.yml"] = variantConfig;
+          const probe = await measure({ main, texts: variantTexts, config: variantConfig }, override, true);
           report({ name, variant, sourceBytes: Buffer.byteLength(changed), ...probe });
         }
       }
