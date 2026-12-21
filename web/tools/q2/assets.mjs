@@ -26,16 +26,20 @@ async function verified(path, digest) {
   return bytes;
 }
 
-// Serve the stock WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets() {
-  const root = process.env.Q2_ROOT;
-  if (!root) throw Error("Set Q2_ROOT to the directory containing the Q2 2.0.54 pkg folder for LP_Q2 builds.");
-  const assets = new Map([
+export function q2BridgeAssets() {
+  return new Map([
     [bridge + "cache.js", cache],
     [bridge + "fetch.js", 'export async function jsFetchUrl() { throw Error("Network disabled"); } export { jsFetchUrl as jsFetchUrlHardened };'],
     [bridge + "rasterize.js", 'export function jsCanRasterizeSvg() { return false; } export async function jsRasterizeSvg() { throw Error("Rasterization unavailable"); }'],
     [bridge + "sass.js", 'export function jsSassAvailable() { return false; } export async function jsCompileSass() { throw Error("Sass unavailable"); }'],
   ]);
+}
+
+// Serve the stock WASM package and its absolute JS imports on the worker origin.
+export async function q2Assets() {
+  const root = process.env.Q2_ROOT;
+  if (!root) throw Error("Set Q2_ROOT to the directory containing the Q2 2.0.54 pkg folder for LP_Q2 builds.");
+  const assets = q2BridgeAssets();
   for (const [name, digest] of Object.entries(pins)) {
     assets.set("/pkg/" + name, await verified(join(root, "pkg", name), digest));
   }

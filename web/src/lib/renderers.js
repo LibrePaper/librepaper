@@ -232,11 +232,10 @@ function compilerTaskPreview(html, format) {
   return doctype + doc.documentElement.outerHTML;
 }
 
-// Only browser HTML drafts use these compilers. Keep the
-// established renderer for unsupported projects and execution results.
+// Only browser HTML drafts use these compilers. The established renderer
+// handles projects and output placements Q2 cannot render.
 async function compilerDraft(format, tree, project) {
   if (format === "quarto") {
-    if (tree.quartoResults) return null;
     let shared = false;
     const html = await q2Draft(project, tree, {
       preview: true,

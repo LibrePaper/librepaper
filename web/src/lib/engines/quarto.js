@@ -411,10 +411,12 @@ function walkDocument(source, { path = "main.qmd", files = null } = {}) {
   const meta = mainParsed.metadata?.execute;
   const defaults = meta && typeof meta === "object" ? meta : {};
   const cells = [];
+  const parsedCells = new Map();
   const inlines = [];
   const walk = (text, file, chain, isMain) => {
     text = String(text ?? "");
     const parsed = isMain ? mainParsed : parseQuarto(text, { path: file });
+    parsedCells.set(file, parsed.cells);
     const lines = text.split("\n");
     const front = parsed.frontMatter.end ? text.slice(0, parsed.frontMatter.end).split("\n").length - 1 : 0;
     const cellAt = new Map(parsed.cells.map((cell) => [cell.startLine, cell]));
@@ -441,7 +443,7 @@ function walkDocument(source, { path = "main.qmd", files = null } = {}) {
     }
   };
   walk(source, path, [], true);
-  return { cells, inlines };
+  return { cells, inlines, parsedCells, defaults };
 }
 
 // The executed cells of the whole document in document order. Each cell
@@ -568,12 +570,21 @@ function sidecarOf(cells, inlines, { results, strings }) {
 
 /** @param {string} source @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options] */
 export async function quartoSidecar(source, { path = "main.qmd", results = null, strings, files = null } = {}) {
-  const { cells, inlines } = walkDocument(source, { path, files });
+  return (await quartoResultsDocument(source, { path, results, strings, files })).sidecar;
+}
+
+/**
+ * Match saved output and retain the positions needed to place it in a compiled draft.
+ * @param {string} source
+ * @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options]
+ */
+export async function quartoResultsDocument(source, { path = "main.qmd", results = null, strings, files = null } = {}) {
+  const { cells, inlines, parsedCells, defaults } = walkDocument(source, { path, files });
   const hashes = await Promise.all(cells.map((cell) => cellFingerprint(cell)));
   cells.forEach((cell, index) => { cell.source_sha256 = hashes[index]; });
   const inlineHashes = await Promise.all(inlines.map((record) => inlineFingerprint(record)));
   inlines.forEach((record, index) => { record.fingerprint = inlineHashes[index]; });
-  return sidecarOf(cells, inlines, { results, strings });
+  return { sidecar: sidecarOf(cells, inlines, { results, strings }), parsedCells, inlines, defaults };
 }
 
 /** The same sidecar as quartoSidecar, computed synchronously for visual mode. @param {string} source @param {{path?: string, results?: any, strings?: Record<string, string>, files?: any}} [options] */

@@ -2,6 +2,7 @@ import { dirname, relativePath } from "../completion/paths.js";
 
 import { sha256Hex } from "../digest.js";
 import { cachedDraft } from "./engine.js";
+import { q2ResultsDraft } from "./q2-results.js";
 import { rendererRequest } from "../renderer-client.js";
 
 // The worker and its pinned package ship only in LP_Q2 builds.
@@ -9,6 +10,13 @@ export const q2Worker = import.meta.env?.LP_Q2_WORKER || "";
 
 export async function q2Draft(project, tree, options = {}) {
   const { main, assets, digests } = tree;
+  if (tree.quartoResults) {
+    // Preview's figure collector can add run output to assets. Only files
+    // from the project snapshot belong in Q2's virtual filesystem.
+    const projectAssets = Object.fromEntries(Object.entries(assets ?? {})
+      .filter(([path]) => Object.hasOwn(digests ?? {}, path)));
+    return q2ResultsDraft(tree, (renderTree) => render(project, { ...renderTree, assets: projectAssets }));
+  }
   const texts = { ...tree.texts };
   const input = async () => {
     const verified = {};
