@@ -310,6 +310,62 @@ for (const definition of syncProviders) {
   });
 }
 
+for (const changed of [false, true]) {
+  const scenario = changed ? "refuses a changed remaining file" : "retries only the unfinished file";
+  test(`Dropbox cancellation after an export ${scenario}`, async (t) => {
+    const definition = syncProviders.find(({ id }) => id === "dropbox");
+    const { sync, plan, state, id, content, firstSync } = await sandbox(t, definition);
+    await firstSync();
+    const first = "appendix-a.md";
+    const second = "appendix-b.md";
+    state.put("project", first, "first appendix\n");
+    state.put("project", second, "second appendix\n");
+    await sync.refresh();
+    const approved = plan("toTarget");
+    assert.deepEqual(approved.rows.map(({ path }) => path), [first, second]);
+
+    const before = state.writes.length;
+    const exportedPaths = () => state.writes.slice(before).map(({ side, path }) => [side, path]);
+    const events = [];
+    let cancellation;
+    await assert.rejects(sync.apply(approved, {
+      onProgress(event) {
+        events.push(event);
+        if (event.phase === "applying" && event.completed === 1) cancellation = sync.cancel();
+      },
+    }), { name: "AbortError", completed: 1 });
+
+    assert.equal(cancellation, true);
+    progress(events, "cancelled");
+    assert.equal(events.at(-1).completed, 1);
+    assert.equal(events.at(-1).total, 2);
+    assert.deepEqual(exportedPaths(), [["target", first]]);
+    assert.equal(content("target", first), "first appendix\n");
+    assert.equal(content("target", second), null);
+    const confirmed = state.file("target", first);
+
+    if (changed) {
+      const external = state.put("target", second, "unreviewed Dropbox edit\n");
+      await assert.rejects(sync.retry(approved.operationId), { stale: true, completed: 1, failedPath: second });
+      assert.deepEqual(exportedPaths(), [["target", first]]);
+      assert.equal(content("project", second), "second appendix\n");
+      assert.equal(content("target", second), "unreviewed Dropbox edit\n");
+      assert.equal(id("target", second), external.id);
+    } else {
+      const retryEvents = [];
+      await sync.retry(approved.operationId, { onProgress: (event) => retryEvents.push(event) });
+      progress(retryEvents, "complete");
+      assert.equal(retryEvents.at(-1).completed, 2);
+      assert.deepEqual(exportedPaths(), [["target", first], ["target", second]]);
+      assert.equal(content("target", second), "second appendix\n");
+      await assert.rejects(sync.retry(approved.operationId), stale);
+    }
+    assert.equal(state.file("target", first).rev, confirmed.rev);
+    assert.equal(id("target", first), confirmed.id);
+    assert.equal(content("target", first), "first appendix\n");
+  });
+}
+
 test("registering a new provider uses the existing picker and transfer workflow", async () => {
   let delivered;
   const registered = {
