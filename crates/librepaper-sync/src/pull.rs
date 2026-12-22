@@ -507,7 +507,6 @@ fn leave_excluded_out(
     dir: &Path,
     excluded: &mut BTreeSet<String>,
 ) -> BTreeMap<String, FileRecord> {
-    let held = snapshot.files.clone();
     excluded.extend(local.left_out(dir, snapshot.files.keys()));
     excluded.extend(
         snapshot
@@ -518,7 +517,7 @@ fn leave_excluded_out(
     );
     snapshot.files.retain(|path, _| !excluded.contains(path));
     snapshot.texts.retain(|path, _| !excluded.contains(path));
-    held
+    snapshot.files.clone()
 }
 
 /// The bytes of every asset in the snapshot that git does not have yet, from
@@ -685,7 +684,7 @@ pub(crate) fn reconcile(
                 records.remove(path);
             }
         };
-        if excluded.contains(path) && there.is_some() && there != base {
+        if excluded.contains(path) {
             // The scan could not observe this path. Preserve the last agreed
             // version (or no record on first pull) so it cannot later turn
             // into a deletion or stale overwrite without a fresh comparison.
@@ -740,7 +739,8 @@ async fn pull_folder(
     web.retain_synced(rules);
     let here = scan(dir, rules, None, &options.exclude)?;
     leave_out(&mut web, &here);
-    let excluded = here.left_out(dir, web.files.keys());
+    let mut excluded = here.left_out(dir, web.files.keys());
+    excluded.extend(web.files.keys().filter(|path| here.excludes(path)).cloned());
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()

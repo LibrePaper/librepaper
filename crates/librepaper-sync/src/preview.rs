@@ -58,8 +58,7 @@ pub async fn preview_with_revision(
     exclude: &[String],
 ) -> Result<(Preview, String), Error> {
     let rules = client.rules().await?;
-    let mut web = client.head(&link.slug).await?;
-    web.retain_synced(&rules);
+    let web = client.head(&link.slug).await?;
     let revision = serde_json::to_vec(&web.files)
         .map(|bytes| Digest::of(&bytes).to_hex())
         .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))?;
