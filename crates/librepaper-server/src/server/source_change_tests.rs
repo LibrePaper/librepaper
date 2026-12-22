@@ -67,11 +67,11 @@ fn anonymous() -> HeaderMap {
 }
 
 fn operation() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis();
-    format!("v2.{now}.{}", uuid::Uuid::new_v4().simple())
+    operation_at(librepaper_base::util::now_millis())
+}
+
+fn operation_at(issued: i64) -> String {
+    format!("v2.{issued}.{}", uuid::Uuid::new_v4().simple())
 }
 
 fn sync_block(message: &str) -> Value {
@@ -358,7 +358,12 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
     assert_eq!(retry["recovery"]["sha"], value["recovery"]["sha"]);
     assert_eq!(retry["receipt"]["replay"], true);
 
-    let recovery_id = uuid::Uuid::parse_str(value["recovery"]["sha"].as_str().unwrap()).unwrap();
+    let recovery_sha = value["recovery"]["sha"].as_str().unwrap();
+    let recovery_id = recovery_sha.parse::<uuid::Uuid>().unwrap();
+    let before = version(&d, &owner, recovery_sha, "").await;
+    assert_eq!(before["texts"]["paper.md"], SOURCE);
+    assert!(before["texts"].get("intro.md").is_none());
+    assert_eq!(before["tree_sha"], value["receipt"]["tree_digest_before"]);
     let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
     let recovery_row = d
         .catalog
@@ -401,18 +406,24 @@ async fn checked_sync_renames_are_conditional_and_hashless_renames_are_operation
     assert!(has_file(&d, "notes.md").await);
     assert!(!has_file(&d, "paper.md").await);
 
-    // An old client may replay its original path-only body after the server
-    // accepted it but its response was lost. Receipt replay runs before the
-    // new hashless-rename validation.
-    let legacy_replay = json!({
+    let mut aliased = checked.clone();
+    let change = aliased["change"].as_object_mut().unwrap();
+    let rename = change.remove("rename_checked").unwrap();
+    change.insert("rename".into(), rename);
+    let (status, replay) = source_change(&d, &owner, &aliased).await;
+    assert_eq!(status, 200, "{replay}");
+    assert_eq!(replay["receipt"]["replay"], true);
+    assert_eq!(replay["label"], value["label"]);
+
+    // An alias means the same checked rename. Omitting a precondition
+    // changes the operation's payload and cannot replay it.
+    let changed = json!({
         "operation": rename_operation,
         "change": { "rename": [{ "from": "paper.md", "to": "notes.md" }] },
         "sync": sync_block("Rename paper"),
     });
-    let (status, replay) = source_change(&d, &owner, &legacy_replay).await;
-    assert_eq!(status, 200, "{replay}");
-    assert_eq!(replay["receipt"]["replay"], true);
-    assert_eq!(replay["label"], value["label"]);
+    let (status, refusal) = source_change(&d, &owner, &changed).await;
+    assert_eq!(status, 409, "{refusal}");
 
     let stale = json!({
         "operation": operation(),
@@ -445,55 +456,118 @@ async fn checked_sync_renames_are_conditional_and_hashless_renames_are_operation
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn a_replayed_push_returns_the_first_label() {
-    let Some(d) = deployment("sync-push-replay").await else {
+async fn a_replayed_dropbox_import_returns_both_labels_after_history_trim() {
+    let Some(d) = deployment("sync-dropbox-trim").await else {
         return;
     };
     let owner = owner_bearer(&d);
-
-    let body = edit_body(&operation(), &sha(SOURCE), sync_block("Edit the intro"));
+    let sync = json!({ "provider": "dropbox", "message": "Import Dropbox changes" });
+    let body = edit_body(&operation(), &sha(SOURCE), sync);
     let (status, first) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 200, "{first}");
     assert_eq!(first["receipt"]["replay"], false);
-    let written = label_count(&d).await;
-    // The durable operation outcome must still answer if label trimming has
-    // removed the label that older source-change replay depended on.
-    sqlx::query("DELETE FROM document_labels WHERE id=$1")
-        .bind(first["label"]["sha"].as_str().unwrap().parse::<uuid::Uuid>().unwrap())
-        .execute(d.catalog.pool())
-        .await
-        .unwrap();
+
+    let trim = request(
+        "POST",
+        &format!("/api/documents/{}/history/trim", d.slug),
+        &owner,
+        Some(&json!({})),
+    );
+    let (status, trimmed, _) = read(
+        d.server
+            .handle_history_trim(trim, &context(&d, &owner).await, &d.slug)
+            .await,
+    )
+    .await;
+    assert_eq!(status, 200, "{trimmed}");
+    assert_eq!(label_count(&d).await, 0);
 
     let (status, again) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 200, "{again}");
-    assert_eq!(again["receipt"]["replay"], true);
     assert_eq!(again["label"], first["label"]);
-    assert_eq!(
-        again["receipt"]["tree_digest_after"],
-        first["receipt"]["tree_digest_after"]
-    );
-    assert_eq!(label_count(&d).await, written - 1, "a replay writes nothing");
+    assert_eq!(again["recovery"], first["recovery"]);
+    let mut expected_receipt = first["receipt"].clone();
+    expected_receipt["replay"] = json!(true);
+    assert_eq!(again["receipt"], expected_receipt);
+
+    for (field, replacement) in [
+        ("provider", "cli"),
+        ("message", "Different description"),
+        ("author", "Different author"),
+    ] {
+        let mut changed = body.clone();
+        changed["sync"][field] = json!(replacement);
+        let (status, value) = source_change(&d, &owner, &changed).await;
+        assert_eq!(status, 409, "{value}");
+        assert_eq!(value["error"], "operation identity already records another request");
+    }
+    let mut changed = body.clone();
+    changed["change"]["patches"][0]["replacement"] = json!("Different");
+    let (status, value) = source_change(&d, &owner, &changed).await;
+    assert_eq!(status, 409, "{value}");
+    assert_eq!(value["error"], "operation identity already records another request");
+
+    let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
+    sqlx::query(
+        "UPDATE operation_outcomes SET expires_at = extract(epoch FROM now())::bigint - 1
+         WHERE document_id=$1 AND tool='source_change'",
+    )
+    .bind(room.document_id)
+    .execute(room.catalog().pool())
+    .await
+    .unwrap();
+    let (status, expired) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 409, "{expired}");
+    assert!(expired["error"].as_str().unwrap().contains("expired"));
+    assert_eq!(label_count(&d).await, 0, "retries write nothing");
+    assert_eq!(source_of(&d).await, SOURCE.replace("Old", "New"));
 }
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn a_push_rejects_an_asset_pruned_before_commit() {
-    let Some(d) = deployment("sync-missing-asset").await else {
+async fn a_source_change_does_not_admit_an_expired_operation_without_evidence() {
+    let Some(d) = deployment("sync-expired-operation").await else {
         return;
     };
     let owner = owner_bearer(&d);
-    let body = json!({
-        "operation": operation(),
-        "change": { "put_binary": [{
-            "path": "figures/chart.png",
-            "hash": sha("uploaded bytes that were pruned")
-        }] },
-        "sync": { "provider": "cli", "message": "Add chart" }
-    });
-
+    let issued = librepaper_base::util::now_millis() - 25 * 60 * 60 * 1000;
+    let body = create_body(
+        &operation_at(issued),
+        "late.md",
+        sync_block("Add after the recovery window"),
+    );
     let (status, value) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 409, "{value}");
-    assert_eq!(label_count(&d).await, 0, "the refused batch writes no label");
+    assert!(value["error"].as_str().unwrap().contains("expired"));
+    assert!(!has_file(&d, "late.md").await);
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn rejected_dropbox_imports_write_neither_source_nor_labels() {
+    let Some(d) = deployment("sync-dropbox-rejected").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    let sync = json!({ "provider": "dropbox", "message": "Import Dropbox changes" });
+    let written = label_count(&d).await;
+    let stale = edit_body(&operation(), &sha("a stale version"), sync.clone());
+    let (status, value) = source_change(&d, &owner, &stale).await;
+    assert_eq!(status, 409, "{value}");
+    assert_eq!(value["reason"], "changed");
+    assert_eq!(label_count(&d).await, written);
+
+    let mut missing = edit_body(&operation(), &sha(SOURCE), sync);
+    missing["change"]["put_binary"] = json!([{
+        "path": "figures/chart.png",
+        "hash": sha("uploaded bytes that were pruned"),
+    }]);
+    let (status, value) = source_change(&d, &owner, &missing).await;
+    assert_eq!(status, 409, "{value}");
+    assert!(value["error"].as_str().unwrap().contains("assets are no longer available"));
+    assert_eq!(label_count(&d).await, written);
+    assert_eq!(source_of(&d).await, SOURCE);
+    assert!(!has_file(&d, "intro.md").await);
 }
 
 #[tokio::test]

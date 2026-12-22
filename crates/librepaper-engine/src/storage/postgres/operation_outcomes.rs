@@ -106,6 +106,19 @@ impl PostgresCatalog {
         Ok(())
     }
 
+    /// Whether the request has a retained row, including an expired one
+    /// that has not been pruned yet. This cannot authorize a replay.
+    pub async fn operation_outcome_exists(&self, receipt: &OperationReceipt) -> Result<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM operation_outcomes WHERE document_id=$1 AND actor=$2 AND request_id=$3)",
+        )
+        .bind(receipt.document_id)
+        .bind(&receipt.actor)
+        .bind(&receipt.request_id)
+        .fetch_one(self.pool())
+        .await?)
+    }
+
     /// This is evidence lookup only. The service must recheck current access
     /// before and after it, and bind `actor` to authenticated identity.
     pub async fn operation_outcome(

@@ -9,7 +9,7 @@ use super::*;
 use librepaper_room::room::agent::OperationKey;
 use librepaper_room::room::source_change::{
     AgentError, Consistency, CreateFile, DeleteFile, Dependency, Origin, Patch, PutBinary,
-    RenameFile, SourceChange,
+    RenameFile, SourceChange, SYNC_RECEIPT_RETENTION_SECS,
 };
 
 /// The longest a push message may be, in characters.
@@ -116,12 +116,12 @@ impl Server {
             Ok(room) => room,
             Err(error) => return refused("open the room", &error),
         };
-        let operation_id = input.operation.clone();
-        let provider = input.sync.provider.clone();
+        let provider = input.sync.provider;
+        let scope = format!("sync:{}:{principal}", room.document_id);
         let change = SourceChange {
             operation: OperationKey {
                 epoch: "sync".into(),
-                id: operation_id.clone(),
+                id: input.operation,
             },
             base_tree: String::new(),
             consistency: Consistency::UnchangedDependencies,
@@ -137,20 +137,18 @@ impl Server {
         };
         // Bind retries to the parsed payload, so old aliases such as
         // `rename_checked` and the current `rename` field replay identically.
-        let canonical = serde_json::to_vec(&(
-            &change,
-            &provider,
-            &change.message,
-            &change.author,
-        ))
-        .unwrap_or_default();
+        let Ok(canonical) =
+            serde_json::to_vec(&(&change, &provider, &change.message, &change.author))
+        else {
+            return invalid("the change is malformed");
+        };
         let operation_receipt = librepaper_engine::storage::postgres::OperationReceipt {
             document_id: room.document_id,
             actor: principal.clone(),
-            request_id: change.operation.scoped_request_id(&format!("sync:{}:{principal}", room.document_id)),
+            request_id: change.operation.scoped_request_id(&scope),
             digest: librepaper_base::digest::Digest::of(&canonical).to_hex(),
             tool: "source_change".into(),
-            retain_secs: 24 * 60 * 60,
+            retain_secs: SYNC_RECEIPT_RETENTION_SECS,
         };
         let principal = &principal;
         let fence = &auth;
@@ -160,49 +158,6 @@ impl Server {
                 _ => Err(AgentError::Conflict("document access changed".into())),
             }
         };
-        // Keep a named, replay-safe snapshot of the state immediately before
-        // a manual Dropbox import. The import itself still checks every
-        // reviewed dependency below, so a stale plan is refused atomically.
-        let recovery = if provider == "dropbox" {
-            let binding = format!(
-                "dropbox-recovery\0{}\0{}\0{}",
-                room.document_id, principal, operation_id
-            );
-            let bytes = *librepaper_base::digest::Digest::of(binding.as_bytes()).as_bytes();
-            let request_id = uuid::Uuid::from_bytes(bytes[..16].try_into().expect("digest prefix"));
-            let label = format!(
-                "Before Dropbox import {}",
-                &request_id.simple().to_string()[..8]
-            );
-            let recovery_room = room.clone();
-            match self
-                .mutate(&auth, |who, _| async move {
-                    if who.principal_key() != *principal {
-                        return Err(AgentError::Conflict("document access changed".into()));
-                    }
-                    let authority = who
-                        .authority(self.ceiling_for(&who.id))
-                        .map_err(|_| AgentError::Conflict("document access changed".into()))?;
-                    recovery_room
-                        .take_label(
-                            "dropbox-recovery",
-                            Some(label),
-                            who.attribution(),
-                            &authority,
-                            Some(request_id),
-                        )
-                        .await
-                        .map_err(|error| AgentError::Storage(error.to_string()))
-                })
-                .await
-            {
-                Ok(Ok(record)) => Some(json!({"sha": record.id, "label": record.label})),
-                Ok(Err(error)) => return change_refusal(error),
-                Err(refusal) => return access::deny(&refusal),
-            }
-        } else {
-            None
-        };
         let applied = self
             .mutate(&auth, |who, _| {
                 async move {
@@ -211,7 +166,7 @@ impl Server {
                     }
                     let ceiling = self.ceiling_for(&who.id);
                     let mut authority = match who
-                        .agent_authority(ceiling, format!("sync:{}:{principal}", room.document_id))
+                        .agent_authority(ceiling, scope)
                     {
                         Ok(authority) => authority,
                         Err(InvalidCredential) => {
@@ -237,7 +192,7 @@ impl Server {
         match applied {
             Ok(Ok(receipt)) => write_json(
                 200,
-                &json!({"label": receipt.label, "receipt": receipt, "recovery": recovery}),
+                &json!({"label": receipt.label, "receipt": receipt, "recovery": receipt.recovery}),
             ),
             Ok(Err(error)) => change_refusal(error),
             Err(refusal) => access::deny(&refusal),
