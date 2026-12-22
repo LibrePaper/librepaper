@@ -167,6 +167,7 @@ pub fn merge_reviewed(
     if fetched.commit != tip {
         return Err(Error::ReviewStale);
     }
+    check_fetched_exclusions(&git, &[])?;
     let merge = merge_fetched(&git, tip)?;
     if matches!(
         merge,

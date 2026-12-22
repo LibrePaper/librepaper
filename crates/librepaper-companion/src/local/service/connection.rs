@@ -2716,7 +2716,9 @@ async fn to_project_reviewed(
     let mut merged_project = false;
     if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
         if let Some(review) = &compared {
-            if super::connection_plan::web_revision(inner, &connection).await? != review.project_revision {
+            if super::connection_plan::web_revision(inner, &connection).await?
+                != review.project_revision
+            {
                 return Err(super::connection_plan::stale_review());
             }
         }
@@ -7137,17 +7139,25 @@ pub(in crate::local::service) mod tests {
         let review = review_connection(&fixture, &site).await;
         let head = plain_git(&repo, &["rev-parse", "HEAD"]);
         let (status, refusal) = reviewed_call(
-            &fixture, &site, "connections/to-repository",
+            &fixture,
+            &site,
+            "connections/to-repository",
             json!({"review_token": review, "reviewed_deletions": []}),
         )
         .await;
-        assert_eq!((status, &refusal["reason"]), (409, &json!("review-stale")), "{refusal}");
+        assert_eq!(
+            (status, &refusal["reason"]),
+            (409, &json!("review-stale")),
+            "{refusal}"
+        );
         assert_eq!(refusal["paths"], json!(["extra.tex"]));
         assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
         assert!(repo.join("extra.tex").exists());
 
         let (status, sent) = reviewed_call(
-            &fixture, &site, "connections/to-repository",
+            &fixture,
+            &site,
+            "connections/to-repository",
             json!({"review_token": review, "reviewed_deletions": ["extra.tex"]}),
         )
         .await;

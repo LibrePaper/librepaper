@@ -231,7 +231,10 @@ impl Review {
     }
 }
 
-pub(super) async fn web_revision(inner: &Inner, connection: &Connection) -> Result<String, Failure> {
+pub(super) async fn web_revision(
+    inner: &Inner,
+    connection: &Connection,
+) -> Result<String, Failure> {
     let client = client_for(inner, &connection.link.site)?;
     librepaper_sync::project_revision(&client, &connection.link)
         .await
@@ -662,7 +665,8 @@ pub(super) async fn require_project_deletions(repo: &Path, review: &Review) -> R
         return Ok(());
     };
     let files = project_files(repo, head, project).await?;
-    let unexpected: Vec<String> = files.iter()
+    let unexpected: Vec<String> = files
+        .iter()
         .filter(|file| file["change"] == "deleted")
         .filter_map(|file| file["path"].as_str())
         .filter(|path| !deletions.iter().any(|approved| approved == path))
@@ -1366,13 +1370,9 @@ async fn switch_branch(
     // Agreement belongs to one branch. Carrying it to another branch can
     // turn files that never existed there into deletion candidates.
     if was_synced {
-        state.head = None;
-        state.pulled = None;
-        state.web_head = None;
-        state.files.clear();
-        state.synced.clear();
-        state.pushed.clear();
-        state.fetched = None;
+        let binding = state.branch.clone();
+        *state = State::new(state.link.clone());
+        state.branch = binding;
         changed = true;
     }
     if is_first_sync(state) {
