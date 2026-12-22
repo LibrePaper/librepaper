@@ -3187,31 +3187,30 @@ fn clone_name(url: Option<&str>) -> String {
 /// back so the connection keeps working.
 async fn trash_clone(connection: &Connection) -> Result<(), Failure> {
     let clone = connection.dir.join(REPOSITORY);
-    let url = read_record(&connection.dir).ok().and_then(|record| record.url);
+    let url = read_record(&connection.dir)
+        .ok()
+        .and_then(|record| record.url);
     let named = connection.dir.join(clone_name(url.as_deref()));
-    // A name that cannot be used, or that the connection's own files hold,
-    // leaves the clone under its own name.
-    let renamed = named != clone && std::fs::rename(&clone, &named).is_ok();
-    let target = if renamed { named.clone() } else { clone.clone() };
+    // A name the system refuses leaves the clone under its own.
+    let target = if std::fs::rename(&clone, &named).is_ok() {
+        named
+    } else {
+        clone.clone()
+    };
     let moving = target.clone();
     let moved = tokio::task::spawn_blocking(move || move_to_trash(&moving))
         .await
         .unwrap_or_else(|error| Err(error.to_string()));
-    let Err(reason) = moved else {
-        return Ok(());
-    };
-    let here = if renamed && std::fs::rename(&named, &clone).is_err() {
-        named
-    } else {
-        clone
-    };
-    Err(refuse(
-        500,
-        &format!(
-            "The copy could not be moved to the Trash: {reason}. It is still at {}.",
-            display_path(&here)
-        ),
-    ))
+    moved.map_err(|reason| {
+        let _ = std::fs::rename(&target, &clone);
+        refuse(
+            500,
+            &format!(
+                "The copy could not be moved to the Trash: {reason}. It is still at {}.",
+                display_path(&clone)
+            ),
+        )
+    })
 }
 
 /// Moves a folder to the operating system trash, which the person can undo.

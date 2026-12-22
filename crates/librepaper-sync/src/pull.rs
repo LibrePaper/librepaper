@@ -1266,7 +1266,7 @@ pub fn move_to_trash(path: &Path) -> Result<(), Error> {
 
 /// Tests cannot rely on a desktop trash being present.
 #[cfg(test)]
-fn move_to_trash(path: &Path) -> Result<(), Error> {
+pub fn move_to_trash(path: &Path) -> Result<(), Error> {
     std::fs::remove_file(path).map_err(|error| Error::io(path, error))
 }
 
