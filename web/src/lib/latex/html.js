@@ -5,7 +5,6 @@ import { createEngine } from "./driver.js";
 import { fetchVerified, warmRelease } from "./resources.js";
 import { m } from "../paraglide/messages.js";
 import { stageEngine } from "./staging.js";
-import { visualModule } from "../visual-module.js";
 
 const DEADLINE_MS = 240_000;
 
@@ -157,7 +156,7 @@ export function createHtmlCompiler({
   // release still owns TeX Live. The page's module map is set after this
   // module loads, so a module's address is read when a compile starts.
   const localInventory = () => oxide && Object.fromEntries(Object.entries(oxide.files).map(([name, file]) => {
-    const address = file.module ? visualModule(file.module) : file.url;
+    const address = file.module ? globalThis.LIBREPAPER_MODULES?.[file.module] : file.url;
     if (!address) throw new Error(`Missing Visual module ${file.module}`);
     return [name, { ...file, url: new URL(address, globalThis.location.origin).href }];
   }));

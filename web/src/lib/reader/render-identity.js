@@ -3,7 +3,9 @@ import { captureRenderMaps } from "../render-tree.js";
 import { compilerEnabled } from "../compiler-visual/engine.js";
 import { q2Worker } from "../compiler-visual/q2.js";
 import { previewFormatOf } from "../formats.js";
-import { visualModule } from "../visual-module.js";
+
+// The module address the page holds for a name, or "".
+const moduleOf = (name) => globalThis.LIBREPAPER_MODULES?.[name] ?? "";
 
 // Isolate pages by compiler version both on first paint and on subsequent in-memory hits.
 export function previewScope(path) {
@@ -13,8 +15,8 @@ export function previewScope(path) {
   // Same identity as the compiler input: markdown may use the citations module.
   // HTML uses no module, so its scope is empty; only the first-paint key reads it.
   const identity = format === "latex" ? import.meta.env?.LP_OXIDE?.root
-    : format === "markdown" ? visualModule("markdown") + "|" + visualModule("citations")
-    : visualModule(format);
+    : format === "markdown" ? moduleOf("markdown") + "|" + moduleOf("citations")
+    : moduleOf(format);
   return identity ? identity + "|" : "";
 }
 

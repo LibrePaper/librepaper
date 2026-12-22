@@ -1,4 +1,4 @@
-import { call, validateExports } from "../renderer-wasm.js";
+import { call, validateExports, verifiedModuleBytes } from "../renderer-wasm.js";
 import { compileOrg } from "./org.js";
 import { authored, mapPage } from "./paths.js";
 
@@ -44,9 +44,8 @@ async function compile({ wasm: address, route, main, texts, title, assets, asset
     if (!address) return null;
     let wasm = modules.get(address);
     if (!wasm) {
-      const response = await fetch(address);
-      if (!response.ok) return null;
-      const { instance } = await WebAssembly.instantiateStreaming(response, {});
+      // A failed digest check throws, which ends the compile with page null.
+      const { instance } = await WebAssembly.instantiate(await verifiedModuleBytes(address), {});
       wasm = validateExports(instance.exports, address);
       modules.set(address, wasm);
     }

@@ -1,10 +1,10 @@
 # LaTeXML compiler
 
-The [reader build](../README.md) uses the [WASM worker](../WASM-NOTES.md), fetched as `web/wasm/visual-latex.wasm`. The app runs the compiler in the browser and needs no native bridge. The worker is built in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual).
+The [reader build](../README.md) uses the [WASM worker](../WASM-NOTES.md), fetched as `web/wasm/latexml.wasm`. The app runs the compiler in the browser and needs no native bridge. The worker is built in [LibrePaper/wasm-latex](https://github.com/LibrePaper/wasm-latex).
 
 ## Standalone native comparison
 
-The native converter is built in the [wasm-visual](https://github.com/LibrePaper/wasm-visual) repository from the LaTeXML fork that carries the observer commit. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution. Set `converter` to the built executable, then run it on the demo in a scratch directory.
+The native converter is built in the [wasm-latex](https://github.com/LibrePaper/wasm-latex) repository from the LaTeXML fork that carries the observer commit. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution. Set `converter` to the built executable, then run it on the demo in a scratch directory.
 
 ```sh
 scratch=$(mktemp -d)

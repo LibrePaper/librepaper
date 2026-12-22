@@ -9,7 +9,7 @@ const candidates = [configured, modulePath("markdown")].filter(Boolean);
 const wasmPath = candidates.find(existsSync);
 
 test("Markdown provenance keeps literal edges around escaped punctuation", async (t) => {
-  if (!wasmPath) return t.skip("visual-markdown.wasm not fetched");
+  if (!wasmPath) return t.skip("markdown.wasm not fetched");
   const { instance } = await WebAssembly.instantiate(readFileSync(wasmPath), {});
   const answer = call(instance.exports, "provenance_probe", JSON.stringify({
     main: "main.md",

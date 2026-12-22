@@ -1,6 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { modulePath, readGlue } from "../compiler-visual/assets.mjs";
+import { modulePath, readQuartoGlue } from "../compiler-visual/assets.mjs";
 
 // The stock glue imports these module names even for a purely local render.
 const bridge = "/src/wasm-js-bridge/";
@@ -37,9 +37,7 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
 // The glue, the worker and the bridge, without the WASM module.
 export async function q2ScriptAssets() {
   const assets = await q2BridgeAssets();
-  for (const [name, text] of Object.entries(readGlue().quarto.files)) {
-    assets.set("/pkg/" + name, Buffer.from(text));
-  }
+  assets.set("/pkg/wasm_quarto_hub_client.js", Buffer.from(readQuartoGlue()));
   assets.set("/q2-preview-worker.js", await readFile(join(import.meta.dirname, "q2-preview-worker.js")));
   return assets;
 }
