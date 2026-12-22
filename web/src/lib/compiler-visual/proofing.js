@@ -1,6 +1,7 @@
 import { Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { harperAvailable, lintProse } from "../harper/client.js";
+import { flushPendingSelection } from "../prosemirror-shared/review.js";
 
 
 const DELAY = 450;
@@ -69,6 +70,8 @@ export function visualProofing({ dialect, enabled = true, mapRange, lint = lintP
             ranges.push(Decoration.inline(a, b, { title: lint.message, class: lint.kind === "Spelling" || lint.kind === "Typo"
               ? "compiler-visual-proofing-spelling" : "compiler-visual-proofing-grammar" }));
           }
+          flushPendingSelection(view);
+          if (!current()) return;
           view.dispatch(view.state.tr.setMeta(plugin, { [resultMeta]: true, ranges }));
         } catch { /* proofing is advisory and must not affect editing */ }
         finally { running = false; if (again && !destroyed) { again = false; schedule(0); } }

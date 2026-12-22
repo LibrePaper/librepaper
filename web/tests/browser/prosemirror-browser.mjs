@@ -25,7 +25,8 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { SvelteMap } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/reactivity/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
-  `import { LoroDoc } from "loro-crdt";`,
+  `import { LoroDoc, EphemeralStore } from "loro-crdt";`,
+  `import { publishVisualSelection } from ${JSON.stringify(join(root, "web/src/lib/visual-presence.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `import { compilerPage, installArtifactScope } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/engine.js"))};`,
@@ -60,6 +61,15 @@ const pageSource = [
   `window.editorComponent = () => current.component;
   window.activeFile = () => current.file;
   window.currentText = () => current.session.textOf(current.file).toString();
+  window.injectPeerCursor = at => {
+    const remote = new LoroDoc();
+    remote.import(current.session.doc.export({ mode: "snapshot" }));
+    const sender = new EphemeralStore(30000);
+    publishVisualSelection(remote, remote.getMap("files").get(current.file), sender,
+      { anchor: at, head: at }, { name: "Peer", colorClassName: "user-color-3b82f6" });
+    current.session.ephemeral.apply(sender.encodeAll());
+    sender.destroy();
+  };
   window.fileText = id => current.session.textOf(id).toString();
   window.testFileId = path => current.session.idOf(path);
   window.remoteInsert = (text, at, file = current.file) => {
