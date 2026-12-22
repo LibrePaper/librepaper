@@ -28,6 +28,8 @@ mod push;
 mod rules;
 mod state;
 mod walk;
+#[cfg(test)]
+mod experiments;
 
 pub use client::Client;
 pub use error::Error;

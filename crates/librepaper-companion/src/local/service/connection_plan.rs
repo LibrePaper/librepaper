@@ -1424,4 +1424,36 @@ mod tests {
             refused.1
         );
     }
+    #[tokio::test]
+    async fn x_first_sync_with_an_ignored_local_copy() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        std::fs::write(repo.join(".gitignore"), "figure.tex\n").unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Ignore"]);
+        // Generated here, ignored by git; the project holds its own copy.
+        std::fs::write(repo.join("figure.tex"), "generated here\n").unwrap();
+        let site = Site::start(&[("main.tex", "hello\n"), ("figure.tex", "the web's copy\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        eprintln!("XPREVIEW {}", checked["first_sync"]["preview"]);
+        let body = first_sync(
+            &fixture.inner,
+            Some(&site.url),
+            &sync_request(&site, Keep::Merge),
+        )
+        .await
+        .unwrap();
+        eprintln!("XFIRST pushed={} posted={}", body["pushed"], site.posted());
+        eprintln!("XPOST {}", site.last_post());
+        eprintln!("XLOCAL {:?}", std::fs::read_to_string(repo.join("figure.tex")));
+    }
 }
