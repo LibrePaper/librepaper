@@ -81,16 +81,6 @@ pub struct FolderDiff {
     pub too_large: bool,
 }
 
-/// Reads both sides without writing files or advancing the baseline.
-pub async fn compare_folder(
-    client: &Client,
-    dir: &Path,
-    store: &dyn StateStore,
-) -> Result<FolderComparison, Error> {
-    let review = FolderReview::read(client, dir, store).await?;
-    review.comparison()
-}
-
 /// Checks the two sides and records any eligible paths already in agreement.
 /// Neither side's files nor any unsettled path are changed.
 pub async fn review_folder(
@@ -692,8 +682,10 @@ mod tests {
     async fn comparison_does_not_save_and_check_records_equal_files() {
         let fixture = Fixture::new(&[("same.tex", "same\n")]).await;
         let before = fixture.store.load().unwrap().unwrap();
-        let comparison = compare_folder(&fixture.fake.client(), fixture.dir.path(), &fixture.store)
+        let comparison = FolderReview::read(&fixture.fake.client(), fixture.dir.path(), &fixture.store)
             .await
+            .unwrap()
+            .comparison()
             .unwrap();
         assert!(comparison.rows.is_empty());
         assert_eq!(fixture.store.load().unwrap().unwrap(), before);
