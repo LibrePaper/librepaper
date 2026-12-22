@@ -2656,7 +2656,9 @@ pub(super) async fn handle_abort(
 #[cfg(test)]
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let token = merge_review_token(&connection.repo()).await?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&repo).await?;
+    let token = merge_review_token(&repo).await?;
     let Some(token) = token.as_str() else {
         return Err(refuse_because(409, "not-merging", "no merge is in progress"));
     };
@@ -2672,8 +2674,8 @@ async fn abort_merge_review(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
-    require_merge_review(&repo, reviewed).await?;
     require_open_merge(&repo).await?;
+    require_merge_review(&repo, reviewed).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
     status_of(inner, &connection).await
 }
@@ -2708,7 +2710,9 @@ async fn commit_merge(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
-    let token = merge_review_token(&connection.repo()).await?;
+    let repo = require_connected(inner, &connection).await?;
+    require_open_merge(&repo).await?;
+    let token = merge_review_token(&repo).await?;
     let Some(token) = token.as_str() else {
         return Err(refuse_because(409, "not-merging", "no merge is in progress"));
     };
@@ -2724,8 +2728,8 @@ async fn commit_merge_review(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
-    require_merge_review(&repo, reviewed).await?;
     require_open_merge(&repo).await?;
+    require_merge_review(&repo, reviewed).await?;
     commit_settled(&repo).await?;
     status_of(inner, &connection).await
 }
