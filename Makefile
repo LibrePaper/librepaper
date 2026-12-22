@@ -30,11 +30,14 @@ HARPER  := web/wasm/harper.wasm
 PAGE    := web/wasm/page.wasm
 TEXYON  := web/wasm/texyon.wasm
 TEXYON_PACK := web/wasm/texyon-pack.tar.gz
-# The Visual compilers, released as wasm-visual and fetched like the rest. The
-# glue is the JavaScript and CSS around them: the web build reads it from web/glue.
-VISUAL  := web/wasm/visual-markdown.wasm web/wasm/visual-typst.wasm web/wasm/visual-citations.wasm \
-           web/wasm/visual-org.wasm web/wasm/visual-latex.wasm web/wasm/visual-quarto.wasm
-GLUE    := web/glue/visual-glue.json
+# The Visual compilers' files, fetched like the rest. Preview and Visual share one
+# compiler file per format. Quarto comes from wasm-upstream; the LaTeXML files come from
+# their own small release of wasm-latex, apart from the LaTeX release.
+QUARTO  := web/wasm/quarto.wasm
+LATEXML := web/wasm/latexml.wasm
+# The glue is the JavaScript and CSS around the Visual compilers: the web build reads
+# it from web/glue, and it is not on the asset mirror.
+GLUE    := web/glue/quarto.js web/glue/latexml-glue.json
 # The pages. web/dist is entirely a build output, so it is an input to
 # nothing: what the pages are built from lives in web/src and web/public.
 SHELL_OUT := web/dist/index.html
@@ -47,7 +50,7 @@ LCM_DIR := web/vendor/loro-codemirror
 LCM     := $(LCM_DIR)/index.ts $(LCM_DIR)/sync.ts $(LCM_DIR)/undo.ts \
            $(LCM_DIR)/awareness.ts $(LCM_DIR)/ephemeral.ts $(LCM_DIR)/utils.ts
 # Everything tools/assets/pins.mjs fetch writes; see the pinned inputs section below.
-PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(VISUAL) $(GLUE) $(LCM)
+PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(QUARTO) $(LATEXML) $(GLUE) $(LCM)
 # web/src/site is deliberately not in this list. The marketing page and the
 # docs chrome are built by vite.site.config.js into docs/_site, which the
 # binary does not embed, and no page under web/pages reaches them. Counting
@@ -55,12 +58,12 @@ PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(H
 # rewrites every file in web/dist, which build.rs watches -- so editing the
 # landing page recompiled the whole crate. The site builds on its own: see the
 # site target at the bottom of this file.
-# What the web build reads: its tooling, the q2 sources, the Visual glue, and the
-# two Visual modules whose digests name the directories it stages. Nothing is
-# compiled here; the Visual compilers come from wasm-visual.
+# What the web build reads: its tooling, the q2 sources, the glue, and the two
+# Visual modules whose digests name the directories it stages. Nothing is compiled
+# here; the Visual compilers are release files.
 WEB_BUILD := web/bun.lock web/tools/vendor-katex.mjs web/tools/vendor-mermaid.mjs web/tools/compress-shell.mjs web/tests/unit/vocabulary.js
 WEB_BUILD += web/tools/compiler-visual/vite.mjs web/tools/compiler-visual/assets.mjs \
-             $(filter-out %.md,$(wildcard web/tools/q2/*)) $(GLUE) web/wasm/visual-latex.wasm web/wasm/visual-quarto.wasm
+             $(filter-out %.md,$(wildcard web/tools/q2/*)) $(GLUE) $(LATEXML) $(QUARTO)
 WEB     := $(shell find web/src web/public web/messages web/project.inlang -type f -not -path 'web/src/site/*' -not -path 'web/src/lib/paraglide/*') $(wildcard web/pages/*.html web/package.json web/vite.config.js web/vite.frame.config.js) $(WEB_BUILD)
 SOURCES := $(shell find crates -type f -not -path '*/target/*') $(shell find docs/examples -type f) Cargo.toml Cargo.lock .cargo/config.toml assets.lock
 

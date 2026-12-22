@@ -17,16 +17,15 @@ export const PINNED_FILES = new Map([
   ["page.wasm", { repo: "wasm-upstream", prefix: "wasm" }],
   ["texyon.wasm", { repo: "wasm-upstream", prefix: "wasm" }],
   ["texyon-pack.tar.gz", { repo: "wasm-upstream", prefix: "wasm" }],
-  ["visual-markdown.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-typst.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-citations.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-org.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-latex.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-quarto.wasm", { repo: "wasm-visual", prefix: "wasm" }],
-  ["visual-glue.json", { repo: "wasm-visual", prefix: "glue" }],
+  ["quarto.wasm", { repo: "wasm-upstream", prefix: "wasm" }],
+  ["quarto.js", { repo: "wasm-upstream", prefix: "glue" }],
   ...["jetbrains-mono", "jetbrains-mono-italic", "jetbrains-mono-semibold", "fira-code", "source-code-pro",
     "source-code-pro-italic", "ibm-plex-mono", "ibm-plex-mono-italic", "ibm-plex-mono-semibold", "cascadia-code",
     "cascadia-code-italic", "opendyslexic", "opendyslexic-italic", "opendyslexic-bold"].map((name) => [`${name}.woff2`, { repo: "editor-fonts", prefix: "fonts" }]),
+  // wasm-latex also releases the LaTeXML files for HTML preview and Visual, on its own tag. The `latex` row is
+  // the big LaTeX release and is not in this map: see parseAssetsLockText.
+  ["latexml.wasm", { repo: "wasm-latex", prefix: "wasm" }],
+  ["latexml-glue.json", { repo: "wasm-latex", prefix: "glue" }],
 ]);
 const SHA256 = /^[a-f0-9]{64}$/;
 

@@ -121,9 +121,11 @@ async function updateReleasePin(args) {
   const root = values.get("--root") || ROOT;
   const repos = [...new Set([...PINNED_FILES.values()].map((entry) => entry.repo))];
   const sumsFile = values.get("--sums-file");
+  // wasm-latex tags are dated (latexml-YYYY.MM.DD, with -N for a second release that day); the others are semver.
+  const tagPattern = repo === "wasm-latex" ? /^latexml-\d{4}\.\d{2}\.\d{2}(?:-\d+)?$/ : /^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
   if (!repo || !tag ||
-      !repos.includes(repo) || !/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(tag)) {
-    throw new Error(`usage: pins update release --repo ${repos.join("|")} --tag vX.Y.Z [--root DIR] [--sums-file FILE]`);
+      !repos.includes(repo) || !tagPattern.test(tag)) {
+    throw new Error(`usage: pins update release --repo ${repos.join("|")} --tag vX.Y.Z|latexml-YYYY.MM.DD[-N] [--root DIR] [--sums-file FILE]`);
   }
   const { text, pinned } = await parseAssetsLock(root);
   if (!pinned.some(({ repo: entryRepo }) => entryRepo === repo)) throw new Error(`${repo}: no lock entry`);
@@ -133,7 +135,7 @@ async function updateReleasePin(args) {
     return response.text();
   })();
   const sums = parseSums(sumsText);
-  const updated = text.replace(new RegExp(`^(\\s*)(\\S+)(\\s+${repo}\\s+)\\S+(\\s+)([a-f0-9]{64})(.*)$`, "gm"), (_, indent, module, middle, gap, oldSha, rest) => {
+  const updated = text.replace(new RegExp(`^(\\s*)(?!latex\\s)(\\S+)(\\s+${repo}\\s+)\\S+(\\s+)([a-f0-9]{64})(.*)$`, "gm"), (_, indent, module, middle, gap, oldSha, rest) => {
     const sha = sums.get(module);
     if (!sha) throw new Error(`${repo} ${tag}: SHA256SUMS has no ${module}`);
     return `${indent}${module}${middle}${tag}${gap}${sha}${rest}`;
@@ -218,7 +220,8 @@ async function updateLatexPin(args) {
 }
 
 function usage() {
-  return `usage: node tools/assets/pins.mjs <command>\n\n  fetch [file]                    fetch pinned wasm, font and CodeMirror inputs\n  update release --repo <repo> --tag <tag> [--root DIR] [--sums-file FILE]\n  update loro <full-40-character-sha>\n  update latex [mirror-dir]`;
+  return `usage: node tools/assets/pins.mjs <command>\n\n  fetch [file]                    fetch pinned wasm, font and CodeMirror inputs\n  update release --repo <repo> --tag <tag> [--root DIR] [--sums-file FILE]
+                                  tag is vX.Y.Z, or latexml-YYYY.MM.DD[-N] for wasm-latex\n  update loro <full-40-character-sha>\n  update latex [mirror-dir]`;
 }
 
 async function main() {

@@ -5,7 +5,7 @@ fetch every pinned asset from the mirror in `[assets].mirror`; the default
 is [`DEFAULT_ASSET_MIRROR`](../../crates/librepaper-base/src/config/mod.rs).
 The official production config points to an OVH bucket in `bhs`.
 
-- `assets.lock` pins the WASM modules, the Visual glue, the editor fonts and one LaTeX release.
+- `assets.lock` pins the WASM modules, the glue files, the editor fonts, the LaTeXML files and one LaTeX release.
   Each WASM pin names a GitHub repository, tag, and SHA-256. Font pins name the
   `editor-fonts` repository. The LaTeX pin names a
   `wasm-latex` release tag and the SHA-256 of its `MANIFEST.json`.
@@ -17,20 +17,29 @@ The official production config points to an OVH bucket in `bhs`.
   `web/src/lib/latex/release-pin.js` before parsing it. Even reformatting
   the JSON breaks this check.
 - `node tools/assets/pins.mjs fetch` verifies pinned module, font and CodeMirror source bytes.
-  It writes WASM to `web/wasm/`, fonts to `web/fonts/`, the Visual glue to `web/glue/` and the binding
+  It writes WASM to `web/wasm/`, fonts to `web/fonts/`, the glue files to `web/glue/` and the binding
   to ignored build output under `web/vendor/`.
 
 ## Visual compilers and glue
 
-The Visual compilers are the `visual-*.wasm` files of the `wasm-visual` release, pinned
-in `assets.lock` with the prefix `wasm`. They are published as `wasm/<sha256>/visual-<name>.wasm`,
-and the page map names them without `.wasm`, as `visual-markdown`.
+Preview and Visual use the same compiler file for each format, so there is one WASM file per format.
+The ordinary renderers' releases (`wasm-markdown`, `wasm-typst`, `wasm-orgmode`, `wasm-bibliography`)
+carry the Visual functions too, and their normal output is unchanged.
 
-`visual-glue.json` is the JavaScript and CSS around them, with their licences and notices,
-as one JSON object. It is pinned in `assets.lock` with the prefix `glue`. The web build reads it from
-`web/glue/`, which git ignores. It is not on the mirror and no page is given its URL: a worker
-script has to load from the app's own address. `tools/assets/mirror` neither stages nor accepts
-the `glue` prefix.
+- Quarto is `quarto.wasm`, patched in `wasm-upstream` and pinned with the other upstream renderers.
+  Its wasm-bindgen JavaScript is `quarto.js`, from the same release.
+- The LaTeXML files for HTML preview and Visual are `latexml.wasm` and `latexml-glue.json`. They come
+  from their own small release of `wasm-latex`, tagged `latexml-YYYY.MM.DD`, apart from the big LaTeX
+  release at `latex/<sha256>/`.
+
+Modules are published as `wasm/<sha256>/<name>.wasm` and the page map names them without `.wasm`,
+as `quarto` and `latexml`.
+
+The glue files are JavaScript and CSS, with the LaTeXML worker's licences and notices in
+`latexml-glue.json` as one JSON object. They are pinned in `assets.lock` with the prefix `glue`.
+The web build reads them from `web/glue/`, which git ignores. They are not on the mirror and no page
+is given their URL: a worker script has to load from the app's own address. `tools/assets/mirror`
+neither stages nor accepts the `glue` prefix.
 
 ## Release order
 

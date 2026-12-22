@@ -296,7 +296,7 @@ cmd_publish() {
     local sha
     while read -r module _ _ sha; do
       case "$module" in
-        visual-glue.json) ;; # a build input, not on the mirror
+        *.js|*.json) ;; # glue: a build input for web/glue/, not on the mirror
         *.wasm|texyon-pack.tar.gz) verify_public "wasm/$sha/$module" ;;
       esac
     done < <(grep -v '^#' assets.lock | grep .)
