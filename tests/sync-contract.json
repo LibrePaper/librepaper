@@ -1,0 +1,16 @@
+[
+  {"name":"unchanged text","base":"base","project":"base","target":"base","expected":"same"},
+  {"name":"project only edit","base":"base","project":"project edit","target":"base","expected":"toTarget"},
+  {"name":"target only edit","base":"base","project":"base","target":"target edit","expected":"toProject"},
+  {"name":"converged edits","base":"base","project":"same edit","target":"same edit","expected":"same"},
+  {"name":"divergent edits","base":"base","project":"project edit","target":"target edit","expected":"conflict"},
+  {"name":"project deletion","base":"base","project":null,"target":"base","expected":"deleteTarget"},
+  {"name":"target deletion","base":"base","project":"base","target":null,"expected":"deleteProject"},
+  {"name":"both deleted","base":"base","project":null,"target":null,"expected":"same"},
+  {"name":"project deleted target edited","base":"base","project":null,"target":"target edit","expected":"conflict"},
+  {"name":"target deleted project edited","base":"base","project":"project edit","target":null,"expected":"conflict"},
+  {"name":"new project file","base":null,"project":"project new","target":null,"expected":"toTarget"},
+  {"name":"new target file","base":null,"project":null,"target":"target new","expected":"toProject"},
+  {"name":"same new file","base":null,"project":"same new","target":"same new","expected":"same"},
+  {"name":"different new files","base":null,"project":"project new","target":"target new","expected":"conflict"}
+]

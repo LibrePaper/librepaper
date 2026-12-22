@@ -424,6 +424,41 @@ of a Pull is the project's History.
 
 ## 7. The shared change model
 
+### Shared executable cases and safety rules
+
+`tests/sync-contract.json` is the cross-language classification fixture. Each
+case supplies a common text `base`, current `project` and `target` values
+(`null` means absent), and the expected outcome: `same`, `toProject`,
+`toTarget`, `deleteProject`, `deleteTarget`, or `conflict`. The fixture covers
+first sync, equal and divergent edits, and deletion combinations. Implementors
+should exercise the same rows in every planner; these simple values describe
+content equality, not provider-specific fingerprints.
+
+**Normative requirements:** a side is absent only after a successful
+authoritative listing proves the path is missing. Excluded, unreadable,
+unsupported and unavailable paths are unknown and must be left out; none may
+be converted into a deletion. A review binds the path or move pair, stable
+identity where the target provides one, last agreed versions, both versions
+observed, the chosen direction, and the intended effect. Before mutation,
+invalidate the review if any bound identity, version, eligibility or target
+scope changed. Keep last observed state distinct from last agreed state; a
+skip, exclusion or failed read never advances agreement. On interruption,
+retain the prior agreement and enough progress to report completed and pending
+operations. A replay must be bound to the same reviewed request and must not
+silently accept a different payload. Renames preserve identity when supported;
+when destinations collide, vacate them as a group and verify the final
+path-to-identity mapping before commit.
+
+Rollback guarantees depend on the adapter. A local filesystem adapter should
+stage bytes, revalidate immediately before each replacement, and preserve
+displaced bytes for recovery. A transactional project import should commit all
+text and asset names together or none. Dropbox writes may partially succeed;
+report each completed write and resume only unfinished writes after a fresh
+version check. Git keeps its commit/lease checks and must bind approval to the
+tree that will be transferred. These are requirements for a safe implementation,
+not a claim that every adapter currently provides full rollback. Existing
+shipped behavior is listed in §5 and the concrete gaps in §5's problem list.
+
 ### 7.1 Shape
 
 All four targets produce the same object. The panel reads nothing else about

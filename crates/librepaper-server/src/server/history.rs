@@ -25,6 +25,127 @@ fn is_label_id(value: &str) -> bool {
     uuid::Uuid::parse_str(value).is_ok()
 }
 
+/// Restore text bodies by stable Loro identity. All paths that can conflict
+/// are vacated before any desired path is assigned, so swaps and path reuse
+/// have the same semantics as a simultaneous rename.
+fn restore_texts(
+    draft: &loro::LoroDoc,
+    texts: &[(String, String, String)],
+) -> Result<(), String> {
+    use librepaper_document::document::session::{
+        put_text, put_text_with_id, remove_path, rename_path, text_ids_of,
+    };
+    let wanted_ids: std::collections::HashSet<&str> =
+        texts.iter().map(|(_, _, id)| id.as_str()).collect();
+    let mut live = text_ids_of(draft);
+    for (path, id) in &live {
+        if !wanted_ids.contains(id.as_str()) && !remove_path(draft, path) {
+            return Err(format!("could not remove conflicting text at {path}"));
+        }
+    }
+    live = text_ids_of(draft);
+    let mut staging = Vec::new();
+    for (path, id) in &live {
+        if let Some((wanted_path, _, _)) = texts.iter().find(|(_, _, wanted_id)| wanted_id == id) {
+            if wanted_path != path {
+                let mut temp = format!(".librepaper-restore/{id}");
+                let mut suffix = 0u32;
+                while text_ids_of(draft).contains_key(&temp) {
+                    suffix += 1;
+                    temp = format!(".librepaper-restore/{id}-{suffix}");
+                }
+                if !rename_path(draft, path, &temp) {
+                    return Err(format!("could not stage text identity {id}"));
+                }
+                staging.push((temp, wanted_path.clone(), id.clone()));
+            }
+        }
+    }
+    for (temp, wanted, id) in staging {
+        if !rename_path(draft, &temp, &wanted) {
+            return Err(format!("could not restore text identity {id} at {wanted}"));
+        }
+    }
+    let mut current = text_ids_of(draft);
+    for (path, body, id) in texts {
+        if let Some(current_id) = current.get(path) {
+            if !id.is_empty() && current_id != id {
+                return Err(format!("restore path {path} is occupied by another identity"));
+            }
+            put_text(draft, path, body);
+        } else if !id.is_empty() {
+            if !put_text_with_id(draft, id, path, body) {
+                return Err(format!("could not recreate text identity {id} at {path}"));
+            }
+        } else {
+            put_text(draft, path, body);
+        }
+        current = text_ids_of(draft);
+    }
+    let final_ids = text_ids_of(draft);
+    if final_ids.len() != texts.len()
+        || texts.iter().any(|(path, body, id)| {
+            final_ids.get(path).map_or(true, |actual_id| {
+                (!id.is_empty() && actual_id != id)
+                    || librepaper_document::document::session::text_of(draft, path).as_deref()
+                        != Some(body.as_str())
+            })
+        })
+    {
+        return Err("restored text identity mapping did not match the saved version".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod restore_identity_tests {
+    use super::restore_texts;
+    use librepaper_document::document::session::{new_doc, put_text_with_id, text_ids_of, text_of};
+
+    #[test]
+    fn restores_old_identity_when_its_path_was_reused() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "saved-A", "A.tex", "saved"));
+        // A was renamed, then a new file reused the old name.
+        assert!(librepaper_document::document::session::rename_path(&doc, "A.tex", "B.tex"));
+        assert!(put_text_with_id(&doc, "new-A", "A.tex", "new"));
+        restore_texts(&doc, &[("A.tex".into(), "saved".into(), "saved-A".into())]).unwrap();
+        assert_eq!(text_ids_of(&doc).get("A.tex").map(String::as_str), Some("saved-A"));
+        assert_eq!(text_of(&doc, "A.tex").as_deref(), Some("saved"));
+        assert_eq!(text_ids_of(&doc).len(), 1);
+    }
+
+    #[test]
+    fn restores_swapped_paths_as_one_identity_mapping() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "one", "A.tex", "one-old"));
+        assert!(put_text_with_id(&doc, "two", "B.tex", "two-old"));
+        assert!(librepaper_document::document::session::rename_path(&doc, "A.tex", "tmp.tex"));
+        assert!(librepaper_document::document::session::rename_path(&doc, "B.tex", "A.tex"));
+        assert!(librepaper_document::document::session::rename_path(&doc, "tmp.tex", "B.tex"));
+        restore_texts(&doc, &[
+            ("A.tex".into(), "one-saved".into(), "one".into()),
+            ("B.tex".into(), "two-saved".into(), "two".into()),
+        ]).unwrap();
+        let ids = text_ids_of(&doc);
+        assert_eq!(ids.get("A.tex").map(String::as_str), Some("one"));
+        assert_eq!(ids.get("B.tex").map(String::as_str), Some("two"));
+        assert_eq!(text_of(&doc, "A.tex").as_deref(), Some("one-saved"));
+        assert_eq!(text_of(&doc, "B.tex").as_deref(), Some("two-saved"));
+    }
+
+    #[test]
+    fn recreates_deleted_identity_and_removes_replacement() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "saved", "A.tex", "original"));
+        assert!(librepaper_document::document::session::remove_path(&doc, "A.tex"));
+        assert!(put_text_with_id(&doc, "replacement", "A.tex", "replacement"));
+        restore_texts(&doc, &[("A.tex".into(), "original".into(), "saved".into())]).unwrap();
+        assert_eq!(text_ids_of(&doc).get("A.tex").map(String::as_str), Some("saved"));
+        assert_eq!(text_of(&doc, "A.tex").as_deref(), Some("original"));
+    }
+}
+
 /// The digest that names a document's head, computed in one canonical order.
 ///
 /// `VersionVector::encode` serializes an internal hash map, so two equal
@@ -214,22 +335,8 @@ impl librepaper_engine::log::Command for Restore {
         let assets = &self.assets;
         let client_seq = client_seq_of(self.request_id);
         head.prepare(client_seq, move |draft| {
-            let wanted_texts: std::collections::HashSet<&str> =
-                texts.iter().map(|(path, _, _)| path.as_str()).collect();
-            // Also by id, because a file that was renamed since the state
-            // being restored is wanted under its OLD path and is sitting
-            // under its new one. Removing it here and putting it back below
-            // would be the delete-and-recreate this whole block exists to
-            // avoid; the rename in the loop below moves it instead.
-            let wanted_ids: std::collections::HashSet<&str> =
-                texts.iter().map(|(_, _, id)| id.as_str()).collect();
             let wanted_assets: std::collections::HashSet<&str> =
                 assets.iter().map(|(path, _)| path.as_str()).collect();
-            for (path, id) in librepaper_document::document::session::text_ids_of(draft) {
-                if !wanted_texts.contains(path.as_str()) && !wanted_ids.contains(id.as_str()) {
-                    librepaper_document::document::session::remove_path(draft, &path);
-                }
-            }
             for path in librepaper_document::document::session::assets_of(draft).into_keys() {
                 if !wanted_assets.contains(path.as_str()) {
                     librepaper_document::document::session::remove_asset(draft, &path);
@@ -247,39 +354,7 @@ impl librepaper_engine::log::Command for Restore {
             //    silently orphans every comment on it -- on exactly the
             //    operation most likely to bring a deleted file back.
             //
-            // So each text is put back as itself wherever it can be.
-            // `put_text` already applies a minimal `LoroText::update` diff
-            // to a file that is still there, which covers the first two; the
-            // two branches below cover the third.
-            let live_paths = librepaper_document::document::session::text_ids_of(draft);
-            let mut path_of_id: std::collections::HashMap<String, String> =
-                std::collections::HashMap::new();
-            for (path, id) in &live_paths {
-                path_of_id.insert(id.clone(), path.clone());
-            }
-            for (path, body, original) in texts {
-                if let Some(moved_to) = path_of_id.get(original) {
-                    // Renamed since the state being restored. Move it back
-                    // rather than replacing it, so the carets and the
-                    // authorship attached to that `LoroText` come with it.
-                    if moved_to != path {
-                        librepaper_document::document::session::rename_path(draft, moved_to, path);
-                    }
-                    librepaper_document::document::session::put_text(draft, path, body);
-                } else if !original.is_empty()
-                    && librepaper_document::document::session::put_text_with_id(
-                        draft, original, path, body,
-                    )
-                {
-                    // Deleted since the state being restored. It comes back
-                    // as itself: the comments anchored to it name this id.
-                    // `put_text_with_id` refuses unless both the id and the
-                    // path are free, so this cannot collide with anything
-                    // the live document holds.
-                } else {
-                    librepaper_document::document::session::put_text(draft, path, body);
-                }
-            }
+            restore_texts(draft, texts)?;
             for (path, digest) in assets {
                 librepaper_document::document::session::put_asset(draft, path, digest);
             }
