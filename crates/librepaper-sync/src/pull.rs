@@ -7,7 +7,8 @@
 //! changed on both sides left for the person to settle.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use librepaper_base::digest::Digest;
 use librepaper_base::util::{token, Encoding};
@@ -17,7 +18,7 @@ use crate::client::{version_name, Client, Snapshot};
 use crate::files::{inside, FileRecord, Kind};
 use crate::git::Git;
 use crate::rules::Rules;
-use crate::state::{Fetched, State, StateStore};
+use crate::state::{Fetched, FolderStep, State, StateStore};
 use crate::walk::{scan, Local, Scan};
 use crate::Error;
 use librepaper_base::text::LineEnding;
@@ -115,7 +116,9 @@ pub async fn pull(
     options: &PullOptions,
 ) -> Result<PullOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    if store.repository().is_none() { state.bind_directory(dir)?; }
+    if store.repository().is_none() {
+        state.bind_directory(dir)?;
+    }
     state.refuse_while_pending()?;
     if state.pin_branch(store.repository(), options.branch.as_deref())? {
         store.save(&state)?;
@@ -149,6 +152,7 @@ impl Discovery {
     fn is_quiet(&self, state: &State) -> bool {
         self.versions.is_empty()
             && !self.from_head
+            && state.uncertain.is_empty()
             && self.head.is_some()
             && self.head == state.web_head
     }
@@ -374,6 +378,7 @@ async fn fetch(
     let local = scan(git.dir(), rules, Some(git), exclude)?;
     let mut known: BTreeSet<String> = state.files.keys().cloned().collect();
     known.extend(state.synced.iter().cloned());
+    known.extend(state.uncertain.iter().cloned());
     if let Some(fetched) = &state.fetched {
         known.extend(fetched.files.keys().cloned());
     }
@@ -381,8 +386,8 @@ async fn fetch(
     // `-librepaper`, not UTF-8, unreadable). The chain neither writes nor
     // removes them, so a merge cannot overwrite or delete what the person
     // excluded. Each snapshot adds its own below.
-    let mut excluded = local.left_out(git.dir(), &known);
-    excluded.extend(known.iter().filter(|path| local.excludes(path)).cloned());
+    let mut excluded = git_exclusions(git, &local, &known)?;
+    excluded.extend(known.iter().filter(|path| rules.check(path).is_err()).cloned());
     // The chain goes on from what was fetched last; a repository that has
     // fetched nothing yet starts from the commit it was published at.
     let before = git.rev(MAIN_REF).or_else(|| {
@@ -402,6 +407,7 @@ async fn fetch(
         let mut snapshot = client.version(&slug, &label.sha).await?;
         // A path the rules refuse never enters the chain, whatever the web holds.
         snapshot.retain_synced(rules);
+        excluded.extend(git_exclusions(git, &local, snapshot.files.keys())?);
         leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
         let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
         let name = version_name(label);
@@ -441,10 +447,14 @@ async fn fetch(
     // first, so its identity cannot be newer than what is read here.
     let mut snapshot = client.head(&slug).await?;
     snapshot.retain_synced(rules);
-    // The files of the project as the web holds them, the paths left out of
-    // the commit included, so lifting an exclusion later reads as a change
-    // against the web's file and not as a new one.
-    let held = leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
+    excluded.extend(git_exclusions(git, &local, snapshot.files.keys())?);
+    leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
+    // Promotion replaces the comparison map after merge. Carry only the last
+    // agreement for paths the commit does not touch.
+    let mut held = snapshot.files.clone();
+    held.extend(state.files.iter().filter(|(path, _)| excluded.contains(*path))
+        .map(|(path, record)| (path.clone(), record.clone())));
+    state.uncertain = excluded.clone();
     let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
     let meta = Meta {
         by: "LibrePaper",
@@ -482,7 +492,7 @@ async fn fetch(
     let Some(tip) = chain.tip().map(str::to_string) else {
         return Ok(commits);
     };
-    if commits.is_empty() {
+    if commits.is_empty() && state.fetched.as_ref().map_or(&state.files, |fetched| &fetched.files) == &held {
         return Ok(commits);
     }
     state.pulled = pulled;
@@ -495,30 +505,32 @@ async fn fetch(
     Ok(commits)
 }
 
-/// Drops from the snapshot the paths the working tree keeps out of the sync,
-/// and the ones the scan was asked to exclude, and adds them to `excluded`.
-/// Such a path never enters the chain, so the person's file is not
-/// overwritten. Answers the files the snapshot held before, which is what the
-/// state records: the web's record of an excluded path stays, so a push made
-/// after the exclusion is lifted measures the file against the web's and sends
-/// a patch, not a create over an existing text.
+fn git_exclusions<'a>(
+    git: &Git,
+    local: &Scan,
+    paths: impl Clone + IntoIterator<Item = &'a String>,
+) -> Result<BTreeSet<String>, Error> {
+    let mut excluded = local.unavailable(git.dir(), paths.clone());
+    let missing: Vec<String> = paths.into_iter()
+        .filter(|path| !local.files.contains_key(*path))
+        .cloned()
+        .collect();
+    excluded.extend(git.ignored(&missing)?);
+    excluded.extend(git.unset_librepaper(&missing)?);
+    excluded.extend(git.skip_worktree(&missing)?);
+    Ok(excluded)
+}
+
+/// Keeps excluded paths out of the web commit, including their deletions.
 fn leave_excluded_out(
     snapshot: &mut Snapshot,
     local: &Scan,
     dir: &Path,
     excluded: &mut BTreeSet<String>,
-) -> BTreeMap<String, FileRecord> {
-    excluded.extend(local.left_out(dir, snapshot.files.keys()));
-    excluded.extend(
-        snapshot
-            .files
-            .keys()
-            .filter(|path| local.excludes(path))
-            .cloned(),
-    );
+) {
+    excluded.extend(local.unavailable(dir, snapshot.files.keys()));
     snapshot.files.retain(|path, _| !excluded.contains(path));
     snapshot.texts.retain(|path, _| !excluded.contains(path));
-    snapshot.files.clone()
 }
 
 /// The bytes of every asset in the snapshot that git does not have yet, from
@@ -661,6 +673,7 @@ pub(crate) fn reconcile(
     local: &BTreeMap<String, String>,
     web: &BTreeMap<String, FileRecord>,
     excluded: &BTreeSet<String>,
+    uncertain: &BTreeSet<String>,
     mine: &[String],
     theirs: &[String],
 ) -> Reconciliation {
@@ -672,6 +685,7 @@ pub(crate) fn reconcile(
         .keys()
         .chain(local.keys())
         .chain(web.keys())
+        .chain(uncertain)
         .collect();
     for path in paths {
         let base = recorded.get(path).map(|record| record.sha.as_str());
@@ -692,10 +706,10 @@ pub(crate) fn reconcile(
             outcome.skipped.push(path.clone());
         } else if here == there {
             adopt(&mut outcome.records);
-        } else if here == base {
+        } else if here == base && !uncertain.contains(path) {
             adopt(&mut outcome.records);
             outcome.apply.push(path.clone());
-        } else if there == base {
+        } else if there == base && !uncertain.contains(path) {
             outcome.kept.push(path.clone());
         } else if theirs.contains(path) {
             adopt(&mut outcome.records);
@@ -719,29 +733,28 @@ async fn pull_folder(
     options: &PullOptions,
     mut state: State,
 ) -> Result<PullOutcome, Error> {
+    recover_folder_step(dir, store, &mut state)?;
     let slug = state.link.slug.clone();
     let found = discover(client, &slug, state.pulled, state.web_head.as_deref()).await?;
-    if found.is_quiet(&state) {
+    let rules = client.rules().await?;
+    let here = scan(dir, &rules, None, &options.exclude)?;
+    let known = state.files.keys().chain(&state.uncertain);
+    let unavailable = here.unavailable(dir, known.clone());
+    if found.is_quiet(&state) && unavailable.is_empty() && options.exclude.is_empty() {
+        store.save(&state)?;
         return Ok(PullOutcome::UpToDate);
     }
-    let rules = client.rules().await?;
-    let rules = &rules;
-    // The project as it stands is newer than every named version, so it is
-    // what the folder takes. The history page was read first, so its identity
-    // cannot be newer than this read.
+    // The project as it stands is newer than every named version. The first
+    // history page was read before this snapshot, so its identity is safe to save.
     let mut web = client.head(&slug).await?;
     let sequence = match found.versions.last() {
         Some(label) => Some(label.sequence),
         None if found.from_head => None,
         None => state.pulled,
     };
-    // The rules apply to what comes in as to what goes out: a path they refuse
-    // is dropped here, so it is never written.
-    web.retain_synced(rules);
-    let here = scan(dir, rules, None, &options.exclude)?;
-    leave_out(&mut web, &here);
-    let mut excluded = here.left_out(dir, web.files.keys().chain(state.files.keys()));
-    excluded.extend(web.files.keys().chain(state.files.keys()).filter(|path| here.excludes(path)).cloned());
+    web.retain_synced(&rules);
+    let mut excluded = here.unavailable(dir, known.chain(web.files.keys()));
+    excluded.extend(state.files.keys().filter(|path| rules.check(path).is_err()).cloned());
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -752,6 +765,7 @@ async fn pull_folder(
         &hashes,
         &web.files,
         &excluded,
+        &state.uncertain,
         &options.mine,
         &options.theirs,
     );
@@ -768,26 +782,50 @@ async fn pull_folder(
     }
     let mut written = Vec::new();
     let mut trashed = Vec::new();
+    // Keep unresolved comparisons blocked even if a later write in this
+    // batch fails. Uncertainty for an applied path clears only after its write.
+    state.uncertain.extend(plan.skipped.iter().cloned());
+    state.uncertain.extend(plan.conflicts.iter().cloned());
+    store.save(&state)?;
     for path in &plan.apply {
-        match web.files.get(path) {
-            Some(_) => {
-                let bytes = staged.get(path).ok_or_else(|| Error::Invalid(format!("{path} was not staged")))?;
-                recheck_target(dir, path, here.files.get(path))?;
-                write_file(dir, path, bytes)?;
-                written.push(path.clone());
-            }
-            None => {
-                // The file came from the walk of `dir`, which follows no
-                // link, so it is inside the folder.
-                if let Some(file) = here.files.get(path).and_then(|file| file.disk()) {
-                    move_to_trash(file)?;
-                    trashed.push(path.clone());
-                }
-            }
+        let existing = here.files.get(path);
+        let relative = match existing.and_then(Local::disk) {
+            Some(file) => disk_relative(dir, file)?,
+            None => path.clone(),
+        };
+        let bytes = staged.get(path);
+        let step = FolderStep {
+            path: path.clone(),
+            relative,
+            before: existing.map(|file| file.raw_sha.clone()),
+            after: bytes.map(|bytes| Digest::of(bytes).to_hex()),
+            record: web.files.get(path).cloned(),
+        };
+        let target = checked_target(dir, &step.relative)?;
+        let current = target_bytes(&target)?;
+        if current.as_deref().map(|bytes| Digest::of(bytes).to_hex()) != step.before {
+            return Err(folder_changed(path));
         }
+        if let Some(current) = current {
+            back_up(dir, &step.relative, &current)?;
+        }
+        state.folder_step = Some(step.clone());
+        store.save(&state)?;
+        if let Some(bytes) = bytes {
+            write_file(dir, &step.relative, bytes, step.before.as_deref())?;
+            written.push(path.clone());
+        } else {
+            recheck_target(&target, step.before.as_deref())?;
+            move_to_trash(&target)?;
+            sync_directory(target.parent().unwrap_or(dir))?;
+            trashed.push(path.clone());
+        }
+        finish_folder_step(&mut state, step);
+        store.save(&state)?;
     }
 
     state.files = plan.records;
+    state.uncertain = plan.skipped.iter().chain(&plan.conflicts).cloned().collect();
     let paths: Vec<String> = state.files.keys().cloned().collect();
     state.synced.extend(paths);
     // With a file unsettled the same version is met again, so the next call
@@ -807,13 +845,6 @@ async fn pull_folder(
         skipped: plan.skipped,
         trimmed: found.trimmed,
     })
-}
-
-/// Drops from the web version the paths the scan was asked to exclude, so
-/// the pull neither writes nor trashes them and no record of them is kept.
-fn leave_out(web: &mut Snapshot, here: &Scan) {
-    web.files.retain(|path, _| !here.excludes(path));
-    web.texts.retain(|path, _| !here.excludes(path));
 }
 
 /// Reads one file of the web version. A text file keeps the line ending it
@@ -840,72 +871,162 @@ async fn remote_bytes(
         }
         Kind::Asset => client.asset(slug, &record.sha).await?,
     };
-    // The scan predates the network read above. Refuse to replace a file
-    // whose bytes changed while the asset was downloading (or while the
-    // request was otherwise in flight).
+    let observed = match record.kind {
+        Kind::Text => {
+            let text = std::str::from_utf8(&bytes)
+                .map_err(|error| Error::Invalid(format!("{path}: {error}")))?;
+            Digest::of(LineEnding::normalise(text).as_bytes()).to_hex()
+        }
+        Kind::Asset => Digest::of(&bytes).to_hex(),
+    };
+    if observed != record.sha {
+        return Err(Error::Invalid(format!("the downloaded contents of {path} did not match")));
+    }
     Ok(bytes)
 }
 
-fn recheck_target(dir: &Path, path: &str, existing: Option<&Local>) -> Result<(), Error> {
-    if let Some(existing) = existing {
-        let file = existing.disk().ok_or_else(|| Error::Invalid(format!(
-            "{path} is not a plain folder file"
-        )))?;
-        let current = std::fs::read(file).map_err(|error| Error::io(file, error))?;
-        let current_sha = match existing.kind {
-            Kind::Text => {
-                let text = std::str::from_utf8(&current).map_err(|error| Error::Invalid(
-                    format!("{path} became unreadable while the pull was in progress: {error}"),
-                ))?;
-                Digest::of(LineEnding::normalise(text).as_bytes()).to_hex()
-            }
-            Kind::Asset => Digest::of(&current).to_hex(),
-        };
-        if current_sha != existing.sha {
-            return Err(Error::Invalid(format!("{path} changed while the pull was in progress")));
-        }
-    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(&dir.join(path), error))? {
-        return Err(Error::Invalid(format!("{path} appeared while the pull was in progress")));
+fn folder_changed(path: &str) -> Error {
+    Error::Invalid(format!("{path} changed while the pull was in progress"))
+}
+
+fn disk_relative(dir: &Path, file: &Path) -> Result<String, Error> {
+    file.strip_prefix(dir)
+        .ok()
+        .and_then(Path::to_str)
+        .map(|path| path.replace(std::path::MAIN_SEPARATOR, "/"))
+        .ok_or_else(|| Error::Invalid(format!("{} leaves the folder", file.display())))
+}
+
+fn target_bytes(target: &Path) -> Result<Option<Vec<u8>>, Error> {
+    match std::fs::symlink_metadata(target) {
+        Ok(meta) if meta.is_file() => std::fs::read(target)
+            .map(Some)
+            .map_err(|error| Error::io(target, error)),
+        Ok(_) => Err(Error::Invalid(format!("{} is not a regular file", target.display()))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(Error::io(target, error)),
+    }
+}
+
+fn target_sha(target: &Path) -> Result<Option<String>, Error> {
+    Ok(target_bytes(target)?.map(|bytes| Digest::of(&bytes).to_hex()))
+}
+
+fn recheck_target(target: &Path, before: Option<&str>) -> Result<(), Error> {
+    if target_sha(target)?.as_deref() != before {
+        return Err(folder_changed(&target.display().to_string()));
     }
     Ok(())
 }
 
-/// Replaces a file in one step, so an editor watching the folder never sees
-/// half of it.
-fn write_file(dir: &Path, relative: &str, bytes: &[u8]) -> Result<(), Error> {
-    // Before anything is created: a path that is not plain names below `dir`
-    // could land anywhere, as `C:/x` does on Windows.
+fn finish_folder_step(state: &mut State, step: FolderStep) {
+    state.uncertain.remove(&step.path);
+    if let Some(record) = step.record {
+        state.synced.insert(step.path.clone());
+        state.files.insert(step.path, record);
+    } else {
+        state.files.remove(&step.path);
+    }
+    state.folder_step = None;
+}
+
+pub(crate) fn recover_folder_step(
+    dir: &Path,
+    store: &dyn StateStore,
+    state: &mut State,
+) -> Result<(), Error> {
+    let Some(step) = state.folder_step.clone() else {
+        return Ok(());
+    };
+    let target = checked_target(dir, &step.relative)?;
+    let current = target_sha(&target)?;
+    if current == step.after {
+        sync_directory(target.parent().unwrap_or(dir))?;
+        finish_folder_step(state, step);
+    } else {
+        if current != step.before {
+            // A save following an interrupted operation has unknown ancestry.
+            state.uncertain.insert(step.path);
+        }
+        state.folder_step = None;
+    }
+    store.save(state)
+}
+
+/// Checks parent components before reading or creating anything.
+fn checked_target(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
     let target = inside(dir, relative)?;
     let parent = target.parent().unwrap_or(dir);
-    // A link anywhere on the way in could lead out of the directory, and
-    // creating the missing directories behind one would make them outside it.
-    // So the parts that exist are checked first, down to the first that does
-    // not.
-    let below = parent.strip_prefix(dir).unwrap_or(Path::new(""));
     let mut walked = dir.to_path_buf();
-    for part in below.components() {
+    for part in parent.strip_prefix(dir).unwrap_or(Path::new("")).components() {
         walked.push(part);
         match std::fs::symlink_metadata(&walked) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(Error::Invalid(format!(
-                    "{relative} is behind a symbolic link"
-                )));
-            }
-            Ok(_) => {}
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(Error::Invalid(format!("{relative} is behind a symbolic link or file"))),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
             Err(error) => return Err(Error::io(&walked, error)),
         }
     }
-    std::fs::create_dir_all(parent).map_err(|error| Error::io(parent, error))?;
-    let temporary = parent.join(format!(".librepaper-{}.tmp", token::<16>(Encoding::Hex)));
-    std::fs::write(&temporary, bytes).map_err(|error| Error::io(&temporary, error))?;
-    if let Ok(meta) = std::fs::metadata(&target) {
-        let _ = std::fs::set_permissions(&temporary, meta.permissions());
+    Ok(target)
+}
+
+fn sync_directory(path: &Path) -> Result<(), Error> {
+    #[cfg(unix)]
+    std::fs::File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| Error::io(path, error))?;
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+fn create_directories(dir: &Path) -> Result<(), Error> {
+    if !dir.exists() {
+        if let Some(parent) = dir.parent() {
+            create_directories(parent)?;
+            match std::fs::create_dir(dir) {
+                Ok(()) => sync_directory(parent)?,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(Error::io(dir, error)),
+            }
+        }
     }
-    std::fs::rename(&temporary, &target).map_err(|error| {
-        let _ = std::fs::remove_file(&temporary);
-        Error::io(&target, error)
-    })
+    Ok(())
+}
+
+fn back_up(dir: &Path, relative: &str, bytes: &[u8]) -> Result<(), Error> {
+    let key = token::<16>(Encoding::Hex);
+    let path = format!(".librepaper-sync-recovery/{key}/{relative}");
+    let target = checked_target(dir, &path)?;
+    create_directories(target.parent().unwrap_or(dir))?;
+    librepaper_base::private_files::publish(&target, bytes, "sync recovery copy")
+        .map_err(Error::State)
+}
+
+/// Publishes a complete file in one step, with create-only semantics when
+/// the scan saw no file.
+fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) -> Result<(), Error> {
+    let target = checked_target(dir, relative)?;
+    let parent = target.parent().unwrap_or(dir);
+    create_directories(parent)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|error| Error::io(parent, error))?;
+    if before.is_some() {
+        let meta = std::fs::symlink_metadata(&target).map_err(|error| Error::io(&target, error))?;
+        temporary.as_file().set_permissions(meta.permissions())
+            .map_err(|error| Error::io(temporary.path(), error))?;
+    }
+    temporary.write_all(bytes)
+        .and_then(|()| temporary.as_file().sync_all())
+        .map_err(|error| Error::io(temporary.path(), error))?;
+    recheck_target(&target, before)?;
+    let published = if before.is_some() {
+        temporary.persist(&target)
+    } else {
+        temporary.persist_noclobber(&target)
+    };
+    published.map_err(|error| Error::io(&target, error.error))?;
+    sync_directory(parent)
 }
 
 /// Moves a file to the operating system trash, which the person can undo.
@@ -924,7 +1045,6 @@ fn move_to_trash(path: &Path) -> Result<(), Error> {
 mod tests {
     use super::*;
     use crate::git::testing::{commit_all, identify, repository};
-    use crate::walk::compare;
 
     #[test]
     fn branch_recheck_refuses_a_branch_switch_before_merge() {
@@ -1054,7 +1174,7 @@ mod tests {
             let recorded = to_record(&case.base).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
             let local = hash(&case.target).map(|sha| BTreeMap::from([("file.tex".to_string(), sha)])).unwrap_or_default();
             let web = to_record(&case.project).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
-            let plan = reconcile(&recorded, &local, &web, &BTreeSet::new(), &[], &[]);
+            let plan = reconcile(&recorded, &local, &web, &BTreeSet::new(), &none(), &[], &[]);
             let expected = match case.expected.as_str() {
                 "same" => plan.apply.is_empty() && plan.conflicts.is_empty(),
                 "toTarget" => plan.apply == ["file.tex"] && plan.conflicts.is_empty(),
@@ -1099,7 +1219,7 @@ mod tests {
             ("same.tex", "1"),
             ("new.tex", "1"),
         ]);
-        let plan = reconcile(&recorded, &local, &web, &none(), &[], &[]);
+        let plan = reconcile(&recorded, &local, &web, &none(), &none(), &[], &[]);
         assert_eq!(plan.apply, ["gone.tex", "new.tex", "web.tex"]);
         assert_eq!(plan.kept, ["here.tex"]);
         assert!(plan.conflicts.is_empty());
@@ -1118,7 +1238,7 @@ mod tests {
         let local = hashes(&[("a.tex", "2"), ("b.tex", "2"), ("c.tex", "2")]);
         let web = files(&[("a.tex", "3"), ("b.tex", "3"), ("c.tex", "3")]);
 
-        let open = reconcile(&recorded, &local, &web, &none(), &[], &[]);
+        let open = reconcile(&recorded, &local, &web, &none(), &none(), &[], &[]);
         assert_eq!(open.conflicts, ["a.tex", "b.tex", "c.tex"]);
         assert!(open.apply.is_empty());
         assert_eq!(open.records, recorded, "nothing is confirmed");
@@ -1127,6 +1247,7 @@ mod tests {
             &recorded,
             &local,
             &web,
+            &none(),
             &none(),
             &["b.tex".to_string()],
             &["a.tex".to_string()],
@@ -1148,7 +1269,7 @@ mod tests {
         // Deleted on the web only, here only, and here with an edit on the web.
         let local = hashes(&[("web.tex", "1"), ("both.tex", "2")]);
         let web = files(&[("here.tex", "1")]);
-        let plan = reconcile(&recorded, &local, &web, &none(), &[], &[]);
+        let plan = reconcile(&recorded, &local, &web, &none(), &none(), &[], &[]);
         assert_eq!(plan.apply, ["web.tex"]);
         assert_eq!(plan.kept, ["here.tex"]);
         assert_eq!(plan.conflicts, ["both.tex"]);
@@ -1159,6 +1280,7 @@ mod tests {
             &recorded,
             &local,
             &web,
+            &none(),
             &none(),
             &["both.tex".to_string()],
             &[],
@@ -1172,33 +1294,22 @@ mod tests {
     fn a_first_pull_into_a_folder_with_the_same_files_confirms_them() {
         let local = hashes(&[("a.tex", "1"), ("b.tex", "2")]);
         let web = files(&[("a.tex", "1"), ("b.tex", "3"), ("c.tex", "1")]);
-        let plan = reconcile(&BTreeMap::new(), &local, &web, &none(), &[], &[]);
+        let plan = reconcile(&BTreeMap::new(), &local, &web, &none(), &none(), &[], &[]);
         assert_eq!(plan.conflicts, ["b.tex"]);
         assert_eq!(plan.apply, ["c.tex"]);
         assert_eq!(plan.records["a.tex"].sha, "1");
     }
 
     #[test]
-    fn an_excluded_path_takes_the_web_record_and_is_never_written() {
+    fn an_excluded_path_preserves_the_previous_agreement() {
         let recorded = files(&[("changed.tex", "1"), ("same.tex", "1"), ("gone.tex", "1")]);
         let web = files(&[("changed.tex", "2"), ("same.tex", "1"), ("fresh.tex", "1")]);
         let excluded: BTreeSet<String> =
             BTreeSet::from(["changed.tex", "same.tex", "gone.tex", "fresh.tex"].map(String::from));
-        let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &[], &[]);
-        assert_eq!(plan.skipped, ["changed.tex", "fresh.tex"]);
-        assert!(plan.apply.is_empty());
-        assert!(plan.conflicts.is_empty());
-        assert_eq!(
-            plan.kept,
-            ["same.tex"],
-            "the web did not change it, so nothing is at stake"
-        );
-        assert_eq!(
-            plan.records["changed.tex"].sha, "2",
-            "measured against the web from now on, though the file was not written"
-        );
-        assert_eq!(plan.records["fresh.tex"].sha, "1", "adopted, not written");
-        assert!(!plan.records.contains_key("gone.tex"), "the web dropped it");
+        let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &none(), &[], &[]);
+        assert_eq!(plan.skipped, ["changed.tex", "fresh.tex", "gone.tex", "same.tex"]);
+        assert!(plan.apply.is_empty() && plan.kept.is_empty() && plan.conflicts.is_empty());
+        assert_eq!(plan.records, recorded);
     }
 
     #[test]
@@ -1231,7 +1342,7 @@ mod tests {
             .map(|(path, file)| (path.clone(), file.sha.clone()))
             .collect();
 
-        let plan = reconcile(&BTreeMap::new(), &local, &web, &excluded, &[], &[]);
+        let plan = reconcile(&BTreeMap::new(), &local, &web, &excluded, &none(), &[], &[]);
         assert_eq!(plan.apply, ["new.tex"]);
         assert_eq!(plan.skipped, ["build/out.tex", "latin.tex"]);
         assert!(plan.conflicts.is_empty());
@@ -1241,7 +1352,7 @@ mod tests {
 
         // Taking the web version for the path does not write it either.
         let theirs = ["build/out.tex".to_string()];
-        let plan = reconcile(&BTreeMap::new(), &local, &web, &excluded, &[], &theirs);
+        let plan = reconcile(&BTreeMap::new(), &local, &web, &excluded, &none(), &[], &theirs);
         assert_eq!(plan.apply, ["new.tex"]);
         assert_eq!(plan.skipped, ["build/out.tex", "latin.tex"]);
     }
@@ -1274,7 +1385,7 @@ mod tests {
             .collect();
 
         for theirs in [Vec::new(), vec!["locked/inner.tex".to_string()]] {
-            let plan = reconcile(&recorded, &local, &web, &excluded, &[], &theirs);
+            let plan = reconcile(&recorded, &local, &web, &excluded, &none(), &[], &theirs);
             assert!(plan.apply.is_empty(), "nothing is written or trashed");
             assert!(plan.conflicts.is_empty());
             assert_eq!(plan.skipped, ["locked/inner.tex", "locked/new.tex"]);
@@ -1301,11 +1412,7 @@ mod tests {
         };
         // A path kept out because it was synced before and is not here now.
         let mut excluded = BTreeSet::from(["old.tex".to_string()]);
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
-        assert_eq!(
-            held, listed,
-            "the state keeps the web's record of every path"
-        );
+        leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
 
         let kept: Vec<&str> = snapshot.files.keys().map(String::as_str).collect();
         assert_eq!(kept, ["main.tex", "new.tex"]);
@@ -1324,23 +1431,14 @@ mod tests {
         std::fs::write(root.join(".librepaperignore"), "*.tex\n").unwrap();
         std::fs::write(root.join("old.tex"), "old").unwrap();
         let recorded = files(&[("old.tex", "1")]);
-        let mut web = Snapshot {
-            files: files(&[("new.tex", "2")]),
-            texts: BTreeMap::from([("new.tex".to_string(), "new".to_string())]),
-        };
+        let web = files(&[("new.tex", "2")]);
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
-        leave_out(&mut web, &here);
-        assert!(web.files.is_empty() && web.texts.is_empty());
         assert!(here.files.is_empty());
-        let plan = reconcile(
-            &recorded,
-            &hashes(&[]),
-            &web.files,
-            &BTreeSet::new(),
-            &[],
-            &[],
-        );
-        assert!(plan.apply.is_empty() && plan.records.is_empty());
+        let excluded = here.unavailable(root, recorded.keys().chain(web.keys()));
+        let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &none(), &[], &[]);
+        assert!(plan.apply.is_empty());
+        assert_eq!(plan.skipped, ["new.tex", "old.tex"]);
+        assert_eq!(plan.records, recorded);
     }
 
     #[test]
@@ -1359,37 +1457,19 @@ mod tests {
             ("main_files/libs/x.css", "1"),
             ("new.tex", "1"),
         ]);
-        let mut web = Snapshot {
-            texts: listed
-                .iter()
-                .filter(|(path, _)| path.ends_with(".tex") || path.ends_with(".css"))
-                .map(|(path, _)| (path.clone(), "text\n".to_string()))
-                .collect(),
-            files: listed,
-        };
         let exclude = ["main.pdf".to_string(), "main_files".to_string()];
         let here = scan(root, &Rules::default(), None, &exclude).unwrap();
-        leave_out(&mut web, &here);
-
-        let kept: Vec<&str> = web.files.keys().map(String::as_str).collect();
-        assert_eq!(kept, ["main.tex", "new.tex"]);
-        let kept: Vec<&str> = web.texts.keys().map(String::as_str).collect();
-        assert_eq!(kept, ["main.tex", "new.tex"]);
-
-        let excluded = here.left_out(root, web.files.keys());
+        let excluded = here.unavailable(root, recorded.keys().chain(listed.keys()));
         let local: BTreeMap<String, String> = here
             .files
             .iter()
             .map(|(path, file)| (path.clone(), file.sha.clone()))
             .collect();
-        let plan = reconcile(&recorded, &local, &web.files, &excluded, &[], &[]);
-        assert_eq!(plan.apply, ["new.tex"], "only the project's own file");
-        assert!(plan.kept.is_empty() && plan.skipped.is_empty());
-        assert!(plan.conflicts.is_empty());
-        assert!(
-            !plan.records.contains_key("main.pdf"),
-            "the old record of the render is dropped"
-        );
+        let plan = reconcile(&recorded, &local, &listed, &excluded, &none(), &[], &[]);
+        assert_eq!(plan.apply, ["new.tex"]);
+        assert_eq!(plan.skipped, ["main.pdf", "main_files/libs/x.css"]);
+        assert!(plan.kept.is_empty() && plan.conflicts.is_empty());
+        assert_eq!(plan.records["main.pdf"], recorded["main.pdf"]);
         assert!(!plan.records.contains_key("main_files/libs/x.css"));
         assert!(
             root.join("main.pdf").exists(),
@@ -1412,8 +1492,7 @@ mod tests {
             files: listed.clone(),
         };
         let mut excluded = BTreeSet::new();
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
-        assert_eq!(held, listed, "the state keeps the web's record");
+        leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
         let kept: Vec<&str> = snapshot.files.keys().map(String::as_str).collect();
         assert_eq!(kept, ["main.tex"]);
         assert_eq!(
@@ -1423,7 +1502,7 @@ mod tests {
     }
 
     #[test]
-    fn lifting_an_exclusion_after_a_pull_leaves_a_change_not_a_new_file() {
+    fn the_git_chain_keeps_the_local_blob_of_a_first_skipped_path() {
         let Some((_dir, git)) = repository() else {
             return;
         };
@@ -1455,7 +1534,7 @@ mod tests {
             files: listed.clone(),
         };
         let mut excluded = BTreeSet::new();
-        let held = leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
+        leave_excluded_out(&mut snapshot, &here, root, &mut excluded);
         let mut chain = Chain::new(&git, "app.example.org", Some(base), BTreeSet::new()).unwrap();
         let meta = Meta {
             by: "Bob",
@@ -1475,27 +1554,12 @@ mod tests {
             )
             .unwrap();
 
-        // The chain's tree keeps the person's file, and the state holds the
-        // web's record of it.
         let shown = git
             .line(&["show", format!("{tip}:a.tex").as_str()])
             .unwrap();
         assert_eq!(shown, "mine");
-        assert_eq!(held, listed);
-        assert_eq!(held["a.tex"].sha, Digest::of(b"the web's\n").to_hex());
-
-        // With the attribute gone the file is measured against the web's hash.
-        // Git reads a missing working-tree .gitattributes from the index, so
-        // the file leaves both.
-        git.run(&["rm", "-q", ".gitattributes"], None, &[]).unwrap();
-        let now = scan(root, &rules, Some(&git), &[]).unwrap();
-        let changes = compare(root, &held, &now);
-        assert_eq!(changes.changed, ["a.tex"]);
-        assert!(changes.added.is_empty());
-        assert!(changes.deleted.is_empty());
-        // Recording only what the commit took in made it look new.
-        let changes = compare(root, &snapshot.files, &now);
-        assert_eq!(changes.added, ["a.tex"]);
+        assert!(!snapshot.files.contains_key("a.tex"));
+        assert!(excluded.contains("a.tex"));
     }
 
     #[test]
@@ -1511,7 +1575,7 @@ mod tests {
             "./one.tex",
             absolute.to_str().unwrap(),
         ] {
-            let error = write_file(&dir, bad, b"x").unwrap_err().to_string();
+            let error = write_file(&dir, bad, b"x", None).unwrap_err().to_string();
             assert!(error.ends_with("leaves the folder"), "{bad}: {error}");
         }
         assert!(!outer.path().join("escape.tex").exists());
@@ -1522,7 +1586,7 @@ mod tests {
             "nothing was created"
         );
 
-        write_file(&dir, "chapters/part/one.tex", b"x").unwrap();
+        write_file(&dir, "chapters/part/one.tex", b"x", None).unwrap();
         assert_eq!(
             std::fs::read(dir.join("chapters/part/one.tex")).unwrap(),
             b"x"
@@ -1534,7 +1598,7 @@ mod tests {
     fn a_drive_letter_path_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         for bad in ["C:/outside/paper.tex", "C:paper.tex"] {
-            let error = write_file(dir.path(), bad, b"x").unwrap_err().to_string();
+            let error = write_file(dir.path(), bad, b"x", None).unwrap_err().to_string();
             assert!(error.ends_with("leaves the folder"), "{bad}: {error}");
         }
     }
@@ -1542,12 +1606,12 @@ mod tests {
     #[test]
     fn written_files_keep_their_line_endings_and_replace_in_one_step() {
         let dir = tempfile::tempdir().unwrap();
-        write_file(dir.path(), "chapters/one.tex", b"first\n").unwrap();
+        write_file(dir.path(), "chapters/one.tex", b"first\n", None).unwrap();
         assert_eq!(
             std::fs::read(dir.path().join("chapters/one.tex")).unwrap(),
             b"first\n"
         );
-        write_file(dir.path(), "chapters/one.tex", b"second\r\n").unwrap();
+        write_file(dir.path(), "chapters/one.tex", b"second\r\n", Some(&Digest::of(b"first\n").to_hex())).unwrap();
         assert_eq!(
             std::fs::read(dir.path().join("chapters/one.tex")).unwrap(),
             b"second\r\n"
@@ -1565,7 +1629,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(outside.path(), dir.path().join("linked")).unwrap();
-        assert!(write_file(dir.path(), "linked/escape.tex", b"x").is_err());
+        assert!(write_file(dir.path(), "linked/escape.tex", b"x", None).is_err());
         assert!(!outside.path().join("escape.tex").exists());
     }
 
@@ -1575,7 +1639,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(outside.path(), dir.path().join("linked")).unwrap();
-        let error = write_file(dir.path(), "linked/new/file.tex", b"x")
+        let error = write_file(dir.path(), "linked/new/file.tex", b"x", None)
             .unwrap_err()
             .to_string();
         assert!(error.ends_with("is behind a symbolic link"), "{error}");
@@ -2177,7 +2241,7 @@ mod tests {
         std::fs::create_dir(&target).unwrap();
         std::fs::write(target.join("notes.txt"), "keep\n").unwrap();
 
-        assert!(write_file(dir.path(), "a.tex", b"web\n").is_err());
+        assert!(write_file(dir.path(), "a.tex", b"web\n", None).is_err());
         assert_eq!(std::fs::read(target.join("notes.txt")).unwrap(), b"keep\n");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
