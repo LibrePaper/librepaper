@@ -348,6 +348,21 @@ impl Client {
 
     /// The files of the project as it stands.
     pub(crate) async fn head(&self, slug: &str) -> Result<Snapshot, Error> {
+        self.read_head(slug).await
+            .and_then(|head| Snapshot::from_wire(head.tree.files, head.texts))
+    }
+
+    pub(crate) async fn head_with_revision(&self, slug: &str) -> Result<(Snapshot, String), Error> {
+        let head = self.read_head(slug).await?;
+        // The projection digest follows contents. Include file identities too
+        // so deleting and recreating a file with the same bytes clears approval.
+        let entries = serde_json::to_vec(&head.tree.files)
+            .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))?;
+        let revision = Digest::of(&entries).to_hex();
+        Ok((Snapshot::from_wire(head.tree.files, head.texts)?, revision))
+    }
+
+    async fn read_head(&self, slug: &str) -> Result<HeadSnapshot, Error> {
         let path = format!("/api/documents/{slug}/project?unsuggested=1");
         let (status, raw) = self.call(Method::GET, &path, &[], None, BULK).await?;
         let value = decode(&raw);
@@ -358,7 +373,7 @@ impl Client {
             .map_err(|error| Error::Invalid(format!("the project is unreadable: {error}")))?;
         head.verify()
             .map_err(|error| Error::Invalid(format!("the project is damaged: {error}")))?;
-        Snapshot::from_wire(head.tree.files, head.texts)
+        Ok(head)
     }
 
     /// An asset's bytes, checked against its digest.
