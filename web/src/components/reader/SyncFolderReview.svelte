@@ -2,7 +2,7 @@
   import Modal from "../Modal.svelte";
   import SyncFolderChanges from "./SyncFolderChanges.svelte";
   import SyncProgress from "./SyncProgress.svelte";
-  import { choose, selection } from "../../lib/sync/orchestrator.js";
+  import { selection } from "../../lib/sync/orchestrator.js";
   import { m } from "../../lib/paraglide/messages.js";
 
   let {
@@ -10,7 +10,9 @@
     versionName = $bindable(""), onDiff = undefined, onApply, onCancel = undefined, onRetry = undefined,
   } = $props();
 
-  let choices = $state.raw(new Map());
+  let updated = $state.raw(null);
+  const choices = $derived(updated && updated.snapshot === snapshot && updated.sync === sync
+    ? updated.choices : sync.conflictChoices(snapshot));
   let confirmed = $state.raw(null);
   let planError = $state("");
   const rows = $derived(snapshot?.rows.filter((row) => row.kind !== "same") ?? []);
@@ -21,7 +23,6 @@
 
   $effect(() => {
     void snapshot;
-    choices = new Map();
     confirmed = null;
     planError = "";
   });
@@ -33,7 +34,7 @@
   });
 
   function changeChoice(side, path = undefined) {
-    choices = choose(rows.filter((row) => row.kind === "conflict"), choices, side, path);
+    updated = { snapshot, sync, choices: sync.chooseConflict(snapshot, side, path) };
     confirmed = null;
     planError = "";
   }
