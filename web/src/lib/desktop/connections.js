@@ -22,12 +22,14 @@ const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 // query of the status and in the body of every other route.
 const forProject = (project) => `${route()}?project=${encodeURIComponent(project)}`;
 
+/** @typedef {{ connected: boolean, signed_in: boolean, local?: boolean, path?: string, url?: string, clone_path?: string, branch?: string, features?: number, missing?: boolean, merging?: null | { side: "project" | "repository", conflicts: string[] }, merge_review_token?: string | null }} ConnectionStatus */
+
 /** Where the project stands with its repository. Until it is connected the
  * answer has no repository in it.
  * @param {string} project
  * A local repository has `local: true` and the folder's `path` in place of the
  * `url`; a folder that is gone has `missing: true` and no branch.
- * @returns {Promise<{ connected: false, signed_in: boolean } | { connected: true, signed_in: boolean, url: string, branch: string, merging: null | { side: "project" | "repository", conflicts: string[] } } | { connected: true, local: true, signed_in: boolean, path: string, branch: string, merging: null | { side: "project" | "repository", conflicts: string[] } } | { connected: true, local: true, signed_in: boolean, path: string, missing: true }>} */
+ * @returns {Promise<ConnectionStatus>} */
 export async function connectionStatus(project) {
   const response = await send("GET", forProject(project));
   return response.json();

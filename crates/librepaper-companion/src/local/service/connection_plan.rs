@@ -1041,9 +1041,12 @@ pub(super) async fn handle_first_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let result = first_sync_reviewed(
-        inner, origin, &body, ReviewRequirement::Required(body.review_token.as_deref()),
-    )
+    let result = Box::pin(first_sync_reviewed(
+        inner,
+        origin,
+        &body,
+        ReviewRequirement::Required(body.review_token.as_deref()),
+    ))
     .await;
     if let Ok(connection) = open_connection(inner, origin, &body.project) {
         super::activity::record(&connection, "first-sync", &result);
