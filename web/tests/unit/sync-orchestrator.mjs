@@ -301,15 +301,13 @@ test("folder choices survive an identical refresh without reviving a deletion ch
   assert.equal(sync.conflictChoices(await sync.refresh()).size, 0);
 });
 
-test("per-file choices follow matching versions and ignore rules through refresh", async () => {
+test("per-file choices follow matching provider revisions through refresh", async () => {
   const conflict = (path) => ({
-    path, kind: "conflict", local: { hash: "local" },
-    remote: { hash: "remote", rawHash: "remote", id: "id", rev: "remote-revision" },
+    path, kind: "conflict", local: true, remote: true, choiceRevision: "same-version",
   });
   let revision = "first";
-  let ignoreRevision = null;
   let rows = [conflict("pull.tex"), conflict("push.tex"), conflict("change.tex"), conflict("Case.tex")];
-  const sync = createSync(adapter({ snapshot: () => ({ revision, ignoreRevision, rows }) }));
+  const sync = createSync(adapter({ snapshot: () => ({ revision, rows }) }));
   const first = await sync.refresh();
   sync.chooseConflict(first, "local");
   sync.chooseConflict(first, "remote", "pull.tex");
@@ -317,12 +315,12 @@ test("per-file choices follow matching versions and ignore rules through refresh
   const selected = [{ path: "pull.tex", action: "import" }];
   await sync.apply(sync.plan("toProject", { rows: selected }));
   revision = "second";
-  rows = [rows[0], rows[1], { ...rows[2], remote: { ...rows[2].remote, rev: "new" } }, conflict("case.tex")];
+  rows = [rows[0], rows[1], { ...rows[2], choiceRevision: "new-version" }, conflict("case.tex")];
 
   const second = await sync.refresh();
   assert.deepEqual([...sync.conflictChoices(second)], [["push.tex", "export"]]);
 
-  ignoreRevision = "new";
+  rows = rows.map((row) => ({ ...row, choiceRevision: "new-scope" }));
   revision = "third";
   assert.equal(sync.conflictChoices(await sync.refresh()).size, 0);
 });

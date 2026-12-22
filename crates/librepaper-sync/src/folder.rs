@@ -1,7 +1,7 @@
 //! Review and apply one direction of a plain-folder transfer.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use librepaper_base::digest::Digest;
 use librepaper_base::paths::nfc;
@@ -41,6 +41,9 @@ pub struct FolderRow {
     pub remote: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Evidence for carrying a two-sided conflict choice into another review.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choice_revision: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -298,6 +301,7 @@ impl FolderComparison {
 }
 
 struct FolderReview {
+    dir: PathBuf,
     state: State,
     rules: Rules,
     web: Snapshot,
@@ -312,6 +316,7 @@ impl FolderReview {
         let (web, revision) = client.head_with_revision(&state.link.slug).await?;
         let disk = DiskReview::read(dir, &rules, &state, &web)?;
         Ok(Self {
+            dir: dir.to_owned(),
             state,
             rules,
             web,
@@ -332,18 +337,37 @@ impl FolderReview {
         );
         let mut rows = BTreeMap::new();
         let mut put = |path: String, kind, reason| {
-            let local = self.web.files.contains_key(&path);
-            let remote = self.disk.here.files.contains_key(&path);
+            let local = self.web.files.get(&path);
+            let remote = self.disk.here.files.get(&path);
+            let choice_revision = match (kind, local, remote) {
+                (FolderRowKind::Conflict, Some(local), Some(remote)) => {
+                    let inputs = serde_json::to_vec(&(
+                        self.state.link.project_url(),
+                        self.dir.to_string_lossy(),
+                        &self.state.directory_identity,
+                        self.disk.here.ignore_revision(),
+                        &path,
+                        &local.sha,
+                        &remote.raw_sha,
+                        remote.disk().map(Path::to_string_lossy),
+                    ))
+                    .map_err(|error| Error::State(error.to_string()))?;
+                    Some(Digest::of(&inputs).to_hex())
+                }
+                _ => None,
+            };
             rows.insert(
                 path.clone(),
                 FolderRow {
                     path,
                     kind,
-                    local,
-                    remote,
+                    local: local.is_some(),
+                    remote: remote.is_some(),
                     reason,
+                    choice_revision,
                 },
             );
+            Ok::<_, Error>(())
         };
         for path in plan.apply {
             let kind = if self.web.files.contains_key(&path) {
@@ -351,7 +375,7 @@ impl FolderReview {
             } else {
                 FolderRowKind::DeletedLocal
             };
-            put(path, kind, None);
+            put(path, kind, None)?;
         }
         for path in plan.kept {
             let kind = if self.disk.here.files.contains_key(&path) {
@@ -363,13 +387,13 @@ impl FolderReview {
             } else {
                 FolderRowKind::DeletedRemote
             };
-            put(path, kind, None);
+            put(path, kind, None)?;
         }
         for path in plan.conflicts {
-            put(path, FolderRowKind::Conflict, None);
+            put(path, FolderRowKind::Conflict, None)?;
         }
         for (path, reason) in &self.disk.blocked {
-            put(path.clone(), FolderRowKind::Blocked, Some(reason.clone()));
+            put(path.clone(), FolderRowKind::Blocked, Some(reason.clone()))?;
         }
         Ok(FolderComparison {
             review_token: self.disk.token(&self.state, &self.rules, &self.revision)?,

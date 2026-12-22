@@ -56,7 +56,16 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
       const { rows, ignoreRevision } = await previewSnapshot(slug, scope, folder, linkKey);
       const emptyTarget = rows.some((row) => row.emptyTarget);
       const revision = await sha256Hex(encoder.encode(JSON.stringify({ slug, account: scope.accountId, folder, rows, ignoreRevision })));
-      reviewed = { revision, rows, emptyTarget, ignoreRevision };
+      const reviewedRows = rows.map((row) => {
+        const { local, remote } = row;
+        if (row.kind !== "conflict" || !local?.hash || !remote?.hash || !remote.rev) return row;
+        const choiceRevision = JSON.stringify([
+          slug, scope.accountId, folder, ignoreRevision, local.hash, local.serverHash,
+          remote.hash, remote.rawHash, remote.id, remote.rev,
+        ]);
+        return { ...row, choiceRevision };
+      });
+      reviewed = { revision, rows: reviewedRows, emptyTarget, ignoreRevision };
       return reviewed;
     },
     async read(path, revision) {
