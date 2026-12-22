@@ -98,8 +98,8 @@ export async function retryConnection(project) {
  * `incoming` is the side being merged in and `current` is the branch; the
  * older `project` and `repository` keep their meaning.
  * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep @param {string} [revision] */
-export async function resolveConnection(project, path, keep, revision, reviewToken) {
-  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) };
+export async function resolveConnection(project, path, keep, revision) {
+  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}) };
   const needsPanel = keep === "incoming" || keep === "current" || Boolean(revision);
   const response = await send("POST", route("resolve"), needsPanel ? { jsonBody, since: PANEL_SINCE } : { jsonBody });
   return response.json();
@@ -126,7 +126,7 @@ export async function disconnectConnection(project, { unlink = false } = {}) {
  * @param {string} project @param {string} [branch]
  * `branches` names the branches of the repository. `origin.incoming_files` and
  * `origin.outgoing_files` list the files each side would move.
- * @returns {Promise<{ status: object, branches: string[], first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, incoming_files: Change[], outgoing: Commit[], outgoing_total: number, outgoing_files: Change[] }, steps: Step[] }>} */
+ * @returns {Promise<{ status: object, review_token?: string, branches: string[], first_sync: null | { preview: { project_only: string[], local_only: string[], different: string[], equal: string[], blocked: { path: string, reason: string }[], excluded: string[] }, branches: string[], branch: string }, project: null | { versions: Commit[], versions_total: number, files: Change[] }, branch: null | { files: Change[], message: string, author: string | null }, origin: null | { upstream: boolean, incoming: Commit[], incoming_total: number, incoming_files: Change[], outgoing: Commit[], outgoing_total: number, outgoing_files: Change[] }, steps: Step[] }>} */
 export async function checkConnection(project, branch = "") {
   const response = await send("POST", route("check"), { jsonBody: branch ? { project, branch } : { project }, since: PANEL_SINCE });
   return response.json();
@@ -148,9 +148,10 @@ export async function firstSyncConnection(project, keep, branch = "", reviewToke
  * project's versions when the project changed a file the version touches. A
  * local folder is refused instead, with the paths that changed.
  * @param {string} project @param {string} [message] the name of the version sent to the project
+ * @param {string[]} [reviewedDeletions]
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, merged_project: boolean, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toProjectConnection(project, message = "", reviewToken = "") {
-  const response = await send("POST", route("to-project"), { jsonBody: { project, ...(message ? { message } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+export async function toProjectConnection(project, message = "", reviewToken = "", reviewedDeletions = []) {
+  const response = await send("POST", route("to-project"), { jsonBody: { project, ...(message ? { message } : {}), review_token: reviewToken, reviewed_deletions: reviewedDeletions }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -158,17 +159,18 @@ export async function toProjectConnection(project, message = "", reviewToken = "
  * origin and pushes: to the branch, or to a review branch. A review push
  * answers `compare_url` for the pull request.
  * @param {string} project @param {"branch" | "review"} [target]
+ * @param {string[]} [reviewedDeletions]
  * @returns {Promise<{ status: object, merged: "fast-forward" | "merged" | "up-to-date", pushed: "pushed" | "up-to-date" | null, target: "branch" | "review", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toRepositoryConnection(project, target = "branch", reviewToken = "") {
-  const response = await send("POST", route("to-repository"), { jsonBody: { project, target, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+export async function toRepositoryConnection(project, target = "branch", reviewToken = "", reviewedDeletions = []) {
+  const response = await send("POST", route("to-repository"), { jsonBody: { project, target, review_token: reviewToken, reviewed_deletions: reviewedDeletions }, since: PANEL_SINCE });
   return response.json();
 }
 
 /** Reads one file of a move, as the project or the repository would change it.
  * @param {string} project @param {string} path @param {"incoming" | "outgoing"} side
  * @returns {Promise<{ path: string, side: "incoming" | "outgoing", old: string | null, new: string | null, binary: boolean, too_large: boolean }>} */
-export async function readFileConnection(project, path, side) {
-  const response = await send("POST", route("file"), { jsonBody: { project, path, side }, since: PANEL_SINCE });
+export async function readFileConnection(project, path, side, reviewToken = "") {
+  const response = await send("POST", route("file"), { jsonBody: { project, path, side, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 

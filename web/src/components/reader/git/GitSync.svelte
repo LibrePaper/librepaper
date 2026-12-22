@@ -19,7 +19,7 @@
   import SyncPull from "../SyncPull.svelte";
   import GitList from "./GitList.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
-  import Modal from "../Modal.svelte";
+  import Modal from "../../Modal.svelte";
 
   // The sync target and the version name belong to GitWeb, so they survive a
   // tab switch. versionEdited is set once the person types in the name.
@@ -38,6 +38,7 @@
   const refusal = $derived(link.refusal);
   const project = $derived(check?.project ?? null);
   const plan = $derived(check?.branch ?? null);
+  const reviewed = $derived(Boolean(check?.review_token));
   const rawOrigin = $derived(local ? null : (check?.origin ?? null));
   // Origin could not be reached after the first sync: the check then carries
   // an error in place of the comparison, and both buttons say why.
@@ -56,14 +57,14 @@
   });
 
   // A transfer that fails is not a success: the editor's run reports it in last.
-  async function pullFromRepository() {
-    await connection.pullRepository(versionName.trim());
+  async function pullFromRepository(deletionPaths) {
+    await connection.pullRepository(versionName.trim(), deletionPaths);
     if (link.last?.ok && link.last.action === "to-project") versionEdited = false;
   }
 
   // A local folder always pushes to its branch; a remote takes the target the menu picked.
   const pushTarget = $derived(local ? "branch" : target);
-  const pushToRepository = () => connection.pushRepository(pushTarget);
+  const pushToRepository = (deletionPaths) => connection.pushRepository(pushTarget, deletionPaths);
   // Each tooltip names the repository and branch the changes go between.
   const pullTip = $derived(m.gitsync_pull_tip({ repository, branch }));
   const pushTip = $derived(pushTarget === "review"
@@ -72,21 +73,50 @@
 
   let showCommits = $state(false);
   let menu = $state(false);
-  let confirmingDelete = $state(false);
-  let pendingTransfer = $state(null);
-  const deletionPaths = $derived(pendingTransfer === "incoming"
-    ? moves.incoming.filter((file) => file.change === "deleted").map((file) => file.path)
-    : moves.outgoing.filter((file) => file.change === "deleted").map((file) => file.path));
-  function requestTransfer(side, action) {
-    const deleted = (side === "incoming" ? moves.incoming : moves.outgoing).filter((file) => file.change === "deleted");
-    if (deleted.length) { pendingTransfer = side; confirmingDelete = true; }
-    else action();
+  let pendingTransfer = $state.raw(null);
+  const repositoryKey = $derived(JSON.stringify([status.path, status.clone_path, status.url, status.branch]));
+
+  function validReview(review, key, destination) {
+    return check === review && repositoryKey === key && pushTarget === destination && !busy && !status.merging;
   }
-  function confirmTransfer() {
-    confirmingDelete = false;
-    if (pendingTransfer === "incoming") pullFromRepository();
-    else if (pendingTransfer === "outgoing") pushToRepository();
+
+  /** @param {string} path @param {"incoming" | "outgoing"} side */
+  function openFile(path, side) {
+    if (!reviewed || busy) return;
+    const review = check;
+    const key = repositoryKey;
+    const destination = pushTarget;
+    const incoming = side === "incoming";
+    onfile?.({
+      path,
+      says: incoming ? m.gitfileworkspace_says_incoming({ path }) : m.gitfileworkspace_says_outgoing({ path }),
+      oldLabel: incoming ? m.gitfileworkspace_project() : m.gitfileworkspace_repository(),
+      newLabel: incoming ? m.gitfileworkspace_repository() : m.gitfileworkspace_project(),
+      valid: () => validReview(review, key, destination),
+      read: () => connection.readFile(path, side, review.review_token),
+    });
+  }
+
+  $effect(() => {
+    if (pendingTransfer && !validReview(pendingTransfer.review, pendingTransfer.key, pendingTransfer.destination)) {
+      pendingTransfer = null;
+    }
+  });
+
+  /** @param {"incoming" | "outgoing"} side */
+  function requestTransfer(side) {
+    if (!reviewed || busy || reasons[side]) return;
+    const deletionPaths = moves[side].filter((file) => file.change === "deleted").map((file) => file.path);
+    const transfer = { side, deletionPaths, review: check, key: repositoryKey, destination: pushTarget };
+    if (deletionPaths.length) pendingTransfer = transfer;
+    else confirmTransfer(transfer);
+  }
+
+  function confirmTransfer(transfer) {
     pendingTransfer = null;
+    if (!validReview(transfer.review, transfer.key, transfer.destination) || reasons[transfer.side]) return;
+    if (transfer.side === "incoming") void pullFromRepository(transfer.deletionPaths);
+    else void pushToRepository(transfer.deletionPaths);
   }
 
   // What a refused transfer is called in the sentence about a pending suggestion.
@@ -120,11 +150,11 @@
   const reasons = $derived({
     incoming: dirty ? m.gitactions_reason_dirty()
       : originMessage ? originMessage
-      : !plan ? waiting
+      : !reviewed || !plan ? waiting
       : !versionName.trim() ? m.gitsync_name_needed() : "",
     outgoing: dirty ? m.gitactions_reason_dirty()
       : originMessage ? originMessage
-      : !project ? waiting : "",
+      : !reviewed || !project ? waiting : "",
   });
 </script>
 
@@ -178,18 +208,18 @@
         {#if showCommits && origin?.upstream && origin.incoming.length}
           <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
         {/if}
-        <GitList files={moves.incoming} limit={5} onopen={onfile ? (path) => onfile(path, "incoming") : null} />
+        <GitList files={moves.incoming} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "incoming") : null} />
         {#if incomingButton}
           <SyncPull label={moves.incoming.length ? m.sync_pull_count({count:moves.incoming.length}) : m.gitsync_pull()}
             tip={pullTip} bind:versionName onedit={() => versionEdited = true}
-            disabled={busy || dirty || Boolean(originMessage) || !plan} onclick={() => requestTransfer("incoming", pullFromRepository)} />
+            disabled={busy || Boolean(reasons.incoming)} onclick={() => requestTransfer("incoming")} />
         {/if}
         {@render reasonLine(reasons.incoming)}
         {#if refusal?.reason === "changed"}
           <div class="git-refusal" role="alert">
             <p>{m.gitweb_changed_files()}</p>
             <ul class="git-paths">{#each refusal.paths as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
-            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || Boolean(reasons.outgoing)} data-tip={reasons.outgoing || undefined} onclick={pushToRepository}>{m.gitsync_pull_first()}</button>
+            <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || Boolean(reasons.outgoing)} data-tip={reasons.outgoing || undefined} onclick={() => requestTransfer("outgoing")}>{m.gitsync_pull_first()}</button>
           </div>
         {:else if suggestionOn("incoming")}
           <p class="git-refusal lp-text-warning" role="alert">{m.gitweb_suggestion_refusal({ path: refusal.path || m.gitweb_a_file(), action: ACTION[refusal.action] })}</p>
@@ -209,19 +239,19 @@
         {#if origin?.upstream && origin.outgoing.length}
           <GitList commits={origin.outgoing} total={origin.outgoing_total} remoteWeb={web} limit={5} />
         {/if}
-        <GitList files={moves.outgoing} limit={5} onopen={onfile ? (path) => onfile(path, "outgoing") : null} />
+        <GitList files={moves.outgoing} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "outgoing") : null} />
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
         {/if}
           {#if local}
             {#if outgoingButton}
               <div class="git-actions">
-                {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing", pushToRepository))}
+                {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing"))}
               </div>
             {/if}
           {:else}
             <div class="git-actions">
-              {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing", pushToRepository))}
+              {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing"))}
               <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
                           disabled={busy} onclick={() => (menu = !menu)} />
             </div>
@@ -279,10 +309,14 @@
     <p class="git-refusal lp-text-warning" role="alert">{m.gitactions_first_sync_refusal()}</p>
   {/if}
 
-  <Modal bind:open={confirmingDelete} title={m.gitlist_deleted()}
-    confirm={{ label: pendingTransfer === "incoming" ? m.sync_pull_count({ count: moves.incoming.length }) : m.sync_push_git({ count: moves.outgoing.length }), tone: "error", onclick: confirmTransfer }}>
-    <ul class="git-paths">{#each deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
-  </Modal>
+  {#if pendingTransfer}
+    {@const transfer = pendingTransfer}
+    <Modal open title={transfer.side === "incoming" ? m.gitsync_delete_project() : m.gitsync_delete_repository()}
+      onclose={() => pendingTransfer = null}
+      confirm={{ label: transfer.side === "incoming" ? m.gitsync_pull() : m.gitsync_push(), tone: "error", onclick: () => confirmTransfer(transfer) }}>
+      <ul class="git-paths">{#each transfer.deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
+    </Modal>
+  {/if}
 </div>
 
 <style>

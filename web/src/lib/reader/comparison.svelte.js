@@ -25,7 +25,9 @@ export function createComparison(save) {
 
 // Incoming/outgoing files and merge conflicts both occupy the source pane.
 // A conflict can replace a read-only file, and owns the pane until resolved.
-/** @typedef {{ kind: "conflict", path: string } | { kind: "file", path: string, side: "incoming" | "outgoing" }} GitWorkspace */
+/** @typedef {{ old?: string | null, new?: string | null, binary?: boolean, too_large?: boolean, problem?: string }} SyncFileDiff */
+/** @typedef {{ path: string, says: string, oldLabel: string, newLabel: string, read: () => Promise<SyncFileDiff>, valid: () => boolean }} SyncFile */
+/** @typedef {{ kind: "conflict", path: string } | ({ kind: "file" } & SyncFile)} GitWorkspace */
 /** @typedef {{ layout: string }} WorkspaceLayout */
 export function createGitWorkspace() {
   /** @type {GitWorkspace | null} */

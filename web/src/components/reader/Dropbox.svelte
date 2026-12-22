@@ -10,7 +10,6 @@
   import GitActivity from "./git/GitActivity.svelte";
   import SyncIgnore from "./SyncIgnore.svelte";
   import { readDropboxIgnore, saveDropboxIgnore } from "../../lib/dropbox/ignore.js";
-  import DropboxDiff from "./DropboxDiff.svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { configured as apiConfigured, connect } from "../../lib/dropbox/api.js";
   import { preview, differences, sync } from "../../lib/dropbox/transfer.js";
@@ -20,7 +19,7 @@
     slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false, onfile = null,
   } = $props();
   let confirmingDisconnect = $state(false);
-  let confirmingDelete = $state(false);
+  let confirmedRows = $state.raw(null);
   let transferDirection = $state("pull");
   let versionName = $state(m.sync_default_version());
   let client = $state(null);
@@ -35,10 +34,7 @@
   let error = $state("");
   let completedBeforeFailure = $state(0);
   let failedPath = $state("");
-  let diff = $state(null);
-  let diffPath = $state("");
-  let diffGeneration = 0;
-  let diffBusy = $state(false);
+  let diffGeneration = $state(0);
   let lastSync = $state("");
   let previewedRevision = $state(null);
   let previewed = $state(false);
@@ -54,14 +50,18 @@
   const storageKey = () => `librepaper-dropbox:${slug}`;
   const cacheKey = (key, accountId = account) => `${storageKey()}:${accountId}:${key}`;
   const stale = $derived(previewed && (pending || previewedRevision !== revision));
-  $effect(() => {
-    if (stale || pending || !active) { diffGeneration++; diff = null; diffBusy = false; }
-  });
   let emptyTarget = $state(false);
   const activeRows = $derived(rows.filter((row) => transferDirection === "pull"
     ? ["import", "deleteLocal"].includes(row.action)
     : ["export", "deleteRemote"].includes(row.action)));
-  const deletionRows = $derived(activeRows.filter((row) => ["deleteLocal", "deleteRemote"].includes(row.action)));
+  const deletionRows = $derived(confirmedRows?.filter((row) => ["deleteLocal", "deleteRemote"].includes(row.action)) ?? []);
+  const canTransfer = $derived(client && previewed && !busy && !loading && !stale && !pending && activeRows.length > 0
+    && (transferDirection !== "pull" || (!emptyTarget && versionName.trim() && [...versionName.trim()].length <= 200)));
+
+  $effect(() => {
+    if (confirmedRows && (!canTransfer || confirmedRows.some((row, index) => activeRows[index] !== row)
+        || confirmedRows.length !== activeRows.length)) confirmedRows = null;
+  });
 
   $effect(() => {
     if (!client || !lastSync) return;
@@ -106,7 +106,7 @@
   }
 
   function openPicker() {
-    if (!client || loading || busy || diffBusy) return;
+    if (!client || loading || busy) return;
     choosing = true;
   }
 
@@ -134,23 +134,24 @@
     try { await client?.disconnect(); } catch { /* the remote session may already be gone */ }
     busy = false; client = null; account = ""; accountName = ""; rows = []; choosing = false;
     error = ""; completedBeforeFailure = 0; failedPath = ""; loading = false;
-    diff = null; previewed = false; previewedRevision = null;
+    previewed = false; previewedRevision = null;
   }
 
   function identicalVersions(left, right) {
     return left.kind === right.kind && left.local?.hash === right.local?.hash && left.local?.rev === right.local?.rev
-      && left.remote?.hash === right.remote?.hash && left.remote?.rev === right.remote?.rev;
+      && left.remote?.hash === right.remote?.hash && left.remote?.rev === right.remote?.rev
+      && left.remote?.id === right.remote?.id && left.ignoreRevision === right.ignoreRevision;
   }
 
-  async function loadPreview({ preserveChoices = false, previousRows = rows, allowBusy = false, allowPending = false } = {}) {
+  async function loadPreview({ allowBusy = false, allowPending = false } = {}) {
     if (!client || loading || (busy && !allowBusy) || !hasFolder || (pending && !allowPending)) {
       if (pending) error = m.readerb_edits_unsaved();
       return;
     }
     const checkedRevision = revision;
-    const previous = new Map(preserveChoices ? previousRows.filter((row) => row.kind !== "blocked").map((row) => [row.path, row]) : []);
     loading = true; error = ""; completedBeforeFailure = 0; failedPath = ""; previewed = false;
-    if (!preserveChoices) rows = [];
+    diffGeneration++;
+    rows = [];
     try {
       const fresh = await preview(slug, client, folder, linkKey);
       if (revision !== checkedRevision || (pending && !allowPending)) {
@@ -160,12 +161,9 @@
         previewedRevision = null;
         return;
       }
-      emptyTarget = fresh.some(row => row.kind === "deletedRemote") && !fresh.some(row => row.remote);
+      emptyTarget = fresh.some((row) => row.emptyTarget);
       rows = fresh.filter((row) => row.kind !== "same").map((row) => {
-        const old = previous.get(row.path);
-        if (row.kind === "conflict") {
-          return { ...row, action: old && identicalVersions(old, row) ? old.action : "skip" };
-        }
+        if (row.kind === "conflict") return { ...row, action: "skip" };
         if (row.kind === "deletedLocal") return { ...row, action: "deleteRemote" };
         if (row.kind === "deletedRemote") return { ...row, action: "deleteLocal" };
         return { ...row, action: row.action ?? "skip" };
@@ -182,54 +180,61 @@
       else if (failure?.stale) error = m.dropbox_stale();
       else error = m.dropbox_preview_failed();
       previewed = false;
-    } finally { loading = false; diff = null; }
+    } finally { loading = false; }
   }
 
-  async function showDiff(row) {
-    if (stale || pending || busy) return;
+  function showDiff(row) {
+    if (!onfile || !active || !previewed || stale || pending || busy || loading) return;
     const generation = ++diffGeneration;
-    const target = `${account}:${folder}:${row.path}:${row.local?.rev || row.local?.hash || ""}:${row.remote?.rev || row.remote?.hash || ""}`;
-    diffPath = row.path;
-    diffBusy = true; diff = null; error = "";
-    try {
-      const comparison = await differences(slug, client, folder, row, linkKey);
-      if (generation !== diffGeneration || target !== `${account}:${folder}:${diffPath}:${rows.find((item) => item.path === diffPath)?.local?.rev || rows.find((item) => item.path === diffPath)?.local?.hash || ""}:${rows.find((item) => item.path === diffPath)?.remote?.rev || rows.find((item) => item.path === diffPath)?.remote?.hash || ""}`) return;
-      const result = comparison ? { path: row.path, ...comparison } : { path: row.path, binary: true };
-      if (onfile) { diff = null; onfile(row.path, "dropbox", { ...result, old: result.local, new: result.remote }); }
-      else diff = result;
-    } catch (failure) {
-      failedPath = row.path;
-      if (failure?.tag === "expired") {
-        previewed = false;
-        error = m.dropbox_expired();
-      } else error = failure?.stale ? m.dropbox_stale() : m.dropbox_diff_failed();
-      if (failure?.stale) await loadPreview({ preserveChoices: true });
-    } finally { if (generation === diffGeneration) diffBusy = false; }
+    const target = { slug, client, account, folder, linkKey, revision };
+    const valid = () => generation === diffGeneration && active && previewed && !stale && !pending && !busy
+      && target.slug === slug && target.client === client && target.account === account && target.folder === folder
+      && target.linkKey === linkKey && target.revision === revision
+      && rows.some((current) => current.path === row.path && identicalVersions(row, current));
+    onfile({
+      path: row.path,
+      says: row.path,
+      oldLabel: m.dropbox_diff_local(),
+      newLabel: m.dropbox_diff_remote(),
+      valid,
+      async read() {
+        try {
+          const result = await differences(target.slug, target.client, target.folder, row, target.linkKey);
+          if (result && "local" in result) return { old: result.local, new: result.remote };
+          return result?.too_large ? { too_large: true } : { binary: true };
+        } catch (failure) {
+          if (!valid()) return {};
+          if (failure?.stale) {
+            await loadPreview();
+            if (previewed) error = m.dropbox_stale();
+          }
+          return { problem: failure?.tag === "expired" ? m.dropbox_expired() : m.dropbox_diff_failed() };
+        }
+      },
+    });
   }
-
-  function moveDiff(offset) {
-    const candidates = rows.filter((row) => row.kind !== "blocked");
-    const index = candidates.findIndex((row) => row.path === diffPath);
-    const next = candidates[index + offset];
-    if (next) void showDiff(next);
-  }
-  const diffRows = $derived(rows.filter((row) => row.kind !== "blocked"));
-  const diffIndex = $derived(diffRows.findIndex((row) => row.path === diffPath));
 
   function requestTransfer(direction) {
     transferDirection = direction;
-    if (direction === "pull" && (emptyTarget || !versionName.trim() || [...versionName.trim()].length > 200)) return;
-    if (!client || !previewed || busy || diffBusy || loading || stale || pending || !activeRows.length) return;
-    if (deletionRows.length) confirmingDelete = true;
-    else applySync();
+    if (!canTransfer) return;
+    const selected = [...activeRows];
+    if (selected.some((row) => ["deleteLocal", "deleteRemote"].includes(row.action))) confirmedRows = selected;
+    else void applySync(selected);
   }
 
-  async function applySync() {
-    confirmingDelete = false;
-    if (!client || !previewed || busy || diffBusy || loading || stale || pending || !activeRows.length) return;
-    const selected = [...activeRows].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
+  function confirmTransfer() {
+    const selected = confirmedRows;
+    confirmedRows = null;
+    if (selected && selected.length === activeRows.length && selected.every((row, index) => row === activeRows[index])) {
+      void applySync(selected);
+    }
+  }
+
+  async function applySync(rowsToTransfer) {
+    if (!canTransfer) return;
+    const selected = [...rowsToTransfer].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
     busy = true; error = ""; completedBeforeFailure = 0; failedPath = "";
-    const priorRows = rows;
+
     try {
       await sync(slug, client, folder, selected, linkKey, transferDirection === "pull" ? versionName.trim() : undefined);
       lastSync = new Date().toISOString();
@@ -244,13 +249,11 @@
       history = [entry, ...history].slice(0, 20);
       try { localStorage.setItem(cacheKey(`history:${folder}`, account), JSON.stringify(history)); } catch { /* history is optional */ }
       try { localStorage.setItem(cacheKey(`last-sync:${folder}`, account), lastSync); } catch { /* timestamp is optional */ }
-      rows = priorRows.filter((row) => row.action === "skip");
-      await loadPreview({ preserveChoices: true, previousRows: priorRows, allowBusy: true, allowPending: true });
+      await loadPreview({ allowBusy: true, allowPending: true });
     } catch (failure) {
       rows = [];
       previewed = false;
       previewedRevision = null;
-      diff = null;
       failedPath = failure?.failedPath || "";
       if (failure?.tag === "missing_scope") error = m.dropbox_folder_scope_error({ scope: failure.requiredScope || "files.metadata.read" });
       else if (failure?.tag === "not_found") error = m.dropbox_missing();
@@ -258,7 +261,7 @@
       else if (failure?.stale || failure?.completed > 0) {
         const notice = failure.stale ? m.dropbox_stale() : m.dropbox_failed();
         const lastFailedPath = failedPath;
-        await loadPreview({ preserveChoices: true, previousRows: priorRows, allowBusy: true, allowPending: true });
+        await loadPreview({ allowBusy: true, allowPending: true });
         if (previewed) error = notice;
         failedPath = lastFailedPath;
       } else {
@@ -286,7 +289,7 @@
           else if (item.value === "reconnect") connectAccount();
           else if (item.value === "disconnect") confirmingDisconnect = true;
         }}>
-          <Menu.Trigger class="dropbox-folder-line" aria-label={m.dropbox_manage()} data-tip={hasFolder ? (folder || m.dropbox_folder_root()) : m.dropbox_manage()} disabled={busy || loading || diffBusy}>
+          <Menu.Trigger class="dropbox-folder-line" aria-label={m.dropbox_manage()} data-tip={hasFolder ? (folder || m.dropbox_folder_root()) : m.dropbox_manage()} disabled={busy || loading}>
             <span class="dropbox-folder-icon" aria-hidden="true"><Icon name="folder" /></span>
             <span class="dropbox-folder-name">{hasFolder ? folder || m.dropbox_folder_root() : m.dropbox_manage()}</span>
             <Icon name="chevron-down" size="calc(var(--spacing) * 3)" />
@@ -296,15 +299,15 @@
             {#if error === m.dropbox_expired()}
               <Menu.Item value="reconnect" class="menuitem"><Icon name="refresh-cw" size="calc(var(--spacing) * 4)" />{m.dropbox_reconnect()}</Menu.Item>
             {:else if hasFolder}
-              <Menu.Item value="folder" class="menuitem" disabled={loading || diffBusy}><Icon name="folder" size="calc(var(--spacing) * 4)" />{m.backupssettings_change_folder()}</Menu.Item>
+              <Menu.Item value="folder" class="menuitem" disabled={loading}><Icon name="folder" size="calc(var(--spacing) * 4)" />{m.backupssettings_change_folder()}</Menu.Item>
             {/if}
             <Menu.Separator class="hr my-1" />
-            <Menu.Item value="disconnect" class="menuitem lp-text-error" disabled={loading || diffBusy}><Icon name="link-off" size="calc(var(--spacing) * 4)" />{m.dropbox_disconnect()}</Menu.Item>
+            <Menu.Item value="disconnect" class="menuitem lp-text-error" disabled={loading}><Icon name="link-off" size="calc(var(--spacing) * 4)" />{m.dropbox_disconnect()}</Menu.Item>
           </ExplorerMenu>
         </Menu>
-      {#if client && hasFolder}<IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveChoices: true })} disabled={loading || diffBusy || busy || pending} />{/if}
+      {#if client && hasFolder}<IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview()} disabled={loading || busy || pending} />{/if}
       </div>
-      {#if !hasFolder && error !== m.dropbox_expired()}<button class="btn btn-sm lp-control-tonal-brand" onclick={openPicker} disabled={busy || loading || diffBusy}>{m.dropbox_choose_folder()}</button>{/if}
+      {#if !hasFolder && error !== m.dropbox_expired()}<button class="btn btn-sm lp-control-tonal-brand" onclick={openPicker} disabled={busy || loading}>{m.dropbox_choose_folder()}</button>{/if}
     </div>
     <div class="dropbox-sync-body">
       {#if pending}<p class="dropbox-stale-message" role="status">{m.readerb_edits_unsaved()}</p>
@@ -317,14 +320,14 @@
       {:else if error === m.dropbox_missing()}
         <button class="btn btn-sm lp-control-tonal-brand" onclick={openPicker} disabled={loading || busy}>{m.dropbox_change_folder()}</button>
       {:else if error && !previewed}
-        <button class="btn btn-sm lp-control-tonal-brand" onclick={() => loadPreview({ preserveChoices: true })} disabled={loading || pending || !hasFolder}>{m.common_retry()}</button>
+        <button class="btn btn-sm lp-control-tonal-brand" onclick={() => loadPreview()} disabled={loading || pending || !hasFolder}>{m.common_retry()}</button>
       {/if}
       {#if previewed && !rows.length && !loading && !stale}
         <div class="dropbox-empty"><Icon name="circle-check" /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>
       {/if}
       {#if previewed && rows.length}
         {#if emptyTarget}<p class="dropbox-stale-message" role="alert">{m.sync_empty_target()}</p>{/if}
-        <DropboxChanges {emptyTarget} bind:rows bind:versionName onTransfer={requestTransfer} disabled={busy || diffBusy || loading || stale || pending} onDiff={showDiff} {failedPath} />
+        <DropboxChanges {emptyTarget} bind:rows bind:versionName onTransfer={requestTransfer} disabled={busy || loading || stale || pending} onDiff={showDiff} {failedPath} />
       {/if}
     </div>
     {#if hasFolder}
@@ -343,16 +346,11 @@
       confirm={{ label: m.dropbox_disconnect(), tone: "error", onclick: disconnectAccount }}>
       <p>{m.dropbox_disconnect_body()}</p>
     </Modal>
-    <Modal bind:open={confirmingDelete} title={transferDirection === "pull" ? m.dropbox_delete_here({count: deletionRows.length}) : m.dropbox_delete_there({count: deletionRows.length})}
-      confirm={{ label: transferDirection === "pull" ? m.sync_pull_count({count: activeRows.length}) : m.sync_push_dropbox({count: activeRows.length}), tone: "error", disabled: stale || pending, onclick: applySync }}>
-      {#each deletionRows as row}<p>{row.path}</p>{/each}
-    </Modal>
-    {#if diff}
-      <Modal open wide title={diff.path} onclose={() => diff = null}
-        confirm={{ label: m.dropbox_close_diff(), cancel: false, onclick: () => diff = null }}>
-        {#if diff.binary}<p>{m.dropbox_diff_binary()}</p>{:else}<DropboxDiff path={diff.path} local={diff.local} remote={diff.remote}
-          hasPrevious={diffIndex > 0} hasNext={diffIndex >= 0 && diffIndex < diffRows.length - 1}
-          onprevious={() => moveDiff(-1)} onnext={() => moveDiff(1)} />{/if}
+    {#if confirmedRows}
+      <Modal open title={transferDirection === "pull" ? m.dropbox_delete_here({count: deletionRows.length}) : m.dropbox_delete_there({count: deletionRows.length})}
+        onclose={() => confirmedRows = null}
+        confirm={{ label: transferDirection === "pull" ? m.sync_pull_count({count: confirmedRows.length}) : m.sync_push_dropbox({count: confirmedRows.length}), tone: "error", disabled: !canTransfer, onclick: confirmTransfer }}>
+        {#each deletionRows as row (row.path)}<p>{row.path}</p>{/each}
       </Modal>
     {/if}
   {/if}
@@ -364,12 +362,12 @@
   </div>
 </Tabs.Content>
 <Tabs.Content value="ignore">
-  <SyncIgnore active={tab === "ignore"} disabled={busy || loading || diffBusy}
-    identity={`${slug}:${account}:${folder}`} target={folder || m.dropbox_folder_root()}
+  <SyncIgnore active={tab === "ignore"} disabled={busy || loading}
+    identity={JSON.stringify(["dropbox", slug, account, folder])} target={folder || m.dropbox_folder_root()}
     unavailable={!client || !hasFolder ? m.syncignore_connect() : ""}
     read={() => readDropboxIgnore(client, folder)}
     save={(text, revision) => saveDropboxIgnore(client, folder, text, revision)}
-    onsaved={() => loadPreview({ preserveChoices: true })} />
+    onsaved={() => loadPreview()} />
 </Tabs.Content>
 {/if}
 

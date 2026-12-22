@@ -1924,27 +1924,28 @@
   const gitConflictPath = $derived(gitWorkspace.current?.kind === "conflict" ? gitWorkspace.current.path : "");
   const gitFile = $derived(gitWorkspace.current?.kind === "file" ? gitWorkspace.current : null);
 
-  async function openGitWorkspace(next) {
+  /** @param {import("../lib/reader/comparison.svelte.js").GitWorkspace} next */
+  function openGitWorkspace(next) {
     if (!gitWorkspace.open(next, arrangement.state, compact, endComparison)) return;
     const component = next.kind === "conflict" ? lazy.gitConflictWorkspace : lazy.gitFileWorkspace;
-    component.load().catch(() => {});
-    await startEditing();
-    if (gitWorkspace.current === next) arrangement.showMobileView("source");
+    void component.load().catch(() => {});
+    if (compact) {
+      if (next.kind === "file") arrangement.showMobileView("source");
+      else void startEditing().then(() => {
+        if (gitWorkspace.current === next) arrangement.showMobileView("source");
+      });
+    }
   }
   const openGitConflict = (path) => openGitWorkspace({ kind: "conflict", path });
-  const openGitFile = (path, side, comparison = null) => openGitWorkspace({ kind: "file", path, side, comparison });
+  /** @param {import("../lib/reader/comparison.svelte.js").SyncFile} file */
+  const openSyncFile = (file) => openGitWorkspace({ kind: "file", ...file });
   function closeGitWorkspace(kind) {
     if (gitWorkspace.close(kind, arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
   }
   const closeGitConflict = () => closeGitWorkspace("conflict");
   const closeGitFile = () => closeGitWorkspace("file");
-  // The file view ends when there is no connection status any more, and when a
-  // merge opens: the conflict workspace takes over then.
   $effect(() => {
-    if (!gitFile) return;
-    if (gitFile.comparison) return;
-    const status = webConnection?.state?.status;
-    if (!status || status.merging) untrack(closeGitFile);
+    if (gitFile && !gitFile.valid()) untrack(closeGitFile);
   });
   // The time of the last stop this page opened a file for. A stop is only ever
   // set by a transfer this page ran, so there is none to skip at the start.
@@ -3579,12 +3580,15 @@
   // `reader/arrangement.svelte.js` owns them and what they add up to.
   const arrangement = createArrangement({
     editing: () => editing,
-    comparing: () => comparing,
+    comparing: () => comparing || Boolean(gitWorkspace.current),
     sourceSide: () => prefs.sourceSide,
     sizes: () => prefs.sizes,
     home: () => home,
     blocked: (name) => DEMO && DEMO_OFF.includes(name),
-    leaving: (name) => { if (comparing && name !== "history") endComparison(); },
+    leaving: (name) => {
+      if (comparing && name !== "history") endComparison();
+      if (name !== "git") closeGitFile();
+    },
     loadHistory: () => loadHistory(),
   });
   const layout = $derived(arrangement.state.layout);
@@ -3795,7 +3799,7 @@
   // the effects that tie them to the browser stay here.
   const phone = createPhone({
     arrangement,
-    comparing: () => comparing,
+    comparing: () => comparing || Boolean(gitWorkspace.current),
     settingsOpen: () => settingsOpen,
     closeSettings: () => { settingsOpen = false; },
     endComparison: () => endComparison(),
@@ -5471,7 +5475,7 @@
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
       connection={webConnection} onhistory={() => void openPanel("history")}
       onconflict={(path) => openGitConflict(path)}
-      onfile={(path, side, comparison) => openGitFile(path, side, comparison)} />
+      onfile={openSyncFile} />
     {/if}
     </PanelBoundary>
   {/snippet}
@@ -5574,7 +5578,7 @@
       {:else if gitFile}
         {#if lazy.gitFileWorkspace.component}
           {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
-          <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} comparison={gitFile.comparison} onclose={closeGitFile} />
+          <GitFileWorkspace file={gitFile} onclose={closeGitFile} />
         {/if}
       {:else if comparing}
         {#if lazy.historyWorkspace.component}

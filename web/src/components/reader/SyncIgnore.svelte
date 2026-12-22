@@ -1,10 +1,13 @@
+<script module>
+  /** @type {Map<string, { text: string, baseline: string, revision: string }>} */
+  const drafts = new Map();
+</script>
+
 <script>
   import { untrack } from "svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { IGNORE_DOCS_URL } from "../../lib/site-links.js";
   import Icon from "../Icon.svelte";
-
-  const drafts = new Map();
 
   let {
     read,
@@ -26,29 +29,27 @@
   /** @type {string | null} */
   let loadedIdentity = $state(null);
   let dirty = $derived(text !== baseline);
-  let changed = $derived(dirty && identity !== loadedIdentity);
   let canEdit = $derived(active && !unavailable && !disabled && !loading && !saving && loadedIdentity === identity);
   let generation = 0;
 
   $effect(() => {
-    if (loadedIdentity !== null && dirty) drafts.set(loadedIdentity, { text, baseline, revision });
-  });
-
-  $effect(() => {
-    // Invalidate pending operations even if the user switches back to this target.
     void identity;
     generation++;
     loading = saving = false;
     error = "";
-    if (!untrack(() => dirty)) loadedIdentity = null;
+    loadedIdentity = null;
   });
 
   $effect(() => {
     if (!active || unavailable || disabled) return;
-    // Only target and availability changes initiate a read. Failures wait for retry.
-    void identity;
+    const target = identity;
     untrack(() => {
-      if (!dirty && identity !== loadedIdentity && !loading) void load();
+      if (loadedIdentity === target || loading) return;
+      const draft = drafts.get(target);
+      if (draft) {
+        ({ text, baseline, revision } = draft);
+        loadedIdentity = target;
+      } else void load();
     });
   });
 
@@ -61,15 +62,20 @@
       const result = await read();
       if (request !== generation || target !== identity) return;
       baseline = result.text || "";
-      const draft = drafts.get(target);
-      text = draft?.text ?? baseline;
       revision = result.revision;
       loadedIdentity = target;
+      edit(drafts.get(target)?.text ?? baseline);
     } catch {
       if (request === generation) error = m.syncignore_load_failed();
     } finally {
       if (request === generation) loading = false;
     }
+  }
+
+  function edit(value) {
+    text = value;
+    if (text === baseline) drafts.delete(identity);
+    else drafts.set(identity, { text, baseline, revision });
   }
 
   async function saveChanges() {
@@ -79,11 +85,12 @@
     saving = true;
     error = "";
     try {
-      const result = await save(text, revision);
+      const savedText = text;
+      const result = await save(savedText, revision);
+      if (drafts.get(target)?.text === savedText) drafts.delete(target);
       if (request !== generation || target !== identity) return;
       revision = result.revision;
-      baseline = text;
-      drafts.delete(target);
+      baseline = savedText;
       await onsaved();
     } catch {
       if (request === generation) error = m.syncignore_save_failed();
@@ -93,8 +100,7 @@
   }
 
   function revert() {
-    text = baseline;
-    drafts.delete(identity);
+    edit(baseline);
     error = "";
   }
 </script>
@@ -110,16 +116,16 @@
   {:else if loading}
     <p role="status">{m.syncignore_loading()}</p>
   {:else}
-    {#if error || changed}
-      <p class="lp-text-error" role="alert">{error || m.syncignore_target_changed()}</p>
+    {#if error}
+      <p class="lp-text-error" role="alert">{error}</p>
       <button type="button" class="btn btn-sm lp-control-tonal reload" disabled={disabled || saving} onclick={load}>
         {loadedIdentity === null ? m.common_retry() : m.historyworkspace_reload_latest()}
       </button>
     {/if}
-    {#if loadedIdentity !== null}
+    {#if loadedIdentity === identity}
       <label class="panel-meta" for="sync-ignore-editor">{m.syncignore_file()}</label>
       <textarea id="sync-ignore-editor" class="textarea editor" spellcheck="false" wrap="off"
-        value={text} readonly={!canEdit} oninput={(event) => text = event.currentTarget.value}></textarea>
+        value={text} readonly={!canEdit} oninput={(event) => edit(event.currentTarget.value)}></textarea>
       <p class="panel-meta">{m.syncignore_hint()}</p>
       <div class="actions">
         <button type="button" class="btn btn-sm lp-control-tonal" disabled={!canEdit || !dirty} onclick={revert}>{m.syncignore_revert()}</button>
