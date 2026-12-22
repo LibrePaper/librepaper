@@ -30,11 +30,20 @@ use librepaper_document::document::text_index::{TextIndex, Utf8};
 use librepaper_document::document::track;
 use librepaper_engine::log::sequencer::{Command, CommandError, Evidence, Head, PreparedSource};
 use librepaper_engine::storage::postgres::{
-    DuplicateOf, Error as CatalogError, LabelRecord, NewLabel, PostgresCatalog, QuotaScope,
+    DuplicateOf, Error as CatalogError, LabelRecord, NewLabel, OperationReceipt, PostgresCatalog,
+    QuotaScope,
 };
 
 const MAX_PATCHES: usize = 100;
 const MAX_PATCH_BYTES: usize = 256 * 1024;
+
+/// Retention of an applied source-change request, including its label ids.
+pub const SYNC_RECEIPT_RETENTION_SECS: i64 = 24 * 60 * 60;
+const SYNC_CLOCK_SKEW_MILLIS: i64 = 5 * 60 * 1000;
+// A first attempt can arrive on a clock ahead by the full skew allowance.
+// Stop admitting its key before even that attempt's receipt could have expired.
+const SYNC_ADMISSION_MILLIS: i64 =
+    (SYNC_RECEIPT_RETENTION_SECS - 1) * 1000 - SYNC_CLOCK_SKEW_MILLIS;
 
 /// An operation's conditional write policy.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -229,6 +238,8 @@ pub struct AgentReceipt {
     /// of the receipt an agent tool returns.
     #[serde(skip)]
     pub label: Option<ReceiptLabel>,
+    #[serde(skip)]
+    pub recovery: Option<ReceiptRecovery>,
 }
 
 /// The label a change wrote, as a caller names it.
@@ -238,6 +249,20 @@ pub struct ReceiptLabel {
     pub sha: Uuid,
     pub sequence: i64,
     pub tree_sha: String,
+}
+
+/// The pre-import version a Dropbox request leaves behind.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ReceiptRecovery {
+    pub sha: Uuid,
+    pub label: String,
+}
+
+#[derive(Deserialize)]
+struct SyncOutcome {
+    receipt: AgentReceipt,
+    label: ReceiptLabel,
+    recovery: Option<ReceiptRecovery>,
 }
 
 /// Everything a change has to satisfy against the tree it names, and nothing
@@ -832,13 +857,73 @@ struct SourceChangeCommand<'a> {
     document_id: Uuid,
     author_account_id: Option<Uuid>,
     author_label: String,
-    operation_receipt: Option<librepaper_engine::storage::postgres::OperationReceipt>,
+    operation_receipt: Option<OperationReceipt>,
+    recovery_vector: Option<Vec<u8>>,
     /// The structured reason a command refused, kept here because `evaluate`
     /// and `transact` can only return a conflict string.
     refusal: Option<AgentError>,
 }
 
 impl SourceChangeCommand<'_> {
+    fn is_dropbox(&self) -> bool {
+        matches!(&self.origin, Origin::Sync { provider } if provider == "dropbox")
+    }
+
+    async fn replay_sync(
+        &self,
+        receipt: &OperationReceipt,
+    ) -> Result<Option<AgentReceipt>, CommandError> {
+        if let Some(outcome) = self
+            .catalog
+            .operation_outcome(receipt.document_id, &receipt.actor, &receipt.request_id)
+            .await?
+        {
+            if outcome.digest != receipt.digest || outcome.tool != receipt.tool {
+                return Err(CommandError::Conflict(
+                    "operation identity already records another request".into(),
+                ));
+            }
+            let SyncOutcome {
+                mut receipt,
+                label,
+                recovery,
+            } = serde_json::from_value(outcome.outcome)
+                .map_err(|_| CommandError::Conflict("stored sync receipt is invalid".into()))?;
+            if self.is_dropbox() != recovery.is_some() {
+                return Err(CommandError::Conflict(
+                    "stored sync receipt is incomplete".into(),
+                ));
+            }
+            receipt.replay = true;
+            receipt.label = Some(label);
+            receipt.recovery = recovery;
+            return Ok(Some(receipt));
+        }
+
+        let issued = librepaper_base::util::request_key_timestamp(&self.change.operation.id)
+            .expect("validated operation key");
+        let age = librepaper_base::util::now_millis().saturating_sub(issued);
+        if !(-SYNC_CLOCK_SKEW_MILLIS..SYNC_ADMISSION_MILLIS).contains(&age)
+            || self.catalog.operation_outcome_exists(receipt).await?
+        {
+            return Err(CommandError::Conflict(
+                "the sync operation key expired or is dated too far in the future; refresh the project before trying again".into(),
+            ));
+        }
+        // A pre-upgrade label proves execution but cannot establish the
+        // original payload. Keep the same request key and refuse ambiguous
+        // replay rather than authorizing either body.
+        if label_for_request(&self.catalog, self.document_id, self.request_id)
+            .await?
+            .is_some()
+        {
+            return Err(CommandError::Conflict(
+                "the sync operation was already recorded without a payload receipt; refresh the project".into(),
+            ));
+        }
+        Ok(None)
+    }
+
     /// The checks and the prepared source. A sync change is checked against
     /// the text a person sees, with pending suggestions left out, and its
     /// offsets are then mapped onto the stored text the edit is planned on.
@@ -933,43 +1018,19 @@ impl Command for SourceChangeCommand<'_> {
         "source-change"
     }
 
-    // §7.2: a source-producing command's idempotency key is the
-    // `document_labels` row its transaction writes. A response the client
-    // never received makes it resend the identical request; by then the
-    // head has moved to what that request produced, so its `base_tree`
-    // would no longer match and a legitimate retry would be refused as a
-    // conflict rather than answered with what already happened. Checking
-    // here -- inside `Sequencer::command`, before the lock and before
-    // anything is prepared -- is what makes that retry answer instead of
-    // fail, and it is the one place this is checked: the sequencer already
-    // serializes every command against one document, so there is no window
-    // between a caller finding no label and another caller committing one.
+    // §7.2: the sequencer checks replay before preparing any source and
+    // holds its transaction lock through the commit. Agent commands use the
+    // label row. Sync commands use payload-bound receipts that survive trim.
     fn replay(
         &mut self,
     ) -> futures_util::future::BoxFuture<'_, std::result::Result<Option<Self::Output>, CommandError>>
     {
         Box::pin(async move {
-            if let Some(receipt) = &self.operation_receipt {
-                let outcome = self.catalog.operation_outcome(
-                    receipt.document_id,
-                    &receipt.actor,
-                    &receipt.request_id,
-                ).await.map_err(CommandError::from)?;
-                if let Some(outcome) = outcome {
-                    if outcome.digest != receipt.digest || outcome.tool != receipt.tool {
-                        return Err(CommandError::Conflict(
-                            "operation identity already records another request".into(),
-                        ));
-                    }
-                    if let Some(value) = outcome.outcome.get("receipt") {
-                        let mut replay: AgentReceipt = serde_json::from_value(value.clone())
-                            .map_err(|_| CommandError::Conflict("stored operation receipt is invalid".into()))?;
-                        replay.replay = true;
-                        replay.label = outcome.outcome.get("label").cloned()
-                            .and_then(|value| serde_json::from_value(value).ok());
-                        return Ok(Some(replay));
-                    }
-                }
+            if matches!(self.origin, Origin::Sync { .. }) {
+                let receipt = self.operation_receipt.as_ref().ok_or_else(|| {
+                    CommandError::Conflict("the sync operation has no payload receipt".into())
+                })?;
+                return self.replay_sync(receipt).await;
             }
             let existing = label_for_request(&self.catalog, self.document_id, self.request_id)
                 .await
@@ -982,11 +1043,15 @@ impl Command for SourceChangeCommand<'_> {
         &mut self,
         head: &Head<'_>,
     ) -> std::result::Result<Option<PreparedSource>, CommandError> {
-        self.prepare(head).map_err(|error| {
+        let prepared = self.prepare(head).map_err(|error| {
             let flat = to_conflict(&error);
             self.refusal = Some(error);
             CommandError::Conflict(flat)
-        })
+        })?;
+        if self.is_dropbox() {
+            self.recovery_vector = Some(head.vector.encode());
+        }
+        Ok(prepared)
     }
 
     fn transact<'a>(
@@ -1002,21 +1067,61 @@ impl Command for SourceChangeCommand<'_> {
                 .change
                 .put_binary
                 .iter()
-                .filter_map(|file| hex::decode(&file.hash).ok())
-                .collect::<Vec<_>>();
-            if digests.len() != self.change.put_binary.len() {
-                return Err(CommandError::Conflict("invalid binary asset digest".into()));
-            }
-            if self
-                .catalog
-                .missing_assets_in_transaction(tx, self.document_id, &digests)
-                .await?
-                != 0
+                .map(|file| hex::decode(&file.hash))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| CommandError::Conflict("invalid binary asset digest".into()))?;
+            if !digests.is_empty()
+                && self
+                    .catalog
+                    .missing_assets_in_transaction(tx, self.document_id, &digests)
+                    .await?
+                    != 0
             {
                 return Err(CommandError::Conflict(
                     "one or more binary assets are no longer available; upload the reviewed bytes again".into(),
                 ));
             }
+
+            let recovery = if let Some(vector) = self.recovery_vector.take() {
+                let actor = &self.operation_receipt.as_ref().expect("sync receipt").actor;
+                let binding = format!(
+                    "dropbox-recovery\0{}\0{}\0{}",
+                    self.document_id, actor, self.change.operation.id,
+                );
+                let digest = librepaper_base::digest::Digest::of(binding.as_bytes());
+                let label = format!("Before Dropbox import {}", digest.prefix(8));
+                let row = self
+                    .catalog
+                    .insert_label(
+                        tx,
+                        &NewLabel {
+                            id: librepaper_engine::storage::postgres::new_id(),
+                            document_id: self.document_id,
+                            source_sequence: evidence.source_sequence,
+                            vector,
+                            frontier: evidence.before_frontier.clone(),
+                            tree_digest: Some(
+                                *evidence
+                                    .before_digest
+                                    .parse::<librepaper_base::digest::Digest>()
+                                    .map_err(|_| {
+                                        CommandError::Conflict("invalid tree digest".into())
+                                    })?
+                                    .as_bytes(),
+                            ),
+                            label: Some(label.clone()),
+                            reason: "dropbox-recovery".into(),
+                            request_id: None,
+                            author_account_id: self.author_account_id,
+                            author_label: self.author_label.clone(),
+                        },
+                    )
+                    .await?;
+                Some(ReceiptRecovery { sha: row.id, label })
+            } else {
+                None
+            };
+
             // A change with nothing in it produces no source, and then the
             // "after" identity is the one it started from.
             let after_digest = evidence
@@ -1070,13 +1175,25 @@ impl Command for SourceChangeCommand<'_> {
                 }),
                 tree_digest_after,
                 replay: false,
+                recovery,
             };
             if let Some(operation_receipt) = &self.operation_receipt {
-                let outcome = serde_json::json!({
-                    "tool": operation_receipt.tool,
-                    "receipt": receipt,
-                    "label": receipt.label
-                });
+                let outcome = match self.origin {
+                    Origin::Sync { .. } => serde_json::json!({
+                        "tool": operation_receipt.tool,
+                        "receipt": receipt,
+                        "label": receipt.label,
+                        "recovery": receipt.recovery,
+                    }),
+                    Origin::Agent => serde_json::json!({
+                        "tool": operation_receipt.tool,
+                        "operation": receipt.operation,
+                        "status": receipt.status,
+                        "tree_digest_before": receipt.tree_digest_before,
+                        "tree_digest_after": receipt.tree_digest_after,
+                        "replay": receipt.replay,
+                    }),
+                };
                 PostgresCatalog::record_operation_outcome(tx, operation_receipt, &outcome).await?;
             }
             Ok(receipt)
@@ -1141,6 +1258,7 @@ fn receipt_from_label(change: &SourceChange, label: &LabelRecord) -> AgentReceip
             sequence: label.sequence,
             tree_sha: tree_digest_after,
         }),
+        recovery: None,
     }
 }
 
@@ -1151,7 +1269,7 @@ impl Room {
         change: SourceChange,
         origin: Origin,
         authority: AgentAuthority,
-        operation_receipt: Option<librepaper_engine::storage::postgres::OperationReceipt>,
+        operation_receipt: Option<OperationReceipt>,
         recheck: F,
     ) -> Result<AgentReceipt, AgentError>
     where
@@ -1196,6 +1314,7 @@ impl Room {
             author_account_id: document_authority.account_id,
             author_label: authority.author_key.clone(),
             operation_receipt,
+            recovery_vector: None,
             refusal: None,
         };
 
