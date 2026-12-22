@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyChanges, projectFiles } from "../../src/lib/dropbox/project.js";
 
+function storage() {
+  const values = new Map();
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+}
+
 test("text imports keep unchanged text outside the checked patches", async () => {
+  storage();
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -49,6 +55,7 @@ test("project files mark paths with pending suggestions as blocked", async () =>
 });
 
 test("binary imports upload bytes and add a checked binary change", async () => {
+  storage();
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {

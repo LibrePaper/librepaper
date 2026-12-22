@@ -35,8 +35,8 @@ pub use error::Error;
 pub use files::{FileRecord, Kind};
 pub use git::check_merge_ignored;
 pub use link::Link;
-pub use lock::{lock_repository, SyncLock};
-pub use preview::{preview, Preview};
+pub use lock::{lock_folder, lock_repository, SyncLock};
+pub use preview::{preview, preview_with_revision, Preview};
 pub use pull::{pull, MergeOutcome, PullOptions, PullOutcome, VersionCommit};
 pub use push::{
     changes_here, commit_summary, plan, publish, push, retry_pending, web_changed, CommitSummary,

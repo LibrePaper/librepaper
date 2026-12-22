@@ -131,9 +131,26 @@ impl Server {
             delete: input.change.delete,
             put_binary: input.change.put_binary,
             rename: input.change.rename,
-            request_digest: librepaper_base::digest::Digest::of(&body).to_hex(),
+            request_digest: String::new(),
             message: Some(input.sync.message),
             author: input.sync.author,
+        };
+        // Bind retries to the parsed payload, so old aliases such as
+        // `rename_checked` and the current `rename` field replay identically.
+        let canonical = serde_json::to_vec(&(
+            &change,
+            &provider,
+            &change.message,
+            &change.author,
+        ))
+        .unwrap_or_default();
+        let operation_receipt = librepaper_engine::storage::postgres::OperationReceipt {
+            document_id: room.document_id,
+            actor: principal.clone(),
+            request_id: change.operation.scoped_request_id(&format!("sync:{}:{principal}", room.document_id)),
+            digest: librepaper_base::digest::Digest::of(&canonical).to_hex(),
+            tool: "source_change".into(),
+            retain_secs: 24 * 60 * 60,
         };
         let principal = &principal;
         let fence = &auth;
@@ -210,7 +227,7 @@ impl Server {
                         change,
                         Origin::Sync { provider },
                         authority,
-                        None,
+                        Some(operation_receipt),
                         recheck,
                     )
                     .await

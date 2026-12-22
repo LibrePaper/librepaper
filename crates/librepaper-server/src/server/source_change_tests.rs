@@ -456,6 +456,13 @@ async fn a_replayed_push_returns_the_first_label() {
     assert_eq!(status, 200, "{first}");
     assert_eq!(first["receipt"]["replay"], false);
     let written = label_count(&d).await;
+    // The durable operation outcome must still answer if label trimming has
+    // removed the label that older source-change replay depended on.
+    sqlx::query("DELETE FROM document_labels WHERE id=$1")
+        .bind(first["label"]["sha"].as_str().unwrap().parse::<uuid::Uuid>().unwrap())
+        .execute(d.catalog.pool())
+        .await
+        .unwrap();
 
     let (status, again) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 200, "{again}");
@@ -465,7 +472,7 @@ async fn a_replayed_push_returns_the_first_label() {
         again["receipt"]["tree_digest_after"],
         first["receipt"]["tree_digest_after"]
     );
-    assert_eq!(label_count(&d).await, written, "a replay writes nothing");
+    assert_eq!(label_count(&d).await, written - 1, "a replay writes nothing");
 }
 
 #[tokio::test]

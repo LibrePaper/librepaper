@@ -507,7 +507,6 @@ fn leave_excluded_out(
     dir: &Path,
     excluded: &mut BTreeSet<String>,
 ) -> BTreeMap<String, FileRecord> {
-    let held = snapshot.files.clone();
     excluded.extend(local.left_out(dir, snapshot.files.keys()));
     excluded.extend(
         snapshot
@@ -518,7 +517,7 @@ fn leave_excluded_out(
     );
     snapshot.files.retain(|path, _| !excluded.contains(path));
     snapshot.texts.retain(|path, _| !excluded.contains(path));
-    held
+    snapshot.files.clone()
 }
 
 /// The bytes of every asset in the snapshot that git does not have yet, from
@@ -685,12 +684,10 @@ pub(crate) fn reconcile(
                 records.remove(path);
             }
         };
-        if excluded.contains(path) && there.is_some() && there != base {
-            // Absent from `local` is not absent from the folder. Writing over
-            // a file nobody compared would lose it, so it stays as it is. The
-            // record takes the web version, so the folder is measured against
-            // it from now on and the version counts as taken in.
-            adopt(&mut outcome.records);
+        if excluded.contains(path) {
+            // The scan could not observe this path. Preserve the last agreed
+            // version (or no record on first pull) so it cannot later turn
+            // into a deletion or stale overwrite without a fresh comparison.
             outcome.skipped.push(path.clone());
         } else if here == there {
             adopt(&mut outcome.records);
@@ -742,7 +739,8 @@ async fn pull_folder(
     web.retain_synced(rules);
     let here = scan(dir, rules, None, &options.exclude)?;
     leave_out(&mut web, &here);
-    let excluded = here.left_out(dir, web.files.keys());
+    let mut excluded = here.left_out(dir, web.files.keys());
+    excluded.extend(web.files.keys().filter(|path| here.excludes(path)).cloned());
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -830,6 +828,29 @@ async fn write_remote(
         }
         Kind::Asset => client.asset(slug, &record.sha).await?,
     };
+    // The scan predates the network read above. Refuse to replace a file
+    // whose bytes changed while the asset was downloading (or while the
+    // request was otherwise in flight).
+    if let Some(existing) = existing {
+        let file = existing.disk().ok_or_else(|| Error::Invalid(format!(
+            "{path} is not a plain folder file"
+        )))?;
+        let current = std::fs::read(file).map_err(|error| Error::io(file, error))?;
+        let current_sha = match existing.kind {
+            Kind::Text => {
+                let text = std::str::from_utf8(&current).map_err(|error| Error::Invalid(
+                    format!("{path} became unreadable while the pull was in progress: {error}"),
+                ))?;
+                Digest::of(LineEnding::normalise(text).as_bytes()).to_hex()
+            }
+            Kind::Asset => Digest::of(&current).to_hex(),
+        };
+        if current_sha != existing.sha {
+            return Err(Error::Invalid(format!("{path} changed while the pull was in progress")));
+        }
+    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(dir.join(path), error))? {
+        return Err(Error::Invalid(format!("{path} appeared while the pull was in progress")));
+    }
     write_file(dir, path, &bytes)
 }
 
@@ -1165,8 +1186,8 @@ mod tests {
         assert_eq!(plan.apply, ["new.tex"]);
         assert_eq!(plan.skipped, ["build/out.tex", "latin.tex"]);
         assert!(plan.conflicts.is_empty());
-        assert_eq!(plan.records["build/out.tex"].sha, web["build/out.tex"].sha);
-        assert_eq!(plan.records["latin.tex"].sha, web["latin.tex"].sha);
+        assert!(!plan.records.contains_key("build/out.tex"));
+        assert!(!plan.records.contains_key("latin.tex"));
         assert_eq!(plan.records["main.tex"].sha, same);
 
         // Taking the web version for the path does not write it either.

@@ -949,6 +949,28 @@ impl Command for SourceChangeCommand<'_> {
     ) -> futures_util::future::BoxFuture<'_, std::result::Result<Option<Self::Output>, CommandError>>
     {
         Box::pin(async move {
+            if let Some(receipt) = &self.operation_receipt {
+                let outcome = self.catalog.operation_outcome(
+                    receipt.document_id,
+                    &receipt.actor,
+                    &receipt.request_id,
+                ).await.map_err(CommandError::from)?;
+                if let Some(outcome) = outcome {
+                    if outcome.digest != receipt.digest || outcome.tool != receipt.tool {
+                        return Err(CommandError::Conflict(
+                            "operation identity already records another request".into(),
+                        ));
+                    }
+                    if let Some(value) = outcome.outcome.get("receipt") {
+                        let mut replay: AgentReceipt = serde_json::from_value(value.clone())
+                            .map_err(|_| CommandError::Conflict("stored operation receipt is invalid".into()))?;
+                        replay.replay = true;
+                        replay.label = outcome.outcome.get("label").cloned()
+                            .and_then(|value| serde_json::from_value(value).ok());
+                        return Ok(Some(replay));
+                    }
+                }
+            }
             let existing = label_for_request(&self.catalog, self.document_id, self.request_id)
                 .await
                 .map_err(CommandError::from)?;
@@ -973,6 +995,28 @@ impl Command for SourceChangeCommand<'_> {
         evidence: &'a Evidence,
     ) -> futures_util::future::BoxFuture<'a, std::result::Result<Self::Output, CommandError>> {
         Box::pin(async move {
+            // Uploads can be pruned after the client saved its pending push.
+            // Check them again under the same document transaction that
+            // installs the source, so a stale digest can never enter the tree.
+            let digests = self
+                .change
+                .put_binary
+                .iter()
+                .filter_map(|file| hex::decode(&file.hash).ok())
+                .collect::<Vec<_>>();
+            if digests.len() != self.change.put_binary.len() {
+                return Err(CommandError::Conflict("invalid binary asset digest".into()));
+            }
+            if self
+                .catalog
+                .missing_assets_in_transaction(tx, self.document_id, &digests)
+                .await?
+                != 0
+            {
+                return Err(CommandError::Conflict(
+                    "one or more binary assets are no longer available; upload the reviewed bytes again".into(),
+                ));
+            }
             // A change with nothing in it produces no source, and then the
             // "after" identity is the one it started from.
             let after_digest = evidence
@@ -1030,11 +1074,8 @@ impl Command for SourceChangeCommand<'_> {
             if let Some(operation_receipt) = &self.operation_receipt {
                 let outcome = serde_json::json!({
                     "tool": operation_receipt.tool,
-                    "operation": receipt.operation,
-                    "status": receipt.status,
-                    "tree_digest_before": receipt.tree_digest_before,
-                    "tree_digest_after": receipt.tree_digest_after,
-                    "replay": receipt.replay
+                    "receipt": receipt,
+                    "label": receipt.label
                 });
                 PostgresCatalog::record_operation_outcome(tx, operation_receipt, &outcome).await?;
             }
