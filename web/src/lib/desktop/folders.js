@@ -5,37 +5,34 @@ import { send } from "./client.js";
 
 const route = (step) => `folders/${step}`;
 const FOLDER_SINCE = "3.7.0";
+const post = async (step, jsonBody) => (await send("POST", route(step), { jsonBody, since: FOLDER_SINCE })).json();
 
 /** Reads whether this project has a native folder connected.
  * @param {string} project the same project address used by the Git adapter
- * @returns {Promise<{ connected: boolean, root?: string, pending?: object | null }>} */
+ * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, signed_in?: boolean, missing?: boolean }>} */
 export async function folderStatus(project) {
-  const response = await send("POST", route("status"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("status", { project });
 }
 
 /** Opens the system folder chooser and connects the selected folder.
  * A cancelled chooser returns the current folder status.
  * @param {string} project
- * @returns {Promise<{ connected: boolean, root?: string, pending?: object | null }>} */
+ * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean }>} */
 export async function chooseFolder(project) {
-  const response = await send("POST", route("choose"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("choose", { project });
 }
 
 /** Forgets the connected folder link.
  * @param {string} project */
 export async function disconnectFolder(project) {
-  const response = await send("POST", route("disconnect"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("disconnect", { project });
 }
 
 /** Checks both sides and returns a review token with the rows to review.
  * @param {string} project
  * @returns {Promise<{ status: object, review_token?: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked", local: boolean, remote: boolean }[], empty_target?: boolean }>} */
 export async function checkFolder(project) {
-  const response = await send("POST", route("check"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("check", { project });
 }
 
 /** Applies reviewed paths in the selected direction.
@@ -49,8 +46,7 @@ export async function checkFolder(project) {
  * @param {string[]} [leave]
  */
 export async function applyFolder(project, paths, direction, reviewToken, message = "", reviewedDeletions = [], leave = []) {
-  const response = await send("POST", route("apply"), {
-    jsonBody: {
+  return post("apply", {
       project,
       review_token: reviewToken,
       paths,
@@ -58,34 +54,27 @@ export async function applyFolder(project, paths, direction, reviewToken, messag
       message,
       reviewed_deletions: reviewedDeletions,
       leave,
-    },
-    since: FOLDER_SINCE,
   });
-  return response.json();
 }
 
 /** Reads the project and folder sides of a file from the checked snapshot.
  * @param {string} project @param {string} path @param {string} reviewToken
  * @returns {Promise<{ oldText?: string | null, newText?: string | null, binary?: boolean }>} */
 export async function readFolderFile(project, path, reviewToken) {
-  const response = await send("POST", route("file"), { jsonBody: { project, path, review_token: reviewToken }, since: FOLDER_SINCE });
-  return response.json();
+  return post("file", { project, path, review_token: reviewToken });
 }
 
 /** Reads the folder's ignore rules. */
 export async function readFolderIgnore(project) {
-  const response = await send("POST", route("ignore/read"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("ignore/read", { project });
 }
 
 /** Saves ignore rules against the revision returned by readFolderIgnore. */
 export async function saveFolderIgnore(project, text, revision) {
-  const response = await send("POST", route("ignore/save"), { jsonBody: { project, text, revision }, since: FOLDER_SINCE });
-  return response.json();
+  return post("ignore/save", { project, text, revision });
 }
 
 /** Settles a folder operation left pending by an interrupted request. */
 export async function retryFolder(project) {
-  const response = await send("POST", route("retry"), { jsonBody: { project }, since: FOLDER_SINCE });
-  return response.json();
+  return post("retry", { project });
 }
