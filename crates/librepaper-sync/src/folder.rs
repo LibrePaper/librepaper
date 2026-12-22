@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use crate::client::Snapshot;
 use crate::pull::{
     apply_folder_writes, checked_target, inspect_folder_step, reconcile_scan, recover_folder_step,
-    stage_folder_writes,
+    stage_folder_writes, Reconciliation,
 };
-use crate::push::PushContext;
-use crate::walk::{scan, Scan};
-use crate::{Client, Error, Kind, PushOptions, PushOutcome, Rules, State, StateStore};
+use crate::push::{PushContext, Transfer};
+use crate::walk::{scan, Local, Scan};
+use crate::{Client, Error, FileRecord, Kind, PushOptions, PushOutcome, Rules, State, StateStore};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +27,9 @@ pub enum FolderRowKind {
     DeletedLocal,
     /// The folder no longer has the file.
     DeletedRemote,
+    /// Both sides changed the file and the changes fit together. Either
+    /// direction carries the merged text. Only a branch has these.
+    Combined,
     Conflict,
     Blocked,
 }
@@ -91,7 +94,12 @@ pub async fn review_folder(
     let mut review = FolderReview::read(client, dir, store).await?;
     recover_journal(dir, store)?;
     let previous = review.state.clone();
-    review.disk.agree(&mut review.state, &review.web);
+    agree(
+        &mut review.state,
+        &review.web,
+        &review.disk.here,
+        &review.disk.excluded,
+    );
     if review.state != previous {
         store.save(&review.state)?;
     }
@@ -117,14 +125,18 @@ pub async fn folder_diff(
             "this file is not in the folder comparison".into(),
         ));
     }
-    let remote = review.disk.here.files.get(path);
-    let binary = review
-        .web
+    Ok(diff_of(&review.web, &review.disk.here, path))
+}
+
+/// The two texts of one file, where they can be shown.
+pub(crate) fn diff_of(web: &Snapshot, here: &Scan, path: &str) -> FolderDiff {
+    let remote = here.files.get(path);
+    let binary = web
         .files
         .get(path)
         .is_some_and(|file| file.kind == Kind::Asset)
         || remote.is_some_and(|file| file.kind == Kind::Asset);
-    let old = review.web.texts.get(path);
+    let old = web.texts.get(path);
     let new = remote.and_then(|file| file.text.as_ref());
     const DIFF_LIMIT: usize = 1024 * 1024;
     let too_large = old
@@ -132,12 +144,12 @@ pub async fn folder_diff(
         .chain(new)
         .any(|text| text.len() > DIFF_LIMIT);
     let show_text = !binary && !too_large;
-    Ok(FolderDiff {
+    FolderDiff {
         old_text: old.filter(|_| show_text).cloned(),
         new_text: new.filter(|_| show_text).cloned(),
         binary,
         too_large,
-    })
+    }
 }
 
 /// Transfers only the selected files from the reviewed source to its destination.
@@ -165,7 +177,7 @@ pub async fn apply_folder(
     };
     match options.direction {
         FolderDirection::ToProject => {
-            review.check_file_limit(&paths)?;
+            check_file_limit(&review.rules, &review.web, &review.disk.here, &paths)?;
             let push = PushOptions {
                 message: options.message.clone(),
                 author: None,
@@ -186,10 +198,13 @@ pub async fn apply_folder(
             match context
                 .send_folder(
                     &mut review.state,
-                    &review.disk.here,
-                    &review.web,
-                    &paths,
-                    &review.revision,
+                    &Transfer {
+                        found: &review.disk.here,
+                        web: &review.web,
+                        paths: &paths,
+                        revision: &review.revision,
+                        agreed: None,
+                    },
                     recheck,
                 )
                 .await?
@@ -228,7 +243,7 @@ pub async fn apply_folder(
 }
 
 impl FolderComparison {
-    fn selection(&self, options: &FolderApplyOptions) -> Result<Vec<String>, Error> {
+    pub(crate) fn selection(&self, options: &FolderApplyOptions) -> Result<Vec<String>, Error> {
         if options.direction == FolderDirection::ToProject && self.empty_target {
             return Err(Error::FolderEmpty);
         }
@@ -254,7 +269,7 @@ impl FolderComparison {
             .filter(|row| {
                 matches!(
                     (options.direction, row.kind),
-                    (_, FolderRowKind::Conflict)
+                    (_, FolderRowKind::Conflict | FolderRowKind::Combined)
                         | (
                             FolderDirection::ToProject,
                             FolderRowKind::Import | FolderRowKind::DeletedRemote
@@ -325,69 +340,29 @@ impl FolderReview {
             &[],
             &[],
         );
-        let mut rows = BTreeMap::new();
-        let mut put = |path: String, kind, reason| {
-            let local = self.web.files.get(&path);
-            let remote = self.disk.here.files.get(&path);
-            let choice_revision = match (kind, local, remote) {
-                (FolderRowKind::Conflict, Some(local), Some(remote)) => {
-                    let inputs = serde_json::to_vec(&(
-                        self.state.link.project_url(),
-                        self.dir.to_string_lossy(),
-                        &self.state.directory_identity,
-                        self.disk.here.ignore_revision(),
-                        &path,
-                        &local.sha,
-                        &remote.raw_sha,
-                        remote.disk().map(Path::to_string_lossy),
-                    ))
-                    .map_err(|error| Error::State(error.to_string()))?;
-                    Some(Digest::of(&inputs).to_hex())
-                }
-                _ => None,
-            };
-            rows.insert(
-                path.clone(),
-                FolderRow {
+        let rows = compared_rows(
+            plan,
+            &self.web,
+            &self.disk.here,
+            &self.disk.blocked,
+            empty_target,
+            |_| FolderRowKind::Conflict,
+            |path, local, remote| {
+                fingerprint(&(
+                    self.state.link.project_url(),
+                    self.dir.to_string_lossy(),
+                    &self.state.directory_identity,
+                    self.disk.here.ignore_revision(),
                     path,
-                    kind,
-                    local: local.is_some(),
-                    remote: remote.is_some(),
-                    reason,
-                    choice_revision,
-                },
-            );
-            Ok::<_, Error>(())
-        };
-        for path in plan.apply {
-            let kind = if self.web.files.contains_key(&path) {
-                FolderRowKind::Export
-            } else {
-                FolderRowKind::DeletedLocal
-            };
-            put(path, kind, None)?;
-        }
-        for path in plan.kept {
-            let kind = if self.disk.here.files.contains_key(&path) {
-                FolderRowKind::Import
-            } else if empty_target {
-                // A missing target can be restored from the project without
-                // allowing an empty-folder transfer to delete the project.
-                FolderRowKind::Conflict
-            } else {
-                FolderRowKind::DeletedRemote
-            };
-            put(path, kind, None)?;
-        }
-        for path in plan.conflicts {
-            put(path, FolderRowKind::Conflict, None)?;
-        }
-        for (path, reason) in &self.disk.blocked {
-            put(path.clone(), FolderRowKind::Blocked, Some(reason.clone()))?;
-        }
+                    &local.sha,
+                    &remote.raw_sha,
+                    remote.disk().map(Path::to_string_lossy),
+                ))
+            },
+        )?;
         Ok(FolderComparison {
             review_token: self.disk.token(&self.state, &self.rules, &self.revision)?,
-            rows: rows.into_values().collect(),
+            rows,
             empty_target,
         })
     }
@@ -399,24 +374,101 @@ impl FolderReview {
         }
         Ok(comparison)
     }
+}
 
-    fn check_file_limit(&self, paths: &[String]) -> Result<(), Error> {
-        let added = paths
-            .iter()
-            .filter(|path| !self.web.files.contains_key(*path))
-            .count();
-        let deleted = paths
-            .iter()
-            .filter(|path| !self.disk.here.files.contains_key(*path))
-            .count();
-        if added > deleted && self.web.files.len() + added - deleted > self.rules.max_files {
-            return Err(Error::Rules(format!(
-                "the project can hold at most {} files",
-                self.rules.max_files
-            )));
-        }
-        Ok(())
+/// The rows of a comparison, in path order. `both_changed` says what a file
+/// changed on both sides comes to, and `choice` is the evidence a two-sided
+/// conflict carries.
+pub(crate) fn compared_rows(
+    plan: Reconciliation,
+    web: &Snapshot,
+    here: &Scan,
+    blocked: &BTreeMap<String, String>,
+    empty_target: bool,
+    both_changed: impl Fn(&str) -> FolderRowKind,
+    choice: impl Fn(&str, &FileRecord, &Local) -> Result<String, Error>,
+) -> Result<Vec<FolderRow>, Error> {
+    let mut rows = BTreeMap::new();
+    let mut put = |path: String, kind, reason| {
+        let local = web.files.get(&path);
+        let remote = here.files.get(&path);
+        let choice_revision = match (kind, local, remote) {
+            (FolderRowKind::Conflict, Some(local), Some(remote)) => {
+                Some(choice(&path, local, remote)?)
+            }
+            _ => None,
+        };
+        rows.insert(
+            path.clone(),
+            FolderRow {
+                path,
+                kind,
+                local: local.is_some(),
+                remote: remote.is_some(),
+                reason,
+                choice_revision,
+            },
+        );
+        Ok::<_, Error>(())
+    };
+    for path in plan.apply {
+        let kind = if web.files.contains_key(&path) {
+            FolderRowKind::Export
+        } else {
+            FolderRowKind::DeletedLocal
+        };
+        put(path, kind, None)?;
     }
+    for path in plan.kept {
+        let kind = if here.files.contains_key(&path) {
+            FolderRowKind::Import
+        } else if empty_target {
+            // A missing target can be restored from the project without
+            // allowing an empty-folder transfer to delete the project.
+            FolderRowKind::Conflict
+        } else {
+            FolderRowKind::DeletedRemote
+        };
+        put(path, kind, None)?;
+    }
+    for path in plan.conflicts {
+        let kind = both_changed(&path);
+        put(path, kind, None)?;
+    }
+    for (path, reason) in blocked {
+        put(path.clone(), FolderRowKind::Blocked, Some(reason.clone()))?;
+    }
+    Ok(rows.into_values().collect())
+}
+
+/// Refuses a transfer that would leave the project with too many files.
+pub(crate) fn check_file_limit(
+    rules: &Rules,
+    web: &Snapshot,
+    here: &Scan,
+    paths: &[String],
+) -> Result<(), Error> {
+    let added = paths
+        .iter()
+        .filter(|path| !web.files.contains_key(*path))
+        .count();
+    let deleted = paths
+        .iter()
+        .filter(|path| !here.files.contains_key(*path))
+        .count();
+    if added > deleted && web.files.len() + added - deleted > rules.max_files {
+        return Err(Error::Rules(format!(
+            "the project can hold at most {} files",
+            rules.max_files
+        )));
+    }
+    Ok(())
+}
+
+/// One name for everything in `inputs`.
+pub(crate) fn fingerprint(inputs: &impl Serialize) -> Result<String, Error> {
+    let bytes = serde_json::to_vec(inputs).map_err(|error| Error::State(error.to_string()))?;
+    Ok(Digest::of(&bytes).to_hex())
 }
 
 fn load_state(dir: &Path, store: &dyn StateStore) -> Result<State, Error> {
@@ -464,65 +516,28 @@ impl DiskReview {
                 })
                 .map(|(path, _)| path.to_lowercase())
                 .collect();
-        let mut blocked = BTreeMap::new();
-        let mut case_names = BTreeMap::new();
-        for path in known {
-            if here.excludes(path) {
-                continue;
-            }
-            let live = web.files.contains_key(path) || here.files.contains_key(path);
-            let folded = path.to_lowercase();
-            if !live
-                && excluded.contains(path)
-                && agreed_case_names.contains(&folded)
-                && checked_target(dir, path).is_ok()
-                && missing_spelling(dir, path).unwrap_or(false)
-            {
-                // On a case-insensitive volume the old spelling can still
-                // resolve to the newly agreed file. Check directory entries.
-                excluded.remove(path);
-                continue;
-            }
-            let reason = match rules.check(path) {
-                Err(reason) if rules.kind_of(path).is_some() => Some(reason),
-                Err(_) => {
-                    excluded.insert(path.clone());
-                    continue;
+        let blocked = blocked_paths(
+            rules,
+            web,
+            &here,
+            known,
+            &mut excluded,
+            // On a case-insensitive volume the old spelling can still
+            // resolve to the newly agreed file. Check directory entries.
+            |path| {
+                agreed_case_names.contains(&path.to_lowercase())
+                    && checked_target(dir, path).is_ok()
+                    && missing_spelling(dir, path).unwrap_or(false)
+            },
+            |path, unread| {
+                if unread {
+                    return Some(format!("{path} could not be read as a folder file"));
                 }
-                Ok(kind)
-                    if web
-                        .files
-                        .get(path)
-                        .is_some_and(|record| record.kind != kind) =>
-                {
-                    Some(format!("{path} has an incompatible project file type"))
-                }
-                Ok(_) if excluded.contains(path) => {
-                    Some(format!("{path} could not be read as a folder file"))
-                }
-                Ok(_) => checked_target(dir, path)
+                checked_target(dir, path)
                     .err()
-                    .map(|error| error.to_string()),
-            };
-            if let Some(reason) = reason {
-                blocked.insert(path.clone(), reason);
-            }
-            // An absent baseline entry can outlive a case-only rename.
-            if !live && !excluded.contains(path) {
-                continue;
-            }
-            if let Some(other) = case_names.insert(folded, path) {
-                blocked.insert(
-                    other.clone(),
-                    format!("{other} differs from {path} only by case"),
-                );
-                blocked.insert(
-                    path.clone(),
-                    format!("{path} differs from {other} only by case"),
-                );
-            }
-        }
-        excluded.extend(blocked.keys().cloned());
+                    .map(|error| error.to_string())
+            },
+        );
         Ok(Self {
             here,
             excluded,
@@ -537,7 +552,7 @@ impl DiskReview {
             .iter()
             .map(|(path, file)| (path, file.disk().map(Path::to_string_lossy), &file.raw_sha))
             .collect::<Vec<_>>();
-        let inputs = serde_json::to_vec(&(
+        fingerprint(&(
             state.to_json()?,
             project,
             folder,
@@ -549,33 +564,93 @@ impl DiskReview {
             rules.max_files,
             rules.max_path,
         ))
-        .map_err(|error| Error::State(error.to_string()))?;
-        Ok(Digest::of(&inputs).to_hex())
     }
+}
 
-    fn agree(&self, state: &mut State, web: &Snapshot) {
-        for (path, file) in &self.here.files {
-            if self.excluded.contains(path) {
+/// Finds the known paths no transfer may touch and why, and adds them to
+/// `excluded`. `renamed` says whether a path the scan could not read is only
+/// the old spelling of a file agreed on since. `refused` gives the target's
+/// own reason, told whether the scan found the path but could not read it.
+pub(crate) fn blocked_paths(
+    rules: &Rules,
+    web: &Snapshot,
+    here: &Scan,
+    known: BTreeSet<&String>,
+    excluded: &mut BTreeSet<String>,
+    renamed: impl Fn(&str) -> bool,
+    refused: impl Fn(&str, bool) -> Option<String>,
+) -> BTreeMap<String, String> {
+    let mut blocked = BTreeMap::new();
+    let mut case_names = BTreeMap::new();
+    for path in known {
+        if here.excludes(path) {
+            continue;
+        }
+        let live = web.files.contains_key(path) || here.files.contains_key(path);
+        if !live && excluded.contains(path) && renamed(path) {
+            excluded.remove(path);
+            continue;
+        }
+        let reason = match rules.check(path) {
+            Err(reason) if rules.kind_of(path).is_some() => Some(reason),
+            Err(_) => {
+                excluded.insert(path.clone());
                 continue;
             }
-            if let Some(record) = web
-                .files
-                .get(path)
-                .filter(|record| record.kind == file.kind && record.sha == file.sha)
+            Ok(kind)
+                if web
+                    .files
+                    .get(path)
+                    .is_some_and(|record| record.kind != kind) =>
             {
-                state.files.insert(path.clone(), record.clone());
-                state.synced.insert(path.clone());
-                state.uncertain.remove(path);
+                Some(format!("{path} has an incompatible project file type"))
             }
-        }
-        let keep = |path: &String| {
-            self.excluded.contains(path)
-                || web.files.contains_key(path)
-                || self.here.files.contains_key(path)
+            Ok(_) => refused(path, excluded.contains(path)),
         };
-        state.files.retain(|path, _| keep(path));
-        state.uncertain.retain(keep);
+        if let Some(reason) = reason {
+            blocked.insert(path.clone(), reason);
+        }
+        // An absent baseline entry can outlive a case-only rename.
+        if !live && !excluded.contains(path) {
+            continue;
+        }
+        if let Some(other) = case_names.insert(path.to_lowercase(), path) {
+            blocked.insert(
+                other.clone(),
+                format!("{other} differs from {path} only by case"),
+            );
+            blocked.insert(
+                path.clone(),
+                format!("{path} differs from {other} only by case"),
+            );
+        }
     }
+    excluded.extend(blocked.keys().cloned());
+    blocked
+}
+
+/// Records the files both sides hold alike as agreed, and forgets those
+/// neither side has any more.
+pub(crate) fn agree(state: &mut State, web: &Snapshot, here: &Scan, excluded: &BTreeSet<String>) {
+    for (path, file) in &here.files {
+        if excluded.contains(path) {
+            continue;
+        }
+        if let Some(record) = web
+            .files
+            .get(path)
+            .filter(|record| record.kind == file.kind && record.sha == file.sha)
+        {
+            state.files.insert(path.clone(), record.clone());
+            state.synced.insert(path.clone());
+            state.uncertain.remove(path);
+        }
+    }
+    let keep = |path: &String| {
+        excluded.contains(path) || web.files.contains_key(path) || here.files.contains_key(path)
+    };
+    state.files.retain(|path, _| keep(path));
+    state.uncertain.retain(keep);
 }
 
 fn missing_spelling(dir: &Path, path: &str) -> std::io::Result<bool> {

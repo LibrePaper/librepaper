@@ -67,6 +67,13 @@ impl Local {
         }
         Ok(bytes)
     }
+
+    pub(crate) fn record(&self) -> FileRecord {
+        FileRecord {
+            kind: self.kind,
+            sha: self.sha.clone(),
+        }
+    }
 }
 
 /// The bytes of a blob, named by the path it has in the commit.
@@ -77,8 +84,9 @@ fn blob(git: &Git, path: &str, oid: &str) -> Result<Vec<u8>, Error> {
 
 pub(crate) struct Scan {
     pub files: BTreeMap<String, Local>,
-    /// For a scan of a commit, every path the commit holds, whatever it is.
-    committed: Option<BTreeSet<String>>,
+    /// For a scan of a commit, every path the commit holds, whatever it is,
+    /// and how its tree spells that path.
+    committed: Option<BTreeMap<String, String>>,
     /// The paths the scan was asked to leave out, in the server's spelling.
     exclusions: Exclusions,
     folder_ignores: BTreeMap<PathBuf, Gitignore>,
@@ -92,16 +100,33 @@ impl Scan {
     pub(crate) fn records(&self) -> BTreeMap<String, FileRecord> {
         self.files
             .iter()
-            .map(|(path, local)| {
-                (
-                    path.clone(),
-                    FileRecord {
-                        kind: local.kind,
-                        sha: local.sha.clone(),
-                    },
-                )
-            })
+            .map(|(path, local)| (path.clone(), local.record()))
             .collect()
+    }
+
+    /// How the tree of the scanned commit spells `path`. A path it does not
+    /// hold is spelled as the project spells it.
+    pub(crate) fn spelling<'a>(&'a self, path: &'a str) -> &'a str {
+        self.committed
+            .as_ref()
+            .and_then(|held| held.get(path))
+            .map_or(path, String::as_str)
+    }
+
+    /// Whether the scanned commit cannot take `path` as it stands: a file sits
+    /// where a directory above it would be, or a directory has its name. Git
+    /// would make room by dropping what is there.
+    pub(crate) fn obstructs(&self, path: &str) -> bool {
+        let Some(held) = &self.committed else {
+            return false;
+        };
+        let below = format!("{path}/");
+        path.match_indices('/')
+            .any(|(at, _)| held.contains_key(&path[..at]))
+            || held
+                .range(below.clone()..)
+                .next()
+                .is_some_and(|(other, _)| other.starts_with(&below))
     }
 }
 
@@ -161,7 +186,7 @@ impl Scan {
             .into_iter()
             .filter(|path| !self.files.contains_key(path.as_str()))
             .filter(|path| match &self.committed {
-                Some(held) => held.contains(path.as_str()),
+                Some(held) => held.contains_key(path.as_str()),
                 None => inside(dir, path).is_ok_and(|target| may_exist(&target)),
             })
             .cloned()
@@ -232,20 +257,9 @@ impl Exclusions {
     }
 
     fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
-        // All callers supply project-relative paths, including paths absent
-        // from the checkout and paths read from another commit.
-        let mut builder = GitignoreBuilder::new(".");
-        for (index, line) in contents.lines().enumerate() {
-            builder
-                .add_line(None, &nfc(line))
-                .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}:{}: {error}", index + 1)))?;
-        }
-        let patterns = builder
-            .build()
-            .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}: {error}")))?;
         Ok(Self {
             paths: exclude.iter().map(|entry| nfc(entry)).collect(),
-            patterns,
+            patterns: patterns(IGNORE_FILE, contents)?,
             revision: Digest::of(contents.as_bytes()).to_hex(),
         })
     }
@@ -261,6 +275,22 @@ impl Exclusions {
                 .matched_path_or_any_parents(path, false)
                 .is_ignore()
     }
+}
+
+/// The patterns of the ignore file `name`, matched against paths relative to
+/// the directory it is in.
+fn patterns(name: &str, contents: &str) -> Result<Gitignore, Error> {
+    // All callers supply project-relative paths, including paths absent
+    // from the checkout and paths read from another commit.
+    let mut builder = GitignoreBuilder::new(".");
+    for (index, line) in contents.lines().enumerate() {
+        builder
+            .add_line(None, &nfc(line))
+            .map_err(|error| Error::Invalid(format!("{name}:{}: {error}", index + 1)))?;
+    }
+    builder
+        .build()
+        .map_err(|error| Error::Invalid(format!("{name}: {error}")))
 }
 
 fn read_ignore(dir: &Path) -> Result<String, Error> {
@@ -423,24 +453,35 @@ fn local_of(path: &str, kind: Kind, bytes: Vec<u8>, source: Source) -> Option<Lo
     }
 }
 
-/// Reads the files a commit holds, with the same filters as `scan`. Only
-/// regular files count: a symbolic link or a submodule is left out. The disk is
-/// not looked at, so what is untracked or edited since the commit is not here.
-/// Each blob is read with its own `git cat-file blob`, so no more than one
-/// file is in memory at a time. Attributes are those git reports for the paths
-/// in the work tree.
-pub(crate) fn scan_commit(
-    git: &Git,
-    commit: &str,
-    rules: &Rules,
-    exclude: &[String],
-) -> Result<Scan, Error> {
-    let mut contents = String::new();
-    let listing = git.read(&["ls-tree", "-r", "-z", "--full-tree", commit])?;
+/// A file of a commit the project could hold.
+struct Entry {
+    path: String,
+    /// The path as the tree spells it.
+    spelled: String,
+    oid: String,
+    kind: Kind,
+}
 
-    let mut committed = BTreeSet::new();
-    // The project path, the path as the tree spells it, the blob and the kind.
-    let mut found: Vec<(String, String, String, Kind)> = Vec::new();
+/// What the tree of a commit holds, before any project file is read.
+struct Tree {
+    /// Every path, whatever it is, and its spelling.
+    committed: BTreeMap<String, String>,
+    /// The regular files the rules accept.
+    found: Vec<Entry>,
+    /// The contents of the root `.librepaperignore`.
+    ignore: String,
+    /// The path and the blob of every `.gitignore`.
+    gitignores: Vec<(String, String)>,
+}
+
+fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
+    let mut tree = Tree {
+        committed: BTreeMap::new(),
+        found: Vec::new(),
+        ignore: String::new(),
+        gitignores: Vec::new(),
+    };
+    let listing = git.read(&["ls-tree", "-r", "-z", "--full-tree", commit])?;
     for entry in listing.split(|byte| *byte == 0).filter(|e| !e.is_empty()) {
         // <mode> SP <type> SP <object> TAB <path>
         let Some(tab) = entry.iter().position(|byte| *byte == b'\t') else {
@@ -461,16 +502,20 @@ pub(crate) fn scan_commit(
             continue;
         };
         let path = nfc(spelled);
-        committed.insert(path.clone());
+        tree.committed.insert(path.clone(), spelled.to_string());
         if !matches!(mode, "100644" | "100755") {
             continue;
         }
         if path == IGNORE_FILE {
-            contents = String::from_utf8(blob(git, IGNORE_FILE, oid)?)
+            tree.ignore = String::from_utf8(blob(git, IGNORE_FILE, oid)?)
                 .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}: {error}")))?;
             continue;
         }
         if path.split('/').count() > MAX_SEGMENTS {
+            continue;
+        }
+        if path.rsplit('/').next() == Some(".gitignore") {
+            tree.gitignores.push((path, oid.to_string()));
             continue;
         }
         let kind = match rules.check(&path) {
@@ -483,37 +528,108 @@ pub(crate) fn scan_commit(
                 continue;
             }
         };
-        found.push((path, spelled.to_string(), oid.to_string(), kind));
+        tree.found.push(Entry {
+            path,
+            spelled: spelled.to_string(),
+            oid: oid.to_string(),
+            kind,
+        });
     }
+    Ok(tree)
+}
 
-    // The ignore file can occur anywhere in the tree listing.
-    let exclusions = Exclusions::new(exclude, &contents)?;
-    found.retain(|item| !exclusions.matches(&item.0));
+/// Reads each blob with its own `git cat-file blob`, so no more than one file
+/// is in memory at a time.
+fn read_entries(git: &Git, found: Vec<Entry>) -> Result<BTreeMap<String, Local>, Error> {
+    let mut files = BTreeMap::new();
+    for entry in found {
+        let bytes = blob(git, &entry.path, &entry.oid)?;
+        let source = Source::Blob {
+            git: git.clone(),
+            oid: entry.oid,
+        };
+        if let Some(local) = local_of(&entry.path, entry.kind, bytes, source) {
+            files.insert(entry.path, local);
+        }
+    }
+    Ok(files)
+}
+
+/// Reads the files a commit holds, with the same filters as `scan`. Only
+/// regular files count: a symbolic link or a submodule is left out. The disk is
+/// not looked at, so what is untracked or edited since the commit is not here.
+/// Attributes are those git reports for the paths in the work tree.
+pub(crate) fn scan_commit(
+    git: &Git,
+    commit: &str,
+    rules: &Rules,
+    exclude: &[String],
+) -> Result<Scan, Error> {
+    let mut tree = read_tree(git, commit, rules)?;
+    let exclusions = Exclusions::new(exclude, &tree.ignore)?;
+    tree.found.retain(|entry| !exclusions.matches(&entry.path));
 
     // The walk of a working tree skips what git ignores, a tracked file
     // included, and so does a commit.
-    let spelled: Vec<String> = found.iter().map(|item| item.1.clone()).collect();
+    let spelled: Vec<String> = tree.found.iter().map(|one| one.spelled.clone()).collect();
     let ignored = git.ignored(&spelled)?;
     let unset = git.unset_librepaper(&spelled)?;
-    found.retain(|item| !ignored.contains(&item.1) && !unset.contains(&item.1));
+    tree.found
+        .retain(|entry| !ignored.contains(&entry.spelled) && !unset.contains(&entry.spelled));
 
-    let mut files = BTreeMap::new();
-    for (path, _, oid, kind) in found {
-        let bytes = blob(git, &path, &oid)?;
-        let source = Source::Blob {
-            git: git.clone(),
-            oid,
-        };
-        if let Some(local) = local_of(&path, kind, bytes, source) {
-            files.insert(path, local);
-        }
-    }
     Ok(Scan {
-        files,
+        files: read_entries(git, tree.found)?,
         exclusions,
         folder_ignores: BTreeMap::new(),
-        committed: Some(committed),
+        committed: Some(tree.committed),
     })
+}
+
+/// Reads the files a branch holds at `tip` from a repository without a work
+/// tree, with the filters of `scan_commit`. The ignore files and attributes
+/// are the commit's own, and they are asked about the `known` paths too, so a
+/// project file the branch has no copy of yet is kept out by them as well.
+/// Without a tip the branch does not exist and holds nothing.
+pub(crate) fn scan_branch(
+    git: &Git,
+    tip: Option<&str>,
+    rules: &Rules,
+    known: &BTreeSet<&String>,
+) -> Result<Scan, Error> {
+    let Some(tip) = tip else {
+        return Ok(Scan {
+            files: BTreeMap::new(),
+            exclusions: Exclusions::new(&[], "")?,
+            folder_ignores: BTreeMap::new(),
+            committed: Some(BTreeMap::new()),
+        });
+    };
+    let tree = read_tree(git, tip, rules)?;
+    let mut asked: Vec<String> = tree.found.iter().map(|one| one.spelled.clone()).collect();
+    // Git gives up on a path that leaves the repository, which the rules refuse.
+    let allowed = known.iter().filter(|path| rules.check(path).is_ok());
+    asked.extend(allowed.map(|path| (*path).clone()));
+    let unset: Vec<String> = git.unset_librepaper_in(tip, &asked)?.into_iter().collect();
+
+    let mut folder_ignores = BTreeMap::new();
+    for (path, oid) in &tree.gitignores {
+        let bytes = blob(git, path, oid)?;
+        let contents = String::from_utf8_lossy(&bytes);
+        // Git skips a byte order mark at the start of an ignore file.
+        let contents = contents.strip_prefix('\u{feff}').unwrap_or(&contents);
+        let dir = Path::new(path).parent().unwrap_or(Path::new(""));
+        folder_ignores.insert(dir.to_path_buf(), patterns(path, contents)?);
+    }
+    let mut scan = Scan {
+        files: BTreeMap::new(),
+        exclusions: Exclusions::new(&unset, &tree.ignore)?,
+        folder_ignores,
+        committed: Some(tree.committed),
+    };
+    let mut found = tree.found;
+    found.retain(|entry| !scan.excludes(&entry.path));
+    scan.files = read_entries(git, found)?;
+    Ok(scan)
 }
 
 /// The path below the directory with `/` between its parts, or `None` when a
