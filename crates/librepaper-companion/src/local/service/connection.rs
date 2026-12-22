@@ -3376,7 +3376,10 @@ pub(super) fn read_ignore_file(root: &Path) -> Result<(bool, String), Failure> {
             }
             let mut bytes = Vec::new();
             std::fs::File::open(file)
-                .and_then(|file| file.take(MAX_IGNORE_BYTES as u64 + 1).read_to_end(&mut bytes))
+                .and_then(|file| {
+                    file.take(MAX_IGNORE_BYTES as u64 + 1)
+                        .read_to_end(&mut bytes)
+                })
                 .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
             if bytes.len() > MAX_IGNORE_BYTES {
                 return Err(oversized_ignore());

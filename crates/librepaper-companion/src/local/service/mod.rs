@@ -877,7 +877,14 @@ async fn dispatch(
             folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Choose).await
         }
         ["folders", "disconnect"] if *method == Method::POST => {
-            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Disconnect).await
+            folder_sync::handle(
+                inner,
+                headers,
+                origin,
+                request,
+                folder_sync::Route::Disconnect,
+            )
+            .await
         }
         ["folders", "check"] if *method == Method::POST => {
             folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Check).await
@@ -889,10 +896,24 @@ async fn dispatch(
             folder_sync::handle(inner, headers, origin, request, folder_sync::Route::File).await
         }
         ["folders", "ignore", "read"] if *method == Method::POST => {
-            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::IgnoreRead).await
+            folder_sync::handle(
+                inner,
+                headers,
+                origin,
+                request,
+                folder_sync::Route::IgnoreRead,
+            )
+            .await
         }
         ["folders", "ignore", "save"] if *method == Method::POST => {
-            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::IgnoreSave).await
+            folder_sync::handle(
+                inner,
+                headers,
+                origin,
+                request,
+                folder_sync::Route::IgnoreSave,
+            )
+            .await
         }
         ["folders", "retry"] if *method == Method::POST => {
             folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Retry).await

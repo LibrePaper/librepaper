@@ -521,8 +521,16 @@ async fn push_inner(
         bases: &bases,
         commit: source_commit,
     };
-    let context = PushContext { client, dir, store, options };
-    match context.send(&mut state, source, revision, deletions, || Ok(())).await? {
+    let context = PushContext {
+        client,
+        dir,
+        store,
+        options,
+    };
+    match context
+        .send(&mut state, source, revision, deletions, || Ok(()))
+        .await?
+    {
         PushOutcome::Nothing => Ok(settled.unwrap_or(PushOutcome::Nothing)),
         outcome => Ok(outcome),
     }
@@ -577,8 +585,14 @@ impl PushContext<'_> {
             bases: &web.texts,
             commit: None,
         };
-        self.send(state, source, Some(revision), Some(&changes.deleted), recheck)
-            .await
+        self.send(
+            state,
+            source,
+            Some(revision),
+            Some(&changes.deleted),
+            recheck,
+        )
+        .await
     }
 
     async fn send(
@@ -625,7 +639,8 @@ impl PushContext<'_> {
                 state.bind_directory(self.dir)?;
             }
             let mut sync = json!({"provider": "cli", "message": self.options.message});
-            if let Some(author) = self.options
+            if let Some(author) = self
+                .options
                 .author
                 .as_deref()
                 .map(str::trim)
@@ -664,7 +679,9 @@ impl PushContext<'_> {
                 upsert_files,
                 deleted_paths: source.changes.deleted.clone(),
                 commit: source.commit.clone().or_else(|| {
-                    self.store.repository().and_then(|root| Git::at(root).rev("HEAD"))
+                    self.store
+                        .repository()
+                        .and_then(|root| Git::at(root).rev("HEAD"))
                 }),
             };
             // Saved before the post, so an answer that never arrives can be settled

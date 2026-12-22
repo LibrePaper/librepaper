@@ -119,15 +119,24 @@ pub async fn folder_diff(
         .iter()
         .any(|row| row.path == path && row.kind != FolderRowKind::Blocked)
     {
-        return Err(Error::Invalid("this file is not in the folder comparison".into()));
+        return Err(Error::Invalid(
+            "this file is not in the folder comparison".into(),
+        ));
     }
     let remote = review.disk.here.files.get(path);
-    let binary = review.web.files.get(path).is_some_and(|file| file.kind == Kind::Asset)
+    let binary = review
+        .web
+        .files
+        .get(path)
+        .is_some_and(|file| file.kind == Kind::Asset)
         || remote.is_some_and(|file| file.kind == Kind::Asset);
     let old = review.web.texts.get(path);
     let new = remote.and_then(|file| file.text.as_ref());
     const DIFF_LIMIT: usize = 1024 * 1024;
-    let too_large = old.into_iter().chain(new).any(|text| text.len() > DIFF_LIMIT);
+    let too_large = old
+        .into_iter()
+        .chain(new)
+        .any(|text| text.len() > DIFF_LIMIT);
     let show_text = !binary && !too_large;
     Ok(FolderDiff {
         old_text: old.filter(|_| show_text).cloned(),
@@ -174,15 +183,23 @@ pub async fn apply_folder(
             recover_journal(dir, store)?;
             // The selected conflict bases come from the reviewed project,
             // while the persisted baseline advances only on acceptance.
-            let context = PushContext { client, dir, store, options: &push };
-            match context.send_folder(
-                &mut review.state,
-                &review.disk.here,
-                &review.web,
-                &paths,
-                &review.revision,
-                recheck,
-            ).await? {
+            let context = PushContext {
+                client,
+                dir,
+                store,
+                options: &push,
+            };
+            match context
+                .send_folder(
+                    &mut review.state,
+                    &review.disk.here,
+                    &review.web,
+                    &paths,
+                    &review.revision,
+                    recheck,
+                )
+                .await?
+            {
                 PushOutcome::Pushed { .. } | PushOutcome::Nothing => Ok(()),
                 PushOutcome::Refused { .. } => Err(Error::ReviewStale),
                 PushOutcome::Suggestion { path } => Err(Error::FolderSuggestion(path)),
@@ -195,14 +212,21 @@ pub async fn apply_folder(
                 &review.web,
                 &review.disk.here,
                 &paths,
-            ).await?;
+            )
+            .await?;
             if crate::project_revision(client, &review.state.link).await? != review.revision {
                 return Err(Error::ReviewStale);
             }
             recheck()?;
             recover_journal(dir, store)?;
             apply_folder_writes(
-                dir, store, &mut review.state, &review.web, &review.disk.here, &paths, &staged,
+                dir,
+                store,
+                &mut review.state,
+                &review.web,
+                &review.disk.here,
+                &paths,
+                &staged,
             )?;
             Ok(())
         }
@@ -216,28 +240,41 @@ impl FolderComparison {
         }
         let selected: BTreeSet<&str> = options.paths.iter().map(String::as_str).collect();
         let left: BTreeSet<&str> = options.leave.iter().map(String::as_str).collect();
-        let conflicts = self.rows.iter()
+        let conflicts = self
+            .rows
+            .iter()
             .filter(|row| row.kind == FolderRowKind::Conflict)
-            .filter(|row| !selected.contains(row.path.as_str()) && !left.contains(row.path.as_str()))
+            .filter(|row| {
+                !selected.contains(row.path.as_str()) && !left.contains(row.path.as_str())
+            })
             .map(|row| row.path.clone())
             .collect::<Vec<_>>();
         if !conflicts.is_empty() {
             return Err(Error::FolderConflicts(conflicts));
         }
-        let permitted: Vec<&FolderRow> = self.rows.iter()
+        let permitted: Vec<&FolderRow> = self
+            .rows
+            .iter()
             .filter(|row| selected.contains(row.path.as_str()))
             .filter(|row| !left.contains(row.path.as_str()))
             .filter(|row| match (options.direction, row.kind) {
                 (_, FolderRowKind::Conflict) => true,
-                (FolderDirection::ToProject, FolderRowKind::Import | FolderRowKind::DeletedRemote) => true,
-                (FolderDirection::ToTarget, FolderRowKind::Export | FolderRowKind::DeletedLocal) => true,
+                (
+                    FolderDirection::ToProject,
+                    FolderRowKind::Import | FolderRowKind::DeletedRemote,
+                ) => true,
+                (
+                    FolderDirection::ToTarget,
+                    FolderRowKind::Export | FolderRowKind::DeletedLocal,
+                ) => true,
                 _ => false,
             })
             .collect();
         if permitted.len() != selected.len() {
             return Err(Error::ReviewStale);
         }
-        let deletes: BTreeSet<&str> = permitted.iter()
+        let deletes: BTreeSet<&str> = permitted
+            .iter()
             .filter(|row| match options.direction {
                 FolderDirection::ToProject => !row.remote,
                 FolderDirection::ToTarget => !row.local,
@@ -247,7 +284,10 @@ impl FolderComparison {
         let approved: BTreeSet<&str> = options.deletions.iter().map(String::as_str).collect();
         if deletes != approved {
             return Err(Error::UnreviewedDeletions(
-                deletes.symmetric_difference(&approved).map(|path| (*path).to_owned()).collect(),
+                deletes
+                    .symmetric_difference(&approved)
+                    .map(|path| (*path).to_owned())
+                    .collect(),
             ));
         }
         Ok(permitted.into_iter().map(|row| row.path.clone()).collect())
@@ -268,19 +308,39 @@ impl FolderReview {
         let rules = client.rules().await?;
         let (web, revision) = client.head_with_revision(&state.link.slug).await?;
         let disk = DiskReview::read(dir, &rules, &state, &web)?;
-        Ok(Self { state, rules, web, revision, disk })
+        Ok(Self {
+            state,
+            rules,
+            web,
+            revision,
+            disk,
+        })
     }
 
     fn comparison(&self) -> Result<FolderComparison, Error> {
         let empty_target = !self.state.files.is_empty() && self.disk.here.files.is_empty();
         let plan = reconcile_scan(
-            &self.state, &self.disk.here, &self.web, &self.disk.excluded, &[], &[],
+            &self.state,
+            &self.disk.here,
+            &self.web,
+            &self.disk.excluded,
+            &[],
+            &[],
         );
         let mut rows = BTreeMap::new();
         let mut put = |path: String, kind, reason| {
             let local = self.web.files.contains_key(&path);
             let remote = self.disk.here.files.contains_key(&path);
-            rows.insert(path.clone(), FolderRow { path, kind, local, remote, reason });
+            rows.insert(
+                path.clone(),
+                FolderRow {
+                    path,
+                    kind,
+                    local,
+                    remote,
+                    reason,
+                },
+            );
         };
         for path in plan.apply {
             let kind = if self.web.files.contains_key(&path) {
@@ -324,11 +384,18 @@ impl FolderReview {
     }
 
     fn check_file_limit(&self, paths: &[String]) -> Result<(), Error> {
-        let added = paths.iter().filter(|path| !self.web.files.contains_key(*path)).count();
-        let deleted = paths.iter().filter(|path| !self.disk.here.files.contains_key(*path)).count();
+        let added = paths
+            .iter()
+            .filter(|path| !self.web.files.contains_key(*path))
+            .count();
+        let deleted = paths
+            .iter()
+            .filter(|path| !self.disk.here.files.contains_key(*path))
+            .count();
         if added > deleted && self.web.files.len() + added - deleted > self.rules.max_files {
             return Err(Error::Rules(format!(
-                "the project can hold at most {} files", self.rules.max_files
+                "the project can hold at most {} files",
+                self.rules.max_files
             )));
         }
         Ok(())
@@ -361,8 +428,13 @@ struct DiskReview {
 impl DiskReview {
     fn read(dir: &Path, rules: &Rules, state: &State, web: &Snapshot) -> Result<Self, Error> {
         let here = scan(dir, rules, None, &[])?;
-        let known: BTreeSet<&String> = state.files.keys().chain(&state.uncertain)
-            .chain(web.files.keys()).chain(here.files.keys()).collect();
+        let known: BTreeSet<&String> = state
+            .files
+            .keys()
+            .chain(&state.uncertain)
+            .chain(web.files.keys())
+            .chain(here.files.keys())
+            .collect();
         let mut excluded = here.unavailable(dir, known.iter().copied());
         let mut blocked = BTreeMap::new();
         let mut case_names = BTreeMap::new();
@@ -376,33 +448,63 @@ impl DiskReview {
                     excluded.insert(path.clone());
                     continue;
                 }
-                Ok(kind) if web.files.get(path).is_some_and(|record| record.kind != kind) => {
+                Ok(kind)
+                    if web
+                        .files
+                        .get(path)
+                        .is_some_and(|record| record.kind != kind) =>
+                {
                     Some(format!("{path} has an incompatible project file type"))
                 }
-                Ok(_) if excluded.contains(path) => Some(format!("{path} could not be read as a folder file")),
-                Ok(_) => checked_target(dir, path).err().map(|error| error.to_string()),
+                Ok(_) if excluded.contains(path) => {
+                    Some(format!("{path} could not be read as a folder file"))
+                }
+                Ok(_) => checked_target(dir, path)
+                    .err()
+                    .map(|error| error.to_string()),
             };
             if let Some(reason) = reason {
                 blocked.insert(path.clone(), reason);
             }
             if let Some(other) = case_names.insert(path.to_lowercase(), path) {
-                blocked.insert(other.clone(), format!("{other} differs from {path} only by case"));
-                blocked.insert(path.clone(), format!("{path} differs from {other} only by case"));
+                blocked.insert(
+                    other.clone(),
+                    format!("{other} differs from {path} only by case"),
+                );
+                blocked.insert(
+                    path.clone(),
+                    format!("{path} differs from {other} only by case"),
+                );
             }
         }
         excluded.extend(blocked.keys().cloned());
-        Ok(Self { here, excluded, blocked })
+        Ok(Self {
+            here,
+            excluded,
+            blocked,
+        })
     }
 
     fn token(&self, state: &State, rules: &Rules, project: &str) -> Result<String, Error> {
-        let folder = self.here.files.iter().map(|(path, file)| {
-            (path, file.disk().map(Path::to_string_lossy), &file.raw_sha)
-        }).collect::<Vec<_>>();
+        let folder = self
+            .here
+            .files
+            .iter()
+            .map(|(path, file)| (path, file.disk().map(Path::to_string_lossy), &file.raw_sha))
+            .collect::<Vec<_>>();
         let inputs = serde_json::to_vec(&(
-            state.to_json()?, project, folder, self.here.ignore_revision(), &self.excluded,
-            &self.blocked, &rules.text_extensions, &rules.asset_extensions, rules.max_files,
+            state.to_json()?,
+            project,
+            folder,
+            self.here.ignore_revision(),
+            &self.excluded,
+            &self.blocked,
+            &rules.text_extensions,
+            &rules.asset_extensions,
+            rules.max_files,
             rules.max_path,
-        )).map_err(|error| Error::State(error.to_string()))?;
+        ))
+        .map_err(|error| Error::State(error.to_string()))?;
         Ok(Digest::of(&inputs).to_hex())
     }
 
@@ -411,16 +513,21 @@ impl DiskReview {
             if self.excluded.contains(path) {
                 continue;
             }
-            if let Some(record) = web.files.get(path).filter(|record| {
-                record.kind == file.kind && record.sha == file.sha
-            }) {
+            if let Some(record) = web
+                .files
+                .get(path)
+                .filter(|record| record.kind == file.kind && record.sha == file.sha)
+            {
                 state.files.insert(path.clone(), record.clone());
                 state.synced.insert(path.clone());
                 state.uncertain.remove(path);
             }
         }
-        let keep = |path: &String| self.excluded.contains(path)
-            || web.files.contains_key(path) || self.here.files.contains_key(path);
+        let keep = |path: &String| {
+            self.excluded.contains(path)
+                || web.files.contains_key(path)
+                || self.here.files.contains_key(path)
+        };
         state.files.retain(|path, _| keep(path));
         state.uncertain.retain(keep);
     }
@@ -461,7 +568,9 @@ mod tests {
         }
 
         async fn check(&self) -> FolderComparison {
-            review_folder(&self.fake.client(), self.dir.path(), &self.store).await.unwrap()
+            review_folder(&self.fake.client(), self.dir.path(), &self.store)
+                .await
+                .unwrap()
         }
 
         async fn apply(&self, options: &FolderApplyOptions) -> Result<(), Error> {
@@ -509,9 +618,17 @@ mod tests {
         assert!(comparison.rows.is_empty());
         assert_eq!(fixture.store.load().unwrap().unwrap(), before);
         assert!(fixture.check().await.rows.is_empty());
-        assert!(fixture.store.load().unwrap().unwrap().files.contains_key("same.tex"));
+        assert!(fixture
+            .store
+            .load()
+            .unwrap()
+            .unwrap()
+            .files
+            .contains_key("same.tex"));
 
-        fixture.fake.set_current(files(&[("same.tex", "edited on the web\n")]));
+        fixture
+            .fake
+            .set_current(files(&[("same.tex", "edited on the web\n")]));
         let moved = fixture.check().await;
         assert_eq!(moved.rows[0].kind, FolderRowKind::Export);
         let diff = folder_diff(
@@ -520,7 +637,9 @@ mod tests {
             &fixture.store,
             "same.tex",
             &moved.review_token,
-        ).await.unwrap();
+        )
+        .await
+        .unwrap();
         assert_eq!(diff.old_text.as_deref(), Some("edited on the web\n"));
         assert_eq!(diff.new_text.as_deref(), Some("same\n"));
     }
@@ -530,18 +649,33 @@ mod tests {
         let fixture = Fixture::new(&[]).await;
         fixture.put("paper.tex", "before\n");
         let comparison = fixture.check().await;
-        let apply = options(&comparison, FolderDirection::ToProject, &["paper.tex"], &[], &[]);
+        let apply = options(
+            &comparison,
+            FolderDirection::ToProject,
+            &["paper.tex"],
+            &[],
+            &[],
+        );
 
         fixture.put("paper.tex", "after\n");
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::ReviewStale)));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::ReviewStale)
+        ));
         fixture.put("paper.tex", "before\n");
         fixture.fake.set_current(files(&[("other.tex", "web\n")]));
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::ReviewStale)));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::ReviewStale)
+        ));
         fixture.fake.set_current(files(&[]));
 
         // Even when no file would be excluded, the rules changed after review.
         fixture.put(".librepaperignore", "# changed\n");
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::ReviewStale)));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::ReviewStale)
+        ));
         assert!(fixture.fake.posted().is_empty());
         assert!(fixture.store.load().unwrap().unwrap().files.is_empty());
     }
@@ -554,7 +688,8 @@ mod tests {
             ("opposite.tex", "original\n"),
             ("gone.tex", "gone\n"),
             ("moved.tex", "moved\n"),
-        ]).await;
+        ])
+        .await;
         fixture.check().await;
         let baseline = fixture.store.load().unwrap().unwrap();
         fixture.put("chosen.tex", "folder chosen\n");
@@ -577,11 +712,21 @@ mod tests {
         ]));
         let comparison = fixture.check().await;
         let mut apply = options(
-            &comparison, FolderDirection::ToProject, &["chosen.tex", "gone.tex"], &[], &[],
+            &comparison,
+            FolderDirection::ToProject,
+            &["chosen.tex", "gone.tex"],
+            &[],
+            &[],
         );
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::FolderConflicts(_))));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::FolderConflicts(_))
+        ));
         apply.leave = vec!["skipped.tex".into(), "moved.tex".into()];
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::UnreviewedDeletions(_))));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::UnreviewedDeletions(_))
+        ));
         apply.deletions = vec!["gone.tex".into()];
         fixture.apply(&apply).await.unwrap();
 
@@ -589,13 +734,19 @@ mod tests {
         assert_eq!(posted.len(), 1);
         let sent = &posted[0]["change"];
         assert_eq!(sent["dependencies"][0]["path"], "chosen.tex");
-        assert_eq!(sent["dependencies"][0]["file_hash"], Digest::of(b"web chosen\n").to_hex());
+        assert_eq!(
+            sent["dependencies"][0]["file_hash"],
+            Digest::of(b"web chosen\n").to_hex()
+        );
         assert_eq!(sent["delete"][0]["path"], "gone.tex");
         assert_eq!(sent["delete"].as_array().unwrap().len(), 1);
         assert!(sent["create"].as_array().unwrap().is_empty());
         assert!(sent.get("rename_checked").is_none());
         for path in ["opposite.tex", "skipped.tex", "moved.tex"] {
-            assert_eq!(fixture.store.load().unwrap().unwrap().files[path], baseline.files[path]);
+            assert_eq!(
+                fixture.store.load().unwrap().unwrap().files[path],
+                baseline.files[path]
+            );
         }
         assert_eq!(fixture.read("opposite.tex"), "original\n");
         assert_eq!(fixture.read("skipped.tex"), "folder skipped\n");
@@ -611,7 +762,8 @@ mod tests {
             ("ours.tex", "original\n"),
             ("unselected.tex", "original\n"),
             ("ignored.tex", "original\n"),
-        ]).await;
+        ])
+        .await;
         fixture.check().await;
         fixture.put("conflict.tex", "folder edits\r\n");
         fixture.put("ours.tex", "folder only\n");
@@ -624,9 +776,16 @@ mod tests {
         let comparison = fixture.check().await;
         assert!(!comparison.rows.iter().any(|row| row.path == "ignored.tex"));
         let mut apply = options(
-            &comparison, FolderDirection::ToTarget, &["conflict.tex", "gone.tex"], &[], &[],
+            &comparison,
+            FolderDirection::ToTarget,
+            &["conflict.tex", "gone.tex"],
+            &[],
+            &[],
         );
-        assert!(matches!(fixture.apply(&apply).await, Err(Error::UnreviewedDeletions(_))));
+        assert!(matches!(
+            fixture.apply(&apply).await,
+            Err(Error::UnreviewedDeletions(_))
+        ));
         assert_eq!(fixture.read("gone.tex"), "gone\n");
         apply.deletions = vec!["gone.tex".into()];
         fixture.apply(&apply).await.unwrap();
@@ -648,10 +807,23 @@ mod tests {
         assert!(comparison.empty_target);
         assert_eq!(comparison.rows[0].kind, FolderRowKind::Conflict);
         let pull = options(
-            &comparison, FolderDirection::ToProject, &["paper.tex"], &[], &["paper.tex"],
+            &comparison,
+            FolderDirection::ToProject,
+            &["paper.tex"],
+            &[],
+            &["paper.tex"],
         );
-        assert!(matches!(fixture.apply(&pull).await, Err(Error::FolderEmpty)));
-        let push = options(&comparison, FolderDirection::ToTarget, &["paper.tex"], &[], &[]);
+        assert!(matches!(
+            fixture.apply(&pull).await,
+            Err(Error::FolderEmpty)
+        ));
+        let push = options(
+            &comparison,
+            FolderDirection::ToTarget,
+            &["paper.tex"],
+            &[],
+            &[],
+        );
         fixture.apply(&push).await.unwrap();
         assert_eq!(fixture.read("paper.tex"), "original\n");
         assert!(fixture.fake.posted().is_empty());

@@ -78,8 +78,7 @@ struct IgnoreSaveBody {
 }
 
 fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
-    serde_json::from_slice(bytes)
-        .map_err(|error| refuse(400, &format!("bad JSON body: {error}")))
+    serde_json::from_slice(bytes).map_err(|error| refuse(400, &format!("bad JSON body: {error}")))
 }
 
 fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure> {
@@ -251,10 +250,8 @@ impl Selection {
     }
 
     fn status(&self, inner: &Inner) -> Result<Value, Failure> {
-        let token = crate::local::credentials::stored_token_at(
-            &inner.state_home,
-            self.link.site.as_str(),
-        );
+        let token =
+            crate::local::credentials::stored_token_at(&inner.state_home, self.link.site.as_str());
         let Some(record) = self.read()? else {
             return Ok(json!({
                 "connected": false, "root": null, "pending": false, "signed_in": !token.is_empty(),
@@ -262,9 +259,9 @@ impl Selection {
         };
         let store = FileStore::for_canonical_dir(&inner.state_home, &record.root);
         let state = store.load().map_err(|error| failed(&error))?;
-        let pending = state.as_ref().is_some_and(|state| {
-            state.link == self.link && state.pending.is_some()
-        });
+        let pending = state
+            .as_ref()
+            .is_some_and(|state| state.link == self.link && state.pending.is_some());
         let checked = checked_root(&record).and_then(|()| {
             self.checked_state(&record.root, state.ok_or_else(missing)?)?;
             Ok(())
@@ -317,9 +314,13 @@ impl Selection {
         {
             // If publication stopped before the rename, release a newly
             // initialized CLI link. An existing link always belongs to the CLI.
-            if init && self.read().is_ok_and(|saved| {
-                saved.is_none_or(|saved| saved.root != record.root || saved.identity != record.identity)
-            }) {
+            if init
+                && self.read().is_ok_and(|saved| {
+                    saved.is_none_or(|saved| {
+                        saved.root != record.root || saved.identity != record.identity
+                    })
+                })
+            {
                 store.clear().map_err(|error| failed(&error))?;
             }
             return Err(refuse(500, &error));
@@ -349,24 +350,35 @@ impl Selection {
             return self.disconnect(inner);
         }
         let record = self.read()?.ok_or_else(|| {
-            refuse_because(409, "not-connected", "Choose a folder for this project first.")
+            refuse_because(
+                409,
+                "not-connected",
+                "Choose a folder for this project first.",
+            )
         })?;
         checked_root(&record)?;
         let root = &record.root;
         let _lock = lock(root, &inner.state_home)?;
         checked_root(&record)?;
         let store = FileStore::for_canonical_dir(&inner.state_home, root);
-        let state = store.load().map_err(|error| failed(&error))?.ok_or_else(missing)?;
+        let state = store
+            .load()
+            .map_err(|error| failed(&error))?
+            .ok_or_else(missing)?;
         let state = self.checked_state(root, state)?;
         match action {
             Action::IgnoreRead => ignore(&record, None),
             Action::IgnoreSave { text, revision } => {
-                state.refuse_while_pending().map_err(|error| failed(&error))?;
+                state
+                    .refuse_while_pending()
+                    .map_err(|error| failed(&error))?;
                 ignore(&record, Some((&text, &revision)))
             }
             Action::Retry if state.pending.is_none() => self.status(inner),
             Action::Check => {
-                state.refuse_while_pending().map_err(|error| failed(&error))?;
+                state
+                    .refuse_while_pending()
+                    .map_err(|error| failed(&error))?;
                 let client = client_for(inner, &self.link.site)?;
                 let comparison = runtime
                     .block_on(review_folder(&client, root, &store))
@@ -375,7 +387,9 @@ impl Selection {
                     .map_err(|error| local_error("encode the comparison", &error))
             }
             Action::File { path, review_token } => {
-                state.refuse_while_pending().map_err(|error| failed(&error))?;
+                state
+                    .refuse_while_pending()
+                    .map_err(|error| failed(&error))?;
                 let client = client_for(inner, &self.link.site)?;
                 let diff = runtime
                     .block_on(folder_diff(&client, root, &store, &path, &review_token))
@@ -389,7 +403,9 @@ impl Selection {
                 })
             }
             Action::Apply(options) => {
-                state.refuse_while_pending().map_err(|error| failed(&error))?;
+                state
+                    .refuse_while_pending()
+                    .map_err(|error| failed(&error))?;
                 let client = client_for(inner, &self.link.site)?;
                 runtime
                     .block_on(apply_folder(&client, root, &store, &options))
@@ -434,13 +450,20 @@ fn lock(root: &Path, state_home: &Path) -> Result<SyncLock, Failure> {
     })
 }
 
-fn lock_previous(state_home: &Path, previous: Option<&Record>) -> Result<Option<SyncLock>, Failure> {
+fn lock_previous(
+    state_home: &Path,
+    previous: Option<&Record>,
+) -> Result<Option<SyncLock>, Failure> {
     let Some(previous) = previous else {
         return Ok(None);
     };
     // A vanished path, or one now resolving elsewhere, cannot have an active
     // CLI operation at its old key. The saved state at that key may be pending.
-    if previous.root.canonicalize().is_ok_and(|root| root == previous.root) {
+    if previous
+        .root
+        .canonicalize()
+        .is_ok_and(|root| root == previous.root)
+    {
         lock(&previous.root, state_home).map(Some)
     } else {
         Ok(None)
@@ -461,12 +484,16 @@ fn checked_root(record: &Record) -> Result<(), Failure> {
 fn eligible_root(inner: &Inner, root: &Path) -> Result<(), Failure> {
     use etcetera::base_strategy::{BaseStrategy, Xdg};
 
-    let home = Xdg::new().ok().and_then(|xdg| xdg.home_dir().canonicalize().ok());
+    let home = Xdg::new()
+        .ok()
+        .and_then(|xdg| xdg.home_dir().canonicalize().ok());
     let protected = [&inner.state_home, &inner.jobs_root]
         .into_iter()
         .filter_map(|path| path.canonicalize().ok())
         .any(|path| root.starts_with(&path) || path.starts_with(root));
-    if !root.is_dir() || root.parent().is_none() || protected
+    if !root.is_dir()
+        || root.parent().is_none()
+        || protected
         || home.is_some_and(|home| home.starts_with(root))
     {
         return Err(refuse_because(
@@ -476,11 +503,13 @@ fn eligible_root(inner: &Inner, root: &Path) -> Result<(), Failure> {
         ));
     }
     avoid_repository(root)?;
-    let accessible = || refuse_because(
-        400,
-        "folder",
-        "Choose a folder that LibrePaper can read and write.",
-    );
+    let accessible = || {
+        refuse_because(
+            400,
+            "folder",
+            "Choose a folder that LibrePaper can read and write.",
+        )
+    };
     fs::read_dir(root).map_err(|_| accessible())?;
     tempfile::NamedTempFile::new_in(root)
         .and_then(tempfile::NamedTempFile::close)
@@ -514,7 +543,12 @@ fn avoid_repository(root: &Path) -> Result<(), Failure> {
 
 fn pending_failure(store: &dyn StateStore, error: &Error) -> Failure {
     let (status, mut body) = failed(error);
-    if store.load().ok().flatten().is_some_and(|state| state.pending.is_some()) {
+    if store
+        .load()
+        .ok()
+        .flatten()
+        .is_some_and(|state| state.pending.is_some())
+    {
         body["pending"] = json!(true);
     }
     (status, body)

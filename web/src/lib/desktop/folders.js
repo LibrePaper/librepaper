@@ -59,7 +59,7 @@ export async function applyFolder(project, paths, direction, reviewToken, messag
 
 /** Reads the project and folder sides of a file from the checked snapshot.
  * @param {string} project @param {string} path @param {string} reviewToken
- * @returns {Promise<{ oldText?: string | null, newText?: string | null, binary?: boolean, too_large?: boolean }>} */
+ * @returns {Promise<{ oldText?: string | null, newText?: string | null, binary?: boolean, tooLarge?: boolean }>} */
 export async function readFolderFile(project, path, reviewToken) {
   return post("file", { project, path, review_token: reviewToken });
 }

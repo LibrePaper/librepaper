@@ -918,7 +918,8 @@ async fn pull_folder(
     // batch fails. Uncertainty for an applied path clears only after its write.
     state.uncertain.extend(plan.skipped.iter().cloned());
     store.save(&state)?;
-    let (written, trashed) = apply_folder_writes(dir, store, &mut state, &web, &here, &plan.apply, &staged)?;
+    let (written, trashed) =
+        apply_folder_writes(dir, store, &mut state, &web, &here, &plan.apply, &staged)?;
 
     state.files = plan.records;
     state.uncertain.retain(|path| plan.conflicts.contains(path));
