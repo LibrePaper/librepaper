@@ -3959,6 +3959,11 @@
   "localfolder_disconnect": "フォルダーの接続を解除",
   "localfolder_disconnect_title": "フォルダーの接続を解除しますか？",
   "localfolder_disconnect_failed": "ローカルフォルダーの接続を解除できませんでした。",
+  "localfolder_repository": "このフォルダーには Git リポジトリがあります。同期するには Git を選択してください。",
+  "localfolder_already_linked": "このフォルダーはすでに別のプロジェクトにリンクされています。",
+  "localfolder_choose_project_folder": "ホームフォルダー内のサブフォルダーなど、このプロジェクト用のフォルダーを選択してください。",
+  "localfolder_in_use": "別の同期処理がこのフォルダーを使用しています。完了してから再試行してください。",
+  "localfolder_pending_missing": "リンクしたフォルダーを元の場所に戻してから再試行し、中断した同期を完了してください。",
   "localfolder_pending": "再度同期する前に、中断した同期を完了してください。",
   "syncfolderchanges_changed": "ローカルフォルダーで変更",
   "syncfolderchanges_push": [

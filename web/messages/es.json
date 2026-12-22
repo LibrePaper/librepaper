@@ -3977,6 +3977,11 @@
   "localfolder_disconnect": "Desconectar carpeta",
   "localfolder_disconnect_title": "¿Desconectar la carpeta?",
   "localfolder_disconnect_failed": "No se pudo desconectar la carpeta local.",
+  "localfolder_repository": "Esta carpeta contiene un repositorio Git. Seleccione Git para sincronizarlo.",
+  "localfolder_already_linked": "Esta carpeta ya está vinculada a otro proyecto.",
+  "localfolder_choose_project_folder": "Elija una carpeta para este proyecto, por ejemplo una subcarpeta de su carpeta personal.",
+  "localfolder_in_use": "Otra sincronización está usando esta carpeta. Espere a que termine y vuelva a intentarlo.",
+  "localfolder_pending_missing": "Vuelva a colocar la carpeta vinculada en su ubicación original e inténtelo de nuevo para terminar la sincronización interrumpida.",
   "localfolder_pending": "Debe finalizar la sincronización interrumpida antes de volver a sincronizar.",
   "syncfolderchanges_changed": "Cambios en la carpeta local",
   "syncfolderchanges_push": [

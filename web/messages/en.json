@@ -3977,6 +3977,11 @@
   "localfolder_disconnect": "Disconnect folder",
   "localfolder_disconnect_title": "Disconnect folder?",
   "localfolder_disconnect_failed": "Could not disconnect the local folder.",
+  "localfolder_repository": "This folder contains a Git repository. Select Git to sync it.",
+  "localfolder_already_linked": "This folder is already linked to another project.",
+  "localfolder_choose_project_folder": "Choose a folder for this project, such as a subfolder of your home folder.",
+  "localfolder_in_use": "Another sync is using this folder. Wait for it to finish, then retry.",
+  "localfolder_pending_missing": "Put the linked folder back in its original location, then retry to finish the interrupted sync.",
   "localfolder_pending": "An interrupted sync needs to finish before you can sync again.",
   "syncfolderchanges_changed": "Changed in local folder",
   "syncfolderchanges_push": [

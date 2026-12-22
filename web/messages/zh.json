@@ -3959,6 +3959,11 @@
   "localfolder_disconnect": "断开文件夹连接",
   "localfolder_disconnect_title": "断开文件夹连接？",
   "localfolder_disconnect_failed": "无法断开本地文件夹的连接。",
+  "localfolder_repository": "此文件夹包含 Git 仓库。请选择 Git 进行同步。",
+  "localfolder_already_linked": "此文件夹已链接到其他项目。",
+  "localfolder_choose_project_folder": "请选择此项目专用的文件夹，例如主文件夹下的一个子文件夹。",
+  "localfolder_in_use": "另一项同步正在使用此文件夹。请等它完成后重试。",
+  "localfolder_pending_missing": "请将链接的文件夹放回原处，然后重试以完成中断的同步。",
   "localfolder_pending": "请完成中断的同步后再重新同步。",
   "syncfolderchanges_changed": "在本地文件夹中更改",
   "syncfolderchanges_push": [
