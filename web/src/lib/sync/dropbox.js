@@ -26,9 +26,9 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
 
   const history = createSyncHistory(() => cacheKey("history"));
 
-  async function transfer(plan, completedPaths, { signal, onProgress }) {
+  async function transfer({ plan, completedPaths, projectChange }, { signal, onProgress }) {
     const rows = [...plan.rows].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
-    const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, { signal, onProgress, completedPaths });
+    const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, { signal, onProgress, completedPaths, projectChange });
     operation = null;
     return result;
   }
@@ -68,14 +68,12 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
     },
     apply(plan, options) {
       const completedPaths = new Set();
-      operation = { plan, completedPaths };
-      return transfer(plan, completedPaths, options);
+      operation = { plan, completedPaths, projectChange: { request: null, refusal: null, batch: null } };
+      return transfer(operation, options);
     },
     retry(operationId, options) {
       if (operation?.plan.operationId !== operationId) throw new Error("Dropbox operation is unavailable");
-      // The transfer lists both sides again and validates every remaining row
-      // against the original review before dispatching any further writes.
-      return transfer(operation.plan, operation.completedPaths, options);
+      return transfer(operation, options);
     },
     history: () => client ? history.list() : [],
     recordHistory: (plan) => history.record(plan, folder),

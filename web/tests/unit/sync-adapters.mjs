@@ -366,6 +366,51 @@ for (const changed of [false, true]) {
   });
 }
 
+for (const changedSide of [null, "project", "target"]) {
+  const scenario = changedSide ? `refuses stale ${changedSide} content` : "confirms the existing receipt";
+  test(`Dropbox import with a lost response ${scenario}`, async (t) => {
+    const definition = syncProviders.find(({ id }) => id === "dropbox");
+    const { sync, plan, state, content, firstSync } = await sandbox(t, definition);
+    await firstSync();
+    state.put("target", "paper.md", "updated\r\n");
+    state.put("target", "appendix.md", "appendix\n");
+    await sync.refresh();
+    const approved = plan("toProject");
+
+    const gate = state.holdWrite();
+    const rejected = assert.rejects(sync.apply(approved), { status: 503, completed: 0 });
+    await Promise.race([gate.entered, rejected.then(() => assert.fail("failed before dispatch"))]);
+    gate.release("afterCommit");
+    await rejected;
+    assert.equal(content("project", "paper.md"), "updated\n");
+    assert.equal(content("project", "appendix.md"), "appendix\n");
+    const appendixRevision = state.file("project", "appendix.md").rev;
+    const [operation] = state.calls;
+    const projectWrites = state.writes.filter(({ side }) => side === "project");
+    assert.equal(projectWrites.length, 2);
+    if (changedSide) {
+      // A target rewrite with identical bytes still changes the reviewed revision.
+      const bytes = changedSide === "target" ? "updated\r\n" : "unreviewed edit\n";
+      state.put(changedSide, "paper.md", bytes);
+      await assert.rejects(sync.retry(approved.operationId), { stale: true, failedPath: "paper.md" });
+      assert.deepEqual(state.calls, [operation]);
+      assert.equal(content(changedSide, "paper.md"), bytes);
+    } else {
+      const paperRevision = state.file("project", "paper.md").rev;
+      const events = [];
+      await sync.retry(approved.operationId, { onProgress: (event) => events.push(event) });
+      progress(events, "complete");
+      assert.deepEqual(state.calls, [operation, operation]);
+      assert.equal(state.file("project", "paper.md").rev, paperRevision);
+      const snapshot = await sync.refresh();
+      assert.ok(snapshot.rows.filter(({ path }) => ["paper.md", "appendix.md"].includes(path))
+        .every(({ kind }) => kind === "same"));
+    }
+    assert.equal(state.file("project", "appendix.md").rev, appendixRevision);
+    assert.deepEqual(state.writes.filter(({ side }) => side === "project"), projectWrites);
+  });
+}
+
 test("registering a new provider uses the existing picker and transfer workflow", async () => {
   let delivered;
   const registered = {

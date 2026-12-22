@@ -74,8 +74,11 @@ export async function projectFiles(slug, key = "") {
   return (await projectSnapshot(slug, key)).files;
 }
 
+/** @typedef {{ payload: string, storageKey: string }} SourceChangeRequest */
+/** @typedef {{ request: SourceChangeRequest | null, refusal: Error | null }} SourceChangeAttempt */
+
 /** Apply selected Dropbox imports and local deletions as one checked change.
- * @param {{ accountId?: string, folder?: string, signal?: AbortSignal }} [pendingContext]
+ * @param {{ accountId?: string, folder?: string, signal?: AbortSignal, attempt?: SourceChangeAttempt }} [pendingContext]
  */
 export async function applyChanges(slug, rows, key = "", versionName = undefined, pendingContext = {}) {
   const signal = pendingContext.signal;
@@ -158,17 +161,37 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     operation = `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`;
     localStorage.setItem(pendingKey, JSON.stringify({ operation, fingerprint }));
   }
-  const payload = JSON.stringify({ operation, change, sync });
+  const request = { payload: JSON.stringify({ operation, change, sync }), storageKey: pendingKey };
+  const { attempt } = pendingContext;
+  if (attempt) attempt.request = request;
+  await dispatchSourceChange(slug, request, key, attempt);
+}
+
+/**
+ * @param {string} slug
+ * @param {SourceChangeRequest} request
+ * @param {string} key
+ * @param {SourceChangeAttempt} [attempt]
+ */
+export async function dispatchSourceChange(slug, request, key, attempt) {
   const response = await fetch(endpoint(slug, "/source-change"), {
     method: "POST",
-    body: payload,
+    body: request.payload,
     headers: authHeaders(key, "application/json"),
   });
-  // A timeout or upstream failure can hide a committed change. Keep its
-  // operation ID so a retry receives the original receipt.
-  if (REJECTED_CHANGE_STATUSES.has(response.status)) {
-    localStorage.removeItem(pendingKey);
+  // Keep ambiguous outcomes pending so the same request can retrieve its receipt.
+  try {
+    await jsonResponse(response);
+  } catch (error) {
+    if (REJECTED_CHANGE_STATUSES.has(response.status)) {
+      if (attempt) {
+        attempt.request = null;
+        attempt.refusal = error instanceof Error ? error : new Error(String(error));
+      }
+      localStorage.removeItem(request.storageKey);
+    }
+    throw error;
   }
-  await jsonResponse(response);
-  localStorage.removeItem(pendingKey);
+  if (attempt) attempt.request = null;
+  localStorage.removeItem(request.storageKey);
 }
