@@ -770,7 +770,7 @@ async fn pull_folder(
     let mut trashed = Vec::new();
     for path in &plan.apply {
         match web.files.get(path) {
-            Some(record) => {
+            Some(_) => {
                 let bytes = staged.get(path).ok_or_else(|| Error::Invalid(format!("{path} was not staged")))?;
                 recheck_target(dir, path, here.files.get(path))?;
                 write_file(dir, path, bytes)?;

@@ -80,6 +80,7 @@ pub(crate) struct Scan {
     committed: Option<BTreeSet<String>>,
     /// The paths the scan was asked to leave out, in the server's spelling.
     exclusions: Exclusions,
+    folder_ignores: Option<Gitignore>,
 }
 
 impl Scan {
@@ -104,6 +105,9 @@ impl Scan {
     /// merely did not yield, it is not the sync's whether or not it is on disk.
     pub(crate) fn excludes(&self, path: &str) -> bool {
         self.exclusions.matches(path)
+            || self.folder_ignores.as_ref().is_some_and(|ignore| {
+                ignore.matched_path_or_any_parents(path, false).is_ignore()
+            })
     }
 
     /// The paths among `paths` that sit in the directory although the scan
@@ -188,16 +192,10 @@ struct Exclusions {
 }
 
 impl Exclusions {
-    fn new(dir: &Path, exclude: &[String], contents: &str) -> Result<Self, Error> {
+    fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
         // All callers supply project-relative paths, including paths absent
         // from the checkout and paths read from another commit.
-        let mut builder = GitignoreBuilder::new(dir);
-        let gitignore = dir.join(".gitignore");
-        if gitignore.is_file() {
-            if let Some(error) = builder.add(&gitignore) {
-                return Err(Error::Invalid(format!(".gitignore: {error}")));
-            }
-        }
+        let mut builder = GitignoreBuilder::new(".");
         for (index, line) in contents.lines().enumerate() {
             builder
                 .add_line(None, &nfc(line))
@@ -243,7 +241,8 @@ pub(crate) fn scan(
     git: Option<&Git>,
     exclude: &[String],
 ) -> Result<Scan, Error> {
-    let exclusions = Exclusions::new(dir, exclude, &read_ignore(dir)?)?;
+    let exclusions = Exclusions::new(exclude, &read_ignore(dir)?)?;
+    let mut folder_ignores = git.is_none().then(|| GitignoreBuilder::new(dir));
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
         .ignore(false)
@@ -261,6 +260,22 @@ pub(crate) fn scan(
                 continue;
             }
         };
+        if entry.file_type().is_some_and(|kind| kind.is_dir()) {
+            if let Some(builder) = &mut folder_ignores {
+                let path = entry.path().join(".gitignore");
+                match std::fs::symlink_metadata(&path) {
+                    Ok(meta) if meta.is_file() => {
+                        if let Some(error) = builder.add(&path) {
+                            return Err(Error::Invalid(format!("{}: {error}", path.display())));
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(Error::io(&path, error)),
+                }
+            }
+            continue;
+        }
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
             continue;
         }
@@ -313,6 +328,10 @@ pub(crate) fn scan(
     Ok(Scan {
         files,
         exclusions,
+        folder_ignores: folder_ignores
+            .map(|builder| builder.build())
+            .transpose()
+            .map_err(|error| Error::Invalid(format!(".gitignore: {error}")))?,
         committed: None,
     })
 }
@@ -437,6 +456,7 @@ pub(crate) fn scan_commit(
     Ok(Scan {
         files,
         exclusions,
+        folder_ignores: None,
         committed: Some(committed),
     })
 }
