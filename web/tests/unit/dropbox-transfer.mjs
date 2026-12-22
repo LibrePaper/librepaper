@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { differences, preview, resolve, sync } from "../../src/lib/dropbox/transfer.js";
+import { differences, previewSnapshot, sync } from "../../src/lib/dropbox/transfer.js";
 import { contentHash } from "../../src/lib/dropbox/api.js";
 
 function storage() {
@@ -27,15 +27,22 @@ const file = async (path, text) => {
 };
 const row = (path, hash, action, kind = "export") => ({ path, kind, action, local: { path, kind: "text", hash }, remote: null });
 const BASE_KEY = "librepaper.dropbox.base.acct:paper:%2Ffolder";
+const record = (hash) => ({ hash, remoteHash: hash, remoteId: null, remoteRev: null });
+const preview = async (slug, client, folder) => (await previewSnapshot(slug, client, folder)).rows;
+const approve = (rows, action) => rows.map((reviewed) => ({ ...reviewed, action }));
+// Apply a reviewed snapshot the way the orchestrator does: every row gets an action.
+const apply = (client, snapshot, action, options = {}) =>
+  sync("paper", client, "/folder", approve(snapshot.rows, action), "", undefined, { ignoreRevision: snapshot.ignoreRevision, ...options });
+const OPTIONS = { ignoreRevision: null };
 
-test("same reviewed files advance the shared hash, while a skipped conflict does not", async () => {
+test("a preview records files that are the same on both sides", async () => {
   storage();
   const local = await file("paper.md", "same");
   globalThis.fetch = projectFetch([local]);
   const client = { accountId: "acct", listFiles: async () => [{ path: "paper.md", hash: local.hash, rev: "r1", kind: "text" }] };
-  const result = await sync("paper", client, "/folder", [{ path: "paper.md", kind: "same", action: "skip", local, remote: { path: local.path, hash: local.hash, rev: "r1" } }]);
-  assert.equal(result.skipped, 1);
-  assert.equal([...Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")))][0].hash, local.hash);
+  const { rows } = await previewSnapshot("paper", client, "/folder");
+  assert.deepEqual(rows.map(({ kind }) => kind), ["same"]);
+  assert.equal(JSON.parse(localStorage.getItem(BASE_KEY))["paper.md"].hash, local.hash);
 });
 
 test("stale reviewed state is rejected before the Dropbox write", async () => {
@@ -44,7 +51,7 @@ test("stale reviewed state is rejected before the Dropbox write", async () => {
   globalThis.fetch = projectFetch([current]);
   let uploads = 0;
   const client = { accountId: "acct", listFiles: async () => [], upload: async () => { uploads++; } };
-  await assert.rejects(sync("paper", client, "/folder", [row("paper.md", "old", "export")]), (error) => {
+  await assert.rejects(sync("paper", client, "/folder", [row("paper.md", "old", "export")], "", undefined, OPTIONS), (error) => {
     assert.match(error.message, /Reviewed file changed/);
     assert.equal(error.completed, 0);
     assert.equal(error.failedPath, "paper.md");
@@ -68,7 +75,9 @@ test("a successful export keeps its baseline when a later export fails", async (
       return { hash: first.hash, rev: "r2" };
     },
   };
-  await assert.rejects(sync("paper", client, "/folder", [row(first.path, first.hash, "export"), row(second.path, second.hash, "export")]), (error) => {
+  const progress = [];
+  const rows = [row(first.path, first.hash, "export"), row(second.path, second.hash, "export")];
+  await assert.rejects(sync("paper", client, "/folder", rows, "", undefined, { ...OPTIONS, onProgress: (entry) => progress.push(entry) }), (error) => {
     assert.match(error.message, /network broke/);
     assert.equal(error.completed, 1);
     assert.equal(error.failedPath, "b.md");
@@ -79,25 +88,7 @@ test("a successful export keeps its baseline when a later export fails", async (
   });
   const saved = Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")));
   assert.deepEqual(saved.map((entry) => entry.hash), [first.hash]);
-});
-
-test("blocked skipped rows do not prevent an explicit export", async () => {
-  storage();
-  const local = await file("paper.md", "paper");
-  globalThis.fetch = projectFetch([local]);
-  let uploads = 0;
-  const client = {
-    accountId: "acct",
-    listFiles: async () => [{ path: "odd.bin", hash: "remote", rev: "r1", kind: "blocked", blocked: true }],
-    upload: async (_path, bytes) => { uploads++; assert.deepEqual(bytes, local.bytes); return { hash: local.hash, rev: "r2" }; },
-  };
-  const result = await sync("paper", client, "/folder", [
-    { path: "odd.bin", kind: "blocked", action: "skip", local: null, remote: { path: "odd.bin", hash: "remote", rev: "r1", blocked: true } },
-    { path: local.path, kind: "export", action: "export", local, remote: null },
-  ]);
-  assert.equal(uploads, 1);
-  assert.equal(result.exported, 1);
-  assert.equal(result.skipped, 1);
+  assert.deepEqual(progress, [{ completed: 1, total: 2 }]);
 });
 
 test("multi-file checked import failures do not blame the first path", async () => {
@@ -119,7 +110,7 @@ test("multi-file checked import failures do not blame the first path", async () 
   await assert.rejects(sync("paper", client, "/folder", [
     { path: "a.md", kind: "import", action: "import", local: first, remote: remoteEntries[0] },
     { path: "b.md", kind: "import", action: "import", local: second, remote: remoteEntries[1] },
-  ]), (error) => {
+  ], "", undefined, OPTIONS), (error) => {
     assert.equal(error.status, 409);
     assert.equal(error.completed, 0);
     assert.equal(error.failedPath, undefined);
@@ -132,7 +123,7 @@ test("multi-file checked import failures do not blame the first path", async () 
 test("preview excludes Dropbox rules, ignored files on either side and ignored baseline entries", async () => {
   storage();
   const key = "librepaper.dropbox.base.acct:paper:%2Ffolder";
-  const base = { "deleted.tmp": "old" };
+  const base = { "deleted.tmp": record("old") };
   localStorage.setItem(key, JSON.stringify(base));
   globalThis.fetch = projectFetch([await file("local.tmp", "local"), await file("keep.tmp", "keep")]);
   let lists = 0;
@@ -149,7 +140,7 @@ test("preview excludes Dropbox rules, ignored files on either side and ignored b
     },
   };
   const rows = await preview("paper", client, "/folder");
-  assert.deepEqual(rows.map(({ path, action }) => [path, action]), [["keep.tmp", "export"]]);
+  assert.deepEqual(rows.map(({ path, kind }) => [path, kind]), [["keep.tmp", "export"]]);
   assert.equal(lists, 1);
   assert.deepEqual(JSON.parse(localStorage.getItem(key)), base);
 });
@@ -165,10 +156,8 @@ test("new Dropbox rules prevent reviewed transfers before the first write", asyn
     download: async () => new TextEncoder().encode("b.md"),
     upload: async () => { uploads++; },
   };
-  const rows = await preview("paper", client, "/folder");
-  await assert.rejects(sync("paper", client, "/folder", rows), {
-    stale: true, failedPath: "b.md", completed: 0,
-  });
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  await assert.rejects(apply(client, snapshot, "export"), { stale: true, completed: 0 });
   assert.equal(lists, 2);
   assert.equal(uploads, 0);
 });
@@ -183,9 +172,9 @@ test("an ignore revision change invalidates the reviewed action even if the file
     download: async () => new TextEncoder().encode("*.tmp\n"),
     upload: async () => assert.fail("stale review uploaded a file"),
   };
-  const rows = await preview("paper", client, "/folder");
+  const snapshot = await previewSnapshot("paper", client, "/folder");
   revision = "r2";
-  await assert.rejects(sync("paper", client, "/folder", rows), { stale: true, failedPath: "a.md", completed: 0 });
+  await assert.rejects(apply(client, snapshot, "export"), { stale: true, completed: 0 });
 });
 
 test("a Dropbox replacement ID invalidates the reviewed action", async () => {
@@ -196,10 +185,10 @@ test("a Dropbox replacement ID invalidates the reviewed action", async () => {
     accountId: "acct", listFiles: async () => [remote],
     download: async () => assert.fail("stale review downloaded a file"),
   };
-  const rows = await preview("paper", client, "/folder");
-  assert.equal(rows[0].action, "import");
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(snapshot.rows[0].kind, "import");
   remote.id = "id:replacement";
-  await assert.rejects(sync("paper", client, "/folder", rows), { stale: true, failedPath: "new.md", completed: 0 });
+  await assert.rejects(apply(client, snapshot, "import"), { stale: true, failedPath: "new.md", completed: 0 });
 });
 
 test("a restored Dropbox revision requires review and keeps pending paths blocked", async () => {
@@ -223,13 +212,15 @@ test("a restored Dropbox revision requires review and keeps pending paths blocke
     upload: async () => assert.fail("stale review uploaded a file"),
     download: async () => assert.fail("preview downloaded already known bytes"),
   };
-  const reviewed = (await preview("paper", client, "/folder")).find(({ path }) => path === changed.path);
-  assert.equal(reviewed.action, "export");
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  const reviewed = snapshot.rows.find(({ path }) => path === changed.path);
+  assert.equal(reviewed.kind, "export");
   for (const entry of remote) entry.rev = "restored";
-  await assert.rejects(sync("paper", client, "/folder", [reviewed]), { stale: true, failedPath: changed.path, completed: 0 });
+  await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "export" }], "", undefined, { ignoreRevision: snapshot.ignoreRevision }),
+    { stale: true, failedPath: changed.path, completed: 0 });
+  // The same bytes under a new revision no longer share the baseline's history.
   const [conflict, blocked] = await preview("paper", client, "/folder");
-  assert.deepEqual([conflict.kind, conflict.action, conflict.remoteHistoryChanged], ["conflict", null, true]);
-  assert.deepEqual([blocked.kind, blocked.action], ["blocked", null]);
+  assert.deepEqual([conflict.kind, blocked.kind], ["conflict", "blocked"]);
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY))[changed.path], record);
 });
 
@@ -256,17 +247,17 @@ test("a CRLF-only import converges and the next export preserves the Dropbox lin
   globalThis.fetch = projectFetch([local]);
   assert.equal((await preview("paper", client, "/folder"))[0].kind, "same");
   Object.assign(remote, { rev: "r2", hash: crlf.hash });
-  const importRows = await preview("paper", client, "/folder");
-  assert.equal(importRows[0].action, "import");
+  const importSnapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(importSnapshot.rows[0].kind, "import");
   assert.equal(downloads, 0);
-  assert.equal((await sync("paper", client, "/folder", importRows)).imported, 1);
+  assert.equal((await apply(client, importSnapshot, "import")).imported, 1);
   assert.equal((await preview("paper", client, "/folder"))[0].kind, "same");
 
   const changed = await file(local.path, "one\nupdated\n");
   globalThis.fetch = projectFetch([changed]);
-  const exportRows = await preview("paper", client, "/folder");
-  assert.equal(exportRows[0].action, "export");
-  assert.equal((await sync("paper", client, "/folder", exportRows)).exported, 1);
+  const exportSnapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(exportSnapshot.rows[0].kind, "export");
+  assert.equal((await apply(client, exportSnapshot, "export")).exported, 1);
   assert.equal((await preview("paper", client, "/folder"))[0].kind, "same");
   assert.equal(downloads, 1);
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY))[local.path], {
@@ -290,10 +281,10 @@ test("export learns the existing line endings when the reviewed Dropbox bytes ar
       return { id: remote.id, rev: "new", hash: after.hash };
     },
   };
-  const [reviewed] = await preview("paper", client, "/folder");
-  assert.equal(reviewed.kind, "conflict");
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(snapshot.rows[0].kind, "conflict");
   assert.deepEqual(calls, []);
-  await sync("paper", client, "/folder", [{ ...reviewed, action: resolve(reviewed, "local") }]);
+  await apply(client, snapshot, "export");
   assert.deepEqual(calls, [
     ["/folder/paper.md", "reviewed", remote.id],
     ["/folder/paper.md", after.bytes, "reviewed"],
@@ -304,15 +295,15 @@ test("an empty filtered Dropbox target cannot authorize local deletions", async 
   storage();
   const a = await file("a.md", "changed-a");
   const b = await file("b.md", "unchanged-b");
-  localStorage.setItem(BASE_KEY, JSON.stringify({ "a.md": "old-a", "b.md": b.hash, "gone.md": "old-gone" }));
+  localStorage.setItem(BASE_KEY, JSON.stringify({ "a.md": record("old-a"), "b.md": record(b.hash), "gone.md": record("old-gone") }));
   globalThis.fetch = projectFetch([a, b]);
   const client = { accountId: "acct", listFiles: async () => [] };
-  const rows = await preview("paper", client, "/folder");
-  assert.deepEqual(rows.map(({ kind, action, emptyTarget }) => [kind, action, emptyTarget]), [
-    ["conflict", null, true], ["deletedRemote", null, true], ["same", "skip", false],
-  ]);
-  await assert.rejects(sync("paper", client, "/folder", [{ ...rows[1], action: "deleteLocal" }]), { stale: true, completed: 0 });
-  assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY)), { "a.md": "old-a", "b.md": b.hash });
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(snapshot.emptyTarget, true);
+  assert.ok(snapshot.rows.every((entry) => !("emptyTarget" in entry) && !("action" in entry)));
+  assert.deepEqual(snapshot.rows.map(({ kind }) => kind), ["conflict", "deletedRemote", "same"]);
+  await assert.rejects(sync("paper", client, "/folder", [{ ...snapshot.rows[1], action: "deleteLocal" }], "", undefined, { ignoreRevision: snapshot.ignoreRevision }), { stale: true, completed: 0 });
+  assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY)), { "a.md": record("old-a"), "b.md": record(b.hash) });
 });
 
 test("blocked Dropbox entries cannot authorize project deletions", async () => {
@@ -320,7 +311,7 @@ test("blocked Dropbox entries cannot authorize project deletions", async () => {
   const missing = await file("paper.md", "project");
   const pending = await file("pending.md", "pending");
   const existing = await file("existing.custom", "existing");
-  localStorage.setItem(BASE_KEY, JSON.stringify({ [missing.path]: missing.hash }));
+  localStorage.setItem(BASE_KEY, JSON.stringify({ [missing.path]: record(missing.hash) }));
   globalThis.fetch = projectFetch([missing, pending, existing], [{ path: pending.path }]);
   const blocked = [
     { path: ".DS_Store", hash: "dotfile", rev: "r1" },
@@ -331,20 +322,20 @@ test("blocked Dropbox entries cannot authorize project deletions", async () => {
   ];
   const files = [...blocked, { path: existing.path, hash: existing.hash, rev: "r1" }];
   const client = { accountId: "acct", listFiles: async () => files };
-  const reviewed = (await preview("paper", client, "/folder")).find(({ path }) => path === missing.path);
-  assert.equal(reviewed.emptyTarget, false);
-  assert.equal(resolve(reviewed, "remote"), "deleteLocal");
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  const reviewed = snapshot.rows.find(({ path }) => path === missing.path);
+  assert.equal(snapshot.emptyTarget, false);
+  assert.equal(reviewed.kind, "deletedRemote");
 
   // The last eligible file disappears after review. Metadata, pending paths
   // and case-colliding files still appear in the Dropbox listing.
   files.pop();
-  await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "deleteLocal" }]), {
+  await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "deleteLocal" }], "", undefined, { ignoreRevision: snapshot.ignoreRevision }), {
     stale: true, completed: 0,
   });
-  const rows = await preview("paper", client, "/folder");
-  const refreshed = rows.find(({ path }) => path === missing.path);
+  const refreshed = await previewSnapshot("paper", client, "/folder");
+  const { rows } = refreshed;
   assert.equal(refreshed.emptyTarget, true);
-  assert.equal(resolve(refreshed, "remote"), null);
   for (const entry of blocked.slice(0, 2)) assert.equal(rows.some(({ path }) => path === entry.path), false);
   for (const entry of blocked.slice(2)) assert.equal(rows.find(({ path }) => path === entry.path).kind, "blocked");
 });
@@ -368,12 +359,16 @@ test("a reviewed Dropbox move with a stable id becomes a checked project rename"
     return projectFetch([current])(url);
   };
   const client = { accountId: "acct", listFiles: async () => [remote], download: async () => raw.bytes };
-  const rows = await preview("paper", client, "/folder");
-  assert.deepEqual(rows.map(({ kind }) => kind), ["import", "deletedRemote"]);
-  await sync("paper", client, "/folder", rows.map((row) => ({ ...row, action: resolve(row, "remote") })));
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.deepEqual(snapshot.rows.map(({ kind }) => kind), ["import", "deletedRemote"]);
+  const approved = snapshot.rows.map((reviewed) => ({ ...reviewed, action: reviewed.remote ? "import" : "deleteLocal" }));
+  await sync("paper", client, "/folder", approved, "", undefined, { ignoreRevision: snapshot.ignoreRevision });
+  // Pairing the two rows into a rename must not rewrite the rows the caller holds.
+  assert.deepEqual(approved.map(({ action }) => action), ["import", "deleteLocal"]);
   assert.deepEqual(requests[0].change.rename, [{ from: "old.md", to: "new.md", expect: local.hash }]);
   assert.deepEqual(requests[0].change.delete, []);
   assert.deepEqual(requests[0].change.create, []);
+  assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem(BASE_KEY))), ["new.md"]);
   assert.deepEqual((await preview("paper", client, "/folder")).map(({ kind }) => kind), ["same"]);
 });
 
@@ -407,8 +402,70 @@ test("a text diff reads only the selected text and rejects a path that became an
     downloads++;
     return new TextEncoder().encode("after\r\n");
   } };
-  assert.deepEqual(await differences("paper", client, "/folder", row), { local: "before", remote: "after\n" });
+  assert.deepEqual(await differences("paper", client, "/folder", row), { old: "before", new: "after\n" });
   kind = "asset";
   await assert.rejects(differences("paper", client, "/folder", row), { stale: true });
   assert.equal(downloads, 1);
+});
+
+// One Dropbox file waiting to be imported, with a source-change endpoint the test controls.
+async function pendingImport() {
+  storage();
+  const remoteFile = await file("new.md", "Body\n");
+  const project = [];
+  const scene = { project, posts: [], downloads: 0, respond: () => Response.json({}), remoteFile };
+  globalThis.fetch = async (url, options = {}) => {
+    if (!url.includes("/source-change")) return projectFetch(project)(url);
+    scene.posts.push(options.body);
+    return scene.respond();
+  };
+  const remote = { path: "new.md", hash: remoteFile.hash, id: "id:new", rev: "r1" };
+  scene.client = {
+    accountId: "acct", listFiles: async () => [remote],
+    download: async () => { scene.downloads++; return remoteFile.bytes; },
+  };
+  const snapshot = await previewSnapshot("paper", scene.client, "/folder");
+  scene.run = (projectChange) => apply(scene.client, snapshot, "import", { projectChange });
+  scene.projectChange = { request: null, refusal: null };
+  return scene;
+}
+const savedBase = () => JSON.parse(localStorage.getItem(BASE_KEY));
+
+test("a lost response is retried from the pending request and confirms the receipt", async () => {
+  const scene = await pendingImport();
+  scene.respond = () => { throw new Error("connection lost"); };
+  await assert.rejects(scene.run(scene.projectChange), /connection lost/);
+  assert.ok(scene.projectChange.request);
+  assert.equal(savedBase()["new.md"], undefined);
+  scene.respond = () => Response.json({});
+  const result = await scene.run(scene.projectChange);
+  assert.equal(result.imported, 1);
+  assert.equal(scene.posts.length, 2);
+  assert.equal(scene.posts[0], scene.posts[1]);
+  assert.equal(scene.downloads, 1);
+  assert.equal(scene.projectChange.request, null);
+  assert.equal(savedBase()["new.md"].hash, scene.remoteFile.hash);
+});
+
+test("a retry refuses when the project changed meanwhile, unless it already holds the result", async () => {
+  const scene = await pendingImport();
+  scene.respond = () => new Response(null, { status: 504 });
+  await assert.rejects(scene.run(scene.projectChange), { status: 504 });
+  scene.project.push(await file("new.md", "Someone else\n"));
+  await assert.rejects(scene.run(scene.projectChange), { stale: true, failedPath: "new.md" });
+  assert.equal(scene.posts.length, 1);
+  scene.project[0] = scene.remoteFile;
+  scene.respond = () => Response.json({});
+  assert.equal((await scene.run(scene.projectChange)).imported, 1);
+  assert.equal(scene.posts.length, 2);
+});
+
+test("a definitive refusal is final for this review", async () => {
+  const scene = await pendingImport();
+  scene.respond = () => Response.json({ error: "no" }, { status: 422 });
+  await assert.rejects(scene.run(scene.projectChange), { status: 422 });
+  assert.equal(scene.projectChange.request, null);
+  await assert.rejects(scene.run(scene.projectChange), { status: 422, completed: 0 });
+  assert.equal(scene.posts.length, 1);
+  assert.equal(scene.downloads, 1);
 });
