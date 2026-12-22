@@ -6,6 +6,7 @@ const project = "https://example.test/docs/paper";
 const folder = "/folder";
 const ignorePath = ".librepaperignore";
 const folderPendingId = "native-folder-pending:opaque-approval";
+const gitPendingId = "native-git-pending:opaque-approval";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const bytesOf = (value) => typeof value === "string" ? encoder.encode(value) : Uint8Array.from(value);
@@ -132,12 +133,12 @@ function scene(t) {
     if (token !== revision()) throw refusal("review-stale");
   }
 
-  async function nativeApply(label, token, apply, answer) {
+  async function nativeApply(label, token, apply, answer, pendingId) {
     calls.push(label);
     assertReview(token);
     if (await waitForWrite()) {
       pending = { apply, answer, token };
-      throw Object.assign(refusal("pending"), { body: { reason: "pending", pending_id: folderPendingId } });
+      throw Object.assign(refusal("pending"), { body: { reason: "pending", pending_id: pendingId } });
     }
     assertReview(token);
     apply();
@@ -146,7 +147,7 @@ function scene(t) {
 
   async function nativeRetry() {
     calls.push("retry");
-    assert.ok(pending, "native retry needs an unsettled operation");
+    if (!pending) throw refusal("review-stale");
     const { apply, answer, token } = pending;
     assertReview(token);
     pending = undefined;
@@ -217,7 +218,7 @@ function folderTransport(state) {
         const movedPaths = new Set(moved.map(({ path }) => state.moves.get(path)));
         state.transfer(direction, selected.filter(({ path }) => !movedPaths.has(path)).map((row) =>
           moved.includes(row) ? { ...row, fromPath: state.moves.get(row.path) } : row));
-      }, status);
+      }, status, folderPendingId);
     },
     async retryFolder(address, pendingId) {
       state.assertProject(address);
@@ -235,6 +236,7 @@ function gitTransport(state) {
   const status = () => ({
     connected: state.connected, signed_in: true, features: 3, local: true, path: folder,
     branch: "main", first_sync: first, missing: state.missing, merging,
+    pending_id: state.pending ? gitPendingId : null,
     ...(merging ? { merge_review_token: "merge-token" } : {}),
   });
   function nativeRows(direction) {
@@ -265,7 +267,7 @@ function gitTransport(state) {
       }
       state.transfer(direction, rows);
       state.noteTransfer(direction, rows.length);
-    }, () => stopped ? { ...result(0), stopped: "conflicts" } : result(rows.length));
+    }, () => stopped ? { ...result(0), stopped: "conflicts" } : result(rows.length), gitPendingId);
   }
   return {
     panelSupported() { return true; },
@@ -302,7 +304,7 @@ function gitTransport(state) {
         state.transfer("toTarget", rows.filter(({ kind }) => kind === "export"));
         state.noteTransfer("toTarget", rows.length);
         first = false;
-      }, () => result(rows.length));
+      }, () => result(rows.length), gitPendingId);
     },
     async toProjectConnection(address, _message, token, deletions) {
       state.assertProject(address);
@@ -340,7 +342,11 @@ function gitTransport(state) {
       return { status: status() };
     },
     async activityConnection(address) { state.assertProject(address); return { entries: state.history }; },
-    async retryConnection(address) { state.assertProject(address); return state.nativeRetry(); },
+    async retryConnection(address, pendingId) {
+      state.assertProject(address);
+      if (pendingId !== gitPendingId) throw refusal("review-stale");
+      return state.nativeRetry();
+    },
     async readConnectionIgnore(address) { state.assertProject(address); return state.ignore; },
     async saveConnectionIgnore(address, text, revision) { state.assertProject(address); return state.saveIgnore(text, revision); },
   };
@@ -472,9 +478,13 @@ export const syncTransportFixtures = {
     return {
       state, context: { project, api: gitTransport(state) },
       connectArgs: [folder, { local: true }], native: true,
-      firstOptions: { firstSync: { keep: "merge", branch: "main" } },
+      firstDirection: "toProject",
+      firstOptions: { nativeAlternative: "merge", firstSync: { keep: "merge", branch: "main" } },
       renameDeletions: [],
-      retryId: () => "git:pending-send",
+      retryId: (failure, plan) => {
+        assert.equal(failure.body?.pending_id, gitPendingId);
+        return plan.operationId;
+      },
     };
   },
   folder(t) {
@@ -483,7 +493,7 @@ export const syncTransportFixtures = {
     const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
     return {
       state, context: { project, transport: folderTransport(state), storage },
-      connectArgs: [], firstOptions: {},
+      connectArgs: [], firstDirection: "toTarget", firstOptions: {},
       renameDeletions: ["old.md"], retryId: (failure) => {
         assert.equal(failure.body?.pending_id, folderPendingId);
         return failure.body.pending_id;
@@ -494,7 +504,7 @@ export const syncTransportFixtures = {
     const state = scene(t);
     return {
       state, context: { slug: "paper", folder, client: dropboxTransport(t, state) },
-      connectArgs: [], firstOptions: {},
+      connectArgs: [], firstDirection: "toTarget", firstOptions: {},
       renameDeletions: ["old.md"], retryId: (_failure, plan) => plan.operationId,
     };
   },
