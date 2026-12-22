@@ -115,6 +115,7 @@ try {
       await unmount(window.sync);
       window.folderMissing = false;
       window.desktopMode = true;
+      window.desktopTokenCodes = [];
       window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', desktop:true}});
     };
   `);
@@ -343,7 +344,7 @@ try {
   await q(`(() => { const selector=document.querySelector('.sync-provider select'); selector.value='dropbox'; selector.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await clickText('Connect Dropbox');
   await until('desktop Dropbox code dialog',()=>q('Boolean(document.querySelector("#dropbox-authorization-code"))'));
-  await clickText('Open Dropbox');
+  await clickText('Open Dropbox in browser');
   await until('system authorization URL captured',()=>q('window.desktopAuthorizationUrls.length===1'));
   const desktopAuthorization = new URL(await q('window.desktopAuthorizationUrls[0]'));
   assert.equal(desktopAuthorization.origin,'https://www.dropbox.com');
