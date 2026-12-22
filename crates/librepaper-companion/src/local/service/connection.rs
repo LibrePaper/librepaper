@@ -384,9 +384,9 @@ pub(super) async fn status_of(inner: &Inner, connection: &Connection) -> Result<
     Ok(body)
 }
 
-/// The version of the Git panel the status serves. The page shows its new
-/// panel only when it reads this number.
-const FEATURES: u32 = 2;
+/// The version of the Git panel status contract. Feature 3 adds a
+/// review-bound merge action token alongside the merge summary.
+const FEATURES: u32 = 3;
 
 /// Adds what the Git panel reads to the status of a connected project. `url`
 /// is the remote of a URL connection, and `None` for a local one.
@@ -6320,7 +6320,7 @@ pub(in crate::local::service) mod tests {
         let status = run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
-        assert_eq!(status["features"], json!(2), "{status}");
+        assert_eq!(status["features"], json!(3), "{status}");
         assert_eq!(status["first_sync"], json!(true), "{status}");
         assert_eq!(
             status["review_branch"],
