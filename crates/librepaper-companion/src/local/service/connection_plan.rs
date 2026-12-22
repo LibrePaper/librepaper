@@ -11,8 +11,8 @@ use std::path::Component;
 
 use super::connection::{
     claim_connection, merge_stopped, merging, must, open_connection, open_merge, pushed_refusal,
-    refuse_uncommitted, require_connected, require_remote_allowed, status_of,
-    stopped, sync_branch, web_pull, Connection,
+    refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped, sync_branch,
+    web_pull, Connection,
 };
 use super::git::{refuse_because, run, SYNC_MESSAGE};
 use super::steps;
@@ -161,11 +161,29 @@ async fn reviewed_inputs(
     // Include the connection identity and sync baseline as well as the Git
     // inputs. An approval is only reusable while its inputs still agree.
     let input = json!([
-        connection.link.origin(), connection.link.slug, repo, branch, head,
-        project_ref, project_revision, state, origin, rules,
+        connection.link.origin(),
+        connection.link.slug,
+        repo,
+        branch,
+        head,
+        project_ref,
+        project_revision,
+        state,
+        origin,
+        rules,
     ]);
     let token = librepaper_base::digest::Digest::of(input.to_string().as_bytes()).to_hex();
-    Ok((Review { branch, head, project_ref, project_revision, origin, deletions: None }, token))
+    Ok((
+        Review {
+            branch,
+            head,
+            project_ref,
+            project_revision,
+            origin,
+            deletions: None,
+        },
+        token,
+    ))
 }
 
 pub(super) enum ReviewRequirement<'a> {
@@ -243,7 +261,10 @@ async fn web_fetch(
         };
         match revision {
             Some(revision) => handle.block_on(librepaper_sync::pull_reviewed(
-                &client, store.as_ref(), &options, &revision,
+                &client,
+                store.as_ref(),
+                &options,
+                &revision,
             )),
             None => handle.block_on(pull(&client, &root, store.as_ref(), &options)),
         }
@@ -297,7 +318,12 @@ async fn web_preview(
     let (root, link) = (connection.repo(), state.link.clone());
     let handle = tokio::runtime::Handle::current();
     let (found, revision) = tokio::task::spawn_blocking(move || {
-        handle.block_on(librepaper_sync::preview_with_revision(&client, &root, &link, &[]))
+        handle.block_on(librepaper_sync::preview_with_revision(
+            &client,
+            &root,
+            &link,
+            &[],
+        ))
     })
     .await
     .map_err(|_| refuse(500, "the check stopped"))?
@@ -307,14 +333,17 @@ async fn web_preview(
         .iter()
         .map(|(path, reason)| json!({"path": path, "reason": reason}))
         .collect();
-    Ok((json!({
-        "project_only": found.project_only,
-        "local_only": found.local_only,
-        "different": found.different,
-        "equal": found.equal,
-        "blocked": blocked,
-        "excluded": found.excluded,
-    }), revision))
+    Ok((
+        json!({
+            "project_only": found.project_only,
+            "local_only": found.local_only,
+            "different": found.different,
+            "equal": found.equal,
+            "blocked": blocked,
+            "excluded": found.excluded,
+        }),
+        revision,
+    ))
 }
 
 /// Origin's branches, without `HEAD`.
@@ -793,13 +822,20 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     let local = connection.local_root().is_some();
     let path = body.path.as_str();
     let review = match body.review_token.as_deref() {
-        Some(token) => require_review(
-            inner, &connection, ReviewRequirement::Required(Some(token)), !local,
-        )
-        .await?,
+        Some(token) => {
+            require_review(
+                inner,
+                &connection,
+                ReviewRequirement::Required(Some(token)),
+                !local,
+            )
+            .await?
+        }
         None => None,
     };
-    let head = review.as_ref().map_or(Some("HEAD"), |review| review.head.as_deref());
+    let head = review
+        .as_ref()
+        .map_or(Some("HEAD"), |review| review.head.as_deref());
     let project = if let Some(review) = &review {
         review.project_ref.as_deref()
     } else {
@@ -815,13 +851,21 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     let upstream = upstream.as_deref();
     let (old_rev, new_rev) = if incoming {
         let new_rev = match (head, upstream) {
-            (Some(head), Some(upstream)) if differs(&repo, &format!("{head}...{upstream}"), path).await? => Some(upstream),
+            (Some(head), Some(upstream))
+                if differs(&repo, &format!("{head}...{upstream}"), path).await? =>
+            {
+                Some(upstream)
+            }
             _ => head,
         };
         (project, new_rev)
     } else {
         let new_rev = match (head, project) {
-            (Some(head), Some(project)) if differs(&repo, &format!("{head}...{project}"), path).await? => Some(project),
+            (Some(head), Some(project))
+                if differs(&repo, &format!("{head}...{project}"), path).await? =>
+            {
+                Some(project)
+            }
             _ => head,
         };
         (if local { head } else { upstream }, new_rev)
@@ -1088,7 +1132,11 @@ async fn first_sync_reviewed(
         refuse_uncommitted(&connection, &repo).await?;
         let review = require_review(inner, &connection, approval, !local).await?;
         if let Some(review) = &review {
-            if body.branch.as_deref().is_some_and(|branch| branch != review.branch) {
+            if body
+                .branch
+                .as_deref()
+                .is_some_and(|branch| branch != review.branch)
+            {
                 return Err(stale_review());
             }
         } else if !local {
@@ -1113,7 +1161,9 @@ async fn first_sync_reviewed(
         // The project's commit is merged into the branch, unless it already
         // is: a merge the person resolved is finished by this same call.
         if !fetched_is_merged(&repo, &state).await? {
-            let revision = review.as_ref().map(|review| review.project_revision.as_str());
+            let revision = review
+                .as_ref()
+                .map(|review| review.project_revision.as_str());
             let fetched = web_fetch(inner, &connection, revision).await;
             note_result(
                 "librepaper fetch project versions into refs/librepaper/main",
@@ -1166,7 +1216,8 @@ async fn first_sync_reviewed(
         }
 
         super::git::require_same_branch(&repo, &transfer_branch).await?;
-        let sent = super::connection::web_push_reviewed(inner, &connection, None, review.as_ref()).await;
+        let sent =
+            super::connection::web_push_reviewed(inner, &connection, None, review.as_ref()).await;
         let command = match &sent {
             Ok(PushOutcome::Pushed { files, .. }) => {
                 format!("librepaper send {files} files to the project")
@@ -1189,9 +1240,14 @@ async fn first_sync_reviewed(
             super::git::require_same_branch(&repo, &transfer_branch).await?;
             let url = require_remote_allowed(inner, &connection).await?;
             super::git::run_push_reviewed(
-                &repo, &transfer_branch, &url,
-                review.as_ref().and_then(|review| review.origin.as_ref()), None,
-            ).await?["status"].clone()
+                &repo,
+                &transfer_branch,
+                &url,
+                review.as_ref().and_then(|review| review.origin.as_ref()),
+                None,
+            )
+            .await?["status"]
+                .clone()
         };
         Ok(json!({
             "status": status_of(inner, &connection).await?,
@@ -1306,8 +1362,7 @@ async fn switch_branch(
         if state.fetched.take().is_some() {
             changed = true;
         }
-        must(repo, Limit::Local, &["update-ref", "-d", PROJECT_REF])
-        .await?;
+        must(repo, Limit::Local, &["update-ref", "-d", PROJECT_REF]).await?;
     }
     if changed {
         store_for(repo, &inner.state_home)
@@ -1592,7 +1647,9 @@ mod tests {
         std::fs::remove_file(repo.join("extra.tex")).unwrap();
         std::fs::write(repo.join(".git/info/exclude"), "").unwrap();
         assert!(matches!(
-            super::super::connection::web_push(&fixture.inner, &connection).await.unwrap(),
+            super::super::connection::web_push(&fixture.inner, &connection)
+                .await
+                .unwrap(),
             PushOutcome::Nothing
         ));
         assert_eq!(site.posted(), 0);
@@ -1932,7 +1989,7 @@ mod tests {
             project: site.project(),
             path: path.to_owned(),
             side: side.to_owned(),
-                review_token: None,
+            review_token: None,
         };
 
         let outgoing = file(
@@ -2008,7 +2065,7 @@ mod tests {
             project: site.project(),
             path: "big.tex".to_owned(),
             side: "outgoing".to_owned(),
-                review_token: None,
+            review_token: None,
         };
         let answer = file(&fixture.inner, Some(&site.url), &body).await.unwrap();
         assert_eq!(answer["too_large"], json!(true), "{answer}");

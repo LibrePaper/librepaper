@@ -165,9 +165,7 @@ impl Server {
                         return Err(AgentError::Conflict("document access changed".into()));
                     }
                     let ceiling = self.ceiling_for(&who.id);
-                    let mut authority = match who
-                        .agent_authority(ceiling, scope)
-                    {
+                    let mut authority = match who.agent_authority(ceiling, scope) {
                         Ok(authority) => authority,
                         Err(InvalidCredential) => {
                             return Err(AgentError::Conflict("document access changed".into()))

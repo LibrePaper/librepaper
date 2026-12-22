@@ -5,9 +5,9 @@
 use super::*;
 
 use librepaper_sync::{
-    commit_summary, lock_folder, lock_repository, preview, publish, pull as pull_files, push as push_files,
-    store_for, Client, Link, MergeOutcome, Preview, PullOptions, PullOutcome, PushOptions,
-    PushOutcome, State, StateStore, SyncLock,
+    commit_summary, lock_folder, lock_repository, preview, publish, pull as pull_files,
+    push as push_files, store_for, Client, Link, MergeOutcome, Preview, PullOptions, PullOutcome,
+    PushOptions, PushOutcome, State, StateStore, SyncLock,
 };
 
 /// The sign-in to use, when it is not the one `login` stored.

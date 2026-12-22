@@ -37,10 +37,12 @@ pub use git::check_merge_ignored;
 pub use link::Link;
 pub use lock::{lock_folder, lock_repository, SyncLock};
 pub use preview::{preview, preview_with_revision, project_revision, Preview};
-pub use pull::{merge_reviewed, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome, VersionCommit};
+pub use pull::{
+    merge_reviewed, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome, VersionCommit,
+};
 pub use push::{
-    changes_here, commit_summary, plan, publish, push, push_reviewed, retry_pending, web_changed, CommitSummary,
-    PlannedChange, PushOptions, PushOutcome,
+    changes_here, commit_summary, plan, publish, push, push_reviewed, retry_pending, web_changed,
+    CommitSummary, PlannedChange, PushOptions, PushOutcome,
 };
 pub use rules::Rules;
 pub use state::{

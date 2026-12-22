@@ -130,7 +130,12 @@ impl Scan {
         paths: impl Clone + IntoIterator<Item = &'a String>,
     ) -> BTreeSet<String> {
         let mut unavailable = self.left_out(dir, paths.clone());
-        unavailable.extend(paths.into_iter().filter(|path| self.excludes(path)).cloned());
+        unavailable.extend(
+            paths
+                .into_iter()
+                .filter(|path| self.excludes(path))
+                .cloned(),
+        );
         unavailable
     }
 
@@ -241,7 +246,9 @@ impl Exclusions {
 
     pub(crate) fn matches(&self, path: &str) -> bool {
         path == FOLDER_RECOVERY_DIR
-            || path.strip_prefix(FOLDER_RECOVERY_DIR).is_some_and(|rest| rest.starts_with('/'))
+            || path
+                .strip_prefix(FOLDER_RECOVERY_DIR)
+                .is_some_and(|rest| rest.starts_with('/'))
             || excluded(path, &self.paths)
             || self
                 .patterns
@@ -300,16 +307,19 @@ pub(crate) fn scan(
                         if let Some(error) = builder.add(&path) {
                             return Err(Error::Invalid(format!("{}: {error}", path.display())));
                         }
-                        let ignore = builder.build()
-                            .map_err(|error| Error::Invalid(format!("{}: {error}", path.display())))?;
+                        let ignore = builder.build().map_err(|error| {
+                            Error::Invalid(format!("{}: {error}", path.display()))
+                        })?;
                         if let Ok(relative) = entry.path().strip_prefix(dir) {
                             folder_ignores.insert(relative.to_path_buf(), ignore);
                         }
                     }
                     Ok(_) => {}
-                    Err(error) if matches!(error.kind(),
-                        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
-                    ) => {}
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+                        ) => {}
                     Err(error) => return Err(Error::io(&path, error)),
                 }
             }
@@ -624,8 +634,16 @@ mod tests {
     fn recovery_copies_cannot_be_unignored_by_the_folder() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        write(root, ".gitignore", b"!**/.librepaper-sync-recovery/\n!**/*.tex\n");
-        write(root, ".librepaperignore", b"!.librepaper-sync-recovery/**\n");
+        write(
+            root,
+            ".gitignore",
+            b"!**/.librepaper-sync-recovery/\n!**/*.tex\n",
+        );
+        write(
+            root,
+            ".librepaperignore",
+            b"!.librepaper-sync-recovery/**\n",
+        );
         write(root, ".librepaper-sync-recovery/key/a.tex", b"preimage");
         let scan = scan(root, &Rules::default(), None, &[]).unwrap();
         assert!(scan.excludes(".librepaper-sync-recovery/key/a.tex"));

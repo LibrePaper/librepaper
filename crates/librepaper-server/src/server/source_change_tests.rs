@@ -499,13 +499,19 @@ async fn a_replayed_dropbox_import_returns_both_labels_after_history_trim() {
         changed["sync"][field] = json!(replacement);
         let (status, value) = source_change(&d, &owner, &changed).await;
         assert_eq!(status, 409, "{value}");
-        assert_eq!(value["error"], "operation identity already records another request");
+        assert_eq!(
+            value["error"],
+            "operation identity already records another request"
+        );
     }
     let mut changed = body.clone();
     changed["change"]["patches"][0]["replacement"] = json!("Different");
     let (status, value) = source_change(&d, &owner, &changed).await;
     assert_eq!(status, 409, "{value}");
-    assert_eq!(value["error"], "operation identity already records another request");
+    assert_eq!(
+        value["error"],
+        "operation identity already records another request"
+    );
 
     let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
     sqlx::query(
@@ -564,7 +570,10 @@ async fn rejected_dropbox_imports_write_neither_source_nor_labels() {
     }]);
     let (status, value) = source_change(&d, &owner, &missing).await;
     assert_eq!(status, 409, "{value}");
-    assert!(value["error"].as_str().unwrap().contains("assets are no longer available"));
+    assert!(value["error"]
+        .as_str()
+        .unwrap()
+        .contains("assets are no longer available"));
     assert_eq!(label_count(&d).await, written);
     assert_eq!(source_of(&d).await, SOURCE);
     assert!(!has_file(&d, "intro.md").await);

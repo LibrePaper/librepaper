@@ -71,7 +71,8 @@ pub(super) fn failed(error: &Error) -> Failure {
         }
         .reply(),
         Error::UnreviewedDeletions(paths) => {
-            let (status, mut body) = super::git::refuse_because(409, "review-stale", &error.to_string());
+            let (status, mut body) =
+                super::git::refuse_because(409, "review-stale", &error.to_string());
             body["paths"] = json!(paths);
             (status, body)
         }

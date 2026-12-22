@@ -2,10 +2,10 @@
 //! refs. Linked worktrees share their common Git directory and therefore this
 //! lock.
 
+use librepaper_base::digest::Digest;
 use std::fs::File;
 use std::path::Path;
 use std::process::Command;
-use librepaper_base::digest::Digest;
 
 use crate::error::Error;
 use crate::state::GitRefStore;
@@ -73,11 +73,18 @@ pub fn lock_repository(dir: &Path) -> Result<Option<SyncLock>, Error> {
 pub fn lock_folder(dir: &Path, state_home: &Path) -> Result<SyncLock, Error> {
     let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
     let key = Digest::of(canonical.to_string_lossy().as_bytes()).to_hex();
-    let lock_path = state_home.join("librepaper").join("sync").join(format!("{key}.lock"));
+    let lock_path = state_home
+        .join("librepaper")
+        .join("sync")
+        .join(format!("{key}.lock"));
     if let Some(parent) = lock_path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| Error::io(parent, error))?;
     }
-    let file = File::options().create(true).truncate(false).write(true).open(&lock_path)
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
         .map_err(|error| Error::io(&lock_path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(SyncLock { _file: file }),

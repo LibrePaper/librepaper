@@ -294,12 +294,19 @@ pub(super) async fn reviewed_origin(root: &Path, branch: &str) -> Result<Reviewe
     let tracked = upstream.is_some();
     let destination = upstream.unwrap_or_else(|| format!("refs/heads/{branch}"));
     let tip = if tracked {
-        let tracking = format!("refs/remotes/origin/{}", destination.trim_start_matches("refs/heads/"));
+        let tracking = format!(
+            "refs/remotes/origin/{}",
+            destination.trim_start_matches("refs/heads/")
+        );
         commit_id(root, &tracking).await?
     } else {
         None
     };
-    Ok(ReviewedOrigin { destination, tip, tracked })
+    Ok(ReviewedOrigin {
+        destination,
+        tip,
+        tracked,
+    })
 }
 
 impl ReviewedOrigin {
@@ -307,7 +314,8 @@ impl ReviewedOrigin {
         if live_branch_tip(root, url, &self.destination).await? != self.tip {
             return Err(super::connection_plan::stale_review());
         }
-        if self.tracked && self.tip.is_none()
+        if self.tracked
+            && self.tip.is_none()
             && !initial_origin_creation_is_valid(root, url, &self.destination).await?
         {
             return Err(refuse_because(

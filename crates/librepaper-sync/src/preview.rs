@@ -71,7 +71,10 @@ pub async fn preview_with_revision(
 
 /// The current project file identity, as used by a reviewed preview.
 pub async fn project_revision(client: &Client, link: &Link) -> Result<String, Error> {
-    client.head_with_revision(&link.slug).await.map(|(_, revision)| revision)
+    client
+        .head_with_revision(&link.slug)
+        .await
+        .map(|(_, revision)| revision)
 }
 
 /// Sorts the paths of the two sides. A project path the rules refuse is

@@ -348,7 +348,8 @@ impl Client {
 
     /// The files of the project as it stands.
     pub(crate) async fn head(&self, slug: &str) -> Result<Snapshot, Error> {
-        self.read_head(slug).await
+        self.read_head(slug)
+            .await
             .and_then(|head| Snapshot::from_wire(head.tree.files, head.texts))
     }
 
@@ -356,8 +357,9 @@ impl Client {
         let head = self.read_head(slug).await?;
         // The projection digest follows contents. Include file identities too
         // so deleting and recreating a file with the same bytes clears approval.
-        let entries = serde_json::to_vec(&head.tree.files)
-            .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))?;
+        let entries = serde_json::to_vec(&head.tree.files).map_err(|error| {
+            Error::Invalid(format!("could not fingerprint project files: {error}"))
+        })?;
         let revision = Digest::of(&entries).to_hex();
         Ok((Snapshot::from_wire(head.tree.files, head.texts)?, revision))
     }

@@ -164,11 +164,17 @@ impl State {
     /// Binds legacy/unbound state to this directory or rejects a replacement.
     pub fn bind_directory(&mut self, dir: &Path) -> Result<(), Error> {
         let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
-        let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
+        let metadata =
+            std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
         #[cfg(unix)]
         let identity = {
             use std::os::unix::fs::MetadataExt;
-            format!("{}:{}:{:?}", metadata.dev(), metadata.ino(), metadata.created().ok())
+            format!(
+                "{}:{}:{:?}",
+                metadata.dev(),
+                metadata.ino(),
+                metadata.created().ok()
+            )
         };
         #[cfg(not(unix))]
         let identity = format!("{}:{:?}", canonical.display(), metadata.created().ok());
@@ -500,7 +506,8 @@ mod tests {
 
     #[test]
     fn legacy_records_keep_the_hash_but_require_a_new_comparison() {
-        let mut json: serde_json::Value = serde_json::from_slice(&sample().to_json().unwrap()).unwrap();
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&sample().to_json().unwrap()).unwrap();
         json.as_object_mut().unwrap().remove("agreement_format");
         let state = State::from_json(&serde_json::to_vec(&json).unwrap()).unwrap();
         assert_eq!(state.files, sample().files);

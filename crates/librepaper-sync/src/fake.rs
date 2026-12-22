@@ -152,7 +152,12 @@ impl Fake {
         self.data.lock().unwrap().oversize_asset = oversize;
     }
 
-    pub(crate) fn asset_download(&self, path: &str, bytes: &[u8], edit: impl FnOnce() + Send + 'static) {
+    pub(crate) fn asset_download(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        edit: impl FnOnce() + Send + 'static,
+    ) {
         let mut data = self.data.lock().unwrap();
         data.asset = Some((path.to_string(), bytes.to_vec()));
         data.before_asset_reply = Some(Box::new(edit));
@@ -307,12 +312,15 @@ fn reply(
     if path.ends_with("/project") {
         let mut tree = tree(&data.current);
         if let Some((path, bytes)) = &data.asset {
-            tree.files.insert(path.clone(), Entry {
-                kind: "asset".into(),
-                id: String::new(),
-                digest: Digest::of(bytes).to_hex(),
-                bytes: bytes.len() as u64,
-            });
+            tree.files.insert(
+                path.clone(),
+                Entry {
+                    kind: "asset".into(),
+                    id: String::new(),
+                    digest: Digest::of(bytes).to_hex(),
+                    bytes: bytes.len() as u64,
+                },
+            );
         }
         let head = HeadSnapshot {
             project_digest: tree.digest().to_hex(),
@@ -385,7 +393,10 @@ async fn answer(mut stream: TcpStream, data: Arc<Mutex<Data>>) {
         None
     };
     if let Some(bytes) = asset {
-        let head = format!("HTTP/1.1 200 X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", bytes.len());
+        let head = format!(
+            "HTTP/1.1 200 X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+            bytes.len()
+        );
         let _ = stream.write_all(head.as_bytes()).await;
         let _ = stream.write_all(&bytes).await;
         let _ = stream.shutdown().await;

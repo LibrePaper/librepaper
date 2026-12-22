@@ -168,7 +168,10 @@ pub fn merge_reviewed(
         return Err(Error::ReviewStale);
     }
     let merge = merge_fetched(&git, tip)?;
-    if matches!(merge, MergeOutcome::FastForward | MergeOutcome::Merged | MergeOutcome::AlreadyMerged) {
+    if matches!(
+        merge,
+        MergeOutcome::FastForward | MergeOutcome::Merged | MergeOutcome::AlreadyMerged
+    ) {
         promote(&git, &mut state);
         store.save(&state)?;
     }
@@ -453,7 +456,12 @@ async fn fetch(
     // removes them, so a merge cannot overwrite or delete what the person
     // excluded. Each snapshot adds its own below.
     let mut excluded = git_exclusions(git, &local, &known)?;
-    excluded.extend(known.iter().filter(|path| rules.check(path).is_err()).cloned());
+    excluded.extend(
+        known
+            .iter()
+            .filter(|path| rules.check(path).is_err())
+            .cloned(),
+    );
     // The chain goes on from what was fetched last; a repository that has
     // fetched nothing yet starts from the commit it was published at.
     let before = git.rev(MAIN_REF).or_else(|| {
@@ -521,8 +529,13 @@ async fn fetch(
     // Promotion replaces the comparison map after merge. Carry only the last
     // agreement for paths the commit does not touch.
     let mut held = snapshot.files.clone();
-    held.extend(state.files.iter().filter(|(path, _)| excluded.contains(*path))
-        .map(|(path, record)| (path.clone(), record.clone())));
+    held.extend(
+        state
+            .files
+            .iter()
+            .filter(|(path, _)| excluded.contains(*path))
+            .map(|(path, record)| (path.clone(), record.clone())),
+    );
     state.fetched_resolves = state.uncertain.difference(&excluded).cloned().collect();
     state.uncertain.extend(excluded.iter().cloned());
     let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
@@ -563,7 +576,11 @@ async fn fetch(
         return Ok(commits);
     };
     if commits.is_empty()
-        && state.fetched.as_ref().map_or(&state.files, |fetched| &fetched.files) == &held
+        && state
+            .fetched
+            .as_ref()
+            .map_or(&state.files, |fetched| &fetched.files)
+            == &held
     {
         if state.fetched.is_none() && git.is_ancestor(&tip, "HEAD") {
             resolve_fetched_paths(state);
@@ -586,7 +603,8 @@ fn git_exclusions<'a>(
     paths: impl Clone + IntoIterator<Item = &'a String>,
 ) -> Result<BTreeSet<String>, Error> {
     let mut excluded = local.unavailable(git.dir(), paths.clone());
-    let missing: Vec<String> = paths.into_iter()
+    let missing: Vec<String> = paths
+        .into_iter()
         .filter(|path| !local.files.contains_key(*path))
         .cloned()
         .collect();
@@ -613,25 +631,38 @@ fn leave_excluded_out(
 fn check_fetched_exclusions(git: &Git, exclude: &[String]) -> Result<(), Error> {
     let exclusions = Exclusions::for_directory(git.dir(), exclude)?;
     let changed = |before: &str| {
-        git.read(&["diff", "--name-only", "--no-renames", "-z", before, MAIN_REF])
+        git.read(&[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            before,
+            MAIN_REF,
+        ])
     };
     let paths = if git.rev("HEAD").is_some() {
         changed("HEAD")?
     } else {
         git.read(&["ls-tree", "-r", "-z", "--name-only", MAIN_REF])?
     };
-    let incoming = git.line(&["merge-base", "HEAD", MAIN_REF]).ok()
-        .map(|base| changed(&base)).transpose()?;
-    let incoming = incoming.as_ref().map(|paths| {
-        paths.split(|byte| *byte == 0).collect::<BTreeSet<_>>()
-    });
-    if let Some(path) = paths.split(|byte| *byte == 0)
+    let incoming = git
+        .line(&["merge-base", "HEAD", MAIN_REF])
+        .ok()
+        .map(|base| changed(&base))
+        .transpose()?;
+    let incoming = incoming
+        .as_ref()
+        .map(|paths| paths.split(|byte| *byte == 0).collect::<BTreeSet<_>>());
+    if let Some(path) = paths
+        .split(|byte| *byte == 0)
         .filter(|path| incoming.as_ref().is_none_or(|listed| listed.contains(path)))
         .filter_map(|path| std::str::from_utf8(path).ok())
         .map(librepaper_base::paths::nfc)
         .find(|path| !path.is_empty() && exclusions.matches(path))
     {
-        return Err(Error::Git(format!("merge would change a path excluded from sync: {path}")));
+        return Err(Error::Git(format!(
+            "merge would change a path excluded from sync: {path}"
+        )));
     }
     Ok(())
 }
@@ -864,7 +895,13 @@ async fn pull_folder(
     };
     web.retain_synced(&rules);
     let mut excluded = here.unavailable(dir, known.chain(web.files.keys()));
-    excluded.extend(state.files.keys().filter(|path| rules.check(path).is_err()).cloned());
+    excluded.extend(
+        state
+            .files
+            .keys()
+            .filter(|path| rules.check(path).is_err())
+            .cloned(),
+    );
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -885,9 +922,10 @@ async fn pull_folder(
     let mut staged = BTreeMap::new();
     for path in &plan.apply {
         if let Some(record) = web.files.get(path) {
-            staged.insert(path.clone(), remote_bytes(
-                client, &slug, path, record, &web, here.files.get(path),
-            ).await?);
+            staged.insert(
+                path.clone(),
+                remote_bytes(client, &slug, path, record, &web, here.files.get(path)).await?,
+            );
         }
     }
     state.bind_directory(dir)?;
@@ -992,7 +1030,9 @@ async fn remote_bytes(
         Kind::Asset => Digest::of(&bytes).to_hex(),
     };
     if observed != record.sha {
-        return Err(Error::Invalid(format!("the downloaded contents of {path} did not match")));
+        return Err(Error::Invalid(format!(
+            "the downloaded contents of {path} did not match"
+        )));
     }
     Ok(bytes)
 }
@@ -1014,7 +1054,10 @@ fn target_bytes(target: &Path) -> Result<Option<Vec<u8>>, Error> {
         Ok(meta) if meta.is_file() => std::fs::read(target)
             .map(Some)
             .map_err(|error| Error::io(target, error)),
-        Ok(_) => Err(Error::Invalid(format!("{} is not a regular file", target.display()))),
+        Ok(_) => Err(Error::Invalid(format!(
+            "{} is not a regular file",
+            target.display()
+        ))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(Error::io(target, error)),
     }
@@ -1070,14 +1113,24 @@ fn checked_target(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
     let target = inside(dir, relative)?;
     let parent = target.parent().unwrap_or(dir);
     let mut walked = dir.to_path_buf();
-    for part in parent.strip_prefix(dir).unwrap_or(Path::new("")).components() {
+    for part in parent
+        .strip_prefix(dir)
+        .unwrap_or(Path::new(""))
+        .components()
+    {
         walked.push(part);
         match std::fs::symlink_metadata(&walked) {
             Ok(meta) if meta.is_dir() => {}
             Ok(meta) if meta.is_symlink() => {
-                return Err(Error::Invalid(format!("{relative} is behind a symbolic link")));
+                return Err(Error::Invalid(format!(
+                    "{relative} is behind a symbolic link"
+                )));
             }
-            Ok(_) => return Err(Error::Invalid(format!("{relative} is behind a regular file"))),
+            Ok(_) => {
+                return Err(Error::Invalid(format!(
+                    "{relative} is behind a regular file"
+                )))
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
             Err(error) => return Err(Error::io(&walked, error)),
         }
@@ -1124,14 +1177,17 @@ fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) ->
     let target = checked_target(dir, relative)?;
     let parent = target.parent().unwrap_or(dir);
     create_directories(parent)?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)
-        .map_err(|error| Error::io(parent, error))?;
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(parent).map_err(|error| Error::io(parent, error))?;
     if before.is_some() {
         let meta = std::fs::symlink_metadata(&target).map_err(|error| Error::io(&target, error))?;
-        temporary.as_file().set_permissions(meta.permissions())
+        temporary
+            .as_file()
+            .set_permissions(meta.permissions())
             .map_err(|error| Error::io(temporary.path(), error))?;
     }
-    temporary.write_all(bytes)
+    temporary
+        .write_all(bytes)
         .and_then(|()| temporary.as_file().sync_all())
         .map_err(|error| Error::io(temporary.path(), error))?;
     recheck_target(&target, before)?;
@@ -1281,14 +1337,30 @@ mod tests {
             target: Option<String>,
             expected: String,
         }
-        let cases: Vec<Case> = serde_json::from_str(include_str!("../../../tests/sync-contract.json"))
-            .expect("shared sync contract fixture");
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../../tests/sync-contract.json"))
+                .expect("shared sync contract fixture");
         for case in cases {
-            let hash = |value: &Option<String>| value.as_ref().map(|value| Digest::of(value.as_bytes()).to_hex());
-            let to_record = |value: &Option<String>| hash(value).map(|sha| FileRecord { kind: Kind::Text, sha });
-            let recorded = to_record(&case.base).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
-            let local = hash(&case.target).map(|sha| BTreeMap::from([("file.tex".to_string(), sha)])).unwrap_or_default();
-            let web = to_record(&case.project).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
+            let hash = |value: &Option<String>| {
+                value
+                    .as_ref()
+                    .map(|value| Digest::of(value.as_bytes()).to_hex())
+            };
+            let to_record = |value: &Option<String>| {
+                hash(value).map(|sha| FileRecord {
+                    kind: Kind::Text,
+                    sha,
+                })
+            };
+            let recorded = to_record(&case.base)
+                .map(|record| BTreeMap::from([("file.tex".to_string(), record)]))
+                .unwrap_or_default();
+            let local = hash(&case.target)
+                .map(|sha| BTreeMap::from([("file.tex".to_string(), sha)]))
+                .unwrap_or_default();
+            let web = to_record(&case.project)
+                .map(|record| BTreeMap::from([("file.tex".to_string(), record)]))
+                .unwrap_or_default();
             let plan = reconcile(&recorded, &local, &web, &BTreeSet::new(), &none(), &[], &[]);
             let expected = match case.expected.as_str() {
                 "same" => plan.apply.is_empty() && plan.conflicts.is_empty(),
@@ -1422,7 +1494,10 @@ mod tests {
         let excluded: BTreeSet<String> =
             BTreeSet::from(["changed.tex", "same.tex", "gone.tex", "fresh.tex"].map(String::from));
         let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &none(), &[], &[]);
-        assert_eq!(plan.skipped, ["changed.tex", "fresh.tex", "gone.tex", "same.tex"]);
+        assert_eq!(
+            plan.skipped,
+            ["changed.tex", "fresh.tex", "gone.tex", "same.tex"]
+        );
         assert!(plan.apply.is_empty() && plan.kept.is_empty() && plan.conflicts.is_empty());
         assert_eq!(plan.records, recorded);
     }
@@ -1445,7 +1520,10 @@ mod tests {
             ("new.tex", "1"),
         ]);
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
-        assert!(here.excludes("build/out.tex"), "ignore rules cover absent candidates too");
+        assert!(
+            here.excludes("build/out.tex"),
+            "ignore rules cover absent candidates too"
+        );
         let excluded = here.left_out(root, web.keys());
         assert_eq!(
             excluded.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -1467,7 +1545,15 @@ mod tests {
 
         // Taking the web version for the path does not write it either.
         let theirs = ["build/out.tex".to_string()];
-        let plan = reconcile(&BTreeMap::new(), &local, &web, &excluded, &none(), &[], &theirs);
+        let plan = reconcile(
+            &BTreeMap::new(),
+            &local,
+            &web,
+            &excluded,
+            &none(),
+            &[],
+            &theirs,
+        );
         assert_eq!(plan.apply, ["new.tex"]);
         assert_eq!(plan.skipped, ["build/out.tex", "latin.tex"]);
     }
@@ -1713,7 +1799,9 @@ mod tests {
     fn a_drive_letter_path_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         for bad in ["C:/outside/paper.tex", "C:paper.tex"] {
-            let error = write_file(dir.path(), bad, b"x", None).unwrap_err().to_string();
+            let error = write_file(dir.path(), bad, b"x", None)
+                .unwrap_err()
+                .to_string();
             assert!(error.ends_with("leaves the folder"), "{bad}: {error}");
         }
     }
@@ -1726,7 +1814,13 @@ mod tests {
             std::fs::read(dir.path().join("chapters/one.tex")).unwrap(),
             b"first\n"
         );
-        write_file(dir.path(), "chapters/one.tex", b"second\r\n", Some(&Digest::of(b"first\n").to_hex())).unwrap();
+        write_file(
+            dir.path(),
+            "chapters/one.tex",
+            b"second\r\n",
+            Some(&Digest::of(b"first\n").to_hex()),
+        )
+        .unwrap();
         assert_eq!(
             std::fs::read(dir.path().join("chapters/one.tex")).unwrap(),
             b"second\r\n"
@@ -2103,7 +2197,9 @@ mod tests {
         assert_eq!(std::fs::read(git.dir().join("a.tex")).unwrap(), b"one\n");
 
         std::fs::remove_file(git.dir().join(".librepaperignore")).unwrap();
-        pull(&client, git.dir(), &store, &fetch_only()).await.unwrap();
+        pull(&client, git.dir(), &store, &fetch_only())
+            .await
+            .unwrap();
         let fetched = store.load().unwrap().unwrap();
         assert!(fetched.fetched.is_some());
         assert_eq!(fetched.files["a.tex"], original);
@@ -2111,8 +2207,14 @@ mod tests {
 
         pull(&client, git.dir(), &store, &options).await.unwrap();
         let merged = store.load().unwrap().unwrap();
-        assert_eq!(std::fs::read(git.dir().join("a.tex")).unwrap(), b"new from web\n");
-        assert_eq!(merged.files["a.tex"].sha, Digest::of(b"new from web\n").to_hex());
+        assert_eq!(
+            std::fs::read(git.dir().join("a.tex")).unwrap(),
+            b"new from web\n"
+        );
+        assert_eq!(
+            merged.files["a.tex"].sha,
+            Digest::of(b"new from web\n").to_hex()
+        );
         assert!(!merged.uncertain.contains("a.tex"));
     }
 
@@ -2335,7 +2437,10 @@ mod tests {
         merge_fetched(&git, MAIN_REF).unwrap();
         let merged = git.rev("HEAD");
 
-        assert_eq!(merge_fetched(&git, MAIN_REF).unwrap(), MergeOutcome::AlreadyMerged);
+        assert_eq!(
+            merge_fetched(&git, MAIN_REF).unwrap(),
+            MergeOutcome::AlreadyMerged
+        );
         assert_eq!(git.rev("HEAD"), merged);
     }
 
@@ -2391,7 +2496,9 @@ mod tests {
         fn save(&self, state: &State) -> Result<(), Error> {
             if state.folder_step.is_none()
                 && state.files.get("a.tex") == Some(&text(&Digest::of(b"new a\n").to_hex()))
-                && self.fail_once.swap(false, std::sync::atomic::Ordering::Relaxed)
+                && self
+                    .fail_once
+                    .swap(false, std::sync::atomic::Ordering::Relaxed)
             {
                 return Err(Error::State("interrupted after file replacement".into()));
             }
@@ -2423,30 +2530,46 @@ mod tests {
             store.save(&state).unwrap();
             fake.set_current(fake::files(&[("a.tex", "new a\n"), ("b.tex", "new b\n")]));
 
-            let interrupted = pull(&fake.client(), dir.path(), &store, &PullOptions::default()).await;
+            let interrupted =
+                pull(&fake.client(), dir.path(), &store, &PullOptions::default()).await;
             assert!(matches!(interrupted, Err(Error::State(_))));
             assert!(store.load().unwrap().unwrap().folder_step.is_some());
             assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"new a\n");
             assert_eq!(std::fs::read(dir.path().join("b.tex")).unwrap(), b"old b\n");
             let backups = dir.path().join(FOLDER_RECOVERY_DIR);
-            let original = std::fs::read_dir(&backups).unwrap().next().unwrap().unwrap()
-                .path().join("a.tex");
+            let original = std::fs::read_dir(&backups)
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path()
+                .join("a.tex");
             if edited_after_failure {
                 std::fs::write(dir.path().join("a.tex"), "new local save\n").unwrap();
             }
 
             let retried = pull(&fake.client(), dir.path(), &store, &PullOptions::default())
-                .await.unwrap();
-            let PullOutcome::Folder { written, conflicts, .. } = retried else {
+                .await
+                .unwrap();
+            let PullOutcome::Folder {
+                written, conflicts, ..
+            } = retried
+            else {
                 panic!("{retried:?}");
             };
             assert_eq!(written, ["b.tex"]);
             if edited_after_failure {
                 assert_eq!(conflicts, ["a.tex"]);
-                assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"new local save\n");
+                assert_eq!(
+                    std::fs::read(dir.path().join("a.tex")).unwrap(),
+                    b"new local save\n"
+                );
             } else {
                 assert!(conflicts.is_empty());
-                assert_eq!(store.load().unwrap().unwrap().files["a.tex"].sha, Digest::of(b"new a\n").to_hex());
+                assert_eq!(
+                    store.load().unwrap().unwrap().files["a.tex"].sha,
+                    Digest::of(b"new a\n").to_hex()
+                );
             }
             assert!(store.load().unwrap().unwrap().folder_step.is_none());
             assert_eq!(std::fs::read(original).unwrap(), b"old a\n");
@@ -2468,7 +2591,9 @@ mod tests {
             let original_sha = Digest::of(b"old\n").to_hex();
             state.files = files(&[("main.tex", &main_sha)]);
             if was_synced {
-                state.files.insert("build/a.tex".into(), text(&original_sha));
+                state
+                    .files
+                    .insert("build/a.tex".into(), text(&original_sha));
             }
             store.save(&state).unwrap();
             std::fs::write(root.join("main.tex"), "main\n").unwrap();
@@ -2483,8 +2608,13 @@ mod tests {
             let client = fake.client();
             let options = PullOptions::default();
             let skipped = pull(&client, root, &store, &options).await.unwrap();
-            assert!(matches!(skipped, PullOutcome::Folder { skipped, .. } if skipped == ["build/a.tex"]));
-            assert_eq!(store.load().unwrap().unwrap().files.get("build/a.tex"), state.files.get("build/a.tex"));
+            assert!(
+                matches!(skipped, PullOutcome::Folder { skipped, .. } if skipped == ["build/a.tex"])
+            );
+            assert_eq!(
+                store.load().unwrap().unwrap().files.get("build/a.tex"),
+                state.files.get("build/a.tex")
+            );
             std::fs::remove_file(root.join("build/a.tex")).unwrap();
             let send = PushOptions {
                 message: "Local update".into(),
@@ -2493,21 +2623,30 @@ mod tests {
                 branch: None,
                 from_commit: None,
             };
-            assert_eq!(push(&client, root, &store, &send).await.unwrap(), PushOutcome::Nothing);
+            assert_eq!(
+                push(&client, root, &store, &send).await.unwrap(),
+                PushOutcome::Nothing
+            );
 
             std::fs::remove_file(root.join(".gitignore")).unwrap();
             if was_synced {
                 let refused = push(&client, root, &store, &send).await.unwrap();
-                assert!(matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"]));
+                assert!(
+                    matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"])
+                );
             }
             std::fs::write(root.join("build/a.tex"), "old\n").unwrap();
             if !was_synced {
                 let refused = push(&client, root, &store, &send).await.unwrap();
-                assert!(matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"]));
+                assert!(
+                    matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"])
+                );
             }
             assert!(fake.posted().is_empty());
             let reviewed = pull(&client, root, &store, &options).await.unwrap();
-            assert!(matches!(reviewed, PullOutcome::Folder { conflicts, .. } if conflicts == ["build/a.tex"]));
+            assert!(
+                matches!(reviewed, PullOutcome::Folder { conflicts, .. } if conflicts == ["build/a.tex"])
+            );
             assert_eq!(std::fs::read(root.join("build/a.tex")).unwrap(), b"old\n");
         }
     }

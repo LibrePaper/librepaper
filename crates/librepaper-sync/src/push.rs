@@ -470,8 +470,16 @@ async fn push_inner(
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
     let previous = state.uncertain.len();
-    state.uncertain.extend(found.unavailable(dir, state.files.keys()));
-    state.uncertain.extend(state.files.keys().filter(|path| rules.check(path).is_err()).cloned());
+    state
+        .uncertain
+        .extend(found.unavailable(dir, state.files.keys()));
+    state.uncertain.extend(
+        state
+            .files
+            .keys()
+            .filter(|path| rules.check(path).is_err())
+            .cloned(),
+    );
     if state.uncertain.len() != previous {
         store.save(&state)?;
     }
@@ -513,7 +521,9 @@ async fn push_inner(
             return Ok(settled.unwrap_or(PushOutcome::Nothing));
         }
         if let Some(deletions) = deletions {
-            let unexpected: Vec<String> = plan.delete.iter()
+            let unexpected: Vec<String> = plan
+                .delete
+                .iter()
                 .filter_map(|delete| delete["path"].as_str())
                 .filter(|path| !deletions.iter().any(|approved| approved == path))
                 .map(str::to_owned)
@@ -686,7 +696,9 @@ pub async fn plan(
     if store.repository().is_none() {
         state.bind_directory(dir)?;
         if state.folder_step.is_some() {
-            return Err(Error::Invalid("run pull to recover the interrupted folder transfer".into()));
+            return Err(Error::Invalid(
+                "run pull to recover the interrupted folder transfer".into(),
+            ));
         }
     }
     let git = store.repository().map(Git::at);
@@ -713,7 +725,10 @@ pub async fn plan(
     )?;
     let unknown = uncertain_changes(&state, &changes);
     if !unknown.is_empty() {
-        return Err(Error::Invalid(format!("pull to compare these paths again: {}", unknown.join(", "))));
+        return Err(Error::Invalid(format!(
+            "pull to compare these paths again: {}",
+            unknown.join(", ")
+        )));
     }
     if changes.is_empty() {
         return Ok(Vec::new());
@@ -867,7 +882,11 @@ pub async fn publish(
 }
 
 fn uncertain_changes(state: &State, changes: &LocalChanges) -> Vec<String> {
-    changes.added.iter().chain(&changes.changed).chain(&changes.deleted)
+    changes
+        .added
+        .iter()
+        .chain(&changes.changed)
+        .chain(&changes.deleted)
         .filter(|path| state.uncertain.contains(*path))
         .cloned()
         .collect()
