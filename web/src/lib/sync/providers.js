@@ -4,14 +4,12 @@ import { createFolderAdapter } from "./folder.js";
 import { createGitAdapter } from "./git.js";
 import { createSync } from "./orchestrator.js";
 
-// Definitions without a custom UI use the panel's shared provider controls.
 /** @typedef {{
  *   id: string,
  *   name: string,
  *   createAdapter: (context: any) => import("./contract.js").SyncAdapter,
  *   available?: (context: any) => boolean,
  *   preferred?: (context: any) => boolean,
- *   keepMounted?: boolean,
  * }} SyncProviderDefinition
  */
 
@@ -22,7 +20,6 @@ export const syncProviders = [
     id: "folder",
     name: "Local folder",
     available: ({ desktop }) => desktop,
-    keepMounted: true,
     createAdapter: createFolderAdapter,
   },
   {
@@ -30,7 +27,6 @@ export const syncProviders = [
     name: "Dropbox",
     available: () => dropboxConfigured,
     preferred: ({ desktop }) => !desktop,
-    keepMounted: true,
     createAdapter: createDropboxAdapter,
   },
 ];

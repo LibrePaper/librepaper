@@ -5,7 +5,7 @@
   import Icon from "../Icon.svelte";
   import Modal from "../Modal.svelte";
 
-  let { client, initial = "", onchoose, oncancel, onexpired } = $props();
+  let { client, initial = "", busy = false, onchoose, oncancel, onexpired } = $props();
   let open = $state(true);
   let path = $state("");
   let folders = $state([]);
@@ -45,7 +45,7 @@
       if (failure?.tag === "missing_scope") {
         error = { kind: "scope", scope: failure.requiredScope || "files.metadata.read" };
       } else if (failure?.tag === "expired" || failure?.status === 401) {
-        onexpired?.();
+        onexpired?.(failure);
         return;
       } else error = failure?.tag === "not_found"
           ? { kind: "missing" }
@@ -68,7 +68,7 @@
 </script>
 
 <Modal bind:open title={m.dropbox_choose_folder()} compact onclose={close}
-  confirm={{ label: m.dropbox_use_folder(), disabled: !loaded || loading || Boolean(error), onclick: choose, oncancel: close }}>
+  confirm={{ label: m.dropbox_use_folder(), disabled: busy || !loaded || loading || Boolean(error), onclick: choose, oncancel: close }}>
   <div class="picker-body">
     <nav class="breadcrumbs" bind:this={breadcrumbNav} aria-label={m.dropbox_folder_label()}>
       {#each breadcrumbs as crumb, index (crumb.path)}

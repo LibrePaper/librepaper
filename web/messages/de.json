@@ -4063,6 +4063,7 @@
   "syncprovider_history_unavailable": "Für dieses Synchronisierungsziel ist kein Verlauf verfügbar.",
   "syncprovider_ignore_unavailable": "Für dieses Synchronisierungsziel sind keine Ignorierregeln verfügbar.",
   "syncprovider_unavailable": "Das Synchronisierungsziel ist nicht verfügbar.",
+  "syncprovider_empty_target": "{target} enthält keine Dateien. Prüfen Sie, ob es der richtige Ort ist.",
   "syncprogress_failed_path": "Die Synchronisierung wurde bei {path} angehalten.",
   "sync_conflicts": "Dateikonflikte",
   "sync_keep": "Behalten:",

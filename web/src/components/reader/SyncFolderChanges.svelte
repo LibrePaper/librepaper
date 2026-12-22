@@ -7,7 +7,7 @@
 
   let {
     rows, incoming, outgoing, labels, choices, onChoose, disabled = false, emptyTarget = false,
-    onDiff, failedPath = "", versionName = $bindable(""), onTransfer, pullAllowed = true, pushAllowed = true,
+    onDiff, failedPath = "", versionName = $bindable(""), onTransfer,
   } = $props();
 
   const limit = 5;
@@ -48,7 +48,7 @@
   {/if}
 {/snippet}
 
-<div class="dropbox-sync">
+<div class="sync-changes">
   {#if conflicts.length}
     <section class="conflicts" aria-label={m.sync_conflicts()}>
       <header class="conflict-heading"><h3>{m.sync_conflicts()}</h3></header>
@@ -100,10 +100,10 @@
           {@render disclosure(group, files.length)}
         {/if}
         {#if pull}
-          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget || !pullAllowed} onclick={() => onTransfer("toProject")} />
+          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget} onclick={() => onTransfer("toProject")} />
         {:else}
           <div class="push-action">
-            <button class="btn btn-sm lp-control-tonal-brand" disabled={disabled || !pushAllowed} onclick={() => onTransfer("toTarget")}>
+            <button class="btn btn-sm lp-control-tonal-brand" {disabled} onclick={() => onTransfer("toTarget")}>
               <Icon name="arrow-up" size={14} />{pushLabel}
             </button>
           </div>
@@ -128,7 +128,7 @@
 </div>
 
 <style>
-  .dropbox-sync { display:grid; gap:calc(var(--spacing) * 3); min-width:0; color:var(--color-text); font-size:var(--panel-meta-size); }
+  .sync-changes { display:grid; gap:calc(var(--spacing) * 3); min-width:0; color:var(--color-text); font-size:var(--panel-meta-size); }
   h3 { margin:0; font-size:var(--panel-font-size); font-weight:var(--panel-title-weight); }
   .conflict-heading,.change-section header { display:flex; align-items:center; justify-content:space-between; min-height:2rem; }
 
@@ -162,7 +162,7 @@
   .failed { color:var(--color-error-text); }
   .deleted-side { grid-column:1/-1; color:var(--color-warning-text); }
   .ordinary-file:hover, .conflict-file:hover { text-decoration:underline; }
-  .change-section, .dropbox-sync { grid-template-columns:minmax(0,1fr); }
+  .change-section, .sync-changes { grid-template-columns:minmax(0,1fr); }
   .radio-cell { min-height:1.875rem; cursor:pointer; }
   .conflict-labels { overflow-wrap:anywhere; }
 </style>
