@@ -190,7 +190,7 @@ test("release update for wasm-latex takes dated latexml tags and changes only th
     assert.ok(rows.includes(`latex wasm-latex v0.1.0 ${sha}`), "the latex row keeps its own tag and digest");
     assert.ok(rows.includes(`markdown.wasm wasm-markdown v0.1.1 ${sha}`));
 
-    await writeFile(sums, `${"f".repeat(64)}  latexml.wasm\n${"g".repeat(64)}  latexml-glue.json\n`);
+    await writeFile(sums, `${"f".repeat(64)}  latexml.wasm\n${"1".repeat(64)}  latexml-glue.json\n`);
     run(pins, ["update", "release", "--root", root, "--repo", "wasm-latex", "--tag", "latexml-2026.12.22-2", "--sums-file", sums]);
     const again = (await readFile(lockPath, "utf8")).trim().split("\n");
     assert.ok(again.includes(`latexml.wasm wasm-latex latexml-2026.12.22-2 ${"f".repeat(64)}`));

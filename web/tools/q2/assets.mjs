@@ -34,10 +34,11 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
   ]);
 }
 
-// The glue, the worker and the bridge, without the WASM module.
+// The glue with its licence, the worker and the bridge, without the WASM module.
 export async function q2ScriptAssets() {
   const assets = await q2BridgeAssets();
   assets.set("/pkg/wasm_quarto_hub_client.js", Buffer.from(readQuartoGlue()));
+  assets.set("/LICENSE", await readFile(join(import.meta.dirname, "LICENSE")));
   assets.set("/q2-preview-worker.js", await readFile(join(import.meta.dirname, "q2-preview-worker.js")));
   return assets;
 }

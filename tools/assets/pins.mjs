@@ -220,8 +220,7 @@ async function updateLatexPin(args) {
 }
 
 function usage() {
-  return `usage: node tools/assets/pins.mjs <command>\n\n  fetch [file]                    fetch pinned wasm, font and CodeMirror inputs\n  update release --repo <repo> --tag <tag> [--root DIR] [--sums-file FILE]
-                                  tag is vX.Y.Z, or latexml-YYYY.MM.DD[-N] for wasm-latex\n  update loro <full-40-character-sha>\n  update latex [mirror-dir]`;
+  return `usage: node tools/assets/pins.mjs <command>\n\n  fetch [file]                    fetch pinned wasm, font and CodeMirror inputs\n  update release --repo <repo> --tag <tag> [--root DIR] [--sums-file FILE]\n                                  tag is vX.Y.Z, or latexml-YYYY.MM.DD[-N] for wasm-latex\n  update loro <full-40-character-sha>\n  update latex [mirror-dir]`;
 }
 
 async function main() {
