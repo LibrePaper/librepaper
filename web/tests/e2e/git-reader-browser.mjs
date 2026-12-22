@@ -201,9 +201,9 @@ async function main() {
 
   // A delayed answer for another branch cannot replace the current editor.
   app.delayFile = true;
-  await click("the outgoing file", 'document.querySelector('button[aria-label="Show the changes to intro.md"]')');
+  await click("the outgoing file", `document.querySelector('button[aria-label="Show the changes to intro.md"]')`);
   await until("the delayed file request", () => Boolean(app.releaseFile));
-  await click("Switch branch", 'document.querySelector('button[aria-label="Switch branch…"]')');
+  await click("Switch branch", `document.querySelector('button[aria-label="Switch branch…"]')`);
   await page.evaluate(`(() => {
     const select = document.getElementById("git-switch-branch");
     select.value = "dev";
