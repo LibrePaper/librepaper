@@ -314,7 +314,7 @@
     <Modal open title={transfer.side === "incoming" ? m.gitsync_delete_project() : m.gitsync_delete_repository()}
       onclose={() => pendingTransfer = null}
       confirm={{ label: transfer.side === "incoming" ? m.gitsync_pull() : m.gitsync_push(), tone: "error", onclick: () => confirmTransfer(transfer) }}>
-      <ul class="git-paths">{#each transfer.deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
+      <ul class="git-paths git-deletion-paths">{#each transfer.deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
     </Modal>
   {/if}
 </div>
@@ -344,6 +344,7 @@
   .git-refusal p { margin: 0 0 calc(var(--spacing) * 1.5); }
   .git-paths { margin: 0 0 calc(var(--spacing) * 2); padding: 0; list-style: none; font-size: var(--panel-meta-size); }
   .git-paths li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-deletion-paths li { overflow-wrap: anywhere; white-space: normal; }
   a { color: var(--color-link); }
   @media (max-width: 767px) {
     .git-action { min-height: 2.75rem; }
