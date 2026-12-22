@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSync } from "../../src/lib/sync/orchestrator.js";
+import { createSync, resolve } from "../../src/lib/sync/orchestrator.js";
 
 const incoming = (path, hash = "new") =>
   ({ path, kind: "import", action: "import", local: null, remote: { path, hash } });
@@ -50,6 +50,48 @@ test("explicit paths are a subset and have to match the direction and review", a
   assert.throws(() => sync.plan("toProject", { rows: [{ path: "made-up.tex", action: "import" }] }), { code: "selection" });
   assert.throws(() => sync.plan("toProject", { rows, reviewedDeletions: ["old.tex"] }), { code: "deletions" });
   assert.deepEqual(sync.plan("toProject", { rows }).rows.map(({ path }) => path), ["new.tex"]);
+});
+
+test("raw inventories are compared against the baseline after ignore filtering", async () => {
+  const files = (inventory) => Object.entries(inventory).map(([path, hash]) => ({ path, hash }));
+  const sync = createSync(adapter({
+    snapshot: () => ({
+      revision: "raw-inventories",
+      project: files({ "both.tex": "project", "export.tex": "project", "import.tex": "before", "ignored.aux": "old" }),
+      target: files({ "both.tex": "target", "export.tex": "before", "import.tex": "target", "ignored.aux": "new" }),
+      base: { "both.tex": "before", "export.tex": "before", "import.tex": "before", "ignored.aux": "old" },
+      ignored: ["ignored.aux"],
+    }),
+  }));
+  const review = await sync.refresh();
+  assert.equal(review.emptyTarget, false);
+  assert.deepEqual(review.rows.map(({ path, kind }) => [path, kind]), [
+    ["both.tex", "conflict"], ["export.tex", "export"], ["import.tex", "import"],
+  ]);
+  assert.deepEqual(sync.plan("toProject").rows.map(({ path }) => path), ["import.tex"]);
+  assert.deepEqual(sync.plan("toTarget").rows.map(({ path }) => path), ["export.tex"]);
+});
+
+test("an ignored-only target cannot authorize deleting project files", async () => {
+  const sync = createSync(adapter({
+    snapshot: () => ({
+      revision: "ignored-only",
+      project: [{ path: "paper.tex", hash: "same" }],
+      target: [{ path: "ignored.aux", hash: "generated" }],
+      base: { "paper.tex": "same", "ignored.aux": "older" },
+      ignored: (path) => path.endsWith(".aux"),
+    }),
+  }));
+  const review = await sync.refresh();
+  assert.equal(review.emptyTarget, true);
+  assert.equal(review.rows.length, 1);
+  assert.equal(review.rows[0].kind, "conflict");
+  assert.equal(resolve(review.rows[0], "remote"), null);
+  assert.throws(() => sync.plan("toProject", {
+    rows: [{ path: "paper.tex", action: "deleteLocal" }],
+    reviewedDeletions: ["paper.tex"],
+  }), { code: "selection" });
+  assert.deepEqual(sync.plan("toTarget", { rows: [{ path: "paper.tex", action: "export" }] }).deletions, []);
 });
 
 test("a late snapshot or read cannot restore a superseded review", async () => {

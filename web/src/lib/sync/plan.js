@@ -83,6 +83,7 @@ export function plan(project = [], remote = [], base = {}, { caseInsensitive = t
 export function resolve(row, side) {
   if (!row || row.kind === "blocked" || row.ignored) return null;
   if (side === "skip") return "skip";
+  /** @type {SyncAction} */
   let action;
   if (side === "local") action = row.local ? "export" : "deleteRemote";
   else if (side === "remote") action = row.remote ? "import" : "deleteLocal";
