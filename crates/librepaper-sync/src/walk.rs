@@ -85,6 +85,10 @@ pub(crate) struct Scan {
 }
 
 impl Scan {
+    pub(crate) fn ignore_revision(&self) -> &str {
+        &self.exclusions.revision
+    }
+
     pub(crate) fn records(&self) -> BTreeMap<String, FileRecord> {
         self.files
             .iter()
@@ -219,6 +223,7 @@ pub(crate) const FOLDER_RECOVERY_DIR: &str = ".librepaper-sync-recovery";
 pub(crate) struct Exclusions {
     paths: Vec<String>,
     patterns: Gitignore,
+    revision: String,
 }
 
 impl Exclusions {
@@ -241,6 +246,7 @@ impl Exclusions {
         Ok(Self {
             paths: exclude.iter().map(|entry| nfc(entry)).collect(),
             patterns,
+            revision: Digest::of(contents.as_bytes()).to_hex(),
         })
     }
 

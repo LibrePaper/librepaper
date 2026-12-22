@@ -20,6 +20,7 @@ mod error;
 #[cfg(test)]
 mod fake;
 mod files;
+mod folder;
 mod git;
 mod link;
 mod lock;
@@ -33,6 +34,10 @@ mod walk;
 pub use client::Client;
 pub use error::Error;
 pub use files::{FileRecord, Kind};
+pub use folder::{
+    apply_folder, compare_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison,
+    FolderDiff, FolderDirection, FolderRow, FolderRowKind,
+};
 pub use git::check_merge_ignored;
 pub use link::Link;
 pub use lock::{lock_folder, lock_repository, SyncLock};
@@ -46,6 +51,6 @@ pub use push::{
 };
 pub use rules::Rules;
 pub use state::{
-    current_branch, store_for, Fetched, FileStore, GitRefStore, PendingPush, Pushed, State,
-    StateStore,
+    current_branch, directory_identity, store_for, Fetched, FileStore, GitRefStore, PendingPush,
+    Pushed, State, StateStore,
 };

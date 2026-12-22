@@ -163,21 +163,7 @@ impl State {
 
     /// Binds legacy/unbound state to this directory or rejects a replacement.
     pub fn bind_directory(&mut self, dir: &Path) -> Result<(), Error> {
-        let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
-        let metadata =
-            std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
-        #[cfg(unix)]
-        let identity = {
-            use std::os::unix::fs::MetadataExt;
-            format!(
-                "{}:{}:{:?}",
-                metadata.dev(),
-                metadata.ino(),
-                metadata.created().ok()
-            )
-        };
-        #[cfg(not(unix))]
-        let identity = format!("{}:{:?}", canonical.display(), metadata.created().ok());
+        let identity = directory_identity(dir)?;
         match &self.directory_identity {
             Some(previous) if previous != &identity => Err(Error::Invalid(
                 "this sync state belongs to a replaced directory; review it before syncing".into(),
@@ -282,6 +268,25 @@ impl State {
             folder_step: record.folder_step,
         })
     }
+}
+
+/// Identifies a directory independently of whether it has been linked.
+pub fn directory_identity(dir: &Path) -> Result<String, Error> {
+    let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
+    let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
+    #[cfg(unix)]
+    let identity = {
+        use std::os::unix::fs::MetadataExt;
+        format!(
+            "{}:{}:{:?}",
+            metadata.dev(),
+            metadata.ino(),
+            metadata.created().ok()
+        )
+    };
+    #[cfg(not(unix))]
+    let identity = format!("{}:{:?}", canonical.display(), metadata.created().ok());
+    Ok(identity)
 }
 
 /// Where one directory's state is kept.
@@ -393,7 +398,12 @@ impl FileStore {
     /// The store for `dir` under `<state_home>/librepaper/sync`.
     pub fn for_dir(state_home: &Path, dir: &Path) -> FileStore {
         let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let key = Digest::of(canonical.to_string_lossy().as_bytes()).to_hex();
+        Self::for_canonical_dir(state_home, &canonical)
+    }
+
+    /// The store for a previously resolved directory, even if it no longer exists.
+    pub fn for_canonical_dir(state_home: &Path, dir: &Path) -> FileStore {
+        let key = Digest::of(dir.to_string_lossy().as_bytes()).to_hex();
         FileStore {
             path: state_home
                 .join("librepaper")

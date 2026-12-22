@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use crate::client::{refusal, Client};
+use crate::client::{refusal, Client, Snapshot};
 use crate::diff::{self, Patch};
 use crate::files::{FileRecord, Kind};
 use crate::git::Git;
@@ -330,6 +330,9 @@ async fn settle_pending(
             Ok(outcome)
         }
         Sent::Accepted { sha, sequence } => {
+            state.uncertain.retain(|path| {
+                !pending.upsert_files.contains_key(path) && !pending.deleted_paths.contains(path)
+            });
             state.files.extend(pending.upsert_files.clone());
             for path in &pending.deleted_paths {
                 state.files.remove(path);
@@ -510,88 +513,175 @@ async fn push_inner(
         return Ok(PushOutcome::Refused { paths: moved });
     }
 
-    // An older server cannot parse the `rename_checked` key and answers the body as
-    // malformed. That push is sent once more as the delete and the create it
-    // was before, with a new request key, since the refused one was never
-    // recorded.
-    let mut pair_renames = true;
-    loop {
-        let plan = plan_change(&state.files, &found, &changes, &bases, pair_renames);
-        if plan.is_empty() {
-            return Ok(settled.unwrap_or(PushOutcome::Nothing));
-        }
-        if let Some(deletions) = deletions {
-            let unexpected: Vec<String> = plan
-                .delete
-                .iter()
-                .filter_map(|delete| delete["path"].as_str())
-                .filter(|path| !deletions.iter().any(|approved| approved == path))
-                .map(str::to_owned)
-                .collect();
-            if !unexpected.is_empty() {
-                return Err(Error::UnreviewedDeletions(unexpected));
+    let recorded = state.files.clone();
+    let source = PushSource {
+        recorded: &recorded,
+        found: &found,
+        changes: &changes,
+        bases: &bases,
+        commit: source_commit,
+    };
+    let context = PushContext { client, dir, store, options };
+    match context.send(&mut state, source, revision, deletions, || Ok(())).await? {
+        PushOutcome::Nothing => Ok(settled.unwrap_or(PushOutcome::Nothing)),
+        outcome => Ok(outcome),
+    }
+}
+
+struct PushSource<'a> {
+    recorded: &'a BTreeMap<String, FileRecord>,
+    found: &'a Scan,
+    changes: &'a LocalChanges,
+    bases: &'a BTreeMap<String, String>,
+    commit: Option<String>,
+}
+
+pub(crate) struct PushContext<'a> {
+    pub client: &'a Client,
+    pub dir: &'a Path,
+    pub store: &'a dyn StateStore,
+    pub options: &'a PushOptions,
+}
+
+impl PushContext<'_> {
+    /// Sends the reviewed folder paths using their reviewed project records
+    /// as the checked bases, including paths settled in favor of the folder.
+    pub(crate) async fn send_folder(
+        &self,
+        state: &mut State,
+        found: &Scan,
+        web: &Snapshot,
+        paths: &[String],
+        revision: &str,
+        recheck: impl Fn() -> Result<(), Error>,
+    ) -> Result<PushOutcome, Error> {
+        validate_sync_metadata(self.options)?;
+        let mut changes = LocalChanges::default();
+        for path in paths {
+            match (found.files.get(path), web.files.get(path)) {
+                (Some(local), Some(project))
+                    if local.kind == project.kind
+                        && (project.kind != Kind::Text || web.texts.contains_key(path)) =>
+                {
+                    changes.changed.push(path.clone());
+                }
+                (Some(_), None) => changes.added.push(path.clone()),
+                (None, Some(_)) => changes.deleted.push(path.clone()),
+                _ => return Err(Error::ReviewStale),
             }
         }
-        for (path, file) in &plan.uploads {
-            upload(client, &slug, path, file).await?;
-        }
-        if git.is_none() {
-            state.bind_directory(dir)?;
-        }
-        let mut sync = json!({"provider": "cli", "message": options.message});
-        if let Some(author) = options
-            .author
-            .as_deref()
-            .map(str::trim)
-            .filter(|author| !author.is_empty())
-        {
-            sync["author"] = json!(author);
-        }
-        if let Some(revision) = revision {
-            if crate::preview::project_revision(client, &state.link).await? != revision {
-                return Err(Error::ReviewStale);
-            }
-        }
-        let request_key = librepaper_base::util::new_request_key();
-        let request = plan.body(&request_key, sync);
-        let upsert_files = changes
-            .added
-            .iter()
-            .chain(&changes.changed)
-            .map(|path| {
-                let file = &found.files[path];
-                (
-                    path.clone(),
-                    FileRecord {
-                        kind: file.kind,
-                        sha: file.sha.clone(),
-                    },
-                )
-            })
-            .collect();
-        let pending = PendingPush {
-            request_key,
-            actor: client.actor().await?,
-            request,
-            upsert_files,
-            deleted_paths: changes.deleted.clone(),
-            commit: source_commit
-                .clone()
-                .or_else(|| git.as_ref().and_then(|git| git.rev("HEAD"))),
+        let source = PushSource {
+            recorded: &web.files,
+            found,
+            changes: &changes,
+            bases: &web.texts,
+            commit: None,
         };
-        // Saved before the post, so an answer that never arrives can be settled
-        // by the next push. When the save fails nothing has been sent.
-        state.pin_branch(store.repository(), None)?;
-        state.pending = Some(pending.clone());
-        store.save(&state)?;
-        let renamed = plan.rename.len();
-        match settle_pending(client, store, &mut state, &pending, renamed, false).await {
-            Err(error) if pair_renames && !plan.rename.is_empty() && refuses_rename(&error) => {
-                state.pending = None;
-                store.save(&state)?;
-                pair_renames = false;
+        self.send(state, source, Some(revision), Some(&changes.deleted), recheck)
+            .await
+    }
+
+    async fn send(
+        &self,
+        state: &mut State,
+        source: PushSource<'_>,
+        revision: Option<&str>,
+        deletions: Option<&[String]>,
+        recheck: impl Fn() -> Result<(), Error>,
+    ) -> Result<PushOutcome, Error> {
+        let slug = state.link.slug.clone();
+        // An older server cannot parse the `rename_checked` key and answers the body as
+        // malformed. That push is sent once more as the delete and the create it
+        // was before, with a new request key, since the refused one was never
+        // recorded.
+        let mut pair_renames = true;
+        loop {
+            let plan = plan_change(
+                source.recorded,
+                source.found,
+                source.changes,
+                source.bases,
+                pair_renames,
+            );
+            if plan.is_empty() {
+                return Ok(PushOutcome::Nothing);
             }
-            outcome => return outcome,
+            if let Some(deletions) = deletions {
+                let unexpected: Vec<String> = plan
+                    .delete
+                    .iter()
+                    .filter_map(|delete| delete["path"].as_str())
+                    .filter(|path| !deletions.iter().any(|approved| approved == path))
+                    .map(str::to_owned)
+                    .collect();
+                if !unexpected.is_empty() {
+                    return Err(Error::UnreviewedDeletions(unexpected));
+                }
+            }
+            for (path, file) in &plan.uploads {
+                upload(self.client, &slug, path, file).await?;
+            }
+            if self.store.repository().is_none() {
+                state.bind_directory(self.dir)?;
+            }
+            let mut sync = json!({"provider": "cli", "message": self.options.message});
+            if let Some(author) = self.options
+                .author
+                .as_deref()
+                .map(str::trim)
+                .filter(|author| !author.is_empty())
+            {
+                sync["author"] = json!(author);
+            }
+            let actor = self.client.actor().await?;
+            if let Some(revision) = revision {
+                if crate::preview::project_revision(self.client, &state.link).await? != revision {
+                    return Err(Error::ReviewStale);
+                }
+            }
+            let request_key = librepaper_base::util::new_request_key();
+            let request = plan.body(&request_key, sync);
+            let upsert_files = source
+                .changes
+                .added
+                .iter()
+                .chain(&source.changes.changed)
+                .map(|path| {
+                    let file = &source.found.files[path];
+                    (
+                        path.clone(),
+                        FileRecord {
+                            kind: file.kind,
+                            sha: file.sha.clone(),
+                        },
+                    )
+                })
+                .collect();
+            let pending = PendingPush {
+                request_key,
+                actor,
+                request,
+                upsert_files,
+                deleted_paths: source.changes.deleted.clone(),
+                commit: source.commit.clone().or_else(|| {
+                    self.store.repository().and_then(|root| Git::at(root).rev("HEAD"))
+                }),
+            };
+            // Saved before the post, so an answer that never arrives can be settled
+            // by the next push. When the save fails nothing has been sent.
+            recheck()?;
+            state.pin_branch(self.store.repository(), None)?;
+            state.pending = Some(pending.clone());
+            self.store.save(state)?;
+            let renamed = plan.rename.len();
+            match settle_pending(self.client, self.store, state, &pending, renamed, false).await {
+                Err(error) if pair_renames && !plan.rename.is_empty() && refuses_rename(&error) => {
+                    state.pending = None;
+                    self.store.save(state)?;
+                    pair_renames = false;
+                }
+                outcome => return outcome,
+            }
         }
     }
 }
