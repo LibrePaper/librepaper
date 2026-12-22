@@ -60,13 +60,12 @@ function normalize(snapshot) {
   } = snapshot;
   const ignoredPaths = typeof ignored === "function" ? null : new Set(ignored);
   const isIgnored = typeof ignored === "function" ? ignored : (path) => ignoredPaths.has(path);
-  const emptyTarget = snapshot.emptyTarget ?? (target?.length === 0 && Object.keys(base ?? {}).some((path) => !isIgnored(path)));
+  const visibleTarget = target?.filter(({ path }) => !isIgnored(path));
+  const visibleBase = Object.fromEntries(Object.entries(base ?? {}).filter(([path]) => !isIgnored(path)));
+  const emptyTarget = snapshot.emptyTarget ?? (visibleTarget?.length === 0 && Object.keys(visibleBase).length > 0);
   const unavailable = snapshot.unavailable || (!reviewedRows && !snapshot.native && (!project || !target));
   const candidates = reviewedRows ?? (unavailable ? [] : compare(
-    project?.filter(({ path }) => !isIgnored(path)),
-    target?.filter(({ path }) => !isIgnored(path)),
-    Object.fromEntries(Object.entries(base ?? {}).filter(([path]) => !isIgnored(path))),
-    { caseInsensitive },
+    project?.filter(({ path }) => !isIgnored(path)), visibleTarget, visibleBase, { caseInsensitive },
   ));
 
   /** @param {readonly SyncRow[]} entries */
