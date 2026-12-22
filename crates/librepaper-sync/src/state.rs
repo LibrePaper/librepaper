@@ -93,6 +93,8 @@ pub struct State {
     pub directory_identity: Option<String>,
     /// Paths that need a fresh comparison before they can be sent again.
     pub(crate) uncertain: BTreeSet<String>,
+    /// Paths whose comparison can be trusted once the fetched commit merges.
+    pub(crate) fetched_resolves: BTreeSet<String>,
     pub(crate) folder_step: Option<FolderStep>,
 }
 
@@ -123,6 +125,8 @@ struct Record {
     agreement_format: u32,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     uncertain: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    fetched_resolves: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     folder_step: Option<FolderStep>,
 }
@@ -143,6 +147,7 @@ impl State {
             pending: None,
             directory_identity: None,
             uncertain: BTreeSet::new(),
+            fetched_resolves: BTreeSet::new(),
             folder_step: None,
         }
     }
@@ -235,6 +240,7 @@ impl State {
             directory_identity: self.directory_identity.clone(),
             agreement_format: 1,
             uncertain: self.uncertain.clone(),
+            fetched_resolves: self.fetched_resolves.clone(),
             folder_step: self.folder_step.clone(),
         };
         serde_json::to_vec_pretty(&record).map_err(|error| Error::State(error.to_string()))
@@ -266,6 +272,7 @@ impl State {
             pending: record.pending,
             directory_identity: record.directory_identity,
             uncertain: record.uncertain,
+            fetched_resolves: record.fetched_resolves,
             folder_step: record.folder_step,
         })
     }

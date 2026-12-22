@@ -524,7 +524,8 @@ async fn fetch(
     let mut held = snapshot.files.clone();
     held.extend(state.files.iter().filter(|(path, _)| excluded.contains(*path))
         .map(|(path, record)| (path.clone(), record.clone())));
-    state.uncertain = excluded.clone();
+    state.fetched_resolves = state.uncertain.difference(&excluded).cloned().collect();
+    state.uncertain.extend(excluded.iter().cloned());
     let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
     let meta = Meta {
         by: "LibrePaper",
@@ -562,7 +563,12 @@ async fn fetch(
     let Some(tip) = chain.tip().map(str::to_string) else {
         return Ok(commits);
     };
-    if commits.is_empty() && state.fetched.as_ref().map_or(&state.files, |fetched| &fetched.files) == &held {
+    if commits.is_empty()
+        && state.fetched.as_ref().map_or(&state.files, |fetched| &fetched.files) == &held
+    {
+        if state.fetched.is_none() && git.is_ancestor(&tip, "HEAD") {
+            resolve_fetched_paths(state);
+        }
         return Ok(commits);
     }
     state.pulled = pulled;
@@ -728,6 +734,13 @@ fn promote(git: &Git, state: &mut State) {
         state.head = Some(fetched.commit);
     }
     state.files = fetched.files;
+    resolve_fetched_paths(state);
+}
+
+fn resolve_fetched_paths(state: &mut State) {
+    for path in std::mem::take(&mut state.fetched_resolves) {
+        state.uncertain.remove(&path);
+    }
 }
 
 /// Promotes a fetch that git has merged since, perhaps by hand. Answers
@@ -2065,6 +2078,41 @@ mod tests {
             .await
             .unwrap();
         Some((fake, dir, git, store))
+    }
+
+    #[tokio::test]
+    async fn git_keeps_the_original_agreement_until_an_excluded_file_is_fetched_and_merged() {
+        let Some((fake, _dir, git, store)) = pulled_once().await else {
+            return;
+        };
+        let client = fake.client();
+        let options = PullOptions::default();
+        pull(&client, git.dir(), &store, &options).await.unwrap();
+        let original = store.load().unwrap().unwrap().files["a.tex"].clone();
+
+        write(&git, ".librepaperignore", "a.tex\n");
+        let project = fake::files(&[("a.tex", "new from web\n")]);
+        fake.name(2, project.clone());
+        fake.set_current(project);
+        fake.set_head(Some("h2"));
+        pull(&client, git.dir(), &store, &options).await.unwrap();
+        let skipped = store.load().unwrap().unwrap();
+        assert_eq!(skipped.files["a.tex"], original);
+        assert!(skipped.uncertain.contains("a.tex"));
+        assert_eq!(std::fs::read(git.dir().join("a.tex")).unwrap(), b"one\n");
+
+        std::fs::remove_file(git.dir().join(".librepaperignore")).unwrap();
+        pull(&client, git.dir(), &store, &fetch_only()).await.unwrap();
+        let fetched = store.load().unwrap().unwrap();
+        assert!(fetched.fetched.is_some());
+        assert_eq!(fetched.files["a.tex"], original);
+        assert!(fetched.uncertain.contains("a.tex"));
+
+        pull(&client, git.dir(), &store, &options).await.unwrap();
+        let merged = store.load().unwrap().unwrap();
+        assert_eq!(std::fs::read(git.dir().join("a.tex")).unwrap(), b"new from web\n");
+        assert_eq!(merged.files["a.tex"].sha, Digest::of(b"new from web\n").to_hex());
+        assert!(!merged.uncertain.contains("a.tex"));
     }
 
     #[tokio::test]
