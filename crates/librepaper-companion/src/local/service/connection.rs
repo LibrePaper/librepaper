@@ -3242,13 +3242,11 @@ struct ConflictSaveBody {
     revision: String,
 }
 
-/// Whether a line of `text` looks like a conflict marker.
+/// Whether a line of `text` looks like a conflict boundary.
 fn has_markers(text: &str) -> bool {
-    text.lines().any(|line| {
-        line.starts_with("<<<<<<<")
-            || line.starts_with(">>>>>>>")
-            || line.trim_end_matches('\r') == "======="
-    })
+    // A separator by itself can be a Markdown heading underline.
+    text.lines()
+        .any(|line| line.starts_with("<<<<<<<") || line.starts_with(">>>>>>>"))
 }
 
 /// Settles a conflicted file with the text the person wrote.
@@ -6690,6 +6688,13 @@ pub(in crate::local::service) mod tests {
             std::fs::read_to_string(connection.repo().join("main.tex")).unwrap(),
             "ONE\ntwo\nthree\nours\nfive\nsix\nSEVEN\n"
         );
+    }
+
+    #[test]
+    fn conflict_save_allows_heading_underlines_and_rejects_conflict_boundaries() {
+        assert!(!has_markers("Heading\n=======\n"));
+        assert!(has_markers("<<<<<<< HEAD\n"));
+        assert!(has_markers(">>>>>>> incoming\n"));
     }
 
     #[test]
