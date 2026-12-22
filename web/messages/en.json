@@ -1674,7 +1674,7 @@
   "gitweb_address_placeholder": "URL or local path",
   "gitweb_disconnect": "Disconnect",
   "gitweb_disconnect_local_body": "LibrePaper will stop connecting this project to this folder. The folder, its repository and the project stay as they are.",
-  "gitweb_disconnect_remote_body": "LibrePaper will stop connecting this project to the repository and delete its copy of the repository on this computer. The repository and the project stay as they are.",
+  "gitweb_disconnect_remote_body": "LibrePaper will stop connecting this project to the repository and move its copy of the repository on this computer to the Trash. Anything you have not pushed is only in that copy. The repository and the project stay as they are.",
   "gitweb_disconnect_repository": "Disconnect repository…",
   "gitweb_disconnect_title": "Disconnect Git repository?",
   "gitweb_disconnect_unlink": "Also remove the link from the repository",

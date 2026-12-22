@@ -94,8 +94,8 @@ Changed routes:
   require it. Legacy `project` and `repository` choices commit the last resolution automatically.
 - `connections` (connect), `connections/local` and `connections/disconnect` accept `unlink`.
   Connecting a repository linked to another project answers 409 `linked` with `linked_to`
-  unless `unlink` is true. Disconnect ignores it for URL connections. It checks live refs
-  at the approved remote and preserves the clone if publication cannot be verified.
+  unless `unlink` is true. Disconnect ignores it for URL connections, whose clone it
+  moves to the system trash. A pending send refuses it with 409 `pending`.
 - The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
   The status also gains `remote_web`, `review_branch` and `clone_path`.
 

@@ -1654,7 +1654,7 @@
   "gitweb_address_placeholder": "URL ou chemin local",
   "gitweb_disconnect": "Déconnecter",
   "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
-  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et supprimera sa copie du dépôt sur cet ordinateur. Le dépôt et le projet restent tels qu’ils sont.",
+  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et mettra à la corbeille sa copie du dépôt sur cet ordinateur. Ce que vous n’avez pas envoyé au dépôt ne se trouve que dans cette copie. Le dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_repository": "Déconnecter le dépôt…",
   "gitweb_disconnect_title": "Déconnecter le dépôt Git?",
   "gitweb_disconnect_unlink": "Supprimer aussi le lien du dépôt",

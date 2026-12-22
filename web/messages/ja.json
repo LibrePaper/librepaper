@@ -1654,7 +1654,7 @@
   "gitweb_address_placeholder": "URL またはローカルのパス",
   "gitweb_disconnect": "接続を解除",
   "gitweb_disconnect_local_body": "LibrePaperは、このプロジェクトとこのフォルダーの接続を解除します。フォルダー、そのリポジトリ、プロジェクトはそのまま残ります。",
-  "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーを削除します。リポジトリとプロジェクトはそのまま残ります。",
+  "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーをごみ箱に移動します。リポジトリにまだ送信していない内容は、そのコピーにしかありません。リポジトリとプロジェクトはそのまま残ります。",
   "gitweb_disconnect_repository": "リポジトリの接続を解除…",
   "gitweb_disconnect_title": "Gitリポジトリの接続を解除しますか？",
   "gitweb_disconnect_unlink": "リポジトリからもリンクを削除する",
