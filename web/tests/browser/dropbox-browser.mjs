@@ -29,6 +29,8 @@ try {
     window.projectChanges = [];
     window.remoteUploads = [];
     window.expireRemote = false;
+    window.desktopMode = false;
+    window.desktopAuthorizationUrls = [];
     window.remoteFiles = ['Archive','Books','Conference notes','Data','Figures','Grants','Literature','Projects','Teaching','Templates'].map(name=>({'.tag':'folder',name,path_display:'/'+name}));
     window.folderFailures = 1;
     window.nestedFiles = [
@@ -87,7 +89,8 @@ try {
       return nativeFetch(url, init);
     };
     const NativeBroadcastChannel = window.BroadcastChannel;
-    window.open = () => {
+    window.open = url => {
+      if (window.desktopMode) { window.desktopAuthorizationUrls.push(String(url)); return null; }
       const popup = {closed:false, close(){this.closed=true}, location:{assign(url){
         const state = new URL(url).searchParams.get('state');
         setTimeout(() => { const channel=new NativeBroadcastChannel('librepaper-dropbox:'+state); channel.postMessage({type:'librepaper-dropbox-oauth',state,code:'fake-code'}); channel.close(); },20);
@@ -324,6 +327,38 @@ try {
   await clickText('Change folder');
   await until('folder picker returns to root',()=>q('document.querySelector(".breadcrumbs [aria-current]")?.textContent.trim()==="Dropbox root"'));
   await clickOpenDialogText('Cancel');
+  // Exercise the desktop-only manual PKCE handoff in the same mounted panel.
+  await q(`(() => {
+    window.desktopMode = true;
+    void unmount(window.sync);
+    window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', desktop:true, onfile(file) {
+      closeFile();
+      workspace = mount(SyncFileWorkspace, {target:document.getElementById('reader-source'), props:{file, onclose:closeFile}});
+    }}});
+  })()`);
+  await until('desktop Dropbox provider selector',()=>q('document.querySelector(".sync-provider select")?.querySelector("option[value=dropbox]")'));
+  await q(`(() => { const selector=document.querySelector('.sync-provider select'); selector.value='dropbox'; selector.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await clickText('Connect Dropbox');
+  await until('desktop Dropbox code dialog',()=>q('Boolean(document.querySelector("#dropbox-authorization-code"))'));
+  await clickText('Open Dropbox');
+  await until('system authorization URL captured',()=>q('window.desktopAuthorizationUrls.length===1'));
+  const desktopAuthorization = new URL(await q('window.desktopAuthorizationUrls[0]'));
+  assert.equal(desktopAuthorization.origin,'https://www.dropbox.com');
+  assert.equal(desktopAuthorization.searchParams.get('response_type'),'code');
+  assert.equal(desktopAuthorization.searchParams.get('code_challenge_method'),'S256');
+  assert.ok(desktopAuthorization.searchParams.get('code_challenge'));
+  assert.equal(desktopAuthorization.searchParams.has('redirect_uri'),false);
+  assert.equal(desktopAuthorization.searchParams.has('state'),false);
+  assert.equal(await q('Boolean(document.querySelector("#dropbox-authorization-code"))'),true,'desktop flow accepts the manually copied code without a popup');
+  await q(`(() => {
+    const input=document.querySelector('#dropbox-authorization-code');
+    input.value='desktop-fake-code';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    document.querySelector('#dropbox-desktop-code').requestSubmit();
+  })()`);
+  await until('desktop authorization finished',()=>q('!document.querySelector("#dropbox-authorization-code") && !document.querySelector(".dropbox-loading")'));
+  await until('desktop folder chooser or remembered listing',()=>q('Boolean(document.querySelector(".folder-list") || document.querySelector(".dropbox-empty") || document.querySelector(".dropbox-sync"))'));
+  assert.equal(await q('window.desktopAuthorizationUrls.length'),1,'desktop flow used the captured system-window URL without opening a popup');
   assert.deepEqual(await q('window.testErrors'),[]);
   console.log('dropbox-browser: OAuth, remembered folder, reviewed transfers, refresh, and compact sidebar passed');
 } finally { await tab?.close(); server?.close(); removeTemporary(temp); }
