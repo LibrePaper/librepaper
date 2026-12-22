@@ -41,7 +41,11 @@ fn restore_texts(
         .map(|(_, _, id)| id.as_str())
         .collect();
     let wanted_paths: std::collections::HashSet<&str> =
-        texts.iter().map(|(path, _, _)| path.as_str()).collect();
+        texts
+            .iter()
+            .filter(|(_, _, id)| id.is_empty())
+            .map(|(path, _, _)| path.as_str())
+            .collect();
     let mut live = text_ids_of(draft);
     for (path, id) in &live {
         if !wanted_ids.contains(id.as_str()) && !wanted_paths.contains(path.as_str())
@@ -76,16 +80,19 @@ fn restore_texts(
             return Err(format!("could not restore text identity {id} at {wanted}"));
         }
     }
+    let mut current_ids = text_ids_of(draft);
     for (path, body, id) in texts {
-        let current_id = text_ids_of(draft).get(path).cloned();
+        let current_id = current_ids.get(path).cloned();
         if current_id.is_some() && (id.is_empty() || current_id.as_deref() == Some(id.as_str())) {
             put_text(draft, path, body);
         } else if !id.is_empty() {
             if !put_text_with_id(draft, id, path, body) {
                 return Err(format!("could not recreate text identity {id} at {path}"));
             }
+            current_ids.insert(path.clone(), id.clone());
         } else {
-            put_text(draft, path, body);
+            let created_id = put_text(draft, path, body);
+            current_ids.insert(path.clone(), created_id);
         }
     }
     let final_ids = text_ids_of(draft);
