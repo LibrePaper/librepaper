@@ -19,7 +19,7 @@ use crate::files::{inside, FileRecord, Kind};
 use crate::git::Git;
 use crate::rules::Rules;
 use crate::state::{Fetched, FolderStep, State, StateStore};
-use crate::walk::{scan, Local, Scan, FOLDER_RECOVERY_DIR};
+use crate::walk::{scan, Exclusions, Local, Scan, FOLDER_RECOVERY_DIR};
 use crate::Error;
 use librepaper_base::text::LineEnding;
 use librepaper_document::document::projection::LabelRow;
@@ -333,7 +333,7 @@ async fn pull_repository(
     let merge = if options.merge {
         recheck_branch(&git, &mut state)?;
         if git.rev(MAIN_REF).is_some() {
-            check_fetched_exclusions(&git, &rules, &options.exclude)?;
+            check_fetched_exclusions(&git, &options.exclude)?;
         }
         merge_fetched(&git)?
     } else {
@@ -538,31 +538,24 @@ fn leave_excluded_out(
 
 /// A fetch may have preceded edits to the checkout's ignore rules. Check the
 /// incoming changes against the rules that apply immediately before merging.
-fn check_fetched_exclusions(git: &Git, rules: &Rules, exclude: &[String]) -> Result<(), Error> {
+fn check_fetched_exclusions(git: &Git, exclude: &[String]) -> Result<(), Error> {
+    let exclusions = Exclusions::for_directory(git.dir(), exclude)?;
+    let changed = |before: &str| {
+        git.read(&["diff", "--name-only", "--no-renames", "-z", before, MAIN_REF])
+    };
     let paths = if git.rev("HEAD").is_some() {
-        let delta = git.read(&["diff", "--name-only", "--no-renames", "-z", "HEAD", MAIN_REF])?;
-        let base = git.output(&["merge-base", "HEAD", MAIN_REF], None, &[])?;
-        if base.status.success() {
-            let base = String::from_utf8_lossy(&base.stdout);
-            let changes = git.read(&[
-                "diff", "--name-only", "--no-renames", "-z", base.trim(), MAIN_REF,
-            ])?;
-            let changed: BTreeSet<&[u8]> = changes.split(|byte| *byte == 0).collect();
-            delta.split(|byte| *byte == 0)
-                .filter(|path| changed.contains(path))
-                .flat_map(|path| path.iter().copied().chain(std::iter::once(0)))
-                .collect()
-        } else {
-            delta
-        }
+        changed("HEAD")?
     } else {
         git.read(&["ls-tree", "-r", "-z", "--name-only", MAIN_REF])?
     };
-    let here = scan(git.dir(), rules, Some(git), exclude)?;
+    let incoming = git.line(&["merge-base", "HEAD", MAIN_REF]).ok()
+        .map(|base| changed(&base)).transpose()?;
     if let Some(path) = paths.split(|byte| *byte == 0)
+        .filter(|path| incoming.as_ref().is_none_or(|listed| listed.split(|byte| *byte == 0)
+            .any(|candidate| candidate == *path)))
         .filter_map(|path| std::str::from_utf8(path).ok())
         .map(librepaper_base::paths::nfc)
-        .find(|path| !path.is_empty() && here.excludes(path))
+        .find(|path| !path.is_empty() && exclusions.matches(path))
     {
         return Err(Error::Git(format!("merge would change a path excluded from sync: {path}")));
     }
@@ -2253,14 +2246,18 @@ mod tests {
                 fake.set_current(fake::files(&[("a.tex", project)]));
             }
             let changed = target.clone();
-            fake.before_project_reply(move || match concurrent {
+            fake.asset_download("z.png", b"figure", move || match concurrent {
                 Some(contents) => std::fs::write(&changed, contents).unwrap(),
                 None => std::fs::remove_file(&changed).unwrap(),
             });
 
             let outcome = pull(&fake.client(), dir.path(), &store, &PullOptions::default()).await;
-            assert!(matches!(outcome, Err(Error::Invalid(message)) if message.contains("changed")));
+            assert!(
+                matches!(&outcome, Err(Error::Invalid(message)) if message.contains("changed")),
+                "local {local:?}, project {project:?}, concurrent {concurrent:?}: {outcome:?}"
+            );
             assert_eq!(std::fs::read_to_string(target).ok().as_deref(), concurrent);
+            assert!(!dir.path().join("z.png").exists());
             assert_eq!(store.load().unwrap().unwrap().files, state.files);
         }
     }
