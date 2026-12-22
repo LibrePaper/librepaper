@@ -499,6 +499,17 @@ mod tests {
     }
 
     #[test]
+    fn legacy_records_keep_the_hash_but_require_a_new_comparison() {
+        let mut json: serde_json::Value = serde_json::from_slice(&sample().to_json().unwrap()).unwrap();
+        json.as_object_mut().unwrap().remove("agreement_format");
+        let state = State::from_json(&serde_json::to_vec(&json).unwrap()).unwrap();
+        assert_eq!(state.files, sample().files);
+        assert_eq!(state.uncertain, state.files.keys().cloned().collect());
+        let new = State::from_json(&state.to_json().unwrap()).unwrap();
+        assert_eq!(new, state);
+    }
+
+    #[test]
     fn a_bare_record_reads_as_an_empty_directory() {
         let state = State::from_json(
             br#"{"site":"https://app.librepaper.org","slug":"paper-abc","pulled":null,"head":null}"#,

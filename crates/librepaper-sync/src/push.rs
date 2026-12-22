@@ -2187,6 +2187,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_emptied_folder_does_not_delete_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let mut state = State::new(fake.link());
+        state.bind_directory(dir.path()).unwrap();
+        state.files = records(&[("old.tex", "old\n")]);
+        store.save(&state).unwrap();
+
+        let result = push(&fake.client(), dir.path(), &store, &options(None)).await;
+        assert!(
+            matches!(&result, Err(Error::Invalid(message)) if message.contains("none of the previously synced files")),
+            "{result:?}"
+        );
+        assert!(fake.posted().is_empty());
+    }
+
+    #[tokio::test]
     async fn a_push_clears_the_head_and_the_pull_after_it_finds_nothing_to_write() {
         let dir = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();

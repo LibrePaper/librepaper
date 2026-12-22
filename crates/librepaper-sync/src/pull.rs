@@ -622,9 +622,11 @@ fn check_fetched_exclusions(git: &Git, exclude: &[String]) -> Result<(), Error> 
     };
     let incoming = git.line(&["merge-base", "HEAD", MAIN_REF]).ok()
         .map(|base| changed(&base)).transpose()?;
+    let incoming = incoming.as_ref().map(|paths| {
+        paths.split(|byte| *byte == 0).collect::<BTreeSet<_>>()
+    });
     if let Some(path) = paths.split(|byte| *byte == 0)
-        .filter(|path| incoming.as_ref().is_none_or(|listed| listed.split(|byte| *byte == 0)
-            .any(|candidate| candidate == *path)))
+        .filter(|path| incoming.as_ref().is_none_or(|listed| listed.contains(path)))
         .filter_map(|path| std::str::from_utf8(path).ok())
         .map(librepaper_base::paths::nfc)
         .find(|path| !path.is_empty() && exclusions.matches(path))
@@ -2494,6 +2496,10 @@ mod tests {
             assert_eq!(push(&client, root, &store, &send).await.unwrap(), PushOutcome::Nothing);
 
             std::fs::remove_file(root.join(".gitignore")).unwrap();
+            if was_synced {
+                let refused = push(&client, root, &store, &send).await.unwrap();
+                assert!(matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"]));
+            }
             std::fs::write(root.join("build/a.tex"), "old\n").unwrap();
             if !was_synced {
                 let refused = push(&client, root, &store, &send).await.unwrap();
