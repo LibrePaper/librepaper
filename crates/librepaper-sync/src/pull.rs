@@ -19,7 +19,7 @@ use crate::files::{inside, FileRecord, Kind};
 use crate::git::Git;
 use crate::rules::Rules;
 use crate::state::{Fetched, FolderStep, State, StateStore};
-use crate::walk::{scan, Local, Scan};
+use crate::walk::{scan, Local, Scan, FOLDER_RECOVERY_DIR};
 use crate::Error;
 use librepaper_base::text::LineEnding;
 use librepaper_document::document::projection::LabelRow;
@@ -852,7 +852,6 @@ async fn pull_folder(
     // Keep unresolved comparisons blocked even if a later write in this
     // batch fails. Uncertainty for an applied path clears only after its write.
     state.uncertain.extend(plan.skipped.iter().cloned());
-    state.uncertain.extend(plan.conflicts.iter().cloned());
     store.save(&state)?;
     for path in &plan.apply {
         let existing = here.files.get(path);
@@ -892,7 +891,8 @@ async fn pull_folder(
     }
 
     state.files = plan.records;
-    state.uncertain = plan.skipped.iter().chain(&plan.conflicts).cloned().collect();
+    state.uncertain.retain(|path| plan.conflicts.contains(path));
+    state.uncertain.extend(plan.skipped.iter().cloned());
     let paths: Vec<String> = state.files.keys().cloned().collect();
     state.synced.extend(paths);
     // With a file unsettled the same version is met again, so the next call
@@ -1029,7 +1029,10 @@ fn checked_target(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
         walked.push(part);
         match std::fs::symlink_metadata(&walked) {
             Ok(meta) if meta.is_dir() => {}
-            Ok(_) => return Err(Error::Invalid(format!("{relative} is behind a symbolic link or file"))),
+            Ok(meta) if meta.is_symlink() => {
+                return Err(Error::Invalid(format!("{relative} is behind a symbolic link")));
+            }
+            Ok(_) => return Err(Error::Invalid(format!("{relative} is behind a regular file"))),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
             Err(error) => return Err(Error::io(&walked, error)),
         }
@@ -1063,7 +1066,7 @@ fn create_directories(dir: &Path) -> Result<(), Error> {
 
 fn back_up(dir: &Path, relative: &str, bytes: &[u8]) -> Result<(), Error> {
     let key = token::<16>(Encoding::Hex);
-    let path = format!(".librepaper-sync-recovery/{key}/{relative}");
+    let path = format!("{FOLDER_RECOVERY_DIR}/{key}/{relative}");
     let target = checked_target(dir, &path)?;
     create_directories(target.parent().unwrap_or(dir))?;
     librepaper_base::private_files::publish(&target, bytes, "sync recovery copy")
@@ -2254,6 +2257,171 @@ mod tests {
 
         assert_eq!(merge_fetched(&git, MAIN_REF).unwrap(), MergeOutcome::AlreadyMerged);
         assert_eq!(git.rev("HEAD"), merged);
+    }
+
+    #[tokio::test]
+    async fn a_folder_rechecks_saves_creates_and_deletes_after_its_scan() {
+        for (local, project, concurrent) in [
+            (Some("old\n"), Some("web\n"), Some("save\n")),
+            (None, Some("web\n"), Some("create\n")),
+            (Some("old\n"), None, Some("save before trash\n")),
+            (Some("old\n"), Some("web\n"), None),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = tempfile::tempdir().unwrap();
+            let store = FileStore::for_dir(home.path(), dir.path());
+            let fake = Fake::start().await;
+            let mut state = State::new(fake.link());
+            let target = dir.path().join("a.tex");
+            if let Some(local) = local {
+                std::fs::write(&target, local).unwrap();
+                state.files = files(&[("a.tex", &Digest::of(local.as_bytes()).to_hex())]);
+            }
+            store.save(&state).unwrap();
+            if let Some(project) = project {
+                fake.set_current(fake::files(&[("a.tex", project)]));
+            }
+            let changed = target.clone();
+            fake.before_project_reply(move || match concurrent {
+                Some(contents) => std::fs::write(&changed, contents).unwrap(),
+                None => std::fs::remove_file(&changed).unwrap(),
+            });
+
+            let outcome = pull(&fake.client(), dir.path(), &store, &PullOptions::default()).await;
+            assert!(matches!(outcome, Err(Error::Invalid(message)) if message.contains("changed")));
+            assert_eq!(std::fs::read_to_string(target).ok().as_deref(), concurrent);
+            assert_eq!(store.load().unwrap().unwrap().files, state.files);
+        }
+    }
+
+    struct InterruptedFolderStore {
+        file: FileStore,
+        fail_once: std::sync::atomic::AtomicBool,
+    }
+
+    impl StateStore for InterruptedFolderStore {
+        fn load(&self) -> Result<Option<State>, Error> {
+            self.file.load()
+        }
+
+        fn save(&self, state: &State) -> Result<(), Error> {
+            if state.folder_step.is_none()
+                && state.files.get("a.tex") == Some(&text(&Digest::of(b"new a\n").to_hex()))
+                && self.fail_once.swap(false, std::sync::atomic::Ordering::Relaxed)
+            {
+                return Err(Error::State("interrupted after file replacement".into()));
+            }
+            self.file.save(state)
+        }
+
+        fn clear(&self) -> Result<(), Error> {
+            self.file.clear()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_folder_retry_recovers_the_first_write_and_keeps_its_preimage() {
+        for edited_after_failure in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = tempfile::tempdir().unwrap();
+            let store = InterruptedFolderStore {
+                file: FileStore::for_dir(home.path(), dir.path()),
+                fail_once: true.into(),
+            };
+            let fake = Fake::start().await;
+            let mut state = State::new(fake.link());
+            state.files = files(&[
+                ("a.tex", &Digest::of(b"old a\n").to_hex()),
+                ("b.tex", &Digest::of(b"old b\n").to_hex()),
+            ]);
+            std::fs::write(dir.path().join("a.tex"), "old a\n").unwrap();
+            std::fs::write(dir.path().join("b.tex"), "old b\n").unwrap();
+            store.save(&state).unwrap();
+            fake.set_current(fake::files(&[("a.tex", "new a\n"), ("b.tex", "new b\n")]));
+
+            let interrupted = pull(&fake.client(), dir.path(), &store, &PullOptions::default()).await;
+            assert!(matches!(interrupted, Err(Error::State(_))));
+            assert!(store.load().unwrap().unwrap().folder_step.is_some());
+            assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"new a\n");
+            assert_eq!(std::fs::read(dir.path().join("b.tex")).unwrap(), b"old b\n");
+            let backups = dir.path().join(FOLDER_RECOVERY_DIR);
+            let original = std::fs::read_dir(&backups).unwrap().next().unwrap().unwrap()
+                .path().join("a.tex");
+            if edited_after_failure {
+                std::fs::write(dir.path().join("a.tex"), "new local save\n").unwrap();
+            }
+
+            let retried = pull(&fake.client(), dir.path(), &store, &PullOptions::default())
+                .await.unwrap();
+            let PullOutcome::Folder { written, conflicts, .. } = retried else {
+                panic!("{retried:?}");
+            };
+            assert_eq!(written, ["b.tex"]);
+            if edited_after_failure {
+                assert_eq!(conflicts, ["a.tex"]);
+                assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"new local save\n");
+            } else {
+                assert!(conflicts.is_empty());
+                assert_eq!(store.load().unwrap().unwrap().files["a.tex"].sha, Digest::of(b"new a\n").to_hex());
+            }
+            assert!(store.load().unwrap().unwrap().folder_step.is_none());
+            assert_eq!(std::fs::read(original).unwrap(), b"old a\n");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_skipped_folder_file_requires_review_after_reappearing_at_the_same_project_head() {
+        use crate::push::{push, PushOptions, PushOutcome};
+
+        for was_synced in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let home = tempfile::tempdir().unwrap();
+            let store = FileStore::for_dir(home.path(), dir.path());
+            let fake = Fake::start().await;
+            let mut state = State::new(fake.link());
+            let root = dir.path();
+            let main_sha = Digest::of(b"main\n").to_hex();
+            let original_sha = Digest::of(b"old\n").to_hex();
+            state.files = files(&[("main.tex", &main_sha)]);
+            if was_synced {
+                state.files.insert("build/a.tex".into(), text(&original_sha));
+            }
+            store.save(&state).unwrap();
+            std::fs::write(root.join("main.tex"), "main\n").unwrap();
+            std::fs::create_dir(root.join("build")).unwrap();
+            std::fs::write(root.join("build/a.tex"), "old\n").unwrap();
+            std::fs::write(root.join(".gitignore"), "build/\n").unwrap();
+            let project = fake::files(&[("main.tex", "main\n"), ("build/a.tex", "web\n")]);
+            fake.name(1, project.clone());
+            fake.set_current(project);
+            fake.set_head(Some("h1"));
+
+            let client = fake.client();
+            let options = PullOptions::default();
+            let skipped = pull(&client, root, &store, &options).await.unwrap();
+            assert!(matches!(skipped, PullOutcome::Folder { skipped, .. } if skipped == ["build/a.tex"]));
+            assert_eq!(store.load().unwrap().unwrap().files.get("build/a.tex"), state.files.get("build/a.tex"));
+            std::fs::remove_file(root.join("build/a.tex")).unwrap();
+            let send = PushOptions {
+                message: "Local update".into(),
+                author: None,
+                exclude: Vec::new(),
+                branch: None,
+                from_commit: None,
+            };
+            assert_eq!(push(&client, root, &store, &send).await.unwrap(), PushOutcome::Nothing);
+
+            std::fs::remove_file(root.join(".gitignore")).unwrap();
+            std::fs::write(root.join("build/a.tex"), "old\n").unwrap();
+            if !was_synced {
+                let refused = push(&client, root, &store, &send).await.unwrap();
+                assert!(matches!(refused, PushOutcome::Refused { paths } if paths == ["build/a.tex"]));
+            }
+            assert!(fake.posted().is_empty());
+            let reviewed = pull(&client, root, &store, &options).await.unwrap();
+            assert!(matches!(reviewed, PullOutcome::Folder { conflicts, .. } if conflicts == ["build/a.tex"]));
+            assert_eq!(std::fs::read(root.join("build/a.tex")).unwrap(), b"old\n");
+        }
     }
 
     #[tokio::test]

@@ -81,7 +81,7 @@ pub(crate) struct Scan {
     committed: Option<BTreeSet<String>>,
     /// The paths the scan was asked to leave out, in the server's spelling.
     exclusions: Exclusions,
-    folder_ignores: Option<Gitignore>,
+    folder_ignores: BTreeMap<PathBuf, Gitignore>,
 }
 
 impl Scan {
@@ -105,10 +105,23 @@ impl Scan {
     /// Whether the scan was asked to leave `path` out. Unlike a path the walk
     /// merely did not yield, it is not the sync's whether or not it is on disk.
     pub(crate) fn excludes(&self, path: &str) -> bool {
-        self.exclusions.matches(path)
-            || self.folder_ignores.as_ref().is_some_and(|ignore| {
-                ignore.matched_path_or_any_parents(path, false).is_ignore()
-            })
+        if self.exclusions.matches(path) {
+            return true;
+        }
+        let path = Path::new(path);
+        for entry in path.ancestors() {
+            let Some(parent) = entry.parent() else { break };
+            let hit = parent.ancestors().find_map(|ancestor| {
+                let ignore = self.folder_ignores.get(ancestor)?;
+                let relative = entry.strip_prefix(ancestor).ok()?;
+                let matched = ignore.matched(relative, entry != path);
+                (!matched.is_none()).then_some(matched)
+            });
+            if hit.is_some_and(|matched| matched.is_ignore()) {
+                return true;
+            }
+        }
+        false
     }
 
     pub(crate) fn unavailable<'a>(
@@ -196,6 +209,7 @@ pub(crate) fn excluded(path: &str, exclude: &[String]) -> bool {
 }
 
 const IGNORE_FILE: &str = ".librepaperignore";
+pub(crate) const FOLDER_RECOVERY_DIR: &str = ".librepaper-sync-recovery";
 
 struct Exclusions {
     paths: Vec<String>,
@@ -222,7 +236,9 @@ impl Exclusions {
     }
 
     fn matches(&self, path: &str) -> bool {
-        excluded(path, &self.paths)
+        path == FOLDER_RECOVERY_DIR
+            || path.strip_prefix(FOLDER_RECOVERY_DIR).is_some_and(|rest| rest.starts_with('/'))
+            || excluded(path, &self.paths)
             || self
                 .patterns
                 .matched_path_or_any_parents(path, false)
@@ -253,7 +269,7 @@ pub(crate) fn scan(
     exclude: &[String],
 ) -> Result<Scan, Error> {
     let exclusions = Exclusions::new(exclude, &read_ignore(dir)?)?;
-    let mut folder_ignores = git.is_none().then(|| GitignoreBuilder::new(dir));
+    let mut folder_ignores = BTreeMap::new();
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
         .ignore(false)
@@ -272,12 +288,18 @@ pub(crate) fn scan(
             }
         };
         if entry.file_type().is_some_and(|kind| kind.is_dir()) {
-            if let Some(builder) = &mut folder_ignores {
+            if git.is_none() {
                 let path = entry.path().join(".gitignore");
                 match std::fs::symlink_metadata(&path) {
                     Ok(meta) if meta.is_file() => {
+                        let mut builder = GitignoreBuilder::new(".");
                         if let Some(error) = builder.add(&path) {
                             return Err(Error::Invalid(format!("{}: {error}", path.display())));
+                        }
+                        let ignore = builder.build()
+                            .map_err(|error| Error::Invalid(format!("{}: {error}", path.display())))?;
+                        if let Ok(relative) = entry.path().strip_prefix(dir) {
+                            folder_ignores.insert(relative.to_path_buf(), ignore);
                         }
                     }
                     Ok(_) => {}
@@ -341,10 +363,7 @@ pub(crate) fn scan(
     Ok(Scan {
         files,
         exclusions,
-        folder_ignores: folder_ignores
-            .map(|builder| builder.build())
-            .transpose()
-            .map_err(|error| Error::Invalid(format!(".gitignore: {error}")))?,
+        folder_ignores,
         committed: None,
     })
 }
@@ -472,7 +491,7 @@ pub(crate) fn scan_commit(
     Ok(Scan {
         files,
         exclusions,
-        folder_ignores: None,
+        folder_ignores: BTreeMap::new(),
         committed: Some(committed),
     })
 }
@@ -583,6 +602,30 @@ mod tests {
         );
         assert_eq!(scan.files["main.tex"].kind, Kind::Text);
         assert_eq!(scan.files["fig/plot.PNG"].kind, Kind::Asset);
+    }
+
+    #[test]
+    fn an_absent_path_obeys_only_its_own_parent_ignore_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, ".gitignore", b"ignored/\n!ignored/a.tex\n");
+        write(root, "one/.gitignore", b"*.tex\n");
+        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        assert!(scan.excludes("ignored/a.tex"));
+        assert!(scan.excludes("one/absent.tex"));
+        assert!(!scan.excludes("two/absent.tex"));
+    }
+
+    #[test]
+    fn recovery_copies_cannot_be_unignored_by_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, ".gitignore", b"!**/.librepaper-sync-recovery/\n!**/*.tex\n");
+        write(root, ".librepaperignore", b"!.librepaper-sync-recovery/**\n");
+        write(root, ".librepaper-sync-recovery/key/a.tex", b"preimage");
+        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        assert!(scan.excludes(".librepaper-sync-recovery/key/a.tex"));
+        assert!(scan.files.is_empty());
     }
 
     #[test]

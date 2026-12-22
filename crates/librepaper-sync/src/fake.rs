@@ -53,6 +53,7 @@ struct Data {
     posted: Vec<Value>,
     /// Whether an asset reply announces more bytes than any client accepts.
     oversize_asset: bool,
+    before_project_reply: Option<Box<dyn FnOnce() + Send>>,
 }
 
 impl Default for Data {
@@ -67,6 +68,7 @@ impl Default for Data {
             script: VecDeque::new(),
             posted: Vec::new(),
             oversize_asset: false,
+            before_project_reply: None,
         }
     }
 }
@@ -146,6 +148,10 @@ impl Fake {
     /// Makes every asset reply announce a body far past the download limit.
     pub(crate) fn set_oversize_asset(&self, oversize: bool) {
         self.data.lock().unwrap().oversize_asset = oversize;
+    }
+
+    pub(crate) fn before_project_reply(&self, edit: impl FnOnce() + Send + 'static) {
+        self.data.lock().unwrap().before_project_reply = Some(Box::new(edit));
     }
 
     /// How many requests whose path ends with `suffix` came in.
@@ -295,6 +301,9 @@ fn reply(
         };
     }
     if path.ends_with("/project") {
+        if let Some(edit) = data.before_project_reply.take() {
+            edit();
+        }
         let tree = tree(&data.current);
         let head = HeadSnapshot {
             project_digest: tree.digest().to_hex(),
