@@ -7,7 +7,7 @@
 
   let {
     sync, snapshot = null, labels, disabled = false, failedPath = "", progress = null,
-    versionName = $bindable(""), onDiff, onApply, onCancel, onRetry,
+    versionName = $bindable(""), onDiff = undefined, onApply, onCancel = undefined, onRetry = undefined,
   } = $props();
 
   let choices = $state.raw(new Map());
