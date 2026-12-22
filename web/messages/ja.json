@@ -3944,6 +3944,48 @@
   "dropbox_filter_folders": "フォルダーを絞り込む",
   "dropbox_no_matches": "一致するフォルダーはありません。",
   "dropbox_manage": "接続を管理",
+  "localfolder_title": "ローカルフォルダー",
+  "localfolder_intro": "プロジェクトのファイルをこのコンピューター上のフォルダーと同期します。",
+  "localfolder_version": "ローカルフォルダーから取り込み",
+  "localfolder_diff": "ローカルフォルダーのバージョン",
+  "localfolder_empty_target": "ローカルフォルダーは空です。正しいフォルダーか確認してください。",
+  "localfolder_status_failed": "ローカルフォルダーの接続情報を読み込めませんでした。",
+  "localfolder_choose_failed": "ローカルフォルダーを選択できませんでした。",
+  "localfolder_preview_failed": "プロジェクトとローカルフォルダーを比較できませんでした。",
+  "localfolder_disconnect": "フォルダーの接続を解除",
+  "localfolder_disconnect_title": "フォルダーの接続を解除しますか？",
+  "localfolder_disconnect_failed": "ローカルフォルダーの接続を解除できませんでした。",
+  "localfolder_pending": "再度同期する前に、中断した同期を完了してください。",
+  "syncfolderchanges_changed": "ローカルフォルダーで変更",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "フォルダーにファイルを{count}件送信",
+        "countPlural=*": "フォルダーにファイルを{count}件送信"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "フォルダーから{count}件のファイルを削除しますか？"
+      }
+    }
+  ],
   "sync_conflicts": "ファイルの競合",
   "sync_keep": "保持:",
   "sync_all": "すべてのファイル",

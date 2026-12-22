@@ -3962,6 +3962,49 @@
   "dropbox_filter_folders": "Filter folders",
   "dropbox_no_matches": "No matching folders.",
   "dropbox_manage": "Manage connection",
+  "localfolder_title": "Local folder",
+  "localfolder_intro": "Sync your project files with a folder on this computer.",
+  "localfolder_version": "Pulled from local folder",
+  "localfolder_diff": "Local folder version",
+  "localfolder_empty_target": "The local folder is empty. Check that it is the right folder.",
+  "localfolder_status_failed": "Could not read the local folder connection.",
+  "localfolder_choose_failed": "Could not choose a local folder.",
+  "localfolder_preview_failed": "Could not compare the project with the local folder.",
+  "localfolder_disconnect": "Disconnect folder",
+  "localfolder_disconnect_title": "Disconnect folder?",
+  "localfolder_disconnect_failed": "Could not disconnect the local folder.",
+  "localfolder_pending": "An interrupted sync needs to finish before you can sync again.",
+  "syncfolderchanges_changed": "Changed in local folder",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Push {count} file to folder",
+        "countPlural=*": "Push {count} files to folder"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Delete {count} file from folder?",
+        "countPlural=*": "Delete {count} files from folder?"
+      }
+    }
+  ],
   "sync_conflicts": "File conflicts",
   "sync_keep": "Keep:",
   "sync_all": "All files",

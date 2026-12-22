@@ -3962,6 +3962,49 @@
   "dropbox_filter_folders": "Ordner filtern",
   "dropbox_no_matches": "Keine passenden Ordner.",
   "dropbox_manage": "Verbindung verwalten",
+  "localfolder_title": "Lokaler Ordner",
+  "localfolder_intro": "Synchronisieren Sie Ihre Projektdateien mit einem Ordner auf diesem Computer.",
+  "localfolder_version": "Aus lokalem Ordner geholt",
+  "localfolder_diff": "Version im lokalen Ordner",
+  "localfolder_empty_target": "Der lokale Ordner ist leer. Prüfen Sie, ob es der richtige Ordner ist.",
+  "localfolder_status_failed": "Die Verbindung zum lokalen Ordner konnte nicht gelesen werden.",
+  "localfolder_choose_failed": "Der lokale Ordner konnte nicht ausgewählt werden.",
+  "localfolder_preview_failed": "Das Projekt konnte nicht mit dem lokalen Ordner verglichen werden.",
+  "localfolder_disconnect": "Ordner trennen",
+  "localfolder_disconnect_title": "Ordner trennen?",
+  "localfolder_disconnect_failed": "Der lokale Ordner konnte nicht getrennt werden.",
+  "localfolder_pending": "Schließen Sie die unterbrochene Synchronisierung ab, bevor Sie erneut synchronisieren.",
+  "syncfolderchanges_changed": "Im lokalen Ordner geändert",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei in den Ordner senden",
+        "countPlural=*": "{count} Dateien in den Ordner senden"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei aus dem Ordner löschen?",
+        "countPlural=*": "{count} Dateien aus dem Ordner löschen?"
+      }
+    }
+  ],
   "sync_conflicts": "Dateikonflikte",
   "sync_keep": "Behalten:",
   "sync_all": "Alle Dateien",
