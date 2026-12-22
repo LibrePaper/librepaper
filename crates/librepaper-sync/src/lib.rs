@@ -43,7 +43,8 @@ pub use link::Link;
 pub use lock::{lock_folder, lock_repository, SyncLock};
 pub use preview::{preview, preview_with_revision, project_revision, Preview};
 pub use pull::{
-    merge_reviewed, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome, VersionCommit,
+    merge_reviewed, move_to_trash, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome,
+    VersionCommit,
 };
 pub use push::{
     changes_here, commit_summary, plan, publish, push, push_reviewed, retry_pending, web_changed,
