@@ -56,12 +56,11 @@ async function listDropboxFiles(client, folder) {
   return { files: files.filter((file) => !ignored(file.path)), ignored, ignoreRevision: revision };
 }
 
-export async function previewSnapshot(slug, client, folder, linkKey = "") {
-  const base = readBase(slug, client, folder);
+async function comparison(slug, client, folder, linkKey, base) {
   const [local, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
     projectFiles(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
   ]);
-  const localFiles = local.filter((file) => !ignored(file.path)).map(({ bytes, ...file }) => ({ ...file, size: bytes.byteLength }));
+  const localFiles = local.filter((file) => !ignored(file.path));
   const localKinds = new Map(localFiles.map((file) => [file.path, file.kind]));
   const remoteFiles = remote.map((file) => {
     const kind = localKinds.get(file.path) ?? checkPath(configResponse, file.path).kind ?? "blocked";
@@ -69,18 +68,30 @@ export async function previewSnapshot(slug, client, folder, linkKey = "") {
     // Reuse the canonical hash for known bytes. Other text is normalized
     // when selected for import so preview needs only Dropbox metadata.
     const hash = kind === "text" && record && record.remoteHash === file.hash ? record.hash : file.hash;
-    return { ...file, rawHash: file.hash, hash, kind, blocked: kind === "blocked" };
+    return { ...file, rawHash: file.hash, hash, kind, blocked: file.blocked === true || kind === "blocked" };
   });
   const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
-  const rows = plan(localFiles, remoteFiles, filteredBase).map((row) => {
-    const reviewed = { ...row, ignoreRevision, emptyTarget: false, remoteHistoryChanged: false };
+  const rows = plan(localFiles, remoteFiles, filteredBase);
+  const emptyTarget = !rows.some((row) => row.remote && row.kind !== "blocked");
+  return { rows, filteredBase, ignored, ignoreRevision, emptyTarget };
+}
+
+export async function previewSnapshot(slug, client, folder, linkKey = "") {
+  const base = readBase(slug, client, folder);
+  const current = await comparison(slug, client, folder, linkKey, base);
+  const { emptyTarget, filteredBase, ignoreRevision } = current;
+  const rows = current.rows.map((row) => {
+    const { bytes, ...localFile } = row.local ?? {};
+    const local = row.local ? { ...localFile, size: bytes.byteLength } : null;
+    const compared = { ...row, local };
+    const reviewed = { ...compared, ignoreRevision, emptyTarget: false, remoteHistoryChanged: false };
     const record = filteredBase[row.path];
-    if (row.kind === "same" && row.local && row.remote) {
-      base[row.path] = sharedReviewedRecord(row, record);
+    if (row.kind === "same" && local && row.remote) {
+      base[row.path] = sharedReviewedRecord(compared, record);
     }
-    if (!row.local && !row.remote) delete base[row.path];
+    if (!local && !row.remote) delete base[row.path];
     if (row.kind === "blocked" || row.kind === "same") return reviewed;
-    if (remoteFiles.length === 0 && row.local && Object.hasOwn(filteredBase, row.path)) {
+    if (emptyTarget && local && Object.hasOwn(filteredBase, row.path)) {
       return { ...reviewed, action: null, emptyTarget: true };
     }
     if (row.remote && record?.remoteHash === rawHash(row.remote) &&
@@ -117,38 +128,39 @@ export async function differences(slug, client, folder, row, linkKey = "") {
 
 async function syncTask(slug, client, folder, rows, linkKey, state, versionName, signal) {
   signal?.throwIfAborted();
-  const [localFiles, { files: remoteFiles, ignored, ignoreRevision }] = await Promise.all([projectFiles(slug, linkKey), listDropboxFiles(client, folder)]);
+  const base = readBase(slug, client, folder);
+  const { rows: current, ignored, ignoreRevision, emptyTarget, filteredBase } = await comparison(slug, client, folder, linkKey, base);
   signal?.throwIfAborted();
   for (const row of rows) {
     if (ignored(row.path)) throw Object.assign(new Error(`Ignored file: ${row.path}`), { stale: true, failedPath: row.path });
   }
-  const localMap = new Map(localFiles.map((file) => [file.path, file]));
-  const remoteMap = new Map(remoteFiles.map((file) => [file.path, file]));
+  const currentByPath = new Map(current.map((row) => [row.path, row]));
   const selected = [];
   const output = { imported: 0, exported: 0, skipped: 0, deleted: 0 };
-  const base = readBase(slug, client, folder);
-  if (remoteFiles.length === 0 && Object.keys(base).some((path) => !ignored(path)) && rows.some((row) => row.action === "deleteLocal")) {
+  if (emptyTarget && Object.keys(filteredBase).length > 0 && rows.some((row) => row.action === "deleteLocal")) {
     throw Object.assign(new Error("Dropbox target is empty; review is required before deleting project files"), { stale: true });
   }
   const update = { ...base };
   const pendingWrites = [];
   for (const row of rows) {
     if (row.kind === "blocked" || row.action === "skip") continue;
-    const nowLocal = localMap.get(row.path) || null;
-    const nowRemote = remoteMap.get(row.path) || null;
+    const currentRow = currentByPath.get(row.path);
+    const nowLocal = currentRow?.local ?? null;
+    const nowRemote = currentRow?.remote ?? null;
     if ((Object.hasOwn(row, "ignoreRevision") && row.ignoreRevision !== ignoreRevision) ||
-        nowLocal?.blocked || nowRemote?.blocked || !sameVersion(nowLocal, row.local) || !sameVersion(nowRemote, row.remote)) {
+        currentRow?.kind === "blocked" || !sameVersion(nowLocal, row.local) || !sameVersion(nowRemote, row.remote)) {
       throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
     }
   }
   for (const row of rows) {
     const action = row.action;
-    const nowLocal = localMap.get(row.path) || null;
-    const nowRemote = remoteMap.get(row.path) || null;
+    const currentRow = currentByPath.get(row.path);
+    const nowLocal = currentRow?.local ?? null;
+    const nowRemote = currentRow?.remote ?? null;
     if (action === "skip" || row.kind === "blocked") {
       output.skipped++;
       if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash &&
-          !nowLocal?.blocked && sameVersion(nowLocal, row.local) && sameVersion(nowRemote, row.remote)) {
+          currentRow?.kind !== "blocked" && sameVersion(nowLocal, row.local) && sameVersion(nowRemote, row.remote)) {
         update[row.path] = sharedReviewedRecord(row, base[row.path]);
       }
       continue;

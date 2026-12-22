@@ -105,7 +105,7 @@ test("multi-file checked import failures do not blame the first path", async () 
   const first = await file("a.md", "old a");
   const second = await file("b.md", "old b");
   globalThis.fetch = async (url) => {
-    if (url.includes("/project?")) return projectFetch([first, second])(url);
+    if (url === "/api/config" || url.includes("/project?")) return projectFetch([first, second])(url);
     if (url.includes("/source-change")) return Response.json({ error: "stale" }, { status: 409 });
     throw new Error(`unexpected fetch: ${url}`);
   };
@@ -313,6 +313,39 @@ test("an empty filtered Dropbox target cannot authorize local deletions", async 
   ]);
   await assert.rejects(sync("paper", client, "/folder", [{ ...rows[1], action: "deleteLocal" }]), { stale: true, completed: 0 });
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY)), { "a.md": "old-a", "b.md": b.hash });
+});
+
+test("blocked Dropbox entries cannot authorize project deletions", async () => {
+  storage();
+  const missing = await file("paper.md", "project");
+  const pending = await file("pending.md", "pending");
+  const existing = await file("existing.custom", "existing");
+  localStorage.setItem(BASE_KEY, JSON.stringify({ [missing.path]: missing.hash }));
+  globalThis.fetch = projectFetch([missing, pending, existing], [{ path: pending.path }]);
+  const blocked = [
+    { path: ".DS_Store", hash: "dotfile", rev: "r1" },
+    { path: "build.log", hash: "log", rev: "r1" },
+    { path: pending.path, hash: pending.hash, rev: "r1" },
+    { path: "Figure.md", hash: "figure-one", rev: "r1" },
+    { path: "figure.md", hash: "figure-two", rev: "r1" },
+  ];
+  const files = [...blocked, { path: existing.path, hash: existing.hash, rev: "r1" }];
+  const client = { accountId: "acct", listFiles: async () => files };
+  const reviewed = (await preview("paper", client, "/folder")).find(({ path }) => path === missing.path);
+  assert.equal(reviewed.emptyTarget, false);
+  assert.equal(resolve(reviewed, "remote"), "deleteLocal");
+
+  // The last eligible file disappears after review. Metadata, pending paths
+  // and case-colliding files still appear in the Dropbox listing.
+  files.pop();
+  await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "deleteLocal" }]), {
+    stale: true, completed: 0,
+  });
+  const rows = await preview("paper", client, "/folder");
+  const refreshed = rows.find(({ path }) => path === missing.path);
+  assert.equal(refreshed.emptyTarget, true);
+  assert.equal(resolve(refreshed, "remote"), null);
+  for (const entry of blocked) assert.equal(rows.find(({ path }) => path === entry.path).kind, "blocked");
 });
 
 test("a reviewed Dropbox move with a stable id becomes a checked project rename", async () => {
