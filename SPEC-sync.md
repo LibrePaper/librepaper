@@ -1,10 +1,12 @@
 # One sync workflow for Dropbox, Git and folders
 
-Status: design agreed, including P1, except the open questions, 2026-12-21. Written against `dev` at `f7993e68b` and
-PR #168 (`feature/dropbox`). Related issues: #68, #104, #170.
+The original design was agreed on 2026-12-21 against `dev` at `f7993e68b`
+and PR #168. Related issues are #68, #104 and #170.
 
-This spec is based on reading the code. Nothing in it has been built or tested
-yet. Statements that still need an experiment are marked **To verify**.
+Sections 5 and 8 describe the development implementation. Section 7 records
+the shared requirements, implemented safeguards and remaining recovery gaps.
+The rest of this document retains the agreed product design and rollout plan,
+including proposed behavior and experiments marked **To verify**.
 
 ## Contents
 
@@ -42,12 +44,10 @@ dropdown, sees what differs, and moves changes one way at a time:
 - A file changed on both sides is settled per file, with a diff. Whole-file conflicts default to
   **Skip**. Git merges still require explicit resolution.
 
-There are four targets: Dropbox, Git on a server, Git on this computer, and
-Folder on this computer. Dropbox works on the website and in the desktop app.
-The other three need the desktop app, so the website shows them greyed out.
-
-The panel replaces today's Git panel and the separate Dropbox panel in #168.
-Nothing moves until the person clicks a button.
+The product design names four targets. The implementation groups the two Git
+targets under one adapter and registry entry, alongside Dropbox and Local
+folder. See section 8.3 for current availability and defaults. Transfers are
+manual.
 
 ## 2. Decisions
 
@@ -83,7 +83,7 @@ Nothing moves until the person clicks a button.
   conflict without documentation.
 - Learning one target teaches the others.
 - A new target fits the existing panel and shared workflow through an adapter
-  and registration. Every adapter must pass the same applicable contract cases.
+  and registration. Every adapter must pass every shared contract case.
 - No transfer silently overwrites or deletes work on either side.
 - Authors can publish project edits on a new branch without first merging
   upstream changes, then reconcile in Git and pull the merged result.
@@ -96,8 +96,9 @@ Nothing moves until the person clicks a button.
   replaces that request.
 - Merging lines for Dropbox and folders. A conflict there is settled by whole
   file.
-- Other cloud providers through their APIs. A folder kept by OneDrive, Google
-  Drive, iCloud, Nextcloud or Syncthing can use Folder on this computer.
+- Native adapters for additional providers in this rollout. Google Drive and
+  WebDAV are future examples. A folder kept by OneDrive, Google Drive, iCloud,
+  Nextcloud or Syncthing can use Folder on this computer.
 - Server-held provider credentials.
 - Changing the `librepaper pull` and `librepaper push` commands, except that they
   obey `.librepaperignore`.
@@ -131,24 +132,24 @@ command depends on them.
 
 | Piece | Where | State |
 | --- | --- | --- |
-| Git panel | `web/src/components/reader/Git.svelte`, `git/*` | Sync, History and Ignore tabs, branch selection, reviewed transfers |
+| Shared Sync panel | `web/src/components/reader/Git.svelte`, `git/*` | Sync, History and Ignore tabs, registry-driven target selection and reviewed transfers |
 | Git controller | `web/src/lib/reader/web-connection.svelte.js` | Check, transfers, conflicts, sign-in, retry |
 | Last push received | `web/src/lib/reader/web-git.svelte.js` | Works on the website, including for the GitHub Action |
 | Conflict editor | `git/GitConflictWorkspace.svelte` | Line-level, for merges Git has stopped |
 | Diff viewer | `git/GitFileWorkspace.svelte`, `MergeEditor.svelte` | Read-only comparison in the editor area |
-| Dropbox client | #168, `web/src/lib/dropbox/api.js` | OAuth with PKCE, list, download, upload, delete, all checked by revision |
-| Dropbox comparison | #168, `web/src/lib/dropbox/plan.js` | Three-way comparison, with Dropbox identity and revision checks in transfer.js |
-| Dropbox transfer | #168, `web/src/lib/dropbox/transfer.js` | Separate reviewed pulls and pushes, revision checks, progress on partial writes |
+| Dropbox client | `web/src/lib/dropbox/api.js` | OAuth with PKCE, list, download, upload, delete, all checked by revision |
+| Dropbox comparison | `web/src/lib/dropbox/plan.js` | Three-way comparison, with Dropbox identity and revision checks in transfer.js |
+| Dropbox transfer | `web/src/lib/dropbox/transfer.js` | Separate reviewed pulls and pushes, revision checks, progress on partial writes |
 | Desktop connections | `crates/librepaper-companion/src/local/service/` | Managed Git clones, chosen Git repositories and plain folders |
 | Sync engine | `crates/librepaper-sync` | Shared Git and plain-folder engine for the desktop and CLI |
 | Checked project writes | `POST /api/documents/{slug}/source-change` | All or nothing, refuses stale files |
 
-### Problems in the current code this design must solve
+### Dropbox rollout context and remaining work
 
 1. **#168 used a popup.** The desktop window handler sends external addresses
    to the system browser. The desktop panel uses a one-time authorization code
    from that browser. See [9.3](#93-sign-in-in-the-desktop-app).
-2. **#168 is configured when the web app is built** (`VITE_DROPBOX_APP_KEY`).
+2. **Dropbox is currently configured when the web app is built** (`VITE_DROPBOX_APP_KEY`).
    Self-hosters use a published image and cannot set it. See
    [9.1](#91-configuration).
 3. **#168 downloads every project asset on each check** in order to compute
@@ -171,7 +172,8 @@ command depends on them.
 
 ### 6.2 Choosing a target
 
-On the website:
+The following picker describes the original design. Current registration and
+selection behavior is in section 8.3. The proposed website picker is:
 
 ```
 Sync with
@@ -501,7 +503,7 @@ claim that every target has transactional rollback.
 | Safety rule | Regression coverage | Focused command |
 | --- | --- | --- |
 | Registered adapters obey the common contract | `web/tests/unit/sync-adapters.mjs` | `cd web && node --experimental-transform-types --test tests/unit/sync-adapters.mjs` |
-| A fourth registration uses the common panel | `web/tests/browser/sync-provider-browser.mjs` | `cd web && node tests/browser/sync-provider-browser.mjs` |
+| A fourth adapter uses the common panel | `web/tests/browser/sync-provider-browser.mjs` | `cd web && node tests/browser/sync-provider-browser.mjs` |
 | Shared classification cases | `shared_sync_contract_matches_folder_reconciliation` in `crates/librepaper-sync/src/pull.rs`; “Dropbox planner follows the shared sync contract” in `web/tests/unit/dropbox-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/dropbox-plan.mjs` |
 | Excluded paths stay out of folder writes and agreement | `a_folder_pull_never_writes_or_records_an_excluded_path` and `a_folder_file_the_scan_skips_is_not_written_over_by_the_web` in `crates/librepaper-sync/src/pull.rs` | `cargo nextest run -p librepaper-sync` |
 | Changed Git tips and unconfirmed deletions stop the transfer | `a_reviewed_origin_transfer_refuses_a_new_tip_and_accepts_the_compared_tip` and `a_local_project_deletion_requires_confirmation_before_merging` | `cargo nextest run -p librepaper-companion` |
@@ -687,7 +689,13 @@ preconditions at the target even if its state changes after planning.
 
 `web/src/components/reader/Git.svelte` hosts the Sync panel. The definitions
 in `web/src/lib/sync/providers.js` provide each target's ID, name and adapter
-factory. They can specify when a target is available or preferred.
+factory. They can specify when a target is available or preferred. The three
+registered adapters cover four target kinds. Git covers a server repository
+and a local repository under the single Git entry. Local folder appears in
+desktop contexts. Dropbox appears when the client build includes a Dropbox
+key. On the website the picker initially prefers Dropbox when available. On
+desktop it initially selects Git. Selection lives in the panel instance and
+the selector appears when more than one entry is available.
 `sync-provider-ui.js` associates the existing adapters with their connection
 and provider-specific controls. An entry with no custom UI uses
 `SyncProvider.svelte` and the shared review, diff, deletion confirmation,
@@ -700,16 +708,16 @@ To add a target, implement the adapter, register its definition in
 Use localized messages for production labels. A target with provider-specific
 onboarding can supply its own setup controls through the registration.
 
-**Acceptance criterion.** A fourth target works by adding an adapter and
+**Acceptance criterion.** A fourth adapter works by adding an adapter and
 registration, without modifying the common panel, planner, or orchestrator.
-It passes every applicable case in `web/tests/unit/sync-adapters.mjs`.
+It passes every case in `web/tests/unit/sync-adapters.mjs`.
 Add its fixture in `web/tests/helpers/sync-transports.mjs`. The unit suite
 matches fixture IDs against the registry and creates each adapter through
 `createProviderSync(definition, context)`. Run it from the repository root
 with `cd web && node --experimental-transform-types --test tests/unit/sync-adapters.mjs`.
 
 The browser
-fixture `web/tests/browser/sync-provider-browser.mjs` adds a fourth, in-memory
+fixture `web/tests/browser/sync-provider-browser.mjs` adds a fourth adapter for an in-memory
 target through the panel's `providers` input. It exercises connection,
 comparison, revision-bound file reads, confirmed deletion, history and ignore
 editing using the default controls. Run it with Chromium available:
@@ -1250,7 +1258,8 @@ translates both, and the same words should be used.
 
 ## 18. Work plan
 
-Each phase lands on `dev` through its own branch and is usable alone.
+This is the original rollout plan with the adapter acceptance criteria added
+in Phase 5. Use sections 5, 7 and 8 to identify current behavior.
 
 ### Phase 0: settle the unknowns
 
@@ -1303,9 +1312,9 @@ can delete a file in one browser and see it as a deletion in another.
 
 ### Phase 5: adapter acceptance and cleanup
 
-Keep the fourth-target browser fixture and run the shared contract suite for
+Keep the browser fixture for a fourth adapter and run the shared contract suite for
 each registered adapter. Treat an adapter that needs new provider branches in
-the common workflow, or fails an applicable contract case, as incomplete.
+the common workflow, or fails a contract case, as incomplete.
 
 Remove replaced Git components and unused messages. Rewrite `docs/git.md`, add
 `docs/sync.md`, and explain the opposite direction words of the command line in
@@ -1319,7 +1328,7 @@ independently of Dropbox.
 ### 19.1 Unit
 
 - **Adapter acceptance.** Run the shared adapter suite for each provider and the
-  fourth-target browser fixture in section 8.3 when changing the extension
+  browser fixture for a fourth adapter in section 8.3 when changing the extension
   boundary. Provider-specific transport and recovery checks still apply.
 - **Classification.** Every row of the table in 7.3, as one table-driven test.
 - **Shared fixture.** The same cases as JSON, read by the JavaScript classifier
