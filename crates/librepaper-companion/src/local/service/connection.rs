@@ -2582,6 +2582,7 @@ async fn to_repository_reviewed(
     .await?;
     if let Some(review) = &mut compared {
         review.deletions = Some(reviewed_deletions.to_vec());
+        super::connection_plan::require_project_deletions(&repo, review).await?;
     }
     let branch = if connection.local_root().is_none() {
         let branch = super::git::branch_name(&repo).await?;
@@ -2714,6 +2715,11 @@ async fn to_project_reviewed(
     let mut outcome = web_push_reviewed(inner, &connection, message, compared.as_ref()).await?;
     let mut merged_project = false;
     if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+        if let Some(review) = &compared {
+            if super::connection_plan::web_revision(inner, &connection).await? != review.project_revision {
+                return Err(super::connection_plan::stale_review());
+            }
+        }
         super::git::require_same_branch(&repo, &transfer_branch).await?;
         let pulled = web_pull_compared(inner, &connection, compared.as_ref()).await?;
         if merge_stopped(&pulled)? {
@@ -7109,6 +7115,44 @@ pub(in crate::local::service) mod tests {
         assert_eq!(plain_git(&connection.repo(), &["rev-parse", "HEAD"]), head);
         assert_eq!(plain_git(&bare, &["rev-parse", "main"]), origin);
         assert!(connection.repo().join("main.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn a_local_project_deletion_requires_confirmation_before_merging() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n"), ("extra.tex", "existing\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        pull_from_repository(&fixture.inner, Some(&site.url), &site.project())
+            .await
+            .unwrap();
+
+        site.publish(&[("main.tex", "hello\n")]);
+        let review = review_connection(&fixture, &site).await;
+        let head = plain_git(&repo, &["rev-parse", "HEAD"]);
+        let (status, refusal) = reviewed_call(
+            &fixture, &site, "connections/to-repository",
+            json!({"review_token": review, "reviewed_deletions": []}),
+        )
+        .await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("review-stale")), "{refusal}");
+        assert_eq!(refusal["paths"], json!(["extra.tex"]));
+        assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
+        assert!(repo.join("extra.tex").exists());
+
+        let (status, sent) = reviewed_call(
+            &fixture, &site, "connections/to-repository",
+            json!({"review_token": review, "reviewed_deletions": ["extra.tex"]}),
+        )
+        .await;
+        assert_eq!(status, 200, "{sent}");
+        assert!(!repo.join("extra.tex").exists());
     }
 
     #[tokio::test]

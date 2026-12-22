@@ -231,7 +231,7 @@ impl Review {
     }
 }
 
-async fn web_revision(inner: &Inner, connection: &Connection) -> Result<String, Failure> {
+pub(super) async fn web_revision(inner: &Inner, connection: &Connection) -> Result<String, Failure> {
     let client = client_for(inner, &connection.link.site)?;
     librepaper_sync::project_revision(&client, &connection.link)
         .await
@@ -644,18 +644,35 @@ async fn project_changes(repo: &Path) -> Result<Value, Failure> {
     }
     let range = format!("HEAD..{reference}");
     let (versions, total) = commits(repo, &range).await?;
-    let triple = format!("HEAD...{reference}");
-    let diff = run(
-        repo,
-        Limit::Local,
-        &["diff", "--name-status", "-z", triple.as_str()],
-    )
-    .await?;
-    if !diff.success() {
-        return Err(super::git::declined(&diff));
-    }
-    let files = name_status(&diff.stdout);
+    let files = project_files(repo, "HEAD", reference).await?;
     Ok(json!({"versions": versions, "versions_total": total, "files": files}))
+}
+
+async fn project_files(repo: &Path, head: &str, project: &str) -> Result<Vec<Value>, Failure> {
+    let range = format!("{head}...{project}");
+    name_status_of(repo, &["diff", "--name-status", "-z", &range]).await
+}
+
+pub(super) async fn require_project_deletions(repo: &Path, review: &Review) -> Result<(), Failure> {
+    let (Some(head), Some(project), Some(deletions)) = (
+        review.head.as_deref(),
+        review.project_ref.as_deref(),
+        review.deletions.as_ref(),
+    ) else {
+        return Ok(());
+    };
+    let files = project_files(repo, head, project).await?;
+    let unexpected: Vec<String> = files.iter()
+        .filter(|file| file["change"] == "deleted")
+        .filter_map(|file| file["path"].as_str())
+        .filter(|path| !deletions.iter().any(|approved| approved == path))
+        .map(str::to_owned)
+        .collect();
+    if unexpected.is_empty() {
+        Ok(())
+    } else {
+        Err(failed(&Error::UnreviewedDeletions(unexpected)))
+    }
 }
 
 /// The files a `git diff --name-status -z` answers, or none when it fails.
