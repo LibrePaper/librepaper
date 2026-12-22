@@ -3944,6 +3944,48 @@
   "dropbox_filter_folders": "筛选文件夹",
   "dropbox_no_matches": "没有匹配的文件夹。",
   "dropbox_manage": "管理连接",
+  "localfolder_title": "本地文件夹",
+  "localfolder_intro": "将项目文件与这台电脑上的文件夹同步。",
+  "localfolder_version": "从本地文件夹拉取",
+  "localfolder_diff": "本地文件夹版本",
+  "localfolder_empty_target": "本地文件夹为空。请确认这是正确的文件夹。",
+  "localfolder_status_failed": "无法读取本地文件夹的连接状态。",
+  "localfolder_choose_failed": "无法选择本地文件夹。",
+  "localfolder_preview_failed": "无法比较项目与本地文件夹。",
+  "localfolder_disconnect": "断开文件夹连接",
+  "localfolder_disconnect_title": "断开文件夹连接？",
+  "localfolder_disconnect_failed": "无法断开本地文件夹的连接。",
+  "localfolder_pending": "请完成中断的同步后再重新同步。",
+  "syncfolderchanges_changed": "在本地文件夹中更改",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "将 {count} 个文件推送到文件夹",
+        "countPlural=*": "将 {count} 个文件推送到文件夹"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "从文件夹删除 {count} 个文件？"
+      }
+    }
+  ],
   "sync_conflicts": "文件冲突",
   "sync_keep": "保留：",
   "sync_all": "所有文件",

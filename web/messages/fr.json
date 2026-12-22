@@ -3962,6 +3962,49 @@
   "dropbox_filter_folders": "Filtrer les dossiers",
   "dropbox_no_matches": "Aucun dossier correspondant.",
   "dropbox_manage": "Gérer la connexion",
+  "localfolder_title": "Dossier local",
+  "localfolder_intro": "Synchronisez les fichiers de votre projet avec un dossier sur cet ordinateur.",
+  "localfolder_version": "Récupéré du dossier local",
+  "localfolder_diff": "Version du dossier local",
+  "localfolder_empty_target": "Le dossier local est vide. Vérifiez qu’il s’agit du bon dossier.",
+  "localfolder_status_failed": "La connexion au dossier local n’a pas pu être lue.",
+  "localfolder_choose_failed": "Le dossier local n’a pas pu être choisi.",
+  "localfolder_preview_failed": "Le projet n’a pas pu être comparé au dossier local.",
+  "localfolder_disconnect": "Déconnecter le dossier",
+  "localfolder_disconnect_title": "Déconnecter le dossier?",
+  "localfolder_disconnect_failed": "Le dossier local n’a pas pu être déconnecté.",
+  "localfolder_pending": "La synchronisation interrompue doit se terminer avant de pouvoir en lancer une autre.",
+  "syncfolderchanges_changed": "Modifié dans le dossier local",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Envoyer {count} fichier vers le dossier",
+        "countPlural=*": "Envoyer {count} fichiers vers le dossier"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Supprimer {count} fichier du dossier?",
+        "countPlural=*": "Supprimer {count} fichiers du dossier?"
+      }
+    }
+  ],
   "sync_conflicts": "Conflits de fichiers",
   "sync_keep": "Garder :",
   "sync_all": "Tous les fichiers",

@@ -6,6 +6,7 @@
   import GitWeb from "./git/GitWeb.svelte";
   import PanelTabs from "../PanelTabs.svelte";
   import Dropbox from "./Dropbox.svelte";
+  import LocalFolder from "./LocalFolder.svelte";
   import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
   import { m } from "../../lib/paraglide/messages.js";
 
@@ -30,7 +31,9 @@
   let selected = $state("");
   let tab = $state("sync");
   const hasDropbox = $derived(dropboxConfigured && !desktop);
-  const provider = $derived(hasDropbox ? selected || "dropbox" : "git");
+  const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
+  const provider = $derived(desktop ? (selected === "folder" ? "folder" : "git")
+    : hasDropbox && selected !== "git" ? "dropbox" : "git");
 </script>
 
 {#snippet picker()}
@@ -38,7 +41,8 @@
     <span>{m.sync_with()}</span>
     <select value={provider} onchange={(event) => selected = event.currentTarget.value}>
       <option value="git">{m.panels_git()}</option>
-      <option value="dropbox">{m.dropbox_title()}</option>
+      {#if desktop}<option value="folder">{m.localfolder_title()}</option>{/if}
+      {#if hasDropbox}<option value="dropbox">{m.dropbox_title()}</option>{/if}
     </select>
   </label>
 {/snippet}
@@ -46,9 +50,14 @@
 <section class="panel panel-tabbed git-panel" aria-label={m.gitweb_tab_sync()}>
   <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
+    {#if hasDropbox || desktop}<header>{@render picker()}</header>{/if}
     {#if hasDropbox}
-      <header>{@render picker()}</header>
       <Dropbox {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} {onfile} />
+    {/if}
+    {#if desktop}
+      {#key project}
+        <LocalFolder {project} {open} {tab} {revision} {pending} {connection} active={provider === "folder"} {onfile} />
+      {/key}
     {/if}
     {#if provider === "git"}
       <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} {tab} />

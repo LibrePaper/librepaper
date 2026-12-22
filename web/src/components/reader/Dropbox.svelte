@@ -5,7 +5,7 @@
 
   import Icon from "../Icon.svelte";
   import IconButton from "../IconButton.svelte";
-  import DropboxChanges from "./DropboxChanges.svelte";
+  import SyncFolderReview from "./SyncFolderReview.svelte";
   import DropboxFolderPicker from "./DropboxFolderPicker.svelte";
   import GitActivity from "./git/GitActivity.svelte";
   import SyncIgnore from "./SyncIgnore.svelte";
@@ -18,10 +18,8 @@
   let {
     slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false, onfile = null,
   } = $props();
-  let confirmingDisconnect = $state(false);
-  let confirmedRows = $state.raw(null);
-  let transferDirection = $state("pull");
   let versionName = $state(m.sync_default_version());
+  let confirmingDisconnect = $state(false);
   let client = $state(null);
   let account = $state("");
   let accountName = $state("");
@@ -51,18 +49,6 @@
   const cacheKey = (key, accountId = account) => `${storageKey()}:${accountId}:${key}`;
   const stale = $derived(previewed && (pending || previewedRevision !== revision));
   let emptyTarget = $state(false);
-  const activeRows = $derived(rows.filter((row) => transferDirection === "pull"
-    ? ["import", "deleteLocal"].includes(row.action)
-    : ["export", "deleteRemote"].includes(row.action)));
-  const deletionRows = $derived(confirmedRows?.filter((row) => ["deleteLocal", "deleteRemote"].includes(row.action)) ?? []);
-  const canTransfer = $derived(client && previewed && !busy && !loading && !stale && !pending && activeRows.length > 0
-    && (transferDirection !== "pull" || (!emptyTarget && versionName.trim() && [...versionName.trim()].length <= 200)));
-
-  $effect(() => {
-    if (confirmedRows && (!canTransfer || confirmedRows.some((row, index) => activeRows[index] !== row)
-        || confirmedRows.length !== activeRows.length)) confirmedRows = null;
-  });
-
   $effect(() => {
     if (!client || !lastSync) return;
     timeNow = Date.now();
@@ -215,29 +201,12 @@
     });
   }
 
-  function requestTransfer(direction) {
-    transferDirection = direction;
-    if (!canTransfer) return;
-    const selected = [...activeRows];
-    if (selected.some((row) => ["deleteLocal", "deleteRemote"].includes(row.action))) confirmedRows = selected;
-    else void applySync(selected);
-  }
-
-  function confirmTransfer() {
-    const selected = confirmedRows;
-    confirmedRows = null;
-    if (selected && selected.length === activeRows.length && selected.every((row, index) => row === activeRows[index])) {
-      void applySync(selected);
-    }
-  }
-
-  async function applySync(rowsToTransfer) {
-    if (!canTransfer) return;
+  async function applySync(rowsToTransfer, transferDirection, versionName) {
     const selected = [...rowsToTransfer].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
     busy = true; error = ""; completedBeforeFailure = 0; failedPath = "";
 
     try {
-      await sync(slug, client, folder, selected, linkKey, transferDirection === "pull" ? versionName.trim() : undefined);
+      await sync(slug, client, folder, selected, linkKey, transferDirection === "pull" ? versionName : undefined);
       lastSync = new Date().toISOString();
       timeNow = Date.now();
       const entry = {
@@ -245,7 +214,7 @@
         action: transferDirection === "pull" ? "to-project" : "to-repository",
         ok: true,
         summary: { files: selected.length },
-        detail: transferDirection === "pull" ? versionName.trim() : folder || m.dropbox_folder_root(),
+        detail: transferDirection === "pull" ? versionName : folder || m.dropbox_folder_root(),
       };
       history = [entry, ...history].slice(0, 20);
       try { localStorage.setItem(cacheKey(`history:${folder}`, account), JSON.stringify(history)); } catch { /* history is optional */ }
@@ -328,7 +297,7 @@
       {/if}
       {#if previewed && rows.length}
         {#if emptyTarget}<p class="dropbox-stale-message" role="alert">{m.sync_empty_target()}</p>{/if}
-        <DropboxChanges {emptyTarget} bind:rows bind:versionName onTransfer={requestTransfer} disabled={busy || loading || stale || pending} onDiff={showDiff} {failedPath} />
+        <SyncFolderReview {emptyTarget} bind:rows bind:versionName onApply={applySync} disabled={busy || loading || stale || pending} onDiff={showDiff} {failedPath} />
       {/if}
     </div>
     {#if hasFolder}
@@ -347,13 +316,6 @@
       confirm={{ label: m.dropbox_disconnect(), tone: "error", onclick: disconnectAccount }}>
       <p>{m.dropbox_disconnect_body()}</p>
     </Modal>
-    {#if confirmedRows}
-      <Modal open title={transferDirection === "pull" ? m.dropbox_delete_here({count: deletionRows.length}) : m.dropbox_delete_there({count: deletionRows.length})}
-        onclose={() => confirmedRows = null}
-        confirm={{ label: transferDirection === "pull" ? m.sync_pull_count({count: confirmedRows.length}) : m.sync_push_dropbox({count: confirmedRows.length}), tone: "error", disabled: !canTransfer, onclick: confirmTransfer }}>
-        {#each deletionRows as row (row.path)}<p>{row.path}</p>{/each}
-      </Modal>
-    {/if}
   {/if}
 </section>
 </Tabs.Content>

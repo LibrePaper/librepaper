@@ -3962,6 +3962,49 @@
   "dropbox_filter_folders": "Filtrar pastas",
   "dropbox_no_matches": "Nenhuma pasta correspondente.",
   "dropbox_manage": "Gerenciar conexão",
+  "localfolder_title": "Pasta local",
+  "localfolder_intro": "Sincronize os arquivos do projeto com uma pasta neste computador.",
+  "localfolder_version": "Trazido da pasta local",
+  "localfolder_diff": "Versão da pasta local",
+  "localfolder_empty_target": "A pasta local está vazia. Confira se é a pasta certa.",
+  "localfolder_status_failed": "Não foi possível consultar a conexão com a pasta local.",
+  "localfolder_choose_failed": "Não foi possível escolher uma pasta local.",
+  "localfolder_preview_failed": "Não foi possível comparar o projeto com a pasta local.",
+  "localfolder_disconnect": "Desconectar pasta",
+  "localfolder_disconnect_title": "Desconectar a pasta?",
+  "localfolder_disconnect_failed": "Não foi possível desconectar a pasta local.",
+  "localfolder_pending": "A sincronização interrompida precisa terminar antes que você possa sincronizar novamente.",
+  "syncfolderchanges_changed": "Alterado na pasta local",
+  "syncfolderchanges_push": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Enviar {count} arquivo para a pasta",
+        "countPlural=*": "Enviar {count} arquivos para a pasta"
+      }
+    }
+  ],
+  "syncfolderreview_delete": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Excluir {count} arquivo da pasta?",
+        "countPlural=*": "Excluir {count} arquivos da pasta?"
+      }
+    }
+  ],
   "sync_conflicts": "Conflitos de arquivos",
   "sync_keep": "Manter:",
   "sync_all": "Todos os arquivos",
