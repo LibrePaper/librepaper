@@ -4011,7 +4011,7 @@
   "branchsync_uncommitted": "These files have uncommitted changes, so their latest edits are not compared here. Commit them before you push:",
   "branchsync_not_repository": "Choose the top folder of a Git repository.",
   "branchsync_detached": "No branch is checked out in this repository. Check out a branch, then try again.",
-  "branchsync_folder_missing": "The repository's folder was moved or deleted. Choose it again.",
+  "branchsync_folder_missing": "The repository’s folder was moved or deleted. Choose it again.",
   "branchsync_worktree_refused": "Git could not update the files in this repository. Commit your changes or move files that are in the way, then check again.",
   "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file."
 }

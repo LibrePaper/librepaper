@@ -144,7 +144,14 @@ fn parse_action(
             };
             let branch = body.branch.filter(|name| !name.trim().is_empty());
             let shell = ShellAsk::from_headers(headers);
-            (body.project, Action::Connect { place, branch, shell })
+            (
+                body.project,
+                Action::Connect {
+                    place,
+                    branch,
+                    shell,
+                },
+            )
         }
         Route::Retry => {
             let body = decode::<RetryBody>(bytes)?;
@@ -246,6 +253,10 @@ impl Record {
     fn root(&self) -> Option<&Path> {
         self.local.then(|| Path::new(self.url.as_str()))
     }
+
+    fn folder_gone(&self) -> bool {
+        self.root().is_some_and(|root| !root.is_dir())
+    }
 }
 
 struct Target {
@@ -337,25 +348,20 @@ impl Target {
             .as_ref()
             .and_then(|state| state.pending.as_ref())
             .map(|pending| pending.request_key.clone());
-        let shown = match record.root() {
-            Some(_) => record.url.clone(),
-            None => validate::display_url(&record.url),
-        };
         let mut status = json!({
             "connected": true,
             "pending": pending_id.is_some(),
             "signed_in": !token.is_empty(),
-            "url": shown,
+            "url": validate::display_url(&record.url),
             "branch": record.branch,
         });
         if let Some(pending_id) = pending_id {
             status["pending_id"] = json!(pending_id);
         }
-        if record.root().is_some() {
+        if record.local {
             status["local"] = json!(true);
         }
-        let gone = record.root().is_some_and(|root| !root.is_dir());
-        if state.is_none() || !copy.git_dir().is_dir() || gone {
+        if state.is_none() || !copy.git_dir().is_dir() || record.folder_gone() {
             status["missing"] = json!(true);
         }
         Ok(status)
@@ -390,7 +396,7 @@ impl Target {
             Place::Current => {
                 let known = self.read()?.ok_or_else(not_connected)?;
                 let branch = Some(branch.unwrap_or(known.branch.as_str()));
-                if known.root().is_some() {
+                if known.local {
                     // No grant: the folder was allowed when it was connected.
                     self.require_allowed(inner, &known)?;
                     self.folder_record(inner, Path::new(&known.url), branch)
@@ -467,8 +473,7 @@ impl Target {
                 let (default, branches) = remote_heads(inner, &url).await?;
                 pick_branch(default, &branches, Some(name))?
             }
-            // A new repository has no commit yet, so the branch is not on
-            // the remote and is not checked for.
+            // Not looked up: a new repository has no commit, so no branches.
             None => checked_out(&root).await?.ok_or_else(detached)?,
         };
         Ok(Record {
@@ -479,8 +484,8 @@ impl Target {
         })
     }
 
-    /// Keeps the agreement: refuses while a send is pending for another remote
-    /// or branch, creates the copy, publishes the record, answers the status.
+    /// Connects the project to what `record` names, unless a send for the
+    /// present repository or branch is still pending.
     fn store(&self, inner: &Inner, record: &Record) -> Result<Value, Failure> {
         let previous = self.read()?;
         if previous
@@ -518,14 +523,20 @@ impl Target {
         runtime: &tokio::runtime::Handle,
         action: Action,
     ) -> Result<Value, Failure> {
-        if let Action::Connect { place, branch, shell } = &action {
+        if let Action::Connect {
+            place,
+            branch,
+            shell,
+        } = &action
+        {
             return runtime.block_on(self.connect(inner, place, branch.as_deref(), shell));
         }
         if matches!(action, Action::Disconnect) {
             return self.disconnect(inner);
         }
         let record = self.read()?.ok_or_else(not_connected)?;
-        if record.root().is_some_and(|root| !root.is_dir()) {
+        // A retry settles a send to the project, which needs no folder.
+        if record.folder_gone() && !matches!(action, Action::Retry { .. }) {
             return Err(missing());
         }
         let copy = self.copy(&record);
@@ -651,8 +662,8 @@ fn detached() -> Failure {
     )
 }
 
-/// The branch the remote has, when the person named one: the default when
-/// none is named. A remote with no branch yet takes any name.
+/// The branch to follow: the one named, when the repository has it, else its
+/// default. A repository without branches takes any name.
 fn pick_branch(
     default: Option<String>,
     branches: &[String],
@@ -676,7 +687,12 @@ fn pick_branch(
 /// The branch checked out in `root`, or None when HEAD is detached, as during
 /// a paused rebase.
 async fn checked_out(root: &Path) -> Result<Option<String>, Failure> {
-    let output = git_run(root, Limit::Local, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
+    let output = git_run(
+        root,
+        Limit::Local,
+        &["symbolic-ref", "--short", "-q", "HEAD"],
+    )
+    .await?;
     match output.code {
         0 => Ok(Some(output.text())),
         1 => Ok(None),
@@ -868,13 +884,19 @@ async fn send(
     const UPDATE_WORKTREE: &str =
         "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack";
     let mut args = vec!["push", lease.as_str()];
-    if record.root().is_some() {
+    if record.local {
         args.push(UPDATE_WORKTREE);
     }
     args.extend(["--", "@APPROVED_ORIGIN@", refspec.as_str()]);
-    let output = pinned(copy, &record.url, &args, &["push", "origin", &lease, &refspec]).await?;
+    let output = pinned(
+        copy,
+        &record.url,
+        &args,
+        &["push", "origin", &lease, &refspec],
+    )
+    .await?;
     if !output.success() {
-        return Err(push_failure(&output, record.root().is_some()));
+        return Err(push_failure(&output, record.local));
     }
     let tracking = format!("refs/remotes/origin/{}", record.branch);
     let moved = bare(copy, &["update-ref", &tracking, &built.oid]).await?;

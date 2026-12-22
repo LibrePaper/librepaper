@@ -299,7 +299,7 @@
           <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={Boolean(busy)}
             onclick={() => retry(status.pending_id)}>{m.common_retry()}</button>
         {/if}
-        {#if snapshot?.uncommitted?.length && !stale}
+        {#if snapshot?.uncommitted?.length && !stale && !error?.paths.length}
           <div class="lp-text-warning" role="status">
             <p>{m.branchsync_uncommitted()}</p>
             {@render pathList(snapshot.uncommitted)}

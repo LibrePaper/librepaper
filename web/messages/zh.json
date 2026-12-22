@@ -3990,10 +3990,10 @@
   "branchsync_remote_not_allowed": "你尚未允许此仓库。",
   "branchsync_combined": "已合并",
   "branchsync_choose_local": "选择此计算机上的文件夹…",
-  "branchsync_uncommitted": "这些文件有未提交的更改，因此这里不会比较它们的最新编辑。推送前请先 commit 它们：",
+  "branchsync_uncommitted": "这些文件有未提交的更改，因此这里不会比较它们的最新编辑。push 前请先创建 commit：",
   "branchsync_not_repository": "请选择 Git 仓库的顶层文件夹。",
   "branchsync_detached": "此仓库未检出任何分支。请先检出一个分支，然后重试。",
   "branchsync_folder_missing": "仓库的文件夹已被移动或删除。请重新选择。",
-  "branchsync_worktree_refused": "Git 无法更新此仓库中的文件。请提交你的更改或移走妨碍的文件，然后重新检查。",
+  "branchsync_worktree_refused": "Git 无法更新此仓库中的文件。请先创建 commit，或移走妨碍的文件，然后重新检查。",
   "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。"
 }

@@ -75,7 +75,10 @@ impl Fixture {
     /// `=` and an accent.
     fn local_clone(&self) -> PathBuf {
         let name = "my paper=l'été";
-        plain_git(self.scratch.path(), &["clone", "-q", text(&self.bare), name]);
+        plain_git(
+            self.scratch.path(),
+            &["clone", "-q", text(&self.bare), name],
+        );
         self.scratch.path().join(name)
     }
 
@@ -407,7 +410,6 @@ async fn an_empty_repository_gets_its_first_commit() {
     );
 }
 
-/// The folder's commit, as the `main` the remote and the folder agree on.
 fn head_of(folder: &Path) -> String {
     plain_git(folder, &["rev-parse", "HEAD"])
 }
@@ -542,7 +544,10 @@ async fn an_untracked_file_in_the_way_refuses_the_push() {
     );
     assert!(!refused["error"].as_str().unwrap().is_empty());
     assert_eq!(head_of(&folder), before);
-    assert_eq!(fs::read_to_string(folder.join("paper.tex")).unwrap(), "mine\n");
+    assert_eq!(
+        fs::read_to_string(folder.join("paper.tex")).unwrap(),
+        "mine\n"
+    );
 }
 
 #[tokio::test]
@@ -652,9 +657,16 @@ async fn the_connect_route_names_the_folder_or_the_connected_one() {
     }
     let fixture = Fixture::new(&[("main.tex", "hello\n")]).await;
     let (code, body) = fixture.send("connect", json!({})).await;
-    assert_eq!((code, &body["reason"]), (409, &json!("not-connected")), "{body}");
+    assert_eq!(
+        (code, &body["reason"]),
+        (409, &json!("not-connected")),
+        "{body}"
+    );
     let (code, body) = fixture
-        .send("connect", json!({"url": text(&fixture.bare), "folder": true}))
+        .send(
+            "connect",
+            json!({"url": text(&fixture.bare), "folder": true}),
+        )
         .await;
     assert_eq!(code, 400, "{body}");
 

@@ -78,7 +78,7 @@
     {#if problem}<p class="lp-text-error" role="alert">{problem}</p>{/if}
     <div class="flex flex-wrap items-center gap-2">
       <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>{sending ? m.common_connecting() : m.gitweb_connect()}</button>
-      <button type="button" class="btn btn-sm" disabled={busy} onclick={chooseFolder}>{m.branchsync_choose_local()}</button>
+      <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy} onclick={chooseFolder}>{m.branchsync_choose_local()}</button>
       {#if changing}<button type="button" class="btn btn-sm" disabled={busy} onclick={() => { changing = false; }}>{m.common_cancel()}</button>{/if}
     </div>
   </form>

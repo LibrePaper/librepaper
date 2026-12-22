@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -363,12 +363,9 @@ try {
   });
 
   // A normal clone on disk as the target. The system folder chooser cannot run
-  // headless, so the test writes what choosing a folder stores: a grant that
-  // lets this project use the folder's path as its remote, and the branch record
-  // that names it. Then `connect` without a url reconnects the known repository,
-  // as the page does after a restart. Both files are keyed by hashes of the
-  // project address (Target::new and RemoteGrants::file), which are the same
-  // strings the service computes.
+  // headless, so the test writes what choosing a folder stores: the permission
+  // and the record that names the folder (RemoteGrants::file and Target::new).
+  // Connecting without an address then connects that repository.
   const clone = join(root, "my papers");
   git(root, "clone", "--quiet", remote, clone);
   assert.equal(gitText(clone, "branch", "--show-current"), "main");
@@ -382,16 +379,13 @@ try {
   writeFileSync(join(stateHome, "librepaper/local/branches", `${hashed(projectAddress)}.json`), JSON.stringify({ project: projectAddress, url: clone, branch: "main", local: true }), { mode: 0o600 });
   const linked = await ok("connect", {});
   assert.deepEqual([linked.connected, linked.local, linked.url, linked.branch], [true, true, clone, "main"]);
-  // Start where both sides agree: the suggestion left open above is rejected,
-  // then whatever is still different goes across, one direction at a time.
+  // Start where both sides agree. The suggestion left open above is rejected, and
+  // the clone's side is taken where a first connection cannot tell which is newer.
   await onWeb((session) => {
     for (const change of listChanges(session.doc)) reject(session.doc, change.id);
   });
-  const settle = await ok("check");
-  if (settle.rows.length) {
-    await moves(settle, "toProject");
-    await moves(await ok("check"), "toTarget");
-  }
+  const first = await ok("check");
+  await moves(first, "toProject", first.rows.filter((row) => ["import", "conflict"].includes(row.kind)).map((row) => row.path));
   assert.deepEqual((await ok("check")).rows, []);
 
   await scenario("a clone on disk takes a push into its files", async () => {
@@ -438,6 +432,24 @@ try {
     assert.ok(held["appendix.md"].includes("More from the web."));
     assert.ok(held["paper.md"].includes("Uncommitted on disk."));
     assert.deepEqual((await ok("check")).rows, []);
+  });
+
+  await scenario("a pull cut short is settled while the folder is away", async () => {
+    writeFileSync(join(clone, "paper.md"), `${readFileSync(join(clone, "paper.md"), "utf8")}Before the move.\n`);
+    git(clone, "commit", "--quiet", "-am", "Before the move");
+    const review = await ok("check");
+    cut = "next";
+    assert.notEqual((await move(review, "toProject")).status, 200);
+    assert.equal(cut, "down", "the server got the change");
+    cut = "";
+    renameSync(clone, `${clone} away`);
+    const status = await ok("status");
+    assert.deepEqual([status.missing, status.local], [true, true]);
+    await ok("retry", { pending_id: status.pending_id });
+    assert.equal((await send("check")).body.reason, "missing");
+    renameSync(`${clone} away`, clone);
+    assert.deepEqual((await ok("check")).rows, []);
+    assert.ok((await texts()).texts["paper.md"].includes("Before the move."));
   });
 
   await scenario("the clone's own remote still works", async () => {

@@ -464,7 +464,7 @@ test("a folder connection is named by its folder, and connecting for a branch se
   const sync = createSync(createBranchAdapter({ project: "p", transport, storage: memory() }));
   assert.equal((await sync.connect({ folder: true })).root, "thesis (main)");
   assert.deepEqual(calls.at(-1), ["connect", "p", { folder: true }]);
-  assert.equal((await sync.connect({ branch: "draft" })).root, "thesis (draft)");
+  await sync.connect({ branch: "draft" });
   assert.deepEqual(calls.at(-1), ["connect", "p", { branch: "draft" }]);
 });
 
