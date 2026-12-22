@@ -395,6 +395,9 @@ async fn pull_repository(
 
     let merge = if options.merge {
         recheck_branch(&git, &mut state)?;
+        if git.rev(MAIN_REF).is_some() {
+            check_fetched_exclusions(&git, &rules, &options.exclude)?;
+        }
         merge_fetched(&git, MAIN_REF)?
     } else {
         MergeOutcome::Skipped
@@ -598,6 +601,39 @@ fn leave_excluded_out(
     excluded.extend(local.unavailable(dir, snapshot.files.keys()));
     snapshot.files.retain(|path, _| !excluded.contains(path));
     snapshot.texts.retain(|path, _| !excluded.contains(path));
+}
+
+/// A fetch may have preceded edits to the checkout's ignore rules. Check the
+/// incoming changes against the rules that apply immediately before merging.
+fn check_fetched_exclusions(git: &Git, rules: &Rules, exclude: &[String]) -> Result<(), Error> {
+    let paths = if git.rev("HEAD").is_some() {
+        let delta = git.read(&["diff", "--name-only", "--no-renames", "-z", "HEAD", MAIN_REF])?;
+        let base = git.output(&["merge-base", "HEAD", MAIN_REF], None, &[])?;
+        if base.status.success() {
+            let base = String::from_utf8_lossy(&base.stdout);
+            let changes = git.read(&[
+                "diff", "--name-only", "--no-renames", "-z", base.trim(), MAIN_REF,
+            ])?;
+            let changed: BTreeSet<&[u8]> = changes.split(|byte| *byte == 0).collect();
+            delta.split(|byte| *byte == 0)
+                .filter(|path| changed.contains(path))
+                .flat_map(|path| path.iter().copied().chain(std::iter::once(0)))
+                .collect()
+        } else {
+            delta
+        }
+    } else {
+        git.read(&["ls-tree", "-r", "-z", "--name-only", MAIN_REF])?
+    };
+    let here = scan(git.dir(), rules, Some(git), exclude)?;
+    if let Some(path) = paths.split(|byte| *byte == 0)
+        .filter_map(|path| std::str::from_utf8(path).ok())
+        .map(librepaper_base::paths::nfc)
+        .find(|path| !path.is_empty() && here.excludes(path))
+    {
+        return Err(Error::Git(format!("merge would change a path excluded from sync: {path}")));
+    }
+    Ok(())
 }
 
 /// The bytes of every asset in the snapshot that git does not have yet, from
@@ -847,6 +883,7 @@ async fn pull_folder(
             ).await?);
         }
     }
+    state.bind_directory(dir)?;
     let mut written = Vec::new();
     let mut trashed = Vec::new();
     // Keep unresolved comparisons blocked even if a later write in this
@@ -854,6 +891,7 @@ async fn pull_folder(
     state.uncertain.extend(plan.skipped.iter().cloned());
     store.save(&state)?;
     for path in &plan.apply {
+        state.bind_directory(dir)?;
         let existing = here.files.get(path);
         let relative = match existing.and_then(Local::disk) {
             Some(file) => disk_relative(dir, file)?,

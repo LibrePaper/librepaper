@@ -525,6 +525,9 @@ async fn push_inner(
         for (path, file) in &plan.uploads {
             upload(client, &slug, path, file).await?;
         }
+        if git.is_none() {
+            state.bind_directory(dir)?;
+        }
         let mut sync = json!({"provider": "cli", "message": options.message});
         if let Some(author) = options
             .author
