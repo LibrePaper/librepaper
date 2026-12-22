@@ -1,8 +1,8 @@
 import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { planHeading, headingState, maxHeadingLevel } = await import("../../web/src/lib/prosemirror-v2/headings.js");
+const { parseDocument } = await import("../../web/src/lib/compiler-visual/source/parse.js");
+const { planHeading, maxHeadingLevel } = await import("../../web/src/lib/compiler-visual/source/headings.js");
 
 for (const format of ["latex", "typst", "markdown", "quarto"]) {
   test(`${format}: paragraph and heading conversion preserves body and native caret`, () => {
@@ -13,7 +13,7 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
     assert.equal(plan.changes.every(change => !change.expected), true, "conversion only inserts boundary tokens");
     assert.deepEqual(plan.caret, { anchor: selection.anchor + prefix.length, head: selection.head + prefix.length });
     const fresh = parseDocument(plan.source, format);
-    assert.equal(headingState(fresh, plan.caret).level, 2);
+    assert.equal(fresh.blocks.find(block => block.kind === "heading")?.level, 2);
     const restored = planHeading(fresh, plan.caret, 0);
     assert.equal(restored?.source, source);
     assert.deepEqual(restored.caret, selection);
@@ -82,7 +82,7 @@ test("Typst: indented item-continuation heading demotes to its original native l
   assert.equal(raised?.source, expected);
   assert.deepEqual(raised?.caret, { anchor: at + 3, head: at + 3 });
   const fresh = parseDocument(expected, "typst");
-  assert.equal(headingState(fresh, raised.caret).level, 2);
+  assert.equal(fresh.blocks.find(block => block.kind === "heading")?.level, 2);
   const restored = planHeading(fresh, raised.caret, 0);
   assert.equal(restored?.source, source);
   assert.deepEqual(restored?.caret, selection);

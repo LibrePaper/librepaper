@@ -1,7 +1,6 @@
 import { orgLinkRange } from "./org-objects.js";
 import { htmlElements } from "./html-elements.js";
-import { typstTokenAt } from "../prosemirror-v2/typst.js";
-import { TooDeep } from "../prosemirror-v2/typsttable.js";
+import { typstCallAt } from "./typst-edges.js";
 
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
 
@@ -18,14 +17,13 @@ function typstLinkRange(source, stamp) {
   if (!stamp) return null;
   const from = stamp.from - 1;
   if (from < 0 || !source.startsWith("#link(", from)) return null;
-  try {
-    const token = typstTokenAt(source, from, source.length);
-    if (token?.kind !== "prose" || token.bodyTo + 1 !== stamp.to) return null;
-    return { from, to: stamp.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
-  } catch (error) {
-    if (!(error instanceof TooDeep)) throw error;
-    return null;
-  }
+  const call = typstCallAt(source, from, "link");
+  if (!call || call.to !== stamp.to) return null;
+  const args = call.node.getChild("Args");
+  const contents = args?.getChildren("ContentBlock") ?? [];
+  const content = contents.length === 1 ? contents[0] : null;
+  if (!content || content.to !== stamp.to) return null;
+  return { from, to: stamp.to, bodyFrom: content.from + 1, bodyTo: content.to - 1 };
 }
 
 export function linkObjects(doc, runs, project, position, locateHtml = htmlElements(project.texts[project.active || project.main])) {

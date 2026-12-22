@@ -1,7 +1,5 @@
 import { mathPositions } from "./math.js";
-import { typstCallRange } from "./typst-edges.js";
-import { groupEnd } from "../prosemirror-v2/typst.js";
-import { TooDeep } from "../prosemirror-v2/typsttable.js";
+import { typstCallAt, typstFuncCallAt } from "./typst-edges.js";
 
 export function typstImageTargets(doc, project) {
   const targets = new Map();
@@ -26,15 +24,12 @@ export function typstImageTargets(doc, project) {
       if (!/^figure\(\s*$/.test(prefix) || !/^\s*[,)]/.test(source.slice(span.to, owner.to)) ||
           figure.querySelectorAll("img").length !== 1) continue;
     }
-    try {
-      if (groupEnd(source, span.from + "image".length, span.to, new Map()) !== span.to) continue;
-      const range = typstCallRange({ file, from: owner.from, to: owner.to }, project);
-      if (range.from !== owner.from - 1) continue;
-      targets.set(image, range);
-      if (figure) targets.set(figure, range);
-    } catch (error) {
-      if (!(error instanceof TooDeep)) throw error;
-    }
+    if (figure && typstFuncCallAt(source, span.from, "image")?.to !== span.to) continue;
+    const call = typstCallAt(source, owner.from - 1, figure ? "figure" : "image");
+    if (call?.to !== owner.to) continue;
+    const range = { file, from: call.from, to: call.to };
+    targets.set(image, range);
+    if (figure) targets.set(figure, range);
   }
   return targets;
 }

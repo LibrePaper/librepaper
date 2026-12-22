@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
 
 test("adjacent standalone LaTeX setup commands share an exact owner before the title", () => {
   const setup = String.raw`\documentclass[11pt]{article}

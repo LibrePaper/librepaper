@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 function fieldFor(snapshot, word) {
   const field = snapshot.fields.find(field => field.text.includes(word));

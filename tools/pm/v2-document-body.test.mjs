@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const wrap = body => `\\documentclass{article}\n\\begin{document}${body}\\end{document}\n`;
 const body = snapshot => snapshot.blocks.find(block => snapshot.source.startsWith("\\begin{document}", block.from)).children;

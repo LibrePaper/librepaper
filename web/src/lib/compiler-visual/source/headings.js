@@ -1,9 +1,9 @@
-import { supportsFormat } from "../prosemirror-shared/formats.js";
+import { supportsFormat } from "../../prosemirror-shared/formats.js";
 import { parseDocument } from "./parse.js";
-import { styleExtents } from "../prosemirror-shared/styles.js";
+import { styleExtents } from "../../prosemirror-shared/styles.js";
 import { nativeField } from "./field-spelling.js";
 import { latexHeadingPrefix, latexHeadingStart, maxLatexHeadingLevel } from "./latex.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { projectComments } from "../../prosemirror-shared/comments.js";
 
 export const maxHeadingLevel = format => format === "latex" ? maxLatexHeadingLevel : 6;
 const headingMarker = format => format === "typst" ? "=" : format === "org" ? "*" : "#";
@@ -18,10 +18,6 @@ function ownerAt(blocks, selection) {
     if (block.kind === "prose" || block.kind === "heading") return block;
   }
   return null;
-}
-export function headingState(snapshot, selection) {
-  const block = selection && ownerAt(snapshot?.blocks, selection);
-  return { level: block?.kind === "heading" ? block.level : 0, maxHeading: maxHeadingLevel(snapshot?.format) };
 }
 /** Change only the native heading envelope; the inline body keeps every byte. */
 export function planHeading(snapshot, selection, level) {

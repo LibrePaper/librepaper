@@ -18,7 +18,7 @@ Open `index.html` locally. Select a cell to compare the original document, expec
 
 - `LIST=1` prints the selected cases without starting a deployment. `CASES` is a JavaScript regular expression matched against both `format/id` and `id`. For example, retry one case with `CASES='^typst/function-prefix$' JOBS=1`. Append the retry file to the report command. The last row for each format and ID wins.
 - `JOBS` limits concurrent cases. Within each deployment batch, the runner executes recordings, live workflows, the `moves` group and `equation-cut-paste` serially to keep keyboard focus and clipboard contents with the active case. The collaboration case opens a second tab on the same document.
-- Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses its existing Visual editor by default.
+- Pass an alternate compiled server path as the first argument after `run.mjs`. The runner creates temporary deployments in batches, publishes a fresh document for each case and uses a new Chromium page with loopback requests and local WASM. It opens Visual alongside HTML Preview. Quarto uses compiler Visual, with Q2 providing its HTML and source anchors.
 
 ## Run the patched Q2 cases
 

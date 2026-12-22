@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 for (const format of ["markdown", "quarto"]) {
   test(`${format}: escaped literal star immediately before strong closer retains both marks`, () => {
     const source = String.raw`Before **B\*** and *soft* after.`;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { typstTokenAt } from "../../web/src/lib/prosemirror-v2/typst.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { typstTokenAt } from "../../web/src/lib/compiler-visual/source/typst.js";
 
 function objects(snapshot) {
   const result = [];

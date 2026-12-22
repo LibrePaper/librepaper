@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const fixtures = new Map(JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"))
   .map(fixture => [fixture.id, fixture.source]));

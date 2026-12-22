@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { columns, indentation } from "../../web/src/lib/prosemirror-v2/indentation.js";
+import { columns, indentation } from "../../web/src/lib/compiler-visual/source/indentation.js";
 
 test("native tabs advance to the next four-column stop", () => {
   assert.equal(columns("\t"), 4);

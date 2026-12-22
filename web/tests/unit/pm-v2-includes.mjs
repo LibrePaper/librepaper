@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { literalInclude } from "../../src/lib/prosemirror-v2/includes.js";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
+import { literalInclude } from "../../src/lib/compiler-visual/source/includes.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
 
 test("literal include blocks retain their exact directive source range", () => {
   for (const [format, directive, path] of [

@@ -1,7 +1,7 @@
 import { adjacentLiterals } from "./markdown-object.js";
 import { compilerImageSource } from "./image-assets.js";
 import { htmlElements } from "./html-elements.js";
-import { bracketEnd, markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
+import { bracketEnd, markdownInlineAt } from "./source/markdown-native.js";
 
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
 

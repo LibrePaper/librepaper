@@ -1,7 +1,7 @@
 import { literalInclude } from "./includes.js";
 import { columns } from "./indentation.js";
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
-import { styleMark, scriptMark } from "../prosemirror-shared/styles.js";
+import { styleMark, scriptMark } from "../../prosemirror-shared/styles.js";
 import { latexTableRows } from "./latex-table.js";
 import { captionObject, latexAlgorithmFloat, latexFigureCaption, latexResizedTable, latexTableFloat, latexThreepartFloat } from "./latex-figure.js";
 import { TooDeep, typstTableAt } from "./typsttable.js";
@@ -11,12 +11,12 @@ import { yamlFrontMatter } from "./yaml.js";
 import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock, latexHeadingStart, latexLiteralBody, shadowed } from "./latex.js";
 import { bracketEnd, markdownCodeEnd, quartoInlineExpression, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
-import { escapeAt } from "../prosemirror-shared/escapes.js";
+import { escapeAt } from "../../prosemirror-shared/escapes.js";
 import { fixedTableAt } from "./fixed.js";
-import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { balancedGroupEnd } from "../../prosemirror-shared/inline-scanner.js";
 import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
-import { supportsFormat } from "../prosemirror-shared/formats.js";
+import { projectComments } from "../../prosemirror-shared/comments.js";
+import { supportsFormat } from "../../prosemirror-shared/formats.js";
 import { orgBlocks } from "./org.js";
 
 const groups = { "{": "}", "[": "]", "(": ")" };
@@ -695,7 +695,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
             item.id ? !item.extents.some(extent => extent.code === "verb") && !/(?:^|[^\\])_/.test(item.text)
               : captionObject.test(source.slice(item.from, item.to))));
           if (!accepted) fields.length = mark;
-          result.push(accepted ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end, children } : opaque(at, env.end));
+          result.push(accepted ? { kind: "container", role: "figure", from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^algorithm\*?$/.test(env.environment)) {
           result.push(floatBlock(at, env, latexAlgorithmFloat(source, env, comments, macros)));
         } else if (/^(?:table\*?|threeparttable)$/.test(env.environment)) {
@@ -742,7 +742,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         const extents = own.map(part => ({ from: part.item?.from ?? start, to: part.item?.to ?? typstText.to, bodyFrom: part.from, bodyTo: part.to }));
         // Items are extents of their own inside the call, so that copying keeps each one whole.
         if (own[0]?.item) extents.unshift({ from: start, to: typstText.to, bodyFrom: own[0].item.from, bodyTo: own.at(-1).item.to });
-        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children, extents });
+        result.push({ kind: "container", role: typstText.role, from: at, to: typstText.to, children, extents });
         at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {

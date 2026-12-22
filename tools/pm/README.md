@@ -1,6 +1,6 @@
 # ProseMirror source helpers
 
-This directory tests the shared source planners in `web/src/lib/prosemirror-v2/`
+This directory tests the shared source planners in `web/src/lib/compiler-visual/source/`
 and supplies browser helpers for the application’s end-to-end suite. The standalone historical editor and its browser-only trials have
 been removed.
 

@@ -2,8 +2,8 @@
 // Frozen object and hidden expectations independent of owner discovery.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 import { fixtureAdjacency } from "./fixture-adjacency.mjs";
 import { classify } from "./v2-authored.mjs";
 

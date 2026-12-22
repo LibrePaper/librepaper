@@ -1,6 +1,5 @@
 import { mathPositions } from "./math.js";
 import { typstCallRange } from "./typst-edges.js";
-import { TooDeep } from "../prosemirror-v2/typsttable.js";
 
 export function typstCaptionTargets(doc, project, editable, images) {
   const targets = new Map();
@@ -19,14 +18,10 @@ export function typstCaptionTargets(doc, project, editable, images) {
     const [caption] = captions;
     if (captions.length !== 1 || !caption.textContent.trim() || editable.has(caption) ||
         ![...figure.children].some(child => child.localName === "table")) continue;
-    try {
-      const range = typstCallRange(span, project, true);
-      if (range?.from !== span.from - 1) continue;
-      const { from, to } = range;
-      targets.set(caption, { file, from, to, raw: source.slice(from, to), sourceObject: "typst-figure" });
-    } catch (error) {
-      if (!(error instanceof TooDeep)) throw error;
-    }
+    const range = typstCallRange(span, project, true);
+    if (range?.from !== span.from - 1) continue;
+    const { from, to } = range;
+    targets.set(caption, { file, from, to, raw: source.slice(from, to), sourceObject: "typst-figure" });
   }
   return targets;
 }

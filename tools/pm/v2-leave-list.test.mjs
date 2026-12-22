@@ -1,8 +1,8 @@
 import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
+const { parseDocument } = await import("../../web/src/lib/compiler-visual/source/parse.js");
+const { planEdit } = await import("../../web/src/lib/compiler-visual/source/model.js");
 function checkExit(source, format) {
   const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.kind === "item" && item.text === "");
   assert.equal(Boolean(field), true, "empty item has an owned field");

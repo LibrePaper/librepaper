@@ -1,4 +1,4 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { parseDocument } from "./source/parse.js";
 
 // The caller has already verified the caret at the end of a rendered text
 // block. Insert beyond its native closing delimiters, never inside its last run.

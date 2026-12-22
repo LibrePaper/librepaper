@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { encodeTypstString, typstStringRuns } from "../../web/src/lib/prosemirror-v2/typst-string.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { encodeTypstString, typstStringRuns } from "../../web/src/lib/compiler-visual/source/typst-string.js";
 const visible = parsed => parsed.fields.map(field => field.value ?? field.text).join("");
 
 test("template title, abstract, keyword tuple and funding retain independent source owners", () => {

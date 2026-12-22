@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit, planParagraph } from "../../web/src/lib/prosemirror-v2/model.js";
-import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);
@@ -156,8 +156,6 @@ test("figures keep their own grammar", () => {
   const image = String.raw`\includegraphics[width=0.5\textwidth]{a.png}`;
   const [block] = parse(figure(`\\centering\n\\caption[Short]{Plot title}\n\\label{fig:a}\n${image}`)).blocks;
   assert.equal(block.role, "figure");
-  assert.equal(block.image.path, "a.png");
-  assert.equal(block.image.width, "50%");
   assert.deepEqual(block.children.map(child => [child.kind, child.caption, child.inline.map(field => field.text)]), [["prose", true, ["Plot title"]]]);
   for (const body of [`\\small\n${image}\n\\caption{Title}`, `\\caption{Title}\n${tabular}`, `${image}\n\\caption{Title}\n${tabular}`]) assertProtected(figure(body));
 });
@@ -268,11 +266,6 @@ test("any other wrapper stays one protected object, in a float and alone", () =>
   }
 });
 
-test("Enter beside a resized float opens a paragraph outside it", () => {
-  const source = `Before.\n\n${wide}\n\nAfter.`, snapshot = parse(source), from = source.indexOf("\\begin{table}"), to = from + wide.length;
-  assert.equal(planParagraph(snapshot, { from, to, side: "after" })?.source, `Before.\n\n${wide}\n\n\n\nAfter.`);
-  assert.equal(planParagraph(snapshot, { from, to, side: "before" })?.source, `Before.\n\n\n\n${wide}\n\nAfter.`);
-});
 
 const notesFloat = String.raw`\begin{table}[htbp]
   \centering
@@ -375,11 +368,6 @@ test("a typed bracket at the start of a note never becomes a label", () => {
   assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 2, to: 2, text: "[" })?.source, notesFloat.replace("Plain", "Pl[ain"));
 });
 
-test("Enter beside a float with notes opens a paragraph outside it", () => {
-  const source = `Before.\n\n${notesFloat}\n\nAfter.`, snapshot = parse(source), from = source.indexOf("\\begin{table}"), to = from + notesFloat.length;
-  assert.equal(planParagraph(snapshot, { from, to, side: "after" })?.source, `Before.\n\n${notesFloat}\n\n\n\nAfter.`);
-  assert.equal(planParagraph(snapshot, { from, to, side: "before" })?.source, `Before.\n\n\n\n${notesFloat}\n\nAfter.`);
-});
 
 test("anything outside the threeparttable grammar keeps the whole float protected", () => {
   const nested = String.raw`\begin{itemize}\item x\end{itemize}`;

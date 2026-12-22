@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 const fixtures = JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"));
 const fixture = id => {

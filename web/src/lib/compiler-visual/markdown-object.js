@@ -1,5 +1,5 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { bracketEnd, markdownCitationEnd, markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
+import { parseDocument } from "./source/parse.js";
+import { bracketEnd, markdownCitationEnd, markdownInlineAt } from "./source/markdown-native.js";
 
 export function linkEnvelope(source, from, to) {
   if (source[from] !== "[" || source[from - 1] === "!") return null;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 const replaceField = (source, text, replacement, format = "markdown") => {
   const snapshot = parseDocument(source, format);
   const field = snapshot.fields.find(item => item.text === text && item.extents.some(extent => extent.link));

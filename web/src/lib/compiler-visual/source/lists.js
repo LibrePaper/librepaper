@@ -1,7 +1,7 @@
-import { supportsFormat } from "../prosemirror-shared/formats.js";
+import { supportsFormat } from "../../prosemirror-shared/formats.js";
 import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { projectComments } from "../../prosemirror-shared/comments.js";
 
 /** Wrap ordinary sibling paragraphs with native list markers, without rendering inline text. */
 export const planList = (snapshot, selection, kind) => plan(snapshot, selection, kind, true);

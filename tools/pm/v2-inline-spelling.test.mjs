@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { escapeInlineText } from "../../web/src/lib/prosemirror-shared/escapes.js";
-import { inlineChanges } from "../../web/src/lib/prosemirror-v2/mark-range.js";
+import { inlineChanges } from "../../web/src/lib/compiler-visual/source/mark-range.js";
 import { styleMark } from "../../web/src/lib/prosemirror-shared/styles.js";
 
 for (const format of ["markdown", "quarto"]) {

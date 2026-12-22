@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../src/lib/compiler-visual/source/model.js";
 
 await loadOrgSyntaxForTests();
 
@@ -54,14 +54,14 @@ test("Org maps shared syntax nodes to editable fields and protected native objec
   assert.deepEqual(bold.marks, ["strong"]);
   assert.equal(source.slice(bold.extents[0].from, bold.extents[0].to), "*bold*");
   assert.ok(body.inline.some(item => item.kind === "opaque" && item.text === "$x$"));
-  assert.deepEqual(figure.image, { path: "plot.svg", width: "60%" });
+  assert.match(source.slice(figure.from, figure.to), /file:plot\.svg/);
   assert.equal(figure.children[0].inline[0].text, "A figure");
   assert.deepEqual(table.children.map(row => row.children.map(cell => cell.header)), [[true, true], [false, false]]);
   const codeCell = table.children[1].children[0].inline[0];
   assert.equal(codeCell.text, "cell");
   assert.deepEqual(codeCell.marks, ["code"]);
   assert.match(source.slice(table.from, table.to), /#\+TBLFM:/);
-  assert.equal(listing.displayText, "print('hello')");
+  assert.match(source.slice(listing.from, listing.to), /print\('hello'\)/);
   assert.ok(snapshot.blocks.some(block => block.kind === "item" && block.inline[0].text === "A list item"));
   assert.ok(snapshot.blocks.some(block => block.kind === "opaque" && block.text.includes("#+begin_example")));
   for (const [index, field] of snapshot.fields.entries()) {

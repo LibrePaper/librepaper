@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const front = (body, newline = "\n") => `---\n${body}\n---\n\nBody text.\n`.replaceAll("\n", newline);
 const metadata = snapshot => snapshot.fields.filter(field => field.yaml);

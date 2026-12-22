@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 const shown = snapshot => snapshot.fields.map(field => field.value ?? field.text).join("");
 const items = blocks => blocks.flatMap(block => [block, ...items([...(block.inline || []), ...(block.children || [])])]);

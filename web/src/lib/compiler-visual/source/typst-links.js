@@ -1,4 +1,4 @@
-import { typstLinks } from "../prosemirror-shared/inline-scanner.js";
+import { typstLinks } from "../../prosemirror-shared/inline-scanner.js";
 
 const run = /https?:\/\/[!-~]*/y;
 // Typst reads an underscore between two of these as text. Scripts written without spaces do not count.

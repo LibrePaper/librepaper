@@ -1,5 +1,5 @@
 import { parse } from "parse5";
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { parseDocument } from "./source/parse.js";
 import { formatFor } from "./encode.js";
 
 // A blank cell has no text provenance. Resolve it only on first input,

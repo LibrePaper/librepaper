@@ -5,7 +5,7 @@ import { objectPaste } from "./object-clipboard.js";
 import { importClipboard } from "../clipboard-import.js";
 import { clipboardSource } from "../clipboard-write.js";
 import { compoundBefore } from "../prosemirror-shared/graphemes.js";
-import { emptyList } from "../prosemirror-v2/list-actions.js";
+import { emptyList } from "./source/list-actions.js";
 import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
 import { mathmlPositions } from "./mathml.js";
 import { htmlElements } from "./html-elements.js";
@@ -40,8 +40,8 @@ import { codeBlockTargets, verifiedQuartoCode } from "./code-block.js";
 import { embeddedProjectHtml } from "./shared-html.js";
 import { q2IncludeJumps } from "./q2-include.js";
 import { iconElement } from "../icons.js";
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { planReplaceRange } from "../prosemirror-v2/replace-range.js";
+import { parseDocument } from "./source/parse.js";
+import { planReplaceRange } from "./source/replace-range.js";
 import { visualProofing } from "./proofing.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */

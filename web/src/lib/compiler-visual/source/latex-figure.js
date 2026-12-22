@@ -1,6 +1,5 @@
-import { escapeAt } from "../prosemirror-shared/escapes.js";
+import { escapeAt } from "../../prosemirror-shared/escapes.js";
 import { environmentAt } from "./latexenv.js";
-import { figureWidth } from "../prosemirror-shared/figure-width.js";
 import { commentedGroupEnd, inlineObjects, shadowed, skipLatexGap } from "./latex.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {
@@ -85,7 +84,7 @@ function scanFloat(source, env, comments, commands, bodyAt = null, notesAt = nul
     if (command[1] === "includegraphics") {
       if (body || !source.slice(argument.from, argument.to).trim() || /[{}\\%\r\n]/.test(source.slice(argument.from, argument.to)) ||
           optional && !simpleGraphicsOptions(source.slice(optional.from, optional.to))) return null;
-      body = { path: source.slice(argument.from, argument.to).trim(), options: optional ? source.slice(optional.from, optional.to) : "" };
+      body = true;
     } else if (command[1] === "caption") {
       if (caption || !captionText(source, argument.from, argument.to, comments) ||
           optional && !literalCaption(source, optional.from, optional.to, comments)) return null;
@@ -99,7 +98,7 @@ function scanFloat(source, env, comments, commands, bodyAt = null, notesAt = nul
 export function latexFigureCaption(source, env, comments = new Map(), relaxed = false) {
   if (!/^figure\*?$/.test(env.environment)) return null;
   const float = scanFloat(source, env, comments, figureCommand, null, null, relaxed ? unbroken : literalCaption);
-  return float && { ...float.caption, literal: literalCaption(source, float.caption.from, float.caption.to, comments), image: { path: float.body.path, width: figureWidth({ format: "latex", graphicsOptions: float.body.options }) } };
+  return float && { ...float.caption, literal: literalCaption(source, float.caption.from, float.caption.to, comments) };
 }
 
 function latexTableAt(source, at, limit, rowsOf) {

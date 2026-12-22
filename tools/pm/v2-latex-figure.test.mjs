@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
 
 const findFigures = snapshot => {
   const found = [];
@@ -114,7 +114,8 @@ for (const eol of ["\n", "\r\n"]) {
       const source = figureSource(caption, eol), snapshot = parseDocument(source, "latex");
       const figures = findFigures(snapshot);
       assert.equal(figures.length, 1, caption);
-      assert.equal(figures[0].image.path, "figure.png");
+      assert.equal(figures[0].role, "figure");
+      assert.equal(source.slice(captionOf(snapshot).from, captionOf(snapshot).to), caption);
       assert.equal(captionOf(snapshot).caption, true);
       assert.equal(uncoveredAt(captionOf(snapshot)), -1, caption);
       assert.equal(snapshot.source, source);

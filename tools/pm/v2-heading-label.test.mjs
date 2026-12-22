@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { planHeading, headingState } from "../../web/src/lib/prosemirror-v2/headings.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
 
 for (const newline of ["\n", "\r\n"]) {
   for (const suffix of ["\\label{sec:one}", " \\label{sec:one} \\label{sec:two}% retained"]) {
@@ -18,7 +18,7 @@ for (const newline of ["\n", "\r\n"]) {
       assert.equal(edit?.changes.length, 1);
       const fresh = parseDocument(expected, "latex"), updated = fresh.fields.find(field => field.text === "Repeated heading");
       const selection = { anchor: updated.from + 2, head: updated.to };
-      assert.equal(headingState(fresh, selection).level, 1);
+      assert.equal(fresh.blocks.find(block => block.documentBody).children.find(block => block.inline?.includes(updated))?.level, 1);
       const change = planHeading(fresh, selection, 2);
       assert.equal(change?.source, expected.replace("\\section{", "\\subsection{"));
       assert.equal(change?.changes.length, 1);
@@ -39,11 +39,11 @@ test("latex: changing a starred heading level keeps the star, body and suffix", 
   const title = snapshot.fields.find(field => field.text === "Starred title");
   assert.ok(title);
   const selection = { anchor: title.to, head: title.from };
-  assert.deepEqual(headingState(snapshot, selection), { level: 3, maxHeading: 3 });
+  assert.equal(snapshot.blocks.find(block => block.kind === "heading")?.level, 3);
   const plan = planHeading(snapshot, selection, 1);
   assert.equal(plan?.source, source.replace("\\subsubsection*", "\\section*"));
   assert.deepEqual(plan?.changes, [{ from: 0, to: title.from, expected: "\\subsubsection*{", insert: "\\section*{" }]);
-  assert.deepEqual(headingState(parseDocument(plan.source, "latex"), plan.caret), { level: 1, maxHeading: 3 });
+  assert.equal(parseDocument(plan.source, "latex").blocks.find(block => block.kind === "heading")?.level, 1);
 });
 
 test("latex: unsafe heading suffixes and redefined labels remain protected", () => {

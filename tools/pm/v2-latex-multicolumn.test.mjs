@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 const tables = blocks => blocks.flatMap(block => [...(block.kind === "table" ? [block] : []), ...tables(block.children || [])]);
 function edit(source, word, text) {
   const parsed = parseDocument(source, "latex"), field = parsed.fields.find(field => field.text === word);

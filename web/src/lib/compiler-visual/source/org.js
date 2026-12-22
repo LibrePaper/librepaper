@@ -1,4 +1,4 @@
-import { orgSyntax } from "../org-language/syntax.js";
+import { orgSyntax } from "../../org-language/syntax.js";
 import { literalInclude } from "./includes.js";
 
 const marks = { Bold: "strong", Italic: "em", Underline: "underline", StrikeThrough: "strike" };
@@ -50,14 +50,14 @@ export function orgBlocks(source, { field, opaque }) {
               kind, ...extra, codec: "inline-code", marks: [...styles, "code"], extents: [...extents, extent],
             })[0]);
           } else {
-            result.push({ ...opaque(child.from, child.to), presentation: "code", displayText: source.slice(open.to, close.from), marks: styles, extents });
+            result.push({ ...opaque(child.from, child.to), presentation: "code", marks: styles, extents });
           }
         }
       } else {
         const description = child.name === "Link" ? child.getChild("LinkDescription") : null;
         const field = { ...opaque(child.from, child.to), extents, marks: styles };
         if (description && !description.firstChild && /^https?:\/\//i.test(text(child.getChild("LinkTarget")))) {
-          result.push({ ...field, presentation: "source-chip", displayText: text(description) });
+          result.push({ ...field, presentation: "source-chip" });
         } else {
           result.push(field);
         }
@@ -87,10 +87,8 @@ export function orgBlocks(source, { field, opaque }) {
     const image = /^\[\[file:([^\]\r\n]+\.(?:avif|gif|jpe?g|png|svg|webp))\]\]$/i.exec(text(link));
     if (!target || !image) return null;
     const caption = prefix.find(node => key(node) === "caption")?.getChild("KeywordValue");
-    const html = prefix.find(node => key(node) === "attr_html")?.getChild("KeywordValue");
-    const width = /(?:^|\s):width\s+(\d+(?:\.\d+)?%)(?=\s|$)/i.exec(text(html))?.[1];
     return { kind: "container", role: "figure", from: startLine((prefix[0] ?? node).from), to: endLine(node.to),
-      image: { path: image[1], width }, children: caption ? [{ kind: "prose", caption: true, from: caption.from, to: contentEnd(caption.from, endLine(caption.to)),
+      children: caption ? [{ kind: "prose", caption: true, from: caption.from, to: contentEnd(caption.from, endLine(caption.to)),
         inline: content(caption.from, contentEnd(caption.from, endLine(caption.to)), caption, "cell", { orgKeyword: true }) }] : [] };
   }
 
@@ -179,8 +177,7 @@ export function orgBlocks(source, { field, opaque }) {
     if (node.name === "Block" && node.getChild("BlockEnd")) {
       const name = text(node.getChild("BlockBegin")?.getChild("BlockName")).toLowerCase();
       if (name === "src") {
-        const body = node.getChild("VerbatimBody");
-        return [{ ...opaque(from, to), presentation: "org-source", displayText: text(body).replace(/(?:\r\n|\r|\n)$/, "") }];
+        return [{ ...opaque(from, to), presentation: "org-source" }];
       }
       if (name === "quote") {
         const children = parseSiblings(node.getChild("BlockBody")?.firstChild);

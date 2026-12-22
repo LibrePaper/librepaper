@@ -1,8 +1,8 @@
 import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
+const { parseDocument } = await import("../../web/src/lib/compiler-visual/source/parse.js");
+const { planEdit } = await import("../../web/src/lib/compiler-visual/source/model.js");
 const bodies = "\\begin{algorithmic}[1]\n\\Require Input words\n\\State $x \\gets 0$ \\Comment{Hidden explanation}\n\\If{$x=0$}\n\\State Hidden body words\n\\EndIf\n\\end{algorithmic}";
 const example = (caption = "Literal caption") => `\\begin{algorithm}[ht]\n\\caption[Short caption]{${caption}}\\label{alg:kept}\n${bodies}\n\\end{algorithm}`;
 function descendants(blocks) { return blocks.flatMap(block => [block, ...descendants(block.children || [])]); }

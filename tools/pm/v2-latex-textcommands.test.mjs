@@ -1,8 +1,8 @@
 import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
+const { parseDocument } = await import("../../web/src/lib/compiler-visual/source/parse.js");
+const { planEdit } = await import("../../web/src/lib/compiler-visual/source/model.js");
 const commands = ["textcolor[rgb]{0.2,0.3,0.4}", "colorbox{yellow!30}", "fcolorbox{red}{white}",
   "foreignlanguage{french}", "foreignquote{english}", "MakeUppercase", "MakeLowercase", "uppercase", "lowercase",
   "uline", "uuline", "uwave", "sout", "xout", "dashuline", "dotuline", "ul", "st", "hl", "so", "textquote"];

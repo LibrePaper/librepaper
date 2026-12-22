@@ -1,8 +1,7 @@
-import { coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
+import { coverTypstLinks } from "../../prosemirror-shared/inline-scanner.js";
 import { statement, typstScanner, typstTableAt } from "./typsttable.js";
-import { styleMark } from "../prosemirror-shared/styles.js";
+import { styleMark } from "../../prosemirror-shared/styles.js";
 import { typstStringRuns } from "./typst-string.js";
-import { figureWidth } from "../prosemirror-shared/figure-width.js";
 const pairs = { "(": ")", "[": "]", "{": "}" };
 const name = /^[\p{L}_][\p{L}\p{N}_-]*/u;
 const label = /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>/u;
@@ -171,7 +170,6 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
     at = end;
   } else if (template || call[1] === "figure") return null;
   const parts = [];
-  let image = null;
   if (template || call[1] === "figure") {
     const keys = template ? new Set(["title", "subtitle", "author", "authors", "abstract", "keywords", "index-terms", "funding", "figure-supplement"]) : new Set(["caption"]);
     const seen = new Set();
@@ -186,7 +184,6 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       if (literal) for (const part of literal) parts.push({ ...part, ...(role ? { role } : {}) });
     }
     if (call[1] === "figure") {
-      image = typstFigureImage(source, args, comments);
       const positional = args.filter(([a, b]) => !/^[A-Za-z_][\w-]*\s*:/.test(source.slice(a, b)));
       if (positional.length === 1) {
         const [a, b] = positional[0];
@@ -228,26 +225,5 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
     }
   }
   if (!parts.length || ["heading", "page", ...itemCalls].includes(call?.[1]) && (source[at] === "." || source[at] === "[" || source[at] === "(")) return null;
-  return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" || call[1] === "quote" ? call[1] : "text", parts, ...(image ? { image } : {}) };
-}
-
-/** The figure's single positional argument, when it is one image("literal-path", width: ...) call. */
-function typstFigureImage(source, args, comments) {
-  const named = (range) => /^[A-Za-z_][\w-]*\s*:/.test(source.slice(...range));
-  const positional = args.filter(range => !named(range));
-  if (positional.length !== 1) return null;
-  const [from, to] = positional[0];
-  const call = /^image\s*\(/.exec(source.slice(from, to));
-  if (!call) return null;
-  const open = from + call[0].length - 1;
-  if (groupEnd(source, open, to, comments) !== to) return null;
-  const inner = textArguments(source, open + 1, to - 1, comments);
-  if (!inner) return null;
-  const values = inner.filter(range => !named(range));
-  const path = values.length === 1 ? source.slice(...values[0]) : "";
-  if (!/^"[^"\\\r\n]*"$/.test(path)) return null;
-  const widths = inner.filter(([a, b]) => /^width\s*:/.test(source.slice(a, b)));
-  if (widths.length > 1) return null;
-  const argument = widths.length ? source.slice(...widths[0]) : "";
-  return { path: path.slice(1, -1), width: figureWidth({ format: "typst", raw: `image(${argument})` }) };
+  return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" || call[1] === "quote" ? call[1] : "text", parts };
 }

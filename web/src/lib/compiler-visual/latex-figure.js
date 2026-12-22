@@ -1,4 +1,4 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { parseDocument } from "./source/parse.js";
 
 const figureSelector = ".ltx_figure";
 const captionSelector = "figcaption,.ltx_caption";
@@ -27,7 +27,7 @@ export function latexFigures(project, runs) {
   const figures = [];
   function collect(blocks) {
     for (const block of blocks) {
-      if (block.role === "figure" && block.image) figures.push(block);
+      if (block.role === "figure") figures.push(block);
       else if (block.children) collect(block.children);
     }
   }

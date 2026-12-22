@@ -1,9 +1,9 @@
-import { isMarkdownFamily } from "../prosemirror-shared/formats.js";
+import { isMarkdownFamily } from "../../prosemirror-shared/formats.js";
 import { nativeField } from "./field-spelling.js";
-import { edge } from "../prosemirror-shared/graphemes.js";
+import { edge } from "../../prosemirror-shared/graphemes.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
-import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleExtents, styleMarks } from "../prosemirror-shared/styles.js";
+import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleExtents, styleMarks } from "../../prosemirror-shared/styles.js";
 
 const eligible = field => nativeField(field) && ["prose", "heading", "cell", "item"].includes(field.kind);
 const whitespace = text => /^\s*$/u.test(text);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 const keys = "Press [Ctrl]{.kbd}+[C]{.kbd} to copy.";
 const items = blocks => blocks.flatMap(block => block.kind === "opaque" ? [block] : [...(block.inline || []), ...items(block.children || [])]);
@@ -110,15 +110,6 @@ for (const format of ["markdown", "quarto"]) {
     accepts("| A | B |\n|---|---|\n| [a¦]{.x} | [c]{.y} |", "z", "| A | B |\n|---|---|\n| [az]{.x} | [c]{.y} |", "ABazc");
     const rule = "+-----------+----+";
     accepts(`${rule}\n| [a¦]{.x}   | b  |\n${rule}`, "z", `${rule}\n| [az]{.x}  | b  |\n${rule}`, "azb");
-  });
-  test(`${format}: a replacement cannot cross two keyboard spans`, () => {
-    const snapshot = parseDocument(keys, format);
-    const pieces = (first, last) => {
-      const from = keys.indexOf(first), to = keys.indexOf(last, from) + last.length;
-      return items(snapshot.blocks).filter(item => Math.max(from, item.from) < Math.min(to, item.to))
-        .map(item => ({ id: item.id, from: Math.max(from, item.from) - item.from, to: Math.min(to, item.to) - item.from }));
-    };
-    assert.equal(planSpan(snapshot, { pieces: pieces("trl", "C]"), text: "x" }), null);
   });
 }
 test("a span in a Quarto cell caption keeps the caption's quoting", () => {

@@ -1,6 +1,6 @@
 import { styleDelimiter } from "../prosemirror-shared/styles.js";
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { planTypingStyle } from "../prosemirror-v2/typing-style.js";
+import { parseDocument } from "./source/parse.js";
+import { planTypingStyle } from "./source/typing-style.js";
 
 const commands = { bold: "strong", italic: "em", superscript: "sup", subscript: "sub" };
 const names = { strong: "strong", em: "em", sup: "superscript", sub: "subscript" };

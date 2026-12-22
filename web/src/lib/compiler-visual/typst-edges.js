@@ -1,11 +1,24 @@
-import { typstTokenAt } from "../prosemirror-v2/typst.js";
-import { TooDeep } from "../prosemirror-v2/typsttable.js";
+import { typstSyntax } from "../typst-language/module.js";
 import { mathPositions } from "./math.js";
 
-function callAt(source, start) {
-  if (source[start] !== "#" || !/^#[\p{ID_Start}_][\p{ID_Continue}-]*(?:\.[\p{ID_Start}_][\p{ID_Continue}-]*)*[(\[]/u.test(source.slice(start))) return null;
-  const token = typstTokenAt(source, start, source.length);
-  return token?.kind === "opaque" && [")", "]"].includes(source[token.to - 1]) ? token : null;
+export function typstCallAt(source, start, expectedName = null) {
+  if (source[start] !== "#") return null;
+  const call = typstFuncCallAt(source, start + 1, expectedName);
+  return call?.node.prevSibling?.name === "Hash" && call.node.prevSibling.from === start
+    ? { from: start, to: call.to, node: call.node } : null;
+}
+
+export function typstFuncCallAt(source, start, expectedName = null) {
+  const tree = typstSyntax()?.tree(source);
+  if (!tree) return null;
+  let node = tree.resolveInner(start, 1);
+  while (node && node.name !== "FuncCall") node = node.parent;
+  if (!node || node.from !== start) return null;
+  const callee = node.firstChild;
+  if (!callee || (expectedName && source.slice(callee.from, callee.to) !== expectedName)) return null;
+  let bad = false;
+  node.cursor().iterate(n => { if (n.type.isError) bad = true; });
+  return bad ? null : { from: start, to: node.to, node };
 }
 
 // A custom call may produce no transformed span at all. A unique literal
@@ -22,22 +35,20 @@ export function typstCallTargets(project, runs) {
     const prefix = source.slice(line, run.from - 1).trimStart();
     if (!prefix.startsWith("#") || prefix.includes("[")) continue;
     const from = run.from - 1 - prefix.length;
-    try {
-      const token = callAt(source, from);
-      if (!token || token.to <= run.to || source[token.to - 1] !== "]") continue;
-      const target = { file, from, to: token.to, start: run.start,
-        raw: source.slice(from, token.to), sourceObject: "typst-call" };
-      if (!targets.has(node)) targets.set(node, []);
-      targets.get(node).push(target);
-    } catch (error) {
-      if (!(error instanceof TooDeep)) throw error;
-    }
+    const token = typstCallAt(source, from);
+    if (!token || token.to <= run.to || source[token.to - 1] !== "]" ||
+        token.node.getChild("Args")?.getChild("ContentBlock")?.from !== run.from - 1 ||
+        node.parentElement?.closest("a")) continue;
+    const target = { file, from, to: token.to, start: run.start,
+      raw: source.slice(from, token.to), sourceObject: "typst-call" };
+    if (!targets.has(node)) targets.set(node, []);
+    targets.get(node).push(target);
   }
   return targets;
 }
 
 // Only characters typed consecutively after a fresh hash can promote
-// escaped prose to code. The scanner identifies the outer closing paren,
+// escaped prose to code. The Typst parser identifies the outer closing paren,
 // then the host verifies the entire document with the compiler.
 export function typedCall(previous, from, insert) {
   if (insert === "\\#") return { start: from, next: from + 2, body: "", complete: false };
@@ -45,7 +56,7 @@ export function typedCall(previous, from, insert) {
   if (previous.complete) return { ...previous, next: from + insert.length };
   if (!/^[\p{ID_Continue}_.()-]$/u.test(insert)) return null;
   const body = previous.body + insert;
-  const complete = insert === ")" && callAt("#" + body, 0)?.to === body.length + 1;
+  const complete = insert === ")" && typstCallAt("#" + body, 0)?.to === body.length + 1;
   return { ...previous, next: from + insert.length, body, complete };
 }
 
@@ -55,8 +66,8 @@ export function typstCallRange(jump, project, callOnly = false) {
   if (!/\.typ$/i.test(jump.file)) return callOnly ? null : jump;
   const source = project.texts[jump.file];
   const from = jump.from - 1;
-  if (source && callAt(source, from)?.to === jump.to) return { ...jump, from };
-  if (!callOnly || (source && callAt(source, jump.from)?.to === jump.to)) return jump;
+  if (source && typstCallAt(source, from)?.to === jump.to) return { ...jump, from };
+  if (!callOnly || (source && typstCallAt(source, jump.from)?.to === jump.to)) return jump;
   return null;
 }
 
@@ -83,7 +94,7 @@ export function typstEdges(doc, runs, project) {
     const leading = runs.get(first)?.[0];
     if (leading?.start === 0 && starts.get(leading.from) === leading) {
       const before = leading.from - 1;
-      if (callAt(source, before)?.to === leading.to &&
+      if (typstCallAt(source, before)?.to === leading.to &&
           !source.slice(source.lastIndexOf("\n", before - 1) + 1, before).trim())
         edges.set(p, { before });
     }
@@ -106,7 +117,7 @@ export function typstEdges(doc, runs, project) {
       } else if (last.editable) start = last.to;
       else continue;
     } else continue;
-    const token = callAt(source, start);
+    const token = typstCallAt(source, start);
     if (!token || (end != null && end !== token.to) ||
         !/^[ \t]*(?:[\r\n]|$)/.test(source.slice(token.to))) continue;
     if (seen.has(start)) edges.delete(seen.get(start));

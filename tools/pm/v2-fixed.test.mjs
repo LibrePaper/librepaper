@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { fixedTableAt, fitFixedEdit } from "../../web/src/lib/prosemirror-v2/fixed.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
+import { fixedTableAt, fitFixedEdit } from "../../web/src/lib/compiler-visual/source/fixed.js";
 
 const cases = [
   ["grid", "+----------+----------+\n| Name     | Notes    |\n+==========+==========+\n| Alpha    | First    |\n+----------+----------+"],

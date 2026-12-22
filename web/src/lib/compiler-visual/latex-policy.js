@@ -1,4 +1,4 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { parseDocument } from "./source/parse.js";
 
 const excluded = /\bltx_(?:ref|cite|tag|ref_tag|bibitem|note|note_mark|author_notes|role_mark|mark|math|equation|equationgroup)\b/;
 const semantic = /\bltx_(?:caption|personname|keywords|title_document|acknowledgements)\b/;

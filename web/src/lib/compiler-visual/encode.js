@@ -1,11 +1,11 @@
 import { q2TitleEdit } from "./q2-title.js";
-import { simpleOrgEdit } from "../prosemirror-v2/org-edit.js";
+import { simpleOrgEdit } from "./source/org-edit.js";
 import { orgLabelEdit } from "./org-objects.js";
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { planEdit } from "../prosemirror-v2/model.js";
+import { parseDocument } from "./source/parse.js";
+import { planEdit } from "./source/model.js";
 import { escapeParagraphStart } from "../prosemirror-shared/native.js";
 import { escapeInlineText } from "../prosemirror-shared/escapes.js";
-import { markdownInlineAt } from "../prosemirror-v2/markdown-native.js";
+import { markdownInlineAt } from "./source/markdown-native.js";
 
 // The edit owns only [from,to). Refuse a new block marker if disarming it
 // would require rewriting a neighbouring character outside that interval.
@@ -63,7 +63,7 @@ function seamGuard(source, from, to, insert, format) {
     if (sigil && !insert) return null;
     if (sigil) return (sigil[0][0] === "#" ? ";" : "\\") + insert;
   }
-  if (insert && format === "typst" && /^\(/.test(insert) && /#[A-Za-z_][\w.-]*(?:\[[^\]]*\])?$/.test(lineBefore)) return "\\(" + insert.slice(1);
+  if (insert && format === "typst" && /^\(/.test(insert) && /(?<!\\)(?:\\\\)*#[A-Za-z_][\w.-]*(?:\[[^\]]*\])?$/.test(lineBefore)) return "\\(" + insert.slice(1);
   if ((format === "markdown" || format === "quarto") && /!$/.test(insert) && source[to] === "[" &&
       markdownInlineAt(source, to, source.length)?.bodyFrom != null) return insert.slice(0, -1) + "\\!";
   if (format === "latex" && /\\item[ \t]*$/.test(lineBefore) && /^\[/.test(insert)) return null;

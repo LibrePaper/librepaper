@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { spansOf } from "../../web/src/lib/prosemirror-v2/links.js";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { spansOf } from "../../web/src/lib/compiler-visual/source/links.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 const kind = extent => extent.mark ?? (extent.link ? "link" : "call");
 /** Every extent around the field with this text, as its kind, whole source and body source. */

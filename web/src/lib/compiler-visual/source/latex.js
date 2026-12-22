@@ -1,8 +1,8 @@
-import { latexSectionCommands, latexSectionDepth } from "../latex-language/sections.js";
-import { escapeAt } from "../prosemirror-shared/escapes.js";
-import { styleMark } from "../prosemirror-shared/styles.js";
-import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
-import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { latexSectionCommands, latexSectionDepth } from "../../latex-language/sections.js";
+import { escapeAt } from "../../prosemirror-shared/escapes.js";
+import { styleMark } from "../../prosemirror-shared/styles.js";
+import { balancedGroupEnd } from "../../prosemirror-shared/inline-scanner.js";
+import { latexEnvironment } from "../../prosemirror-shared/advanced.js";
 
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");

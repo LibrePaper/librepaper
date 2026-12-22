@@ -2,8 +2,8 @@
 // Native-only V2 coverage probe. Missing syntax is reported; accepted corrupt edits fail.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const formats = ["latex", "typst", "markdown", "quarto"];
 const splice = (source, from, to, text) => source.slice(0, from) + text + source.slice(to);

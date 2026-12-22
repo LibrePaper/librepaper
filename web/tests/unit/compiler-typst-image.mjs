@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 import { typstImageTargets } from "../../src/lib/compiler-visual/typst-image.js";
+
+await loadTypstSyntaxForTests();
 
 const file = "main.typ";
 const figureSource = '#figure(image("librepaper-icon.png", width: 24%), caption: [The LibrePaper icon, loaded as a relative project asset.])';

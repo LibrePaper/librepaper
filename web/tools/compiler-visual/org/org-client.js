@@ -5,7 +5,7 @@ import { validate } from "../../../src/lib/compiler-visual/contract.js";
 import { createCompilerEditor } from "../../../src/lib/compiler-visual/host.js";
 import { orgTreeReady } from "../../../src/lib/source-trees.js";
 import { expandOrgIncludes } from "../../../src/lib/org-include.js";
-import { createAppEditor } from "../../../src/lib/prosemirror-v2/host.js";
+import { createAppEditor } from "../../../src/lib/compiler-visual/source/host.js";
 
 const root = document.querySelector("#visual");
 const main = "main.org";

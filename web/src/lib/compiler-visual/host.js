@@ -31,7 +31,7 @@ import { loadTypstSyntax } from "../typst-language/module.js";
 import { iconElement } from "../icons.js";
 import { m } from "../paraglide/messages.js";
 import "katex/dist/katex.min.css";
-import "../prosemirror-v2/view.css";
+import "./source/view.css";
 import "./host.css";
 
 function includesFile(entry, file, texts) {
@@ -51,6 +51,7 @@ export function createCompilerEditor(host, {
   vim = false, emacs = false, onMode, onUnsupported,
 }) {
   let disposed = false, running = false, generation = 0, timer;
+  const typstSyntaxReady = format === "typst" ? loadTypstSyntax() : null;
   let locked = true, typing = null, lockedTyping = null;
   let hasProjection = false;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
@@ -254,11 +255,6 @@ export function createCompilerEditor(host, {
     if (range && canRunCommands()) overlay.open(range.from, range.to, null);
   });
   preambleButton.setAttribute("aria-label", m.folds_preamble());
-  if (format === "typst") {
-    loadTypstSyntax().then(() => {
-      if (!disposed && !locked) updatePreamble();
-    });
-  }
   function publishSelection() {
     if (ime.active) return;
     if (lockedTyping) {
@@ -400,6 +396,7 @@ export function createCompilerEditor(host, {
         ...(q2 && { quartoResults: getQuartoResults ? getQuartoResults(main) : quartoResults }),
       };
       let page = await compilerPage(tree, "", q2 ? { project: compilerProject || undefined, current } : {});
+      if (typstSyntaxReady) await typstSyntaxReady;
       if (!current()) return;
       // Some engines legitimately return no page for an empty source. Keep
       // the empty Visual landing available; there is no source text whose

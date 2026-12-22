@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 const opaque = blocks => blocks.flatMap(block => [...(block.kind === "opaque" ? [block] : []),
   ...(block.inline || []).filter(item => item.kind === "opaque"), ...opaque(block.children || [])]);
 for (const nl of ["\n", "\r\n"]) test(`opaque ranges hide only overlapping LaTeX comments (${nl.length})`, () => {

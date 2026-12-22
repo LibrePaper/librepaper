@@ -4,7 +4,7 @@
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
   import { compilerEnabled } from "../lib/compiler-visual/engine.js";
-  import { maxHeadingLevel } from "../lib/prosemirror-v2/headings.js";
+  import { maxHeadingLevel } from "../lib/compiler-visual/source/headings.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { VERBS } from "../lib/annotating.js";

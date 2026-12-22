@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planCitation } from "../../web/src/lib/prosemirror-v2/citations.js";
-import { planDisplayMath } from "../../web/src/lib/prosemirror-v2/display.js";
-import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
-import { planList } from "../../web/src/lib/prosemirror-v2/lists.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planCitation } from "../../web/src/lib/compiler-visual/source/citations.js";
+import { planDisplayMath } from "../../web/src/lib/compiler-visual/source/display.js";
+import { planHeading } from "../../web/src/lib/compiler-visual/source/headings.js";
+import { planList } from "../../web/src/lib/compiler-visual/source/lists.js";
 
 for (const nl of ["\n", "\r\n"]) test(`description optional labels refuse citation syntax (${nl.length})`, () => {
   const source = ["\\begin{description}", "\\item[Repeated label] Ordinary body.", "\\item[Repeated label] Another body.", "\\end{description}", "", "Following."].join(nl);

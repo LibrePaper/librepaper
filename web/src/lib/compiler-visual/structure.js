@@ -1,5 +1,5 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { planEdit } from "../prosemirror-v2/model.js";
+import { parseDocument } from "./source/parse.js";
+import { planEdit } from "./source/model.js";
 import { htmlStructure } from "./html-structure.js";
 
 // Only structural keystrokes need a native edit plan. Use the compiler's

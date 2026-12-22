@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 const word = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 for (const format of ["markdown", "quarto", "latex"]) {

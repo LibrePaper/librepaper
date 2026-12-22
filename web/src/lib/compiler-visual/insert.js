@@ -1,6 +1,6 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
-import { planCitation } from "../prosemirror-v2/citations.js";
-import { planDisplayMath } from "../prosemirror-v2/display.js";
+import { parseDocument } from "./source/parse.js";
+import { planCitation } from "./source/citations.js";
+import { planDisplayMath } from "./source/display.js";
 import { compileSourceEdits } from "../source-edits.js";
 
 // Both planners require a literal field in the current source. The host

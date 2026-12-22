@@ -7,8 +7,8 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { manuscriptExpectedReplacements } from "./manuscript-expected-replacements.mjs";
 import { manuscriptSpanRanges } from "./manuscript-span-ranges.mjs";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const args = process.argv.slice(2);
 const jsonOutput = args.at(-1) === "--json";

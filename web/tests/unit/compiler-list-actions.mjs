@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listDepth, emptyList, listFormat } from "../../src/lib/prosemirror-v2/list-actions.js";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
+import { listDepth, emptyList, listFormat } from "../../src/lib/compiler-visual/source/list-actions.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
 import { htmlFormat } from "../../src/lib/compiler-visual/html-format.js";
 import { compileSourceEdits } from "../../src/lib/source-edits.js";
 

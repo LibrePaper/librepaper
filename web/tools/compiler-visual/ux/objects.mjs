@@ -131,7 +131,15 @@ for (const [name, expression] of [["short", "#lorem(3)"], ["long", "#lorem(123)"
       const text = await paper.innerText();
       assert.ok(!text.includes(expression));
       if (name === "empty") assert.ok(text.includes("Result: end"));
-      else assert.ok(text.includes(name === "nested" || name === "calculation" ? "Result: 9" : "Lorem"));
+      else if (name === "nested" || name === "calculation") {
+        // innerText can include a line break for the source control. Check
+        // the rendered spans directly, including the following prose.
+        const line = await paper.locator("p").filter({ hasText: "Result:" }).evaluate(p =>
+          [...p.querySelectorAll("[data-editable],[data-locked]")]
+            .map(el => ({ text: el.textContent, top: el.getBoundingClientRect().top })));
+        assert.equal(line.map(span => span.text).join(""), "Result: 9end");
+        assert.ok(line.every(span => Math.abs(span.top - line[0].top) < 2), JSON.stringify(line));
+      } else assert.ok(text.includes("Lorem"));
     });
 }
 for (const [name, action, input, result] of [

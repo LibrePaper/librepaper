@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 import { typstCallRange, typstCallTargets, typstEdges } from "../../src/lib/compiler-visual/typst-edges.js";
+
+await loadTypstSyntaxForTests();
 
 test("Typst overlay owns the markup hash for an exact call", () => {
   const file = "main.typ";

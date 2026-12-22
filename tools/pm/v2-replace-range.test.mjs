@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planReplaceRange } from "../../web/src/lib/prosemirror-v2/replace-range.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planReplaceRange } from "../../web/src/lib/compiler-visual/source/replace-range.js";
 import { loadOrgSyntaxForTests } from "../../web/tests/helpers/org-syntax.mjs";
 
 function field(snapshot, text) {

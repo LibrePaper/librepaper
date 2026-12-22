@@ -1,7 +1,9 @@
-import { environmentAt } from "../prosemirror-v2/latexenv.js";
-import { latexFigureCaption } from "../prosemirror-v2/latex-figure.js";
+import { environmentAt } from "./source/latexenv.js";
+import { latexFigureCaption } from "./source/latex-figure.js";
 import { orgSyntax } from "../org-language/syntax.js";
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { markdownMathEnd } from "./source/markdown-native.js";
+import { parseDocument } from "./source/parse.js";
+import { typstSyntax } from "../typst-language/module.js";
 
 // MathML descendants are presentation, never editable runs. Only examine
 // the native gap adjacent to verified prose when the user opens the dialog.
@@ -16,6 +18,28 @@ export function mathRange({ file, from, to, left, right, tex = undefined }, proj
     const node = orgSyntax()?.parse(project.texts[file]).resolveInner(offset, 1);
     return node && (node.name === "InlineMath" || node.name === "DisplayMath") &&
       node.from === offset && node.to === offset + text.length ? { file, from: node.from, to: node.to } : null;
+  }
+  if (format === "quarto") {
+    // Q2 supplies the TeX payload. Verify one complete enclosure between
+    // the two independent source anchors without parsing a document.
+    if (!left || !right || typeof tex !== "string" || !tex.trim()) return null;
+    const delimiter = text.startsWith("$$") ? "$$" : "$";
+    if (text !== delimiter + tex + delimiter ||
+        markdownMathEnd(text, 0, text.length, null, "prose") !== text.length) return null;
+    return { file, from: offset, to: offset + text.length };
+  }
+  if (format === "typst") {
+    const tree = typstSyntax()?.tree(project.texts[file]);
+    if (!tree) return null;
+    const matches = [];
+    let invalid = false;
+    tree.iterate({ from: offset, to: offset + text.length, enter(node) {
+      if (node.type.isError) invalid = true;
+      if (node.name !== "Equation" || node.from < offset || node.to > offset + text.length) return;
+      matches.push({ file, from: node.from, to: node.to });
+    }});
+    const [match] = matches;
+    return !invalid && matches.length === 1 && (!left || match.from === offset) && (!right || match.to === offset + text.length) ? match : null;
   }
   // A display between a list and a figure may share its verified gap
   // with environment closers and the start of the next float. Accept only
@@ -47,10 +71,6 @@ export function mathRange({ file, from, to, left, right, tex = undefined }, proj
   if (candidates.length !== 1) return null;
   const [{ start, end }] = candidates;
   if ((left && start !== 0) || (right && end !== text.length)) return null;
-  if (format === "quarto") {
-    const formula = /^(\$\$?)([\s\S]*)\1$/.exec(text.slice(start, end).trim());
-    if (!left || !right || !formula || formula[2] !== tex) return null;
-  }
   return { file, from: offset + start, to: offset + end };
 }
 

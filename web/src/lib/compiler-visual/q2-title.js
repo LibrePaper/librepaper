@@ -1,4 +1,4 @@
-import { yamlFrontMatter, encodeYamlEdit } from "../prosemirror-v2/yaml.js";
+import { yamlFrontMatter, encodeYamlEdit } from "./source/yaml.js";
 
 // A single unformatted title. Keep Markdown controls and YAML indicators
 // out of this projection, including when the user types at a scalar edge.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 
 const names = ["compactitem", "compactenum", "compactdesc", "inparaitem", "inparaenum", "inparadesc", "asparaitem", "asparaenum", "asparadesc"];
 for (const name of names) for (const nl of ["\n", "\r\n"]) test(`${name}: literal items keep their native envelope (${nl.length})`, () => {

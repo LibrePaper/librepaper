@@ -1,4 +1,4 @@
-import { displayWidth } from "../pipe-tables.js";
+import { displayWidth } from "../../pipe-tables.js";
 
 const rule = text => /^[ -]+$/.test(text) ? [...text.matchAll(/-{3,}/g)].map(match => match.index) : [];
 const border = text => /^\+[-=+:]+\+$/.test(text);

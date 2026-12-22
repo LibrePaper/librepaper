@@ -1,7 +1,7 @@
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
-import { latexDeclaration, latexInlineStart, latexTextArgument } from "../prosemirror-v2/latex.js";
-import { commentIndex } from "../prosemirror-v2/parse.js";
+import { latexDeclaration, latexInlineStart, latexTextArgument } from "./source/latex.js";
+import { commentIndex } from "./source/parse.js";
 
 const selectors = "cite.ltx_cite,a.ltx_href,.ltx_ref";
 const declarations = /\\(?:newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)(?![A-Za-z@])/g;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
+import { planEdit } from "../../src/lib/compiler-visual/source/model.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
 
 for (const [format, header] of [
   ["quarto", "| Client or service | Role | Trade-off |"],

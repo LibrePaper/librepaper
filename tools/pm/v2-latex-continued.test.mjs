@@ -1,8 +1,8 @@
 import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
-const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
+const { parseDocument } = await import("../../web/src/lib/compiler-visual/source/parse.js");
+const { planEdit } = await import("../../web/src/lib/compiler-visual/source/model.js");
 for (const newline of ["\n", "\r\n"]) {
   for (const native of ["\\unknown{A% inner\nB}", "\\unknown{A% } ignored closer\nB}",
     "\\unknown[choice]{A% inner\nB}", "\\unknown{{A% inner\nB} C}", "\\unknown{A\nB}", "\\unknown*{A% inner\nB}"]) {

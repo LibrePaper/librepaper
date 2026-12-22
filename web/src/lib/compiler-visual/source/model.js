@@ -1,6 +1,6 @@
-import { supportsFormat } from "../prosemirror-shared/formats.js";
+import { supportsFormat } from "../../prosemirror-shared/formats.js";
 import { guardOrgEdit } from "./org-edit.js";
-import { edge } from "../prosemirror-shared/graphemes.js";
+import { edge } from "../../prosemirror-shared/graphemes.js";
 import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
@@ -8,17 +8,17 @@ import { TooDeep } from "./typsttable.js";
 import { typstTokenAt } from "./typst.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
-import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "../prosemirror-shared/styles.js";
+import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "../../prosemirror-shared/styles.js";
 import { markdownInlineAt, keepsCitationKey, quartoInlineExpression } from "./markdown-native.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
+import { projectComments } from "../../prosemirror-shared/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
 import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
-import { escapeLiteralText } from "../prosemirror-shared/escapes.js";
-import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
+import { escapeLiteralText } from "../../prosemirror-shared/escapes.js";
+import { escapeNativeText, paragraphStartEscape } from "../../prosemirror-shared/native.js";
 
 const validText = text => {
   if (typeof text !== "string") return false;
@@ -701,224 +701,6 @@ function planChange(snapshot, op) {
   return null;
 }
 
-/** Replace one proven contiguous literal span; offsets in pieces are native-local. */
-export function planSpan(snapshot, op) {
-  if (!op) return null;
-  const { pieces, text } = op;
-  if (!Array.isArray(pieces) || pieces.length < 2 || !validText(text) || /[\r\n]/.test(text)) return null;
-  let first, last, parentContext, firstWrappers, firstMarks, previousEnd = null;
-  const selected = []; let mixed = false;
-  const wrapperKeys = ["mark", "from", "to", "bodyFrom", "bodyTo"];
-  for (const piece of pieces) {
-    if (!piece) return null;
-    const owned = ownedField(snapshot, piece.id);
-    if (!owned) return null;
-    const { field, wrappers, marks } = owned;
-    if (spelling(field) !== "native" || linkExtent(field) ||
-        !fieldEdges(field, piece.from, piece.to) || piece.from === piece.to) return null;
-    const context = contextOf(snapshot.blocks, field);
-    if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||
-        !context.block.inline.includes(field) || context.ancestors.some(owner => owner.role === "template" || owner.role === "metadata")) return null;
-    if (!first) { first = field; parentContext = context; firstWrappers = wrappers; firstMarks = marks; }
-    else {
-      if (context.block !== parentContext.block || field.kind !== first.kind) return null;
-      if (marks.length !== firstMarks.length || marks.some((mark, index) => mark !== firstMarks[index]) ||
-          wrappers.length !== firstWrappers.length || wrappers.some((wrapper, index) =>
-            wrapperKeys.some(key => wrapper[key] !== firstWrappers[index][key]))) mixed = true;
-    }
-    const from = field.from + piece.from, to = field.from + piece.to;
-    if (previousEnd != null && from < previousEnd) return null;
-    if (previousEnd != null && from !== previousEnd) mixed = true;
-    selected.push({ field, from, to, wrappers });
-    previousEnd = to;
-    last = field;
-  }
-  let from = first.from, to = last.to, start = pieces[0].from, end = last.from + pieces.at(-1).to - first.from;
-  if (mixed) {
-    if (parentContext.block.kind !== "prose" || !rootProseContext(snapshot, parentContext)) return null;
-    let previous = null;
-    for (const item of selected) {
-      if ((item.field.extents || []).length !== item.wrappers.length || item.wrappers.some(wrapper => !["strong", "em"].includes(wrapper.mark))) return null;
-      let begin = item.from, finish = item.to;
-      for (let index = item.wrappers.length - 1; index >= 0; index--) {
-        const wrapper = item.wrappers[index];
-        if (begin === wrapper.bodyFrom) begin = wrapper.from;
-        if (finish === wrapper.bodyTo) finish = wrapper.to;
-      }
-      if (previous == null) from = begin;
-      else if (begin !== previous) return null;
-      previous = to = finish;
-    }
-    if (selected.some(item => item.wrappers.some(wrapper => wrapper.from < from || wrapper.to > to))) return null;
-    start = 0; end = to - from;
-  }
-  // Reuse the native codec and guards for the proven contiguous range.
-  const combined = { ...first, from, to, text: snapshot.source.slice(from, to), source: snapshot.source,
-    ...(mixed ? { marks: [], extents: [] } : {}) };
-  delete combined.value;
-  const fields = snapshot.fields.slice();
-  fields[Number(first.id.slice(1))] = combined;
-  return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: start, to: end, text });
-}
-
-/** Move literal prose with two independently guarded native edits. */
-export function planMove(snapshot, { id, from, to, targetId, at }) {
-  const literal = (document, id) => {
-    const field = ownedField(document, id)?.field, context = field && contextOf(document.blocks, field);
-    return field && spelling(field) === "native" && field.value == null && !field.gap && !field.marks.length && !field.extents?.length &&
-      rootProseContext(document, context) && context.block.kind === "prose" && !context.block.caption && plainBlock(document.source, context.block, field) ? field : null;
-  };
-  const field = literal(snapshot, id), target = literal(snapshot, targetId);
-  if (!field || !target || !fieldEdges(field, from, to) || from === to || !fieldEdges(target, at, at) ||
-      id === targetId && at >= from && at <= to) return null;
-  const text = field.text.slice(from, to);
-  if (/[\r\n]/.test(text)) return null;
-  const deletion = planEdit(snapshot, { kind: "replace", id, from, to, text: "" });
-  const insertion = planEdit(snapshot, { kind: "replace", id: targetId, from: at, to: at, text });
-  const start = field.from + from, end = field.from + to, place = target.from + at;
-  if (deletion?.changes.length !== 1 || insertion?.changes.length !== 1) return null;
-  const [cut] = deletion.changes, [put] = insertion.changes;
-  if (cut.from !== start || cut.to !== end || cut.insert !== "" || put.from !== place || put.to !== place || put.insert !== text) return null;
-  const changes = [cut, put].sort((a, b) => a.from - b.from);
-  let source = snapshot.source;
-  for (const change of [...changes].reverse()) source = source.slice(0, change.from) + change.insert + source.slice(change.to);
-  const fresh = parseDocument(source, snapshot.format);
-  for (const owner of new Set([field, target])) {
-    const delta = change => change.insert.length - change.expected.length;
-    const begin = owner.from + changes.reduce((sum, change) => sum + (change.from < owner.from && change.to <= owner.from ? delta(change) : 0), 0);
-    const end = owner.to + changes.reduce((sum, change) => sum + (change.to <= owner.to ? delta(change) : 0), 0);
-    const item = fresh.fields.find(item => item.from === begin && item.to === end && item.text === source.slice(begin, end));
-    if (!item || !literal(fresh, item.id)) return null;
-  }
-  return { source, changes, caret: place + text.length - (end <= place ? text.length : 0) };
-}
-
-// An unclosed LaTeX document has no proven body, even if later text parsed as prose.
-function bodyBlocks({ format, blocks }) {
-  const document = format === "latex" && blocks.find(block => block.documentBody != null);
-  return document ? document.children || [] : blocks;
-}
-
-/** Delete complete prose blocks, leaving their hidden native comments in place. */
-export function planDeleteParagraphs(snapshot, { from, to, next }) {
-  const { source, format } = snapshot;
-  const blocks = bodyBlocks(snapshot);
-  const prose = block => block?.kind === "prose" && !block.caption && !block.role && Array.isArray(block.inline);
-  const edgeOf = (block, side) => {
-    const visible = block.inline.filter(item => item.kind === "opaque" || (item.value ?? item.text)?.length);
-    return (side === "from" ? visible[0] : visible.at(-1))?.[side];
-  };
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from >= to) return null;
-  const first = blocks.findIndex(block => prose(block) && edgeOf(block, "from") === from);
-  const last = blocks.findIndex(block => prose(block) && edgeOf(block, "to") === to);
-  if (first < 0 || last < first || !blocks.slice(first, last + 1).every(prose)) return null;
-
-  const comments = snapshot.commentSpans || projectComments(source, format).spans;
-  const whitespaceOutsideComments = (start, end) => {
-    for (const { from, to } of comments) {
-      if (to <= start) continue;
-      if (from >= end) break;
-      if (source.slice(start, from).trim()) return false;
-      start = to;
-    }
-    return !source.slice(start, end).trim();
-  };
-  const start = blocks[first].from;
-  let end = blocks[last].to;
-  for (let index = first; index < last; index++) {
-    if (!whitespaceOutsideComments(blocks[index].to, blocks[index + 1].from)) return null;
-  }
-  if (next != null) {
-    const following = blocks.slice(last + 1).find(block => block.from < block.to || prose(block) && block.from === next);
-    const heading = following?.kind === "heading" && Array.isArray(following.inline);
-    if (!(prose(following) || heading) || (edgeOf(following, "from") ?? following.from) !== next ||
-        !whitespaceOutsideComments(end, following.from)) return null;
-    end = following.from;
-  } else if (source[end - 1] === "\n") {
-    // Selecting the content leaves its paragraph boundary in place.
-    end -= source[end - 2] === "\r" ? 2 : 1;
-  }
-
-  const changes = [];
-  const cut = (from, to) => {
-    if (from < to) changes.push({ from, to, expected: source.slice(from, to), insert: "" });
-  };
-  let cursor = start;
-  for (let index = 0; index < comments.length; index++) {
-    const comment = comments[index];
-    if (comment.to <= start) continue;
-    if (comment.from >= end) break;
-    cut(cursor, comment.from);
-    cursor = comment.to;
-    // Keep the original line ending when the comment becomes standalone.
-    if (source[cursor - 1] === "\n") continue;
-    const newline = source.indexOf("\n", cursor);
-    if (newline >= 0 && newline < Math.min(end, comments[index + 1]?.from ?? end)) {
-      cut(cursor, newline - Number(source[newline - 1] === "\r"));
-      cursor = newline + 1;
-    }
-  }
-  cut(cursor, end);
-  if (!changes.length) return null;
-  let result = "", at = 0;
-  for (const change of changes) {
-    result += source.slice(at, change.from);
-    at = change.to;
-  }
-  result += source.slice(at);
-
-  // Verify that the cut did not turn neighboring source into different block
-  // syntax, or turn an existing hidden comment into visible content.
-  const fresh = parseDocument(result, format);
-  const mapped = offset => offset - changes.reduce((sum, change) => sum + (change.to <= offset ? change.to - change.from : 0), 0);
-  const substantial = block => block.from < block.to && (!prose(block) || block.inline.some(item => item.from < item.to));
-  const remaining = [...blocks.slice(0, first), ...blocks.slice(last + 1)].filter(substantial);
-  const reparsed = bodyBlocks(fresh).filter(substantial);
-  if (remaining.length !== reparsed.length || remaining.some((block, index) => {
-    const item = reparsed[index];
-    return block.kind !== item.kind || block.role !== item.role || block.level !== item.level ||
-      mapped(block.from) !== item.from || mapped(block.to) !== item.to;
-  })) return null;
-  const saved = fresh.commentSpans || [];
-  // Standalone comment spans may also claim the unchanged line ending.
-  const commentText = (source, { from, to }) => source.slice(from, to).replace(/\r?\n$/, "");
-  if (comments.length !== saved.length ||
-      comments.some((comment, index) => commentText(source, comment) !== commentText(result, saved[index]))) return null;
-  return { changes, source: result, caret: next == null ? start : mapped(next) };
-}
-
-/** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */
-export function planParagraphSpan(snapshot, { from, to, text }) {
-  if (!snapshot || !Number.isInteger(from) || !Number.isInteger(to) || from >= to || !validText(text)) return null;
-  const { source } = snapshot;
-  const blocks = bodyBlocks(snapshot);
-  const contains = (block, at) => block.inline?.length === 1 && block.inline[0].from <= at && block.inline[0].to >= at;
-  const first = blocks.findIndex(block => contains(block, from)), last = blocks.findIndex(block => contains(block, to));
-  if (first < 0 || last <= first) return null;
-  let previous = null;
-  for (const block of blocks.slice(first, last + 1)) {
-    const field = block.inline?.[0], owned = field && ownedField(snapshot, field.id);
-    if (block.kind !== "prose" || block.caption || !owned || spelling(field) !== "native" || owned.wrappers.length ||
-        !plainBlock(source, block, field) || linkExtent(field) || field.gap || field.value != null ||
-        previous && source.slice(previous.to, field.from).trim()) return null;
-    previous = field;
-  }
-  const begin = blocks[first].inline[0], end = blocks[last].inline[0];
-  const field = { ...begin, to: end.to, text: source.slice(begin.from, end.to), source };
-  const fields = snapshot.fields.slice(); fields[Number(begin.id.slice(1))] = field;
-  const multiline = /[\r\n]/.test(text);
-  const owners = multiline ? [{ ...blocks[first], to: blocks[last].to, inline: [field] }] : snapshot.blocks;
-  const plan = planEdit({ ...snapshot, fields, blocks: owners }, { kind: "replace", id: begin.id, from: from - begin.from, to: to - begin.from, text });
-  if (!plan) return null;
-  const body = plan.source.slice(begin.from, end.to + plan.source.length - source.length), fresh = parseDocument(body, snapshot.format);
-  if (!multiline) return fresh.blocks.length === 1 && fresh.blocks[0].kind === "prose" && fresh.fields.length === 1 &&
-    fresh.fields[0].text === body && fresh.fields[0].value == null && !fresh.fields[0].marks.length && spelling(fresh.fields[0]) === "native" ? plan : null;
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const expected = source.slice(begin.from, from) + text.replace(/\r\n?|\n/g, newline) + source.slice(to, end.to);
-  return body === expected && !fresh.commentSpans.length && fresh.blocks.every(block => block.kind === "prose" && block.inline?.length &&
-    block.inline.every(field => field.id && field.value == null && !field.marks.length && !field.extents.length && spelling(field) === "native")) ? plan : null;
-}
-
 /** Newlines for one empty paragraph at a line start or the end of the file: two before it and two after, less those already before. */
 function openParagraph({ source, format }, at) {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
@@ -928,36 +710,4 @@ function openParagraph({ source, format }, at) {
   const fresh = parseDocument(plan.source, format);
   const field = fresh.fields.find(item => item.kind === "prose" && item.from === caret && item.to === caret && !item.gap);
   return field ? { plan, fresh, field } : null;
-}
-
-/** One empty paragraph beside a protected block at top level or directly in a LaTeX document body. */
-export function planParagraph(snapshot, { from, to, side }) {
-  const { source, format } = snapshot, after = side === "after";
-  const siblings = bodyBlocks(snapshot);
-  const index = siblings.findIndex(item => item.from <= from && to <= item.to), block = siblings[index];
-  // Figures and captioned cells are one object; other containers would need their own syntax inside.
-  if (!block || block.kind !== "opaque" && block.role !== "figure" && !block.children?.some(child => child.caption)) return null;
-  const neighbor = siblings[index + (after ? 1 : -1)];
-  if (neighbor?.kind === "prose" && neighbor.from === neighbor.to) return { changes: [], source, caret: neighbor.from };
-  const lineFrom = source.lastIndexOf("\n", block.from - 1) + 1, lead = source.slice(lineFrom, block.from + 1);
-  const inItem = item => item?.kind === "item" || item?.role === "item-continuation";
-  const previous = siblings.slice(0, index).filter(item => item.from < item.to).at(-1);
-  // Inside a list item or quote, or before front matter, plain newlines would change the structure.
-  if (inItem(block) || inItem(previous) && /^[ \t]/.test(lead) || /^\s*>/.test(source.slice(block.from, block.to)) ||
-      !after && (lead.slice(0, -1).trim() || !block.from && /^---[ \t]*\r?\n/.test(source))) return null;
-  let at = after ? block.to : lineFrom;
-  if (after) {
-    const comments = projectComments(source, format).spans;
-    while (at < source.length && source[at - 1] !== "\n") {
-      const comment = comments.find(span => span.from <= at && at < span.to);
-      if (!comment && !/\s/.test(source[at])) return null;
-      at = comment ? comment.to : at + 1;
-    }
-    // A Typst label on a later line still names this block.
-    const label = format === "typst" && /^\s*<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>[ \t]*(?:\r?\n|$)/u.exec(source.slice(at));
-    at += label ? label[0].length : 0;
-    at += /^(?:\r?\n)*/.exec(source.slice(at))[0].length;
-  }
-  const opened = openParagraph(snapshot, at), context = opened && contextOf(opened.fresh.blocks, opened.field);
-  return context?.siblings.length === siblings.length + 1 && context.index === index + (after ? 1 : 0) ? opened.plan : null;
 }

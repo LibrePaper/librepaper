@@ -1,4 +1,4 @@
-import { compileSourceEdits } from "../source-edits.js";
+import { compileSourceEdits } from "../../source-edits.js";
 import { planList } from "./lists.js";
 import { parseDocument } from "./parse.js";
 

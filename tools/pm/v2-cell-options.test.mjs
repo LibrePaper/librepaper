@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planEdit } from "../../web/src/lib/compiler-visual/source/model.js";
 const build = options => '```{r}\n#| label: lst-output\n' + options + '\n#| echo: true\nprint(head(df))\n```\n\nFollowing.';
 function edit(source, word, replacement) {
   const parsed = parseDocument(source, "quarto"), field = parsed.fields.find(field => field.caption && field.text.includes(word));

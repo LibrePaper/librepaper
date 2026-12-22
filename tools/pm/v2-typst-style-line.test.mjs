@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planMarkRange } from "../../web/src/lib/prosemirror-v2/mark-range.js";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { planMarkRange } from "../../web/src/lib/compiler-visual/source/mark-range.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
 
 for (const [command, mark] of [["super", "superscript"], ["sub", "subscript"], ["strong", "strong"], ["emph", "em"]]) {
   test(`Typst #${command} preserves prose ownership on a whole line`, () => {

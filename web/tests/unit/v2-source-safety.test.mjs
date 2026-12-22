@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
-import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
+import { planEdit } from "../../src/lib/compiler-visual/source/model.js";
+import { parseDocument } from "../../src/lib/compiler-visual/source/parse.js";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 
 await loadOrgSyntaxForTests();

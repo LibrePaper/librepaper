@@ -1,12 +1,18 @@
 # Compiler-backed Visual and Preview
 
-Markdown, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write. Rebuild the reader and server after changing build inputs.
+Markdown, Quarto, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write. Rebuild the reader and server after changing build inputs.
 
 - `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
 - `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
 - Production builds always include the patched Q2 Visual worker. A clean build creates the conventional ignored `web/wasm/q2` package from the verified archive and patch; CI may provide the same directory as a downloaded artifact. Its manifest fingerprints source, patch, build script and generated outputs, and stale conventional packages are rebuilt.
 - `Q2_ROOT` supplies a prebuilt patched package, but production accepts it only when the JS glue and WASM match the pinned hashes. The patched Q2 worker powers Visual and Preview. See the [Q2 build and package notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
+
+## How Visual locates editable source
+
+Use the compiler’s mapping from rendered HTML to source whenever it identifies the complete edit. For Typst calls, links, images and equations, Visual also checks the range against Typst’s incremental syntax tree in WASM. Org uses the shared Org syntax tree. For Quarto equations, Visual checks the rendered TeX against the exact source between two verified text runs.
+
+The helpers in `web/src/lib/compiler-visual/source/` plan source changes and check syntax where the mapping alone is insufficient. For example, a caption’s text range cannot establish which LaTeX figure owns the image. Formatting across several runs also needs the positions of the surrounding delimiters. When a compiler can supply those positions, expose them through its adapter and keep the decision to allow the edit in LibrePaper.
 
 ## Build locally
 

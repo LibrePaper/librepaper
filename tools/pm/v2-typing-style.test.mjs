@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planTypingStyle } from "../../web/src/lib/prosemirror-v2/typing-style.js";
+import { parseDocument } from "../../web/src/lib/compiler-visual/source/parse.js";
+import { planTypingStyle } from "../../web/src/lib/compiler-visual/source/typing-style.js";
 import { loadOrgSyntaxForTests } from "../../web/tests/helpers/org-syntax.mjs";
 
 function type(source, format, body, offset, text, marks) {

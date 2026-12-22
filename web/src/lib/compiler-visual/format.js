@@ -1,9 +1,9 @@
-import { parseDocument } from "../prosemirror-v2/parse.js";
+import { parseDocument } from "./source/parse.js";
 import { htmlFormat } from "./html-format.js";
 import { codeFormat, inlineMathFormat, markFormat } from "./marks.js";
-import { latexHeadingStart, latexHeadingPrefix } from "../prosemirror-v2/latex.js";
-import { planHeading, maxHeadingLevel } from "../prosemirror-v2/headings.js";
-import { listDepth, listFormat } from "../prosemirror-v2/list-actions.js";
+import { latexHeadingStart, latexHeadingPrefix } from "./source/latex.js";
+import { planHeading, maxHeadingLevel } from "./source/headings.js";
+import { listDepth, listFormat } from "./source/list-actions.js";
 import { compileSourceEdits } from "../source-edits.js";
 
 const marks = new Set(["bold", "italic", "superscript", "subscript", "underline"]);
