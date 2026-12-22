@@ -51,6 +51,9 @@ enum Keep {
 struct FirstSyncBody {
     project: String,
     keep: Keep,
+    /// Freshness proof returned by the immediately preceding comparison.
+    #[serde(default)]
+    review_token: Option<String>,
     #[serde(default)]
     branch: Option<String>,
 }
@@ -105,6 +108,37 @@ fn load_state(inner: &Inner, repo: &Path) -> Result<State, Failure> {
         .load()
         .map_err(|error| failed(&error))?
         .ok_or_else(|| failed(&Error::NotLinked))
+}
+
+/// Fingerprints the Git inputs used by a comparison. The token is not an
+/// authorization credential; it is a stale-review guard and is recomputed
+/// while the connection lock is held before an approved operation starts.
+async fn review_token(repo: &Path, project_revision: &str) -> Result<String, Failure> {
+    let branch = super::git::branch_name(repo).await?;
+    let mut parts = vec![branch];
+    for args in [
+        vec!["rev-parse", "--verify", "HEAD"],
+        vec!["rev-parse", "--verify", "refs/librepaper/main"],
+        vec!["rev-parse", "--verify", "@{upstream}"],
+    ] {
+        let output = run(repo, Limit::Local, &args).await?;
+        parts.push(if output.success() {
+            String::from_utf8_lossy(&output.stdout).trim().to_owned()
+        } else {
+            "<absent>".to_owned()
+        });
+    }
+    for name in [".librepaperignore", ".gitignore"] {
+        let path = repo.join(name);
+        let value = match std::fs::read(path) {
+            Ok(bytes) => librepaper_base::digest::Digest::of(&bytes).to_hex(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => "<absent>".into(),
+            Err(error) => return Err(refuse(500, format!("could not read {name}: {error}"))),
+        };
+        parts.push(value);
+    }
+    parts.push(project_revision.to_owned());
+    Ok(librepaper_base::digest::Digest::of(parts.join("\n").as_bytes()).to_hex())
 }
 
 /// The project's named versions fetched into `refs/librepaper/main`, and not
@@ -169,28 +203,30 @@ async fn web_preview(
     inner: &Inner,
     connection: &Connection,
     state: &State,
-) -> Result<Value, Failure> {
+) -> Result<(Value, String), Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, link) = (connection.repo(), state.link.clone());
     let handle = tokio::runtime::Handle::current();
     let found =
-        tokio::task::spawn_blocking(move || handle.block_on(preview(&client, &root, &link, &[])))
+        tokio::task::spawn_blocking(move || handle.block_on(librepaper_sync::preview_with_revision(&client, &root, &link, &[])))
             .await
             .map_err(|_| refuse(500, "the check stopped"))?
             .map_err(|error| failed(&error))?;
+    let revision = found.1;
+    let found = found.0;
     let blocked: Vec<Value> = found
         .blocked
         .iter()
         .map(|(path, reason)| json!({"path": path, "reason": reason}))
         .collect();
-    Ok(json!({
+    Ok((json!({
         "project_only": found.project_only,
         "local_only": found.local_only,
         "different": found.different,
         "equal": found.equal,
         "blocked": blocked,
         "excluded": found.excluded,
-    }))
+    }), revision))
 }
 
 /// Origin's branches, without `HEAD`.
@@ -427,7 +463,8 @@ async fn check(
                 origin_branches(&repo).await?
             };
             let branch = current_branch_of(&repo).await?;
-            first_sync = json!({"preview": found?, "branches": branches, "branch": branch});
+            let (preview, revision) = found?;
+            first_sync = json!({"preview": preview, "project_revision": revision, "branches": branches, "branch": branch});
         } else {
             project_side = project_changes(&repo).await?;
             let planned = web_plan(inner, &connection).await;
@@ -463,6 +500,10 @@ async fn check(
             "branch": branch_side,
             "origin": origin_side,
             "branches": branches,
+            "review_token": review_token(
+                &repo,
+                first_sync["project_revision"].as_str().unwrap_or("none"),
+            ).await?,
         }))
     })
     .await
@@ -901,6 +942,13 @@ pub(super) async fn handle_first_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
+    if body.review_token.is_none() {
+        return answer(Err(refuse_because(
+            409,
+            "review-required",
+            "Compare this connection again before syncing.",
+        )));
+    }
     let result = first_sync(inner, origin, &body).await;
     if let Ok(connection) = open_connection(inner, origin, &body.project) {
         super::activity::record(&connection, "first-sync", &result);
@@ -928,6 +976,16 @@ async fn first_sync(
         }
         if open_merge(&connection, &repo).await? {
             return Err(merging(inner, &connection).await);
+        }
+        if let Some(supplied) = body.review_token.as_deref() {
+            let (_, project_revision) = web_preview(inner, &connection, &state).await?;
+            if supplied != review_token(&repo, &project_revision).await? {
+                return Err(refuse_because(
+                    409,
+                    "review-stale",
+                    "The repository changed after comparison. Compare again before syncing.",
+                ));
+            }
         }
         refuse_uncommitted(&connection, &repo).await?;
         if !local {
@@ -1159,6 +1217,7 @@ mod tests {
         FirstSyncBody {
             project: site.project(),
             keep,
+            review_token: None,
             branch: None,
         }
     }
