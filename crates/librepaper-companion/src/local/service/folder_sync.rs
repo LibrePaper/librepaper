@@ -134,7 +134,19 @@ fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure>
     }
 }
 
-pub(super) async fn handle(
+pub(super) fn handle<'a>(
+    inner: &'a Arc<Inner>,
+    headers: &'a HeaderMap,
+    origin: Option<&'a str>,
+    request: Request<Body>,
+    route: Route,
+) -> futures_util::future::BoxFuture<'a, Reply> {
+    // The native picker makes this future large. Keep it out of the shared
+    // dispatcher's stack so other routes do not carry the picker state.
+    Box::pin(handle_request(inner, headers, origin, request, route))
+}
+
+async fn handle_request(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
     origin: Option<&str>,
