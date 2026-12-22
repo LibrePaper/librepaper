@@ -94,6 +94,25 @@ test("an ignored-only target cannot authorize deleting project files", async () 
   assert.deepEqual(sync.plan("toTarget", { rows: [{ path: "paper.tex", action: "export" }] }).deletions, []);
 });
 
+test("review infers transfer defaults and keeps flagged empty-target rows in conflict", () => {
+  const sync = createSync(adapter());
+  const review = sync.review(comparison("classifications", [
+    { path: "incoming.tex", kind: "import", remote: true },
+    { path: "outgoing.tex", kind: "export", local: true },
+    { path: "deleted-local.tex", kind: "deletedLocal", remote: true },
+    { path: "deleted-remote.tex", kind: "deletedRemote", local: true },
+    { path: "conflict.tex", kind: "conflict", local: true, remote: true },
+    { path: "old-target.tex", kind: "export", action: "export", local: true, emptyTarget: true },
+    { path: "same.tex", kind: "same", local: true, remote: true, emptyTarget: true },
+    { path: "blocked.tex", kind: "blocked", local: true, emptyTarget: true },
+  ]));
+  assert.deepEqual(review.rows.map(({ kind, action }) => [kind, action]), [
+    ["import", "import"], ["export", "export"], ["deletedLocal", "deleteRemote"],
+    ["deletedRemote", "deleteLocal"], ["conflict", "skip"], ["conflict", "skip"],
+    ["same", "skip"], ["blocked", null],
+  ]);
+});
+
 test("a late snapshot or read cannot restore a superseded review", async () => {
   const oldSnapshot = Promise.withResolvers();
   const oldRead = Promise.withResolvers();
@@ -182,6 +201,26 @@ test("a cancelled partial operation retries under the original plan and records 
   assert.deepEqual(progress.map(({ phase, completed, operationId }) => [phase, completed, operationId]), [
     ["applying", 0, plan.operationId], ["applying", 1, plan.operationId], ["cancelled", 1, plan.operationId],
     ["retrying", 0, plan.operationId], ["complete", 2, plan.operationId],
+  ]);
+});
+
+test("a stopped transfer reports the actual completed count and leaves history alone", async () => {
+  const output = { stopped: "conflicts" };
+  const progress = [];
+  const history = [];
+  const sync = createSync(adapter({
+    apply: (_plan, { onProgress }) => {
+      onProgress({ completed: 1 });
+      return output;
+    },
+    recordHistory: (plan) => history.push(plan.operationId),
+  }));
+  sync.review(comparison("one", [incoming("one.tex"), incoming("two.tex")]));
+  const plan = sync.plan("toProject");
+  assert.equal(await sync.apply(plan, { onProgress: (update) => progress.push(update) }), output);
+  assert.deepEqual(history, []);
+  assert.deepEqual(progress.map(({ phase, completed, total }) => [phase, completed, total]), [
+    ["applying", 0, 2], ["applying", 1, 2], ["stopped", 1, 2],
   ]);
 });
 

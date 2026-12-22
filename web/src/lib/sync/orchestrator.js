@@ -15,6 +15,10 @@ export { choose, resolve, select, selection } from "./plan.js";
 
 const REVIEW_TTL = 15 * 60 * 1000;
 const OPERATION_PREFIX = "sync:";
+const DEFAULT_ACTIONS = new Map([
+  ["import", "import"], ["export", "export"], ["deletedLocal", "deleteRemote"],
+  ["deletedRemote", "deleteLocal"], ["conflict", "skip"],
+]);
 let nextOperation = 0;
 
 /**
@@ -76,13 +80,12 @@ function normalize(snapshot) {
         throw new SyncError("selection", "The sync comparison has an invalid or duplicate path");
       }
       paths.add(row.path);
-      const empty = row.emptyTarget || (emptyTarget && !row.remote);
+      const empty = row.emptyTarget === true
+        || (emptyTarget && !row.remote && (row.kind === "conflict" || row.kind === "deletedRemote"));
       if (row.kind === "blocked") return { ...row, action: null, emptyTarget: empty };
-      if (empty && row.kind === "deletedRemote") {
-        return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
-      }
-      const action = row.action ?? ({ deletedLocal: "deleteRemote", deletedRemote: "deleteLocal" })[row.kind] ?? null;
-      return { ...row, action, emptyTarget: empty };
+      if (row.kind === "same") return { ...row, action: "skip", emptyTarget: empty };
+      if (empty) return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
+      return { ...row, action: row.action ?? DEFAULT_ACTIONS.get(row.kind) ?? null, emptyTarget: false };
     });
   }
 
@@ -323,6 +326,10 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
       controller.signal.throwIfAborted();
       const output = await (retrying ? adapter.retry(operationId, context) : adapter.apply(prepared, context));
       failures.delete(operationId);
+      if (output?.stopped) {
+        report({ phase: "stopped", failedPath: null });
+        return output;
+      }
       if (prepared) {
         try { await adapter.recordHistory?.(prepared); } catch { /* history is optional */ }
       }
