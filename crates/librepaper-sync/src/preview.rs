@@ -7,7 +7,6 @@ use std::path::Path;
 
 use librepaper_base::digest::Digest;
 use serde::Serialize;
-use librepaper_base::digest::Digest;
 
 use crate::client::Snapshot;
 use crate::files::inside;
