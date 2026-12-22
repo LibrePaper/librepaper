@@ -172,3 +172,15 @@ test('Dropbox preserves missing-scope 401 and tags stale upload conflicts', asyn
   globalThis.fetch = async () => Response.json({ error: { path: { '.tag': 'conflict' } } }, { status: 409 });
   await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), 'r1'), (error) => error.status === 409 && error.tag === 'stale' && error.stale === true);
 });
+
+test('Dropbox accepts a same-revision upload only when the returned hash matches the submitted bytes', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  const bytes = new Uint8Array([1, 2, 3]);
+  const hash = await contentHash(bytes);
+  globalThis.fetch = async () => Response.json({ rev: 'r1', content_hash: hash });
+
+  assert.deepEqual(await client.upload('/doc.tex', bytes, 'r1'), { rev: 'r1', hash });
+  await assert.rejects(client.upload('/doc.tex', new Uint8Array([4]), 'r1'), /Dropbox upload did not create a new revision/);
+});

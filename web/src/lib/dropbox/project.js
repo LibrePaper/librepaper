@@ -24,8 +24,7 @@ function endpoint(slug, suffix) {
   return `/api/documents/${encodeURIComponent(slug)}${suffix}`;
 }
 
-/** Read the accepted project tree, with pending suggestions removed. */
-export async function projectFiles(slug, key = "") {
+async function readProjectSnapshot(slug, key) {
   const snapshot = await jsonResponse(await fetch(endpoint(slug, "/project?unsuggested=1"), { headers: authHeaders(key) }));
   const entries = snapshot?.tree?.files;
   const texts = snapshot?.texts;
@@ -34,14 +33,32 @@ export async function projectFiles(slug, key = "") {
   if (!entries || typeof entries !== "object" || !texts || typeof texts !== "object") {
     throw new Error("LibrePaper returned an invalid project snapshot");
   }
+  return { entries, texts, blockedPaths };
+}
+
+async function textFile(path, entry, text, blocked) {
+  // Match the canonical LF bytes the project API stores.
+  if (typeof text !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
+  const bytes = encoder.encode(canonicalText(text));
+  return { path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked };
+}
+
+/** Read the reviewed path without fetching any asset contents. */
+export async function projectTextFile(slug, key, path) {
+  const { entries, texts, blockedPaths } = await readProjectSnapshot(slug, key);
+  const entry = Object.hasOwn(entries, path) ? entries[path] : null;
+  if (entry?.kind === "text") return textFile(path, entry, texts[path], blockedPaths.has(path));
+  if (entry) return { path, kind: entry.kind, blocked: blockedPaths.has(path) };
+  return null;
+}
+
+/** Read the accepted project tree, with pending suggestions removed. */
+export async function projectSnapshot(slug, key = "") {
+  const { entries, texts, blockedPaths } = await readProjectSnapshot(slug, key);
   const files = [];
   for (const [path, entry] of Object.entries(entries)) {
     if (entry.kind === "text") {
-      // The project API exposes canonical LF text. Hash and diff the same bytes
-      // that the server stores, regardless of Dropbox's original line endings.
-      if (typeof texts[path] !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
-      const bytes = encoder.encode(canonicalText(texts[path]));
-      files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: blockedPaths.has(path) });
+      files.push(await textFile(path, entry, texts[path], blockedPaths.has(path)));
     } else if (entry.kind === "asset") {
       const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(entry.digest)}`), { headers: authHeaders(key) });
       if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
@@ -50,7 +67,11 @@ export async function projectFiles(slug, key = "") {
       files.push({ path, kind: "asset", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: false });
     }
   }
-  return files.sort((a, b) => a.path.localeCompare(b.path));
+  return { files: files.sort((a, b) => a.path.localeCompare(b.path)), blockedPaths };
+}
+
+export async function projectFiles(slug, key = "") {
+  return (await projectSnapshot(slug, key)).files;
 }
 
 /** Apply selected Dropbox imports and local deletions as one checked change.

@@ -1,5 +1,5 @@
 import { plan, resolve } from "./plan.js";
-import { projectFiles, applyChanges, canonicalText } from "./project.js";
+import { projectSnapshot, projectTextFile, applyChanges, canonicalText } from "./project.js";
 import { checkPath } from "../paths.js";
 import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 import { contentHash } from "./api.js";
@@ -57,21 +57,32 @@ async function listDropboxFiles(client, folder) {
 }
 
 async function comparison(slug, client, folder, linkKey, base) {
-  const [local, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
-    projectFiles(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
+  const [{ files: local, blockedPaths }, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
+    projectSnapshot(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : null),
   ]);
   const localFiles = local.filter((file) => !ignored(file.path));
   const localKinds = new Map(localFiles.map((file) => [file.path, file.kind]));
   const remoteFiles = remote.map((file) => {
+    if (file.blocked === true) blockedPaths.add(file.path);
     const kind = localKinds.get(file.path) ?? checkPath(configResponse, file.path).kind ?? "blocked";
     const record = base[file.path];
     // Reuse the canonical hash for known bytes. Other text is normalized
     // when selected for import so preview needs only Dropbox metadata.
     const hash = kind === "text" && record && record.remoteHash === file.hash ? record.hash : file.hash;
-    return { ...file, rawHash: file.hash, hash, kind, blocked: file.blocked === true || kind === "blocked" };
+    return { ...file, rawHash: file.hash, hash, kind, blocked: blockedPaths.has(file.path) || kind === "blocked" };
   });
   const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
-  const rows = plan(localFiles, remoteFiles, filteredBase);
+  // Keep unsupported entries in the comparison so they still protect
+  // collisions and shared history. Hide only unrelated remote-only entries.
+  const foldedPathCounts = new Map();
+  for (const path of new Set([...localKinds.keys(), ...remoteFiles.map((file) => file.path)])) {
+    const key = path.normalize("NFC").toLowerCase();
+    foldedPathCounts.set(key, (foldedPathCounts.get(key) ?? 0) + 1);
+  }
+  const rows = plan(localFiles, remoteFiles, filteredBase).filter((row) =>
+    !configResponse || row.local || row.remote?.kind !== "blocked" ||
+    foldedPathCounts.get(row.path.normalize("NFC").toLowerCase()) > 1 ||
+    blockedPaths.has(row.path) || Object.hasOwn(filteredBase, row.path));
   const emptyTarget = !rows.some((row) => row.remote && row.kind !== "blocked");
   return { rows, filteredBase, ignored, ignoreRevision, emptyTarget };
 }
@@ -111,9 +122,8 @@ export async function preview(slug, client, folder, linkKey = "") {
 export async function differences(slug, client, folder, row, linkKey = "") {
   if (row.local?.kind === "asset" || row.remote?.kind === "asset") return { binary: true };
   if ((row.local?.size ?? row.local?.bytes?.byteLength ?? 0) > DIFF_SIZE_LIMIT || (row.remote?.size ?? 0) > DIFF_SIZE_LIMIT) return { too_large: true };
-  const files = await projectFiles(slug, linkKey);
-  const local = files.find((file) => file.path === row.path);
-  if (!sameVersion(local, row.local)) throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true });
+  const local = await projectTextFile(slug, linkKey, row.path);
+  if (local?.kind !== row.local?.kind || local?.blocked || !sameVersion(local, row.local)) throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true });
   let remote = null;
   if (row.remote) {
     const bytes = await client.download(fullPath(folder, row.path), row.remote.rev, row.remote.id);
@@ -121,7 +131,7 @@ export async function differences(slug, client, folder, row, linkKey = "") {
     remote = canonicalText(decoder.decode(bytes));
   }
   return {
-    local: local ? decoder.decode(local.bytes) : null,
+    local: local && "bytes" in local ? decoder.decode(local.bytes) : null,
     remote,
   };
 }
