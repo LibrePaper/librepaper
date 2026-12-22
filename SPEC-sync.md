@@ -459,6 +459,56 @@ tree that will be transferred. These are requirements for a safe implementation.
 Adapter rollback support varies; shipped behavior and known gaps are documented
 in §5.
 
+### Implemented safeguards and recovery evidence
+
+This section describes behavior currently shipped in the sync implementation.
+The requirements above describe the complete contract; this list does not
+claim that every target has transactional rollback.
+
+- **Plain-folder CLI:** a pull stages project bytes before changing the folder.
+  Immediately before each replacement or deletion it checks that the local
+  bytes still match the scan. Before changing an existing file it publishes a
+  recovery copy at `.librepaper-sync-recovery/<operation>/<path>`, then saves a
+  one-file intent in sync state. On the next `pull` or `push`, a matching
+  after-version completes that intent. If the file matches neither its saved
+  before nor after version, the path is marked uncertain. Uncertain paths
+  require comparison and cannot serve as an agreed baseline for deletion or
+  overwrite. Earlier completed files can remain changed if a later operation
+  fails; copies are evidence for recovery, not an automatic whole-folder
+  rollback. The desktop Git panel has no manual plain-folder sync flow.
+- **CLI and Git push replay:** the sender persists the complete request before
+  sending. Retry uses the saved request and operation key. The server stores a
+  bounded receipt for 24 hours, scoped to the actor and request key, and binds
+  it to the request digest. Within retention, an identical retry returns the
+  recorded outcome; a different payload cannot reuse the key. After retention,
+  inspect History and the target before starting a new request because the
+  first request may have committed before its response was lost.
+- **Dropbox baseline storage:** migration `0025_sync_baselines.sql` stores
+  per-document, account, provider and target fingerprints. It does not store
+  credentials or file contents. A baseline advances only for versions known
+  to agree; interrupted multi-file writes report partial progress and require
+  a fresh comparison before retry.
+- **Git desktop status:** connection status reports `features: 3`. During an
+  open merge it also reports a top-level `merge_review_token`, calculated from
+  `HEAD`, `MERGE_HEAD` and the index entries. Abort and commit send that token;
+  the companion recomputes it while holding the connection lock and refuses a
+  stale action. Conflict resolution and staging change the token, so the UI
+  must read the latest status before abort or commit.
+
+#### Contract regression map
+
+| Safety rule | Regression coverage | Focused command |
+| --- | --- | --- |
+| Shared same/add/edit/delete/conflict classification | `tests/sync-contract.json`, consumed by Rust and `web/tests/unit/dropbox-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/dropbox-plan.mjs` |
+| Excluded and unavailable paths do not become deletions | `crates/librepaper-sync/src/pull.rs` reconcile tests, including `an_excluded_path_preserves_the_previous_agreement` and `a_folder_pull_never_writes_or_records_an_excluded_path` | `cargo nextest run -p librepaper-sync` |
+| Scanned and excluded paths remain protected during folder pulls | `a_folder_file_the_scan_skips_is_not_written_over_by_the_web`, `a_folder_pull_never_writes_or_records_an_excluded_path` in `crates/librepaper-sync/src/pull.rs` | `cargo nextest run -p librepaper-sync` |
+| Merge actions reject changed index state and accept refreshed status tokens | `commit_requires_the_current_reviewed_merge_index`, `abort_requires_the_current_reviewed_merge_index` in companion connection tests | `cargo nextest run -p librepaper-companion` |
+| Replayed source change stays bound to its key and payload; receipt expiry | `crates/librepaper-server/src/server/source_change_tests.rs` | `cargo nextest run -p librepaper-server` |
+
+Run the crate-specific check and clippy commands from `AGENTS.md` when changing
+Rust implementation. The table lists focused regression commands; documentation
+changes alone require no checks.
+
 ### 7.1 Shape
 
 All four targets produce the same object. The panel reads nothing else about
