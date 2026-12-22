@@ -43,12 +43,12 @@
   }
 
   function applyTransfer(direction) {
-    const { rows: moving, deletions } = selected[direction];
+    const { deletions } = selected[direction];
     confirming = "";
     let plan;
     try {
       plan = sync.plan(direction, {
-        rows: moving, reviewedDeletions: deletions, message: direction === "toProject" ? versionName : "",
+        reviewedDeletions: deletions, message: direction === "toProject" ? versionName : "",
       });
     } catch {
       planError = m.dropbox_stale();

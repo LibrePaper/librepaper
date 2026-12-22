@@ -1,17 +1,16 @@
 <script>
   // The Sync panel. Every project that can be edited has one.
   //
-  // Every target shares the tab strip. SyncProvider draws each one that has no
-  // component of its own.
+  // Every target shares the tab strip. SyncFiles draws the two file targets;
+  // Git has a component of its own.
   import PanelTabs from "../PanelTabs.svelte";
-  import SyncProvider from "./SyncProvider.svelte";
-  import { availableSyncProviders, createProviderSync, selectSyncProvider } from "../../lib/sync/providers.js";
-  import { providerLabels, providersWithUI } from "./sync-provider-ui.js";
+  import SyncFiles from "./SyncFiles.svelte";
+  import { createSync } from "../../lib/sync/orchestrator.js";
+  import { syncTargets } from "./sync-targets.js";
   import { m } from "../../lib/paraglide/messages.js";
 
   let {
     open = false,
-    providers = providersWithUI,
     // The controller, the project and what the reader may do.
     web = null,
     slug = "",
@@ -32,17 +31,18 @@
   let selected = $state("");
   let tab = $state("sync");
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const availability = $derived({ project, web, slug, linkKey, desktop, connection });
-  const available = $derived(availableSyncProviders(providers, availability));
-  const provider = $derived(selectSyncProvider(available, selected, availability)?.id);
+  const available = $derived(syncTargets.filter((target) => !("available" in target) || target.available({ desktop })));
+  // What the person picked, else Dropbox on the website when it is there, else the first.
+  const chosen = $derived((available.find(({ id }) => id === selected)
+    ?? (desktop ? undefined : available.find(({ id }) => id === "dropbox")) ?? available[0])?.id);
 </script>
 
 {#snippet picker()}
   <label class="sync-provider">
     <span>{m.sync_with()}</span>
-    <select value={provider} onchange={(event) => selected = event.currentTarget.value}>
-      {#each available as entry (entry.id)}
-        <option value={entry.id}>{providerLabels(entry).name()}</option>
+    <select value={chosen} onchange={(event) => selected = event.currentTarget.value}>
+      {#each available as target (target.id)}
+        <option value={target.id}>{target.name()}</option>
       {/each}
     </select>
   </label>
@@ -52,15 +52,21 @@
   <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
     {#if available.length > 1}<header>{@render picker()}</header>{/if}
-    {#each available as entry (entry.id)}
-      <!-- The shared panel stays mounted: a sign-in may live in memory only. -->
-      {#if !entry.component || provider === entry.id}
+    {#each available as target (target.id)}
+      <!-- The file targets stay mounted: a sign-in may live in memory only. -->
+      {#if "component" in target}
+        {#if chosen === target.id}
+          {#key JSON.stringify([project, linkKey])}
+            {@const Component = target.component}
+            <Component {web} {slug} {linkKey} {open} {desktop} {connection} {tab}
+              {onhistory} {onconflict} {onfile} {fileReviewOpen} />
+          {/key}
+        {/if}
+      {:else}
         {#key JSON.stringify([project, linkKey])}
-          {@const labels = providerLabels(entry)}
-          {@const makeSync = (adapterContext) => createProviderSync(entry, adapterContext)}
-          {@const Component = entry.component ?? /** @type {import("svelte").Component<any>} */ (SyncProvider)}
-          <Component {project} {open} {web} {slug} {linkKey} {desktop} {connection} {revision} {pending}
-            {onhistory} {onconflict} {onfile} {fileReviewOpen} {tab} {labels} {makeSync} definition={entry} active={provider === entry.id} />
+          {@const sync = createSync(target.createAdapter({ project, slug, linkKey }))}
+          <SyncFiles {target} {sync} {project} {open} {desktop} {connection} {revision} {pending} {tab}
+            {onhistory} {onfile} active={chosen === target.id} />
         {/key}
       {/if}
     {/each}

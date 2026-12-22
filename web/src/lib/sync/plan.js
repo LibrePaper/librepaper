@@ -100,7 +100,7 @@ function index(entries) {
   return new Map(entries.map((entry) => [entry.path, entry]));
 }
 
-/** @param {SyncRow} row @param {string} action */
+/** @param {SyncRow} row @param {string | null | undefined} action */
 function allows(row, action) {
   switch (action) {
     case "import": return !!row.remote;
@@ -111,36 +111,16 @@ function allows(row, action) {
   }
 }
 
-/** @param {SyncRow} row */
-function isConflict(row) {
-  return row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote";
-}
-
 /** @param {string | null | undefined} action */
 export function isDeletion(action) {
   return action === "deleteLocal" || action === "deleteRemote";
 }
 
-/** @param {SyncRow} row @param {string} action */
-export function canSelect(row, action) {
-  if (!row || row.kind === "blocked") return false;
-  if (action === "skip") return true;
-  return (row.action === action || isConflict(row)) && allows(row, action);
-}
-
-/** @param {SyncDirection | string} direction @param {string} action */
-export function inDirection(direction, action) {
+/** @param {SyncDirection | string} direction @param {string | null | undefined} action */
+function inDirection(direction, action) {
   if (direction === "toProject") return action === "import" || action === "deleteLocal";
   if (direction === "toTarget") return action === "export" || action === "deleteRemote";
   return false;
-}
-
-/** @param {SyncChoices} choices @returns {Map<string, SyncAction | null>} */
-export function choiceMap(choices) {
-  if (Array.isArray(choices)) {
-    return new Map(choices.map(({ path, action }) => [path, action]));
-  }
-  return new Map(/** @type {ReadonlyMap<string, SyncAction | null>} */ (choices));
 }
 
 /**
@@ -151,7 +131,7 @@ export function choiceMap(choices) {
  * @param {string} [path]
  */
 export function choose(rows, choices, side, path) {
-  const next = choiceMap(choices);
+  const next = new Map(choices);
   for (const row of rows) {
     if (row.kind !== "conflict" || (path !== undefined && path !== row.path)) continue;
     const action = resolve(row, side);
@@ -168,12 +148,11 @@ export function choose(rows, choices, side, path) {
  * @param {SyncChoices} [choices]
  * @returns {SyncRow[]}
  */
-export function select(rows, direction, choices) {
-  const picked = choiceMap(choices);
+export function select(rows, direction, choices = new Map()) {
   const selected = [];
   for (const row of rows) {
-    const action = picked.has(row.path) ? picked.get(row.path) : row.action;
-    if (inDirection(direction, action) && canSelect(row, action)) selected.push({ ...row, action });
+    const action = choices.has(row.path) ? choices.get(row.path) : row.action;
+    if (inDirection(direction, action) && allows(row, action)) selected.push({ ...row, action });
   }
   return selected;
 }

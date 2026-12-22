@@ -15,8 +15,7 @@
  *   choiceRevision?: string,
  *   [key: string]: any,
  * }} SyncRow
- * @typedef {{path: string, action?: SyncAction | null}} SyncChoice
- * @typedef {ReadonlyMap<string, SyncAction | null> | readonly SyncChoice[]} SyncChoices
+ * @typedef {ReadonlyMap<string, SyncAction | null>} SyncChoices
  * `transfers` is for a target that moves everything in a direction at once or
  * nothing (Git): it lists the rows of each direction.
  * @typedef {{
@@ -29,7 +28,6 @@
  * }} SyncSnapshot
  * @typedef {Readonly<SyncSnapshot & {rows: readonly Readonly<SyncRow>[]}>} SyncReview
  * @typedef {{
- *   rows?: SyncChoices,
  *   reviewedDeletions?: Iterable<string>,
  *   message?: string,
  *   [key: string]: any,
@@ -57,13 +55,9 @@
  *   onProgress: (progress: Partial<Pick<SyncProgress, "completed" | "total" | "failedPath">>) => void,
  *   plan?: SyncPlan,
  * }} SyncOperationContext
- * @typedef {{
- *   connect: boolean, disconnect: boolean, read: boolean, history: boolean,
- *   ignore: boolean, retry: boolean, recover: boolean, cancel: boolean,
- * }} SyncCapabilities
  * The panel reads this from status(); a target may add its own details. Every
- * field but `connected` can be left out, and so can status() itself when there
- * is nothing to connect. `pending_id` names an interrupted transfer to retry.
+ * field but `connected` can be left out. `pending_id` names an interrupted
+ * transfer to retry.
  * @typedef {{
  *   connected: boolean, root?: string | null, signed_in?: boolean,
  *   missing?: boolean, pending_id?: string, [key: string]: any,
@@ -74,17 +68,17 @@
  * @typedef {{
  *   recover?: boolean,
  *   cancel?: boolean,
- *   connect?: (...args: any[]) => any,
- *   disconnect?: (...args: any[]) => any,
- *   status?: () => SyncStatus | Promise<SyncStatus>,
+ *   connect: (...args: any[]) => any,
+ *   disconnect: (...args: any[]) => any,
+ *   status: () => SyncStatus | Promise<SyncStatus>,
  *   snapshot: (...args: any[]) => SyncSnapshot | Promise<SyncSnapshot>,
- *   read?: (path: string, revision: string, ...args: any[]) => any,
+ *   read: (path: string, revision: string, ...args: any[]) => any,
  *   apply: (plan: SyncPlan, operation: SyncOperationContext) => any,
- *   history?: (...args: any[]) => any,
+ *   history: (...args: any[]) => any,
  *   recordHistory?: (plan: SyncPlan) => void | Promise<void>,
- *   retry?: (operationId: string, operation: SyncOperationContext) => any,
- *   readIgnore?: (...args: any[]) => any,
- *   saveIgnore?: (text: string, revision: string | null, ...args: any[]) => any,
+ *   retry: (operationId: string, operation: SyncOperationContext) => any,
+ *   readIgnore: (...args: any[]) => any,
+ *   saveIgnore: (text: string, revision: string | null, ...args: any[]) => any,
  * }} SyncAdapter
  *
  * The adapter pins snapshot revisions to its target and validates them before reads

@@ -29,6 +29,8 @@ try {
     window.projectChanges = [];
     window.remoteUploads = [];
     window.expireRemote = false;
+    // One upload of the first push fails once, as a Dropbox outage would.
+    window.failUpload = 'local-05.md';
     window.desktopMode = false;
     window.desktopAuthorizationUrls = [];
     window.desktopTokenCodes = [];
@@ -66,6 +68,7 @@ try {
       }
       if (path === 'https://content.dropboxapi.com/2/files/upload') {
         const arg=JSON.parse(init.headers['Dropbox-API-Arg']);
+        if (window.failUpload && arg.path.endsWith('/'+window.failUpload)) { window.failUpload=null; return json({error:{'.tag':'temporary'}},503); }
         window.remoteUploads.push({arg,bytes:[...new Uint8Array(init.body)]});
         const name=arg.path.split('/').at(-1);
         const hash=await contentHash(new Uint8Array(init.body));
@@ -264,7 +267,16 @@ try {
   assert.equal(await q('window.remoteUploads.length'),0);
   assert.equal(await q('window.localSnapshot.texts["remote.md"]'),'remote content');
   await clickText('Push 12 files to Dropbox');
+  // A transfer that stops part way says where, beside what is left after the automatic check.
+  await until('stopped transfer compared again',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Push 7 files to Dropbox")'));
+  const stopped = await q('document.querySelector(".sync-target").innerText');
+  assert.ok(stopped.includes('Sync failed.'),stopped);
+  assert.ok(stopped.includes('Sync stopped at local-05.md.'),stopped);
+  assert.equal(stopped.includes('local-04.md'),false,'a file already sent is not offered again');
+  assert.equal(await q('window.remoteUploads.length'),5,'the failed upload is not recorded');
+  await clickText('Retry');
   await until('exports finished',()=>q('window.remoteUploads.length===12 && document.querySelector(".conflict-file") && !document.querySelector(".push-action")'));
+  assert.deepEqual(await q('window.remoteUploads.map(upload=>upload.arg.path.split("/").at(-1))'),Array.from({length:12},(_,index)=>`local-${String(index).padStart(2,'0')}.md`),'Retry sends only the remaining files');
   await clickText("History");
   assert.deepEqual(await q('[...document.querySelectorAll("#git-pane-history .git-entry-name")].map(node=>node.textContent.trim())'),["Pushed 12 files","Pulled 1 file"]);
   assert.equal(await q('document.querySelector("#git-pane-history").textContent.includes("Review field notes")'),true);
