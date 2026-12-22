@@ -84,6 +84,11 @@ const read = state => key.getState(state) || { review: null, decorations: empty 
 
 export function isReviewUpdate(transaction) { return transaction.getMeta(key) !== undefined; }
 
+/** Drain ProseMirror 1.44.4's pending DOM selection before an external view update. */
+export function flushPendingSelection(view) {
+  if (view.hasFocus() && !view.composing) view.domObserver.forceFlush(true);
+}
+
 /** The host supplies a source map for the exact document being decorated. */
 export function createReviewPlugin(review, lookup) {
   return new Plugin({ key, state: {

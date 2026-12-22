@@ -1,4 +1,4 @@
-import { createReviewPlugin, updateReview } from "../prosemirror-shared/review.js";
+import { createReviewPlugin, flushPendingSelection, updateReview } from "../prosemirror-shared/review.js";
 import { reviewMap, shiftAuthors } from "../prosemirror-shared/review-map.js";
 
 // Only the active file's verified literal intervals participate. Even when
@@ -40,11 +40,13 @@ export function compilerReview(format, source, data, projection) {
       data = next?.authors && next.authors === authors ? { ...next, authors: data.authors } : next;
       authors = next?.authors;
       revision = source;
+      flushPendingSelection(view);
       refresh(view);
     },
     setPresence(view, next) {
       if (!peers.length && !next.length) return;
       peers = next;
+      flushPendingSelection(view);
       refresh(view);
     },
   };

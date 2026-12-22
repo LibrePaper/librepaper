@@ -1,6 +1,7 @@
 import { createLanding } from "../prosemirror-shared/landing.js";
 import { hiddenComment } from "./hidden-comment.js";
 import { compilerReview } from "./review.js";
+import { flushPendingSelection } from "../prosemirror-shared/review.js";
 import { objectPaste } from "./object-clipboard.js";
 import { importClipboard } from "../clipboard-import.js";
 import { clipboardSource } from "../clipboard-write.js";
@@ -1398,6 +1399,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     decorations: state => state.doc === diagnosticDoc ? diagnosticSet : null,
   } });
   function setDiagnostics(list = []) {
+    flushPendingSelection(view);
     const current = snapshot?.active || snapshot?.main;
     diagnosticDoc = view.state.doc;
     if (!current || !snapshot) return;

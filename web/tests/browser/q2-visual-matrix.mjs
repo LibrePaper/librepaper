@@ -115,6 +115,38 @@ async function interactions(page) {
   console.log(JSON.stringify({ q2RemoteMainMs: performance.now() - remoteStart }));
 }
 
+async function presenceSelectionRace(page) {
+  const source = "First paragraph stays unchanged.\n\nTarget paragraph has replace me here.\n";
+  const from = source.indexOf("replace me");
+  const to = from + "replace me".length;
+  const race = async (trigger, description, expectPeerCaret = false) => {
+    const paper = await open(page, "quarto", source);
+    await page.evaluate(trigger => {
+      const visual = document.querySelector(".compiler-visual");
+      const walker = document.createTreeWalker(visual, NodeFilter.SHOW_TEXT);
+      let start = null, end = null;
+      for (let node; (node = walker.nextNode());) {
+        const at = node.data.indexOf("replace me");
+        if (at < 0) continue;
+        start = [node, at]; end = [node, at + "replace me".length]; break;
+      }
+      if (!start) throw Error("replacement text is absent from the visual DOM");
+      visual.focus();
+      getSelection().setBaseAndExtent(start[0], start[1], end[0], end[1]);
+      if (trigger === "presence") window.injectPeerCursor(0);
+      else window.editorComponent().setDiagnostics([]);
+    }, trigger);
+    if (expectPeerCaret) await paper.locator(".pm-peer-caret").waitFor({ state: "attached" });
+    await page.keyboard.type("replacement");
+    const expected = source.slice(0, from) + "replacement" + source.slice(to);
+    assert.equal(await read(page), expected, `${description} preserves and applies the native replacement selection`);
+    assert.equal(await paper.locator("p").first().innerText(), "First paragraph stays unchanged.",
+      `${description} does not write into the preceding paragraph`);
+  };
+  await race("presence", "peer decoration", true);
+  await race("diagnostics", "diagnostic update");
+}
+
 async function vimKeys(page) {
   const marker = "Alpha 😀 bravo and charlie.";
   const source = marker + "\n";
@@ -1181,6 +1213,7 @@ export async function checkQ2Visual(page, mode) {
   if (mode !== "bench") {
     await scenario(page, "artifact", artifact);
     await scenario(page, "editing", interactions);
+    await scenario(page, "presence selection race", presenceSelectionRace);
     await scenario(page, "Vim keys", vimKeys);
     await scenario(page, "Source fallback", sourceFallback);
     await scenario(page, "Quarto preamble host", quartoPreambleHost);

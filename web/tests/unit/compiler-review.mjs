@@ -23,6 +23,7 @@ test("compiler review spans skip generated and included content and preserve gra
 
 test("review metadata survives compilation, clears stale marks and never edits the PM document", () => {
   let projection = null;
+  const events = [];
   const review = compilerReview("typst", source, {
     comments: [{ from: 1, to: 3, id: "c" }],
     authors: { spans: [{ from: 4, to: 5, key: "a" }] },
@@ -30,25 +31,44 @@ test("review metadata survives compilation, clears stale marks and never edits t
       gaps: [{ at: 4, fragments: [{ change: "x", text: "deleted" }] }] },
   }, () => projection);
   const view = {
+    focused: true,
+    composing: false,
     state: EditorState.create({ doc, plugins: [review.plugin] }),
+    hasFocus() { return this.focused; },
+    domObserver: { forceFlush(force) { assert.equal(force, true); events.push("flush"); } },
     dispatch(tr) {
       assert.equal(tr.docChanged, false);
       assert.equal(tr.getMeta("addToHistory"), false);
+      events.push("dispatch");
       this.state = this.state.apply(tr);
     },
   };
   const marks = () => review.plugin.props.decorations(view.state).find().map(d => [d.from, d.to]);
   review.setPresence(view, [{ anchor: 6, head: 5, peer: "p" }]);
+  assert.deepEqual(events, ["flush", "dispatch"]);
+  events.length = 0;
   assert.deepEqual(marks(), []);
   projection = { file, source, intervals, doc };
   review.refresh(view);
+  events.length = 0;
   assert.deepEqual(marks().sort(), [[1, 3], [6, 6], [6, 7], [6, 8], [7, 7], [7, 8]]);
   review.setPresence(view, []);
+  assert.deepEqual(events, ["flush", "dispatch"]);
+  events.length = 0;
   assert.equal(marks().length, 4);
   review.setReview(view, {});
   assert.deepEqual(marks(), []);
   review.setPresence(view, [{ anchor: 5, peer: "p" }]);
   assert.deepEqual(marks(), [[7, 7]]);
+  events.length = 0;
+  view.composing = true;
+  review.setPresence(view, [{ anchor: 4, peer: "p" }]);
+  assert.deepEqual(events, ["dispatch"]);
+  events.length = 0;
+  view.composing = false;
+  view.focused = false;
+  review.setPresence(view, [{ anchor: 3, peer: "p" }]);
+  assert.deepEqual(events, ["dispatch"]);
   review.sourceChanged(source + "!");
   review.refresh(view);
   assert.deepEqual(marks(), []);

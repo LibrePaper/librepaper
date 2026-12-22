@@ -14,7 +14,7 @@ function harness({ lint, mapRange = () => true }) {
   globalThis.LIBREPAPER_MODULES = { ...(globalThis.LIBREPAPER_MODULES || {}), harper: "/harper.wasm" };
   const plugin = visualProofing({ format: "markdown", dialect: "american", enabled: true, delay: 0, lint, mapRange });
   const initial = EditorState.create({ schema, doc: schema.node("doc", null, [schema.node("paragraph", null, schema.text("hello world"))]), plugins: [plugin] });
-  const view = { state: initial, dispatch(transaction) { this.state = this.state.apply(transaction); }, updateState(state) { this.state = state; } };
+  const view = { state: initial, hasFocus: () => false, dispatch(transaction) { this.state = this.state.apply(transaction); }, updateState(state) { this.state = state; } };
   const pluginView = plugin.spec.view(view);
   return { plugin, view, pluginView, replace(text) {
     const nextDoc = schema.node("doc", null, [schema.node("paragraph", null, schema.text(text))]);

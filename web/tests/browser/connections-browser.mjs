@@ -82,7 +82,9 @@ try {
   const offlineLabel = () => b.evaluate(`document.querySelector('nav .presence .presence-offline')?.textContent.trim() ?? null`);
   const openSettingsAt = async (name) => {
     await b.evaluate('window.dispatchEvent(new CustomEvent("librepaper:open-settings"))'); await flush();
-    await b.evaluate(`[...document.querySelectorAll(".settings-nav-item")].find(item => item.textContent.trim() === ${JSON.stringify(name)}).click()`); await flush();
+    const button = `[...document.querySelectorAll(".settings-nav-item")].find(item => item.textContent.trim() === ${JSON.stringify(name)})`;
+    await until(`${name} settings button`, () => b.evaluate(`Boolean(${button})`), 3000);
+    await b.evaluate(`${button}.click()`); await flush();
   };
   await until('connected presence',()=>b.evaluate('document.querySelector("nav .presence .presence-offline") === null'),10000);
 
