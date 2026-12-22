@@ -96,7 +96,7 @@ const connectionApi = {
     return { status: structuredClone(scene().connection), steps: [], pushed: { files: 0 } };
   },
   readFileConnection: async (project, path, side, reviewToken) => { record("readFileConnection", path, side, reviewToken); return { old: "before", new: "after" }; },
-  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
+  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return { status: structuredClone(scene().connection) }; },
   panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
   resolveConnection: async (project, path, keep, revision) => {
@@ -369,7 +369,7 @@ window.gitPanelCheck = async () => {
   const interrupted = "an earlier push was interrupted before its outcome was known; run \`librepaper push\` to settle it first";
   await mountWeb({
     connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check },
-    pullAnswer: { fail: { status: 409, body: { reason: "pending", error: interrupted } } },
+    pullAnswer: { fail: { status: 409, body: { reason: "pending", pending_id: "send-1", error: interrupted } } },
     retryAnswer: { status: connectedStatus, pushed: { files: 1 } },
     pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
   }, { desktop: true });
