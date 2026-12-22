@@ -137,17 +137,15 @@ command depends on them.
 | Dropbox client | #168, `web/src/lib/dropbox/api.js` | OAuth with PKCE, list, download, upload, delete, all checked by revision |
 | Dropbox comparison | #168, `web/src/lib/dropbox/plan.js` | Three-way comparison, with Dropbox identity and revision checks in transfer.js |
 | Dropbox transfer | #168, `web/src/lib/dropbox/transfer.js` | Separate reviewed pulls and pushes, revision checks, progress on partial writes |
-| Desktop connections | `crates/librepaper-companion/src/local/service/connection*.rs` | Git only: a managed clone, or a chosen repository |
-| Sync engine | `crates/librepaper-sync` | Shared Git and CLI sync engine, with plain folders available through the CLI |
+| Desktop connections | `crates/librepaper-companion/src/local/service/` | Managed Git clones, chosen Git repositories and plain folders |
+| Sync engine | `crates/librepaper-sync` | Shared Git and plain-folder engine for the desktop and CLI |
 | Checked project writes | `POST /api/documents/{slug}/source-change` | All or nothing, refuses stale files |
 
 ### Problems in the current code this design must solve
 
-1. **#168's sign-in cannot work in the desktop app.** It opens an empty popup
-   and then navigates it. The desktop window handler denies every new window
-   (`desktop/src/main.rs`, `on_new_window`) and sends web addresses to the
-   system browser, so `window.open` returns nothing and `connect()` reports a
-   blocked popup. See [9.3](#93-sign-in-in-the-desktop-app).
+1. **#168 used a popup.** The desktop window handler sends external addresses
+   to the system browser. The desktop panel uses a one-time authorization code
+   from that browser. See [9.3](#93-sign-in-in-the-desktop-app).
 2. **#168 is configured when the web app is built** (`VITE_DROPBOX_APP_KEY`).
    Self-hosters use a published image and cannot set it. See
    [9.1](#91-configuration).
@@ -156,8 +154,6 @@ command depends on them.
 4. **Dropbox baselines are local to each browser.** The browser records both
    the canonical text hash and the original Dropbox hash, ID and revision.
    Another browser needs its own comparison. See §10.
-5. **The desktop app refuses a folder that is not a Git repository.** See
-   [12](#12-folder-on-this-computer).
 
 ## 6. The Sync panel
 
@@ -465,17 +461,18 @@ This section describes the implementation on the development branch.
 The requirements above describe the complete contract; this list does not
 claim that every target has transactional rollback.
 
-- **Plain-folder CLI:** a pull stages project bytes before changing the folder.
+- **Plain folders:** a desktop Push to folder or CLI pull stages project bytes
+  before changing the folder.
   Immediately before each replacement or deletion it checks that the local
   bytes still match the scan. Before changing an existing file it publishes a
   recovery copy at `.librepaper-sync-recovery/<operation>/<path>`, then saves a
-  one-file intent in sync state. On the next `pull` or `push`, a matching
+  one-file intent in sync state. When sync next recovers the pending intent, a matching
   after-version completes that intent. If the file matches neither its saved
   before nor after version, the path is marked uncertain. Uncertain paths
   require comparison and cannot serve as an agreed baseline for deletion or
   overwrite. Earlier completed files can remain changed if a later operation
   fails; copies are evidence for recovery, not an automatic whole-folder
-  rollback. The desktop Git panel has no manual plain-folder sync flow.
+  rollback. The desktop and CLI share this recovery state.
 - **CLI and Git push replay:** the sender persists the complete request before
   sending. Retry uses the saved request and operation key. The server stores a
   bounded receipt for 24 hours, scoped to the actor and request key, and binds
@@ -1085,6 +1082,15 @@ Older pages retain the existing routes.
 | `folders/ignore/read` | Read the root ignore file |
 | `folders/ignore/save` | Save reviewed rules to the root ignore file |
 | Git compare and transfer routes | Return the visible remote and branch and pinned refs. Reject stale refs. Push names the compared destination. A new-branch preview identifies the shared commit and project revision, which the companion verifies before creating the branch. |
+
+A folder check can persist agreements for paths whose current versions match
+on both sides. Differing paths keep their existing baseline until resolved.
+
+A folder apply request includes the transfer direction, the exact reviewed
+paths to apply, the paths to leave alone, the exact confirmed deletion paths
+and the preview token returned by the check. Apply requires a token for the
+current preview and rejects stale versions, paths or deletion sets. Conflicts
+left alone include skipped paths and paths resolved for the other direction.
 
 Git destination changes require a fresh comparison. Pushes to an alternate branch
 require confirmation. New-branch push never force-pushes and refuses when there

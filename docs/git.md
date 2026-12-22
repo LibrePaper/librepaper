@@ -203,8 +203,8 @@ Review the current file and its recovery copy before resolving a conflict or
 choosing `--mine` or `--theirs`. Keep the recovery directory until you no
 longer need those original bytes. The copies preserve each file's earlier
 bytes. Earlier successful file operations can remain applied if a later
-operation fails. The desktop Git panel does not provide manual plain-folder
-sync.
+operation fails. The desktop [Local folder provider](#sync-a-local-folder) uses
+the same recovery state.
 
 ## GitHub Action
 
