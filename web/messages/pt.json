@@ -4055,6 +4055,8 @@
   "syncprovider_preview_failed": "Não foi possível verificar as alterações.",
   "syncprovider_history_unavailable": "O histórico não está disponível para este destino de sincronização.",
   "syncprovider_ignore_unavailable": "As regras de exclusão não estão disponíveis para este destino de sincronização.",
+  "syncprovider_unavailable": "O destino da sincronização não está disponível.",
+  "syncprogress_failed_path": "A sincronização parou em {path}.",
   "sync_conflicts": "Conflitos de arquivos",
   "sync_keep": "Manter:",
   "sync_all": "Todos os arquivos",

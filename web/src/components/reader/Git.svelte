@@ -52,7 +52,7 @@
     {#if available.length > 1}<header>{@render picker()}</header>{/if}
     {#each available as entry (entry.id)}
       {#if entry.keepMounted || provider === entry}
-        {#key project}
+        {#key JSON.stringify([project, linkKey])}
           {@const labels = providerLabels(entry)}
           {@const makeSync = (adapterContext) => createProviderSync(entry, adapterContext)}
           {@const Component = entry.component ?? /** @type {import("svelte").Component<any>} */ (SyncProvider)}

@@ -21,6 +21,8 @@
   <div class="sync-progress">
     {#if progress.phase === "cancelled"}
       <p class="panel-meta" role="status">{m.syncprogress_cancelled()}</p>
+    {:else if progress.failedPath}
+      <p class="panel-meta lp-text-error" role="status">{m.syncprogress_failed_path({ path: progress.failedPath })}</p>
     {/if}
     {#if onRetry}
       <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => onRetry()}>{m.common_retry()}</button>

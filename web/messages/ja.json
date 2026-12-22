@@ -4034,6 +4034,8 @@
   "syncprovider_preview_failed": "変更を確認できませんでした。",
   "syncprovider_history_unavailable": "この同期先の履歴は利用できません。",
   "syncprovider_ignore_unavailable": "この同期先では除外ルールを利用できません。",
+  "syncprovider_unavailable": "同期先を利用できません。",
+  "syncprogress_failed_path": "{path}で同期が停止しました。",
   "sync_conflicts": "ファイルの競合",
   "sync_keep": "保持:",
   "sync_all": "すべてのファイル",

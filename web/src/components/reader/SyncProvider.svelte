@@ -27,7 +27,7 @@
   const disabled = $derived(loading || transferring || pending || Boolean(stale));
   const busy = $derived(loading || transferring);
   const hasChanges = $derived(snapshot?.rows.some((row) => row.kind !== "same"));
-  const reviewDisabled = $derived(disabled || snapshot?.unavailable || progress?.phase === "failed" || progress?.phase === "cancelled");
+  const reviewDisabled = $derived(disabled || Boolean(snapshot?.unavailable));
   const Controls = $derived(definition.controls);
   const Setup = $derived(definition.setup);
 
@@ -82,12 +82,12 @@
     if (busy || pending || !connected) return;
     loading = true;
     snapshot = null;
+    progress = null;
     error = "";
     const sourceRevision = revision;
     try {
       snapshot = await sync.refresh();
       reviewedRevision = sourceRevision;
-      progress = null;
     } catch {
       error = m.syncprovider_preview_failed();
     } finally {
@@ -121,6 +121,7 @@
   async function transfer(operation) {
     if (disabled) return;
     transferring = true;
+    snapshot = null;
     error = "";
     try {
       await operation();
@@ -156,7 +157,8 @@
       {:else if stale}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
       {#if error}<p class="lp-text-error" role="alert">{error}</p>{/if}
       {#if connected}
-        {#if snapshot && !hasChanges && !stale && !snapshot.unavailable}<p>{m.dropbox_preview_empty()}</p>{/if}
+        {#if snapshot?.unavailable}<p class="lp-text-error" role="alert">{m.syncprovider_unavailable()}</p>
+        {:else if snapshot && !hasChanges && !stale}<p>{m.dropbox_preview_empty()}</p>{/if}
         <SyncFolderReview {sync} {snapshot} {labels} disabled={reviewDisabled} {progress} bind:versionName
           onDiff={capabilities.read && onfile ? showDiff : undefined}
           onApply={(plan) => transfer(() => sync.apply(plan, { onProgress: report }))}

@@ -4055,6 +4055,8 @@
   "syncprovider_preview_failed": "Could not check for changes.",
   "syncprovider_history_unavailable": "History is unavailable for this sync target.",
   "syncprovider_ignore_unavailable": "Ignore rules are unavailable for this sync target.",
+  "syncprovider_unavailable": "The sync target is unavailable.",
+  "syncprogress_failed_path": "Sync stopped at {path}.",
   "sync_conflicts": "File conflicts",
   "sync_keep": "Keep:",
   "sync_all": "All files",
