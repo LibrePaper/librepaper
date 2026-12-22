@@ -35,12 +35,10 @@ function reviewMoves(moves) {
 
 /** @param {any} preview */
 function reviewFirstSync(preview) {
-  const paths = (/** @type {string[] | undefined} */ list) => list ?? [];
-  const rows = [
-    ...paths(preview.local_only).map((path) => ({ path, kind: "import", local: false, remote: true })),
-    ...paths(preview.project_only).map((path) => ({ path, kind: "export", local: true, remote: false })),
-    ...paths(preview.different).map((path) => ({ path, kind: "conflict", local: true, remote: true })),
-  ];
+  /** @returns {SyncRow[]} */
+  const listed = (/** @type {string[] | undefined} */ paths, /** @type {SyncRow["kind"]} */ kind) =>
+    (paths ?? []).map((path) => ({ path, kind, local: kind !== "import", remote: kind !== "export" }));
+  const rows = [...listed(preview.local_only, "import"), ...listed(preview.project_only, "export"), ...listed(preview.different, "conflict")];
   const blocked = (preview.blocked ?? []).map((/** @type {{path: string, reason: string}} */ item) => ({ ...item, kind: "blocked" }));
   return { rows: [...rows, ...blocked], transfers: { toProject: rows }, firstSync: true };
 }

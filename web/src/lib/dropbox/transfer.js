@@ -108,6 +108,7 @@ function withoutBytes(file) {
  * @param {ReturnType<typeof import("./api.js").createDropboxClient>} client
  * @param {string} folder
  * @param {string} [linkKey]
+ * @returns {Promise<{ rows: import("../sync/plan.js").ComparedRow[], emptyTarget: boolean, ignoreRevision: string | null }>}
  */
 export async function previewSnapshot(slug, client, folder, linkKey = "") {
   const target = { slug, client, folder, linkKey };
@@ -118,8 +119,8 @@ export async function previewSnapshot(slug, client, folder, linkKey = "") {
     if (row.kind === "same" && row.local && row.remote) base[row.path] = sharedReviewedRecord(row, record);
     if (!row.local && !row.remote) delete base[row.path];
     const reviewed = { ...row, local: withoutBytes(row.local) };
-    if (row.kind === "blocked" || row.kind === "same" || !historyChanged(row, record)) return reviewed;
-    return { ...reviewed, kind: "conflict" };
+    if (row.kind !== "blocked" && row.kind !== "same" && historyChanged(row, record)) reviewed.kind = "conflict";
+    return reviewed;
   });
   writeBase(target, base);
   return { rows, emptyTarget, ignoreRevision };

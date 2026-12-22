@@ -61,7 +61,7 @@ function normalize(snapshot) {
   }
   const { rows = [], transfers, emptyTarget = false, unavailable = false, ...details } = snapshot;
 
-  /** @param {readonly SyncRow[]} entries @param {boolean} [emptied] */
+  /** @param {readonly SyncRow[]} entries @param {boolean} [emptied] @returns {SyncRow[]} */
   function normalizeRows(entries, emptied = false) {
     const paths = new Set();
     return entries.filter((row) => row.kind !== "same").map((row) => {
@@ -141,7 +141,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   });
   /** @type {SyncReview | null} */
   let current = null;
-  /** @type {Map<string, {action: string | null, evidence: string}>} */
+  /** @type {Map<string, {action: import("./contract.js").SyncAction, evidence: string}>} */
   let choices = new Map();
   let generation = 0;
   let changing = false;
@@ -252,6 +252,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
    * @param {SyncReview} snapshot
    * @param {SyncDirection} direction
    * @param {NonNullable<SyncPlanOptions["rows"]>} rows
+   * @returns {SyncRow[]}
    */
   function chosenRows(snapshot, direction, rows) {
     const approved = choiceMap(rows);
@@ -409,7 +410,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
 
   return {
     capabilities, refresh, review, invalidate, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
-    status: (...args) => adapter.status?.(...args),
+    status: () => adapter.status?.(),
     connect: (...args) => change(capabilities.connect, () => adapter.connect(...args)),
     disconnect: (...args) => change(capabilities.disconnect, () => adapter.disconnect(...args)),
     history: (...args) => capabilities.history ? adapter.history(...args) : [],

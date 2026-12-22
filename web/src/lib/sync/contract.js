@@ -15,8 +15,8 @@
  *   choiceRevision?: string,
  *   [key: string]: any,
  * }} SyncRow
- * @typedef {{path: string, action?: string | null}} SyncChoice
- * @typedef {ReadonlyMap<string, string | null> | readonly SyncChoice[]} SyncChoices
+ * @typedef {{path: string, action?: SyncAction | null}} SyncChoice
+ * @typedef {ReadonlyMap<string, SyncAction | null> | readonly SyncChoice[]} SyncChoices
  * `transfers` is for a target that moves everything in a direction at once or
  * nothing (Git): it lists the rows of each direction.
  * @typedef {{
@@ -61,6 +61,13 @@
  *   connect: boolean, disconnect: boolean, read: boolean, history: boolean,
  *   ignore: boolean, retry: boolean, recover: boolean, cancel: boolean,
  * }} SyncCapabilities
+ * The panel reads this from status(); a target may add its own details. Every
+ * field but `connected` can be left out, and so can status() itself when there
+ * is nothing to connect. `pending_id` names an interrupted transfer to retry.
+ * @typedef {{
+ *   connected: boolean, root?: string | null, signed_in?: boolean,
+ *   missing?: boolean, pending_id?: string, [key: string]: any,
+ * }} SyncStatus
  * `recover: true` means the target remembers an interrupted transfer itself, so
  * retry() takes the pending id its status reports, also after a reload.
  * `cancel: false` means a dispatched transfer cannot be stopped (default true).
@@ -69,7 +76,7 @@
  *   cancel?: boolean,
  *   connect?: (...args: any[]) => any,
  *   disconnect?: (...args: any[]) => any,
- *   status?: (...args: any[]) => any,
+ *   status?: () => SyncStatus | Promise<SyncStatus>,
  *   snapshot: (...args: any[]) => SyncSnapshot | Promise<SyncSnapshot>,
  *   read?: (path: string, revision: string, ...args: any[]) => any,
  *   apply: (plan: SyncPlan, operation: SyncOperationContext) => any,

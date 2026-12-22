@@ -1246,13 +1246,9 @@
   "gitactions_dirty_refusal": "请先创建 commit。以下文件有未提交的更改：",
   "gitactions_first_sync_refusal": "尚未完成首次同步。",
   "gitactions_open_pull_request": "打开 pull request",
-  "gitactions_pull": "push 到仓库",
   "gitactions_pull_busy": "正在 push 到仓库…",
-  "gitactions_push": "从仓库 pull",
-  "gitactions_push_busy": "正在从仓库 pull…",
   "gitactions_reason_dirty": "请先创建 commit。",
   "gitactions_review_moved": "origin 上的审阅分支 {review} 包含此副本没有的 commit。请在 origin 上删除它或将其合并，然后重试。",
-  "gitactions_sync": "与 origin 同步",
   "gitactions_sync_choose": "选择推送位置",
   "gitactions_target_branch": "推送到 {branch}",
   "gitactions_target_review": "推送到审阅分支 {review}",
@@ -1595,14 +1591,11 @@
   "gitsync_pull_tip": "从 {repository}（{branch}）到此项目",
   "gitsync_push_tip": "从此项目到 {repository}（{branch}）",
   "gitsync_push_review_tip": "从此项目到 {repository} 的审阅分支 {review}",
-  "gitsync_outgoing": "待发送的更改",
   "gitsync_push": "push",
-  "gitsync_incoming": "待接收的更改",
   "gitsync_checking_changes": "正在检查更改…",
   "gitsync_check_needed": "再次检查以查看将要移动的内容。",
   "gitsync_name_needed": "请输入版本名称以发送这些文件。",
   "gitsync_nothing_to_move": "没有待接收或待发送的更改。",
-  "gitsync_version_name": "新版本名称",
   "gitsync_versions_label": [
     {
       "declarations": [
@@ -1665,7 +1658,6 @@
   "gitweb_disconnect_repository": "断开仓库…",
   "gitweb_disconnect_title": "断开 Git 仓库连接？",
   "gitweb_disconnect_unlink": "同时删除仓库中的关联",
-  "gitweb_disconnecting": "正在断开连接…",
   "gitweb_folder_gone": "仓库文件夹已不存在。",
   "gitweb_git_documentation": "Git 文档",
   "gitweb_interrupted_wait": "pull 和 push 会等到问题处理完毕后再进行。",
@@ -1684,35 +1676,10 @@
   "gitweb_status_missing": "文件夹缺失",
   "gitweb_status_sign_in": "需要登录",
   "gitweb_suggestion_refusal": "{path} 中有待处理的建议，导致无法{action}。请接受或拒绝该建议，然后重试。",
-  "gitweb_summary_abort": "合并已中止 · {when}",
   "gitweb_summary_failed": "传输失败",
-  "gitweb_summary_first_sync": "首次同步已完成 · {when}",
   "gitweb_summary_first_sync_failed": "首次同步失败",
   "gitweb_summary_get_failed": "push 到仓库失败",
-  "gitweb_summary_get_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "已从项目 pull {count} 个文件 · {when}",
-        "countPlural=*": "已从项目 pull {count} 个文件 · {when}"
-      }
-    }
-  ],
-  "gitweb_summary_get_nothing": "项目没有新内容 · {when}",
-  "gitweb_summary_get_pulled": "已 push 到仓库 · {when}",
-  "gitweb_summary_retry": "已完成中断的传输 · {when}",
-  "gitweb_summary_send": "已从仓库 pull {branch} · {when}",
   "gitweb_summary_send_failed": "从仓库 pull 失败",
-  "gitweb_summary_send_nothing": "没有可从仓库 pull 的分支更改 · {when}",
-  "gitweb_summary_send_plain": "已从仓库 pull · {when}",
-  "gitweb_summary_sync": "已与 origin 同步 · {when}",
-  "gitweb_summary_sync_failed": "与 origin 同步失败",
   "gitweb_switch_menu": "切换分支…",
   "gitweb_switch_title": "切换分支",
   "gitweb_switch_body": "随后，项目会与您选择的分支进行比较。在您操作之前，不会 pull 或 push 任何内容。",
@@ -3521,34 +3488,15 @@
   "wait_stage_loading_engine": "正在加载 {engine} 引擎",
   "wait_stage_packages": "正在获取 LaTeX 宏包",
   "wait_stage_preparing": "正在准备预览",
-  "web_connection_aborted": "合并已中止。分支已恢复为合并前的状态。",
-  "web_connection_branch_switched": "当前分支为 {branch}。",
   "web_connection_code_not_approved": "代码未及时获得批准。请重新登录以获取新代码。",
   "web_connection_desktop_read_failed": "桌面应用无法读取该连接。",
   "web_connection_first_sync_done": "首次同步已完成。项目与分支现已一致。",
-  "web_connection_first_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "首次同步已完成：{count} 个文件已发送到项目。",
-        "countPlural=*": "首次同步已完成：{count} 个文件已发送到项目。"
-      }
-    }
-  ],
   "web_connection_interrupted_default": "此前向项目的一次发送在结果确认前被中断。",
-  "web_connection_merged": "合并已创建 commit。",
   "web_connection_origin_pushed": "已与 origin 同步：分支已 push。",
   "web_connection_origin_review_pushed": "已与 origin 同步：审阅分支已 push。",
   "web_connection_origin_up_to_date": "已与 origin 同步：没有需要 push 的新内容。",
   "web_connection_pulled_project_fast_forward": "已 push 到仓库：分支已快进到项目的最新版本。",
   "web_connection_pulled_project_merged": "已 push 到仓库：项目的版本已合并到分支中。",
-  "web_connection_pulled_project_up_to_date": "已 push 到仓库：没有新内容。",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3566,22 +3514,6 @@
   ],
   "web_connection_pushed_project_nothing": "项目已与仓库保持同步。",
   "web_connection_repository_up_to_date": "仓库已是最新。",
-  "web_connection_retry_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "中断的发送已完成：{count} 个文件已到达项目。请再次 pull 或 push 以继续。",
-        "countPlural=*": "中断的发送已完成：{count} 个文件已到达项目。请再次 pull 或 push 以继续。"
-      }
-    }
-  ],
-  "web_connection_retry_nothing": "中断的发送已完成：没有剩余内容需要发送到项目。请再次 pull 或 push 以继续。",
   "web_connection_sign_in_again": "请登录以继续。",
   "web_git_history_unreadable": "无法读取历史记录。",
   "widgets_click_edit_caption_source": "点击编辑图注源码",
@@ -3755,9 +3687,6 @@
     }
   ],
   "gitconflicts_commit": "创建合并 commit",
-  "gitconflicts_commit_first_sync": "创建合并 commit 并完成首次同步",
-  "gitconflicts_commit_push": "创建合并 commit 并 push 到仓库",
-  "gitconflicts_commit_pull": "创建合并 commit 并从仓库 pull",
   "gitconflicts_committing": "正在创建 commit…",
   "gitconflicts_settled_both": "所有文件都已解决。",
   "gitconflicts_settled_other": "所有冲突已解决。创建合并 commit 即可完成。",
@@ -3871,23 +3800,16 @@
   "dropbox_folder_failed": "无法加载 Dropbox 文件夹。",
   "dropbox_connect_failed": "无法连接 Dropbox。",
   "dropbox_disconnect": "断开 Dropbox",
-  "dropbox_last_sync": "上次同步时间：{time}",
-  "dropbox_never_synced": "尚未同步",
   "dropbox_preview_loading": "正在检查文件…",
   "dropbox_preview_empty": "所有内容均为最新。",
-  "dropbox_view_diff": "查看文本更改",
   "dropbox_diff_local": "本地版本",
   "dropbox_diff_remote": "Dropbox 版本",
   "dropbox_delete_choice": "文件已在 {side} 删除",
   "dropbox_busy": "正在同步…",
-  "dropbox_sync_failed": "同步已停止。再次应用同步前，请重新预览文件。",
-  "dropbox_close_diff": "关闭比较",
-  "dropbox_preview_failed": "无法比较项目与 Dropbox。",
   "dropbox_diff_failed": "无法加载此文本比较。",
   "dropbox_blocked_files": "部分文件需要处理后才能同步。",
   "dropbox_blocked_label": "受阻文件",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_diff_binary": "此文件不包含可比较的文本。",
   "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 {scope}，然后断开连接并重新连接。",
   "dropbox_check": "检查更改",
   "dropbox_intro": "将项目文件与 Dropbox 中的文件夹同步。",
@@ -3897,20 +3819,6 @@
   "dropbox_reconnect": "重新连接 Dropbox",
   "dropbox_missing": "关联的文件夹不可用。",
   "dropbox_stale": "文件已更改。同步前请检查更改。",
-  "dropbox_partial": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "停止前已同步 {count} 个文件"
-      }
-    }
-  ],
   "dropbox_delete_here": [
     {
       "declarations": [
@@ -3953,9 +3861,6 @@
   "localfolder_version": "从本地文件夹拉取",
   "localfolder_diff": "本地文件夹版本",
   "localfolder_empty_target": "本地文件夹为空。请确认这是正确的文件夹。",
-  "localfolder_status_failed": "无法读取本地文件夹的连接状态。",
-  "localfolder_choose_failed": "无法选择本地文件夹。",
-  "localfolder_preview_failed": "无法比较项目与本地文件夹。",
   "localfolder_disconnect": "断开文件夹连接",
   "localfolder_disconnect_title": "断开文件夹连接？",
   "localfolder_unlink": "同时解除此文件夹与项目的关联",
@@ -3963,7 +3868,6 @@
   "localfolder_unlink_recovery": "请先完成中断的文件夹同步，再解除关联。",
   "localfolder_suggestion": "{path} 中有待处理的建议，传输已停止。请接受或拒绝该建议，然后重新检查更改。",
   "localfolder_conflicts": "请在传输这些文件之前检查并解决其中的冲突。",
-  "localfolder_disconnect_failed": "无法断开本地文件夹的连接。",
   "localfolder_repository": "此文件夹包含 Git 仓库。请选择 Git 进行同步。",
   "localfolder_already_linked": "此文件夹已链接到其他项目。",
   "localfolder_choose_project_folder": "请选择此项目专用的文件夹，例如主文件夹下的一个子文件夹。",
@@ -4034,10 +3938,10 @@
   "syncprogress_files": "正在同步文件… {completed}/{total}",
   "syncprogress_cancelled": "同步已取消。",
   "syncprovider_version": "从 {target} pull",
-  "syncprovider_connect_failed": "无法连接到同步目标。",
-  "syncprovider_disconnect_failed": "无法断开与同步目标的连接。",
-  "syncprovider_permission_denied": "你没有权限访问同步目标。",
-  "syncprovider_status_failed": "无法读取同步目标的连接状态。",
+  "syncprovider_connect_failed": "无法连接。",
+  "syncprovider_disconnect_failed": "无法断开连接。",
+  "syncprovider_permission_denied": "你没有权限访问这些文件。",
+  "syncprovider_status_failed": "无法读取连接状态。",
   "syncprovider_preview_failed": "无法检查更改。",
   "syncprovider_history_unavailable": "此同步目标不提供历史记录。",
   "syncprovider_ignore_unavailable": "此同步目标不提供忽略规则。",
@@ -4101,7 +4005,6 @@
     }
   ],
   "syncignore_tab": "忽略",
-  "syncignore_heading": "忽略规则",
   "syncignore_description": "编辑同步目标根目录中的 .librepaperignore。规则采用 gitignore 语法。",
   "syncignore_docs": "语法和示例",
   "syncignore_file": ".librepaperignore",
@@ -4110,6 +4013,5 @@
   "syncignore_loading": "正在加载忽略规则…",
   "syncignore_load_failed": "无法加载忽略规则，请重试。",
   "syncignore_save_failed": "无法保存忽略规则。它们可能已在其他位置更改。请重新加载后再试。",
-  "syncignore_target_changed": "存在未保存的修改时，同步目标已更改。编辑新目标前，请重新加载规则。",
   "syncignore_connect": "连接同步目标后即可编辑其忽略规则。"
 }

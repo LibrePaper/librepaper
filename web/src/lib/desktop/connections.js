@@ -116,7 +116,7 @@ export async function checkConnection(project, branch = "") {
  * line by line merge where both have a file. `branch` picks the branch of a
  * cloned repository. It stops at conflicts, and is called again with
  * `keep: "merge"` once they are resolved.
- * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} [branch]
+ * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} branch @param {string} reviewToken
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, origin: "pushed" | "up-to-date" | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
 export async function firstSyncConnection(project, keep, branch, reviewToken) {
   const response = await send("POST", route("first-sync"), { jsonBody: { project, keep, ...(branch ? { branch } : {}), review_token: reviewToken }, since: PANEL_SINCE });

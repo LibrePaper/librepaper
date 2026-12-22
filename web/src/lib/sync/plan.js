@@ -12,13 +12,15 @@ export const DEFAULT_ACTIONS = Object.freeze({
   blocked: null,
 });
 
+/** @typedef {{path: string, kind: import("./contract.js").SyncKind, local: any, remote: any}} ComparedRow */
+
 /**
  * Compare a project and a target against their last shared hashes. Rows say
  * what differs; callers decide what to do about it.
  * @param {readonly import("./contract.js").SyncFile[]} project
  * @param {readonly import("./contract.js").SyncFile[]} remote
  * @param {Record<string, {hash: string}>} base
- * @returns {{path: string, kind: import("./contract.js").SyncKind, local: any, remote: any}[]}
+ * @returns {ComparedRow[]}
  */
 export function compare(project = [], remote = [], base = {}) {
   const localByPath = index(project);
@@ -26,6 +28,7 @@ export function compare(project = [], remote = [], base = {}) {
   const livePaths = new Set([...localByPath.keys(), ...remoteByPath.keys()]);
   const paths = new Set([...livePaths, ...Object.keys(base)]);
   const blocked = new Set();
+  /** @type {ComparedRow[]} */
   const rows = [];
 
   // A target that folds case cannot distinguish these paths, even when
@@ -50,6 +53,7 @@ export function compare(project = [], remote = [], base = {}) {
     const local = localByPath.get(path) ?? null;
     const other = remoteByPath.get(path) ?? null;
     const common = base[path]?.hash;
+    /** @type {ComparedRow["kind"]} */
     let kind;
 
     if (local?.blocked || other?.blocked) kind = "blocked";
@@ -131,12 +135,12 @@ export function inDirection(direction, action) {
   return false;
 }
 
-/** @param {SyncChoices} choices @returns {Map<string, string | null>} */
+/** @param {SyncChoices} choices @returns {Map<string, SyncAction | null>} */
 export function choiceMap(choices) {
   if (Array.isArray(choices)) {
     return new Map(choices.map(({ path, action }) => [path, action]));
   }
-  return new Map(/** @type {ReadonlyMap<string, string | null>} */ (choices));
+  return new Map(/** @type {ReadonlyMap<string, SyncAction | null>} */ (choices));
 }
 
 /**
@@ -162,6 +166,7 @@ export function choose(rows, choices, side, path) {
  * @param {readonly SyncRow[]} rows
  * @param {SyncDirection | string} direction
  * @param {SyncChoices} [choices]
+ * @returns {SyncRow[]}
  */
 export function select(rows, direction, choices) {
   const picked = choiceMap(choices);

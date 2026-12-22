@@ -1246,13 +1246,9 @@
   "gitactions_dirty_refusal": "Primero haga commit de sus cambios. Estos archivos tienen cambios sin hacer commit:",
   "gitactions_first_sync_refusal": "La primera sincronización todavía no se ha hecho.",
   "gitactions_open_pull_request": "Abrir solicitud de cambios",
-  "gitactions_pull": "Hacer push al repositorio",
   "gitactions_pull_busy": "Haciendo push al repositorio…",
-  "gitactions_push": "Hacer pull desde el repositorio",
-  "gitactions_push_busy": "Haciendo pull desde el repositorio…",
   "gitactions_reason_dirty": "Primero haga commit de sus cambios.",
   "gitactions_review_moved": "La rama de revisión {review} en origin tiene commits que esta copia no tiene. Elimínela en origin o fusiónela, y luego vuelva a intentarlo.",
-  "gitactions_sync": "Sincronizar con origin",
   "gitactions_sync_choose": "Elija dónde hacer push",
   "gitactions_target_branch": "Hace push a {branch}",
   "gitactions_target_review": "Hace push a la rama de revisión {review}",
@@ -1595,14 +1591,11 @@
   "gitsync_pull_tip": "Desde {repository} ({branch}) a este proyecto",
   "gitsync_push_tip": "Desde este proyecto a {repository} ({branch})",
   "gitsync_push_review_tip": "Desde este proyecto a la rama de revisión {review} de {repository}",
-  "gitsync_outgoing": "Cambios salientes",
   "gitsync_push": "Push",
-  "gitsync_incoming": "Cambios entrantes",
   "gitsync_checking_changes": "Comprobando cambios…",
   "gitsync_check_needed": "Compruebe de nuevo para ver qué se transferiría.",
   "gitsync_name_needed": "Escriba un nombre de versión para enviar estos archivos.",
   "gitsync_nothing_to_move": "No hay cambios entrantes ni salientes.",
-  "gitsync_version_name": "Nuevo nombre de versión",
   "gitsync_versions_label": [
     {
       "declarations": [
@@ -1665,7 +1658,6 @@
   "gitweb_disconnect_repository": "Desconectar repositorio…",
   "gitweb_disconnect_title": "¿Desconectar el repositorio de Git?",
   "gitweb_disconnect_unlink": "Quitar también el vínculo del repositorio",
-  "gitweb_disconnecting": "Desconectando…",
   "gitweb_folder_gone": "La carpeta del repositorio ya no existe.",
   "gitweb_git_documentation": "Documentación de Git",
   "gitweb_interrupted_wait": "El pull y el push quedan en espera hasta que se resuelva.",
@@ -1684,35 +1676,10 @@
   "gitweb_status_missing": "Falta la carpeta",
   "gitweb_status_sign_in": "Hace falta iniciar sesión",
   "gitweb_suggestion_refusal": "Una sugerencia pendiente en {path} impide {action}. Acéptela o recházela y vuelva a intentarlo.",
-  "gitweb_summary_abort": "Fusión cancelada · {when}",
   "gitweb_summary_failed": "La transferencia falló",
-  "gitweb_summary_first_sync": "Primera sincronización hecha · {when}",
   "gitweb_summary_first_sync_failed": "La primera sincronización falló",
   "gitweb_summary_get_failed": "Falló el push al repositorio",
-  "gitweb_summary_get_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Se hizo pull de {count} archivo desde el proyecto · {when}",
-        "countPlural=*": "Se hizo pull de {count} archivos desde el proyecto · {when}"
-      }
-    }
-  ],
-  "gitweb_summary_get_nothing": "Nada nuevo en el proyecto · {when}",
-  "gitweb_summary_get_pulled": "Se hizo push al repositorio · {when}",
-  "gitweb_summary_retry": "Se terminó la transferencia interrumpida · {when}",
-  "gitweb_summary_send": "Se hizo pull de {branch} desde el repositorio · {when}",
   "gitweb_summary_send_failed": "Falló el pull desde el repositorio",
-  "gitweb_summary_send_nothing": "No hay cambios de la rama para hacer pull · {when}",
-  "gitweb_summary_send_plain": "Se hizo pull desde el repositorio · {when}",
-  "gitweb_summary_sync": "Sincronizado con origin · {when}",
-  "gitweb_summary_sync_failed": "Falló la sincronización con origin",
   "gitweb_switch_menu": "Cambiar de rama…",
   "gitweb_switch_title": "Cambiar de rama",
   "gitweb_switch_body": "Luego el proyecto se compara con la rama que elija. No se obtiene ni se envía nada hasta que lo haga.",
@@ -3536,34 +3503,15 @@
   "wait_stage_loading_engine": "Cargando el motor de {engine}",
   "wait_stage_packages": "Obteniendo paquetes de LaTeX",
   "wait_stage_preparing": "Preparando la vista previa",
-  "web_connection_aborted": "Se canceló la fusión. La rama está como estaba antes.",
-  "web_connection_branch_switched": "Ahora estás en la rama {branch}.",
   "web_connection_code_not_approved": "El código no se aprobó a tiempo. Inicie sesión de nuevo para obtener uno nuevo.",
   "web_connection_desktop_read_failed": "La aplicación de escritorio no pudo leer la conexión.",
   "web_connection_first_sync_done": "La primera sincronización está hecha. El proyecto y la rama ahora coinciden.",
-  "web_connection_first_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "La primera sincronización está hecha: se envió {count} archivo al proyecto.",
-        "countPlural=*": "La primera sincronización está hecha: se enviaron {count} archivos al proyecto."
-      }
-    }
-  ],
   "web_connection_interrupted_default": "Un envío anterior al proyecto se interrumpió antes de conocerse su resultado.",
-  "web_connection_merged": "Se hizo commit de la fusión.",
   "web_connection_origin_pushed": "Sincronizado con origin: se hizo push de la rama.",
   "web_connection_origin_review_pushed": "Sincronizado con origin: se hizo push a la rama de revisión.",
   "web_connection_origin_up_to_date": "Sincronizado con origin: no hay nada nuevo para hacer push.",
   "web_connection_pulled_project_fast_forward": "Se hizo push al repositorio: la rama avanzó a la última versión del proyecto.",
   "web_connection_pulled_project_merged": "Se hizo push al repositorio: las versiones del proyecto se fusionaron en la rama.",
-  "web_connection_pulled_project_up_to_date": "Se hizo push al repositorio: nada nuevo.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3581,22 +3529,6 @@
   ],
   "web_connection_pushed_project_nothing": "El proyecto ya está al día con el repositorio.",
   "web_connection_repository_up_to_date": "El repositorio está actualizado.",
-  "web_connection_retry_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "El envío interrumpido terminó: {count} archivo llegó al proyecto. Haga pull o push de nuevo para continuar.",
-        "countPlural=*": "El envío interrumpido terminó: {count} archivos llegaron al proyecto. Haga pull o push de nuevo para continuar."
-      }
-    }
-  ],
-  "web_connection_retry_nothing": "El envío interrumpido terminó: no quedaba nada por enviar al proyecto. Haga pull o push de nuevo para continuar.",
   "web_connection_sign_in_again": "Inicie sesión para continuar.",
   "web_git_history_unreadable": "No se pudo leer el historial.",
   "widgets_click_edit_caption_source": "Haga clic para editar el código fuente del pie de figura",
@@ -3770,9 +3702,6 @@
     }
   ],
   "gitconflicts_commit": "Hacer commit de la fusión",
-  "gitconflicts_commit_first_sync": "Hacer commit de la fusión y terminar la primera sincronización",
-  "gitconflicts_commit_push": "Hacer commit de la fusión y hacer push al repositorio",
-  "gitconflicts_commit_pull": "Hacer commit de la fusión y hacer pull desde el repositorio",
   "gitconflicts_committing": "Haciendo commit…",
   "gitconflicts_settled_both": "Todos los archivos están resueltos.",
   "gitconflicts_settled_other": "Todos los conflictos están resueltos. Haga commit de la fusión para terminar.",
@@ -3886,23 +3815,16 @@
   "dropbox_folder_failed": "No se pudieron cargar las carpetas de Dropbox.",
   "dropbox_connect_failed": "No se pudo conectar con Dropbox.",
   "dropbox_disconnect": "Desconectar Dropbox",
-  "dropbox_last_sync": "Última sincronización: {time}",
-  "dropbox_never_synced": "Aún no se ha sincronizado",
   "dropbox_preview_loading": "Comprobando archivos…",
   "dropbox_preview_empty": "Todo está actualizado.",
-  "dropbox_view_diff": "Ver cambios de texto",
   "dropbox_diff_local": "Versión local",
   "dropbox_diff_remote": "Versión de Dropbox",
   "dropbox_delete_choice": "Archivo eliminado en {side}",
   "dropbox_busy": "Sincronizando…",
-  "dropbox_sync_failed": "La sincronización se detuvo. Vuelve a previsualizar los archivos antes de aplicar otra sincronización.",
-  "dropbox_close_diff": "Cerrar comparación",
-  "dropbox_preview_failed": "No se pudo comparar el proyecto con Dropbox.",
   "dropbox_diff_failed": "No se pudo cargar esta comparación de texto.",
   "dropbox_blocked_files": "Algunos archivos requieren atención antes de poder sincronizarse.",
   "dropbox_blocked_label": "Archivo bloqueado",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_diff_binary": "Este archivo no contiene texto para comparar.",
   "dropbox_folder_scope_error": "Activa {scope} en los ajustes de tu aplicación de Dropbox. Después, desconéctate y vuelve a conectarte.",
   "dropbox_check": "Buscar cambios",
   "dropbox_intro": "Sincroniza los archivos del proyecto con una carpeta de Dropbox.",
@@ -3912,21 +3834,6 @@
   "dropbox_reconnect": "Volver a conectar Dropbox",
   "dropbox_missing": "La carpeta vinculada no está disponible.",
   "dropbox_stale": "Los archivos cambiaron. Busca cambios antes de sincronizar.",
-  "dropbox_partial": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} archivo sincronizado antes de detenerse",
-        "countPlural=*": "{count} archivos sincronizados antes de detenerse"
-      }
-    }
-  ],
   "dropbox_delete_here": [
     {
       "declarations": [
@@ -3971,9 +3878,6 @@
   "localfolder_version": "Traído de la carpeta local",
   "localfolder_diff": "Versión de la carpeta local",
   "localfolder_empty_target": "La carpeta local está vacía. Compruebe que sea la carpeta correcta.",
-  "localfolder_status_failed": "No se pudo consultar la conexión con la carpeta local.",
-  "localfolder_choose_failed": "No se pudo elegir una carpeta local.",
-  "localfolder_preview_failed": "No se pudo comparar el proyecto con la carpeta local.",
   "localfolder_disconnect": "Desconectar carpeta",
   "localfolder_disconnect_title": "¿Desconectar la carpeta?",
   "localfolder_unlink": "Desvincular también esta carpeta del proyecto",
@@ -3981,7 +3885,6 @@
   "localfolder_unlink_recovery": "Completa la sincronización interrumpida antes de desvincular la carpeta.",
   "localfolder_suggestion": "Una sugerencia pendiente en {path} bloqueó la transferencia. Acéptala o recházala y vuelve a revisar los cambios.",
   "localfolder_conflicts": "Revisa y resuelve los conflictos en estos archivos antes de transferirlos.",
-  "localfolder_disconnect_failed": "No se pudo desconectar la carpeta local.",
   "localfolder_repository": "Esta carpeta contiene un repositorio Git. Seleccione Git para sincronizarlo.",
   "localfolder_already_linked": "Esta carpeta ya está vinculada a otro proyecto.",
   "localfolder_choose_project_folder": "Elija una carpeta para este proyecto, por ejemplo una subcarpeta de su carpeta personal.",
@@ -4055,10 +3958,10 @@
   "syncprogress_files": "Sincronizando archivos… {completed} de {total}",
   "syncprogress_cancelled": "Sincronización cancelada.",
   "syncprovider_version": "Pull desde {target}",
-  "syncprovider_connect_failed": "No se pudo conectar con el destino de sincronización.",
-  "syncprovider_disconnect_failed": "No se pudo desconectar el destino de sincronización.",
-  "syncprovider_permission_denied": "No tienes permiso para acceder al destino de sincronización.",
-  "syncprovider_status_failed": "No se pudo consultar la conexión con el destino de sincronización.",
+  "syncprovider_connect_failed": "No se pudo conectar.",
+  "syncprovider_disconnect_failed": "No se pudo desconectar.",
+  "syncprovider_permission_denied": "No tienes acceso a estos archivos.",
+  "syncprovider_status_failed": "No se pudo consultar la conexión.",
   "syncprovider_preview_failed": "No se pudieron comprobar los cambios.",
   "syncprovider_history_unavailable": "El historial no está disponible para este destino de sincronización.",
   "syncprovider_ignore_unavailable": "Las reglas de exclusión no están disponibles para este destino de sincronización.",
@@ -4122,7 +4025,6 @@
     }
   ],
   "syncignore_tab": "Ignorar",
-  "syncignore_heading": "Reglas de exclusión",
   "syncignore_description": "Edita .librepaperignore en la raíz del destino de sincronización. Las reglas usan la sintaxis de gitignore.",
   "syncignore_docs": "Sintaxis y ejemplos",
   "syncignore_file": ".librepaperignore",
@@ -4131,6 +4033,5 @@
   "syncignore_loading": "Cargando reglas de exclusión…",
   "syncignore_load_failed": "No se pudieron cargar las reglas de exclusión. Inténtalo de nuevo.",
   "syncignore_save_failed": "No se pudieron guardar las reglas de exclusión. Puede que hayan cambiado en otro lugar. Vuelve a cargarlas antes de intentarlo de nuevo.",
-  "syncignore_target_changed": "El destino de sincronización cambió mientras tenías cambios sin guardar. Vuelve a cargar las reglas antes de editar el nuevo destino.",
   "syncignore_connect": "Conecta un destino de sincronización para editar sus reglas de exclusión."
 }
