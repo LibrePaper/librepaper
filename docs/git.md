@@ -183,10 +183,10 @@ the path was agreed or authorize a deletion from the uncertain record.
 
 Review the current file and its recovery copy before resolving a conflict or
 choosing `--mine` or `--theirs`. Keep the recovery directory until you no
-longer need those original bytes. This is per-file recovery evidence, not an
-all-folder rollback: earlier successful file operations can remain applied if
-a later operation fails. The desktop Git panel does not provide manual
-plain-folder sync.
+longer need those original bytes. The copies preserve each file's earlier
+bytes. Earlier successful file operations can remain applied if a later
+operation fails. The desktop Git panel does not provide manual plain-folder
+sync.
 
 ## GitHub Action
 
