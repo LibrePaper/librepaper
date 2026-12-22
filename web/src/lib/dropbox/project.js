@@ -5,6 +5,7 @@ import { wordDiff } from "../word-diff.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
+const PENDING_PREFIX = "librepaper.dropbox.operation.";
 
 async function jsonResponse(response) {
   if (!response.ok) throw Object.assign(new Error(`LibrePaper request failed (${response.status})`), {
@@ -31,7 +32,9 @@ export async function projectFiles(slug, key = "") {
   const files = [];
   for (const [path, entry] of Object.entries(entries)) {
     if (entry.kind === "text") {
-      const bytes = encoder.encode(texts[path] ?? "");
+      // The project API exposes canonical LF text. Hash and diff the same bytes
+      // that the server stores, regardless of Dropbox's original line endings.
+      const bytes = encoder.encode((texts[path] ?? "").replace(/\r\n?/g, "\n"));
       if (typeof texts[path] !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
       files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: blockedPaths.has(path) });
     } else if (entry.kind === "asset") {
@@ -68,7 +71,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
         putBinary.push({ path: row.path, hash: digest, expect: row.local.serverHash ?? row.local.hash });
       } else {
         const before = decoder.decode(row.local.bytes);
-        const after = decoder.decode(bytes);
+        const after = decoder.decode(bytes).replace(/\r\n?/g, "\n");
         dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
         for (const change of wordDiff(before, after)) {
           patches.push({
@@ -86,7 +89,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
       }));
       putBinary.push({ path: row.path, hash: digest, expect: null });
     } else {
-      create.push({ path: row.path, text: decoder.decode(bytes) });
+      create.push({ path: row.path, text: decoder.decode(bytes).replace(/\r\n?/g, "\n") });
     }
   }
   for (const row of deletes) {
@@ -95,14 +98,21 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     deleteFiles.push({ path: row.path, expect: row.local.serverHash ?? row.local.hash });
   }
 
-  const response = await fetch(endpoint(slug, "/source-change"), {
-    method: "POST",
-    body: JSON.stringify({
-      operation: `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`,
+  const operation = `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`;
+  const payload = JSON.stringify({
+      operation,
       change: { dependencies, patches, create, delete: deleteFiles, put_binary: putBinary },
       sync: { provider: "dropbox", message: versionName?.trim() || "Dropbox sync" },
-    }),
+    });
+  // Persist exact reviewed request before sending. A lost response is replayed
+  // byte-for-byte by transfer.sync before another operation can begin.
+  const pendingKey = `${PENDING_PREFIX}${encodeURIComponent(slug)}`;
+  localStorage.setItem(pendingKey, payload);
+  const response = await fetch(endpoint(slug, "/source-change"), {
+    method: "POST",
+    body: payload,
     headers: authHeaders(key, "application/json"),
   });
   await jsonResponse(response);
+  localStorage.removeItem(pendingKey);
 }

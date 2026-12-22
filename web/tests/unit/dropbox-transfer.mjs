@@ -167,3 +167,34 @@ test("new Dropbox rules prevent reviewed transfers before the first write", asyn
   assert.equal(lists, 2);
   assert.equal(uploads, 0);
 });
+
+test("an empty filtered Dropbox target cannot authorize local deletions", async () => {
+  storage();
+  const key = "librepaper.dropbox.base.acct:paper:%2Ffolder";
+  localStorage.setItem(key, JSON.stringify({ "a.md": "old-a", "b.md": "old-b" }));
+  const a = await file("a.md", "changed-a");
+  const b = await file("b.md", "changed-b");
+  globalThis.fetch = projectFetch([a, b]);
+  const client = { accountId: "acct", listFiles: async () => [] };
+  const rows = await preview("paper", client, "/folder");
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => row.kind === "conflict" && row.action === null && row.emptyTarget));
+});
+
+test("a pending source change is replayed byte-for-byte before a new sync", async () => {
+  storage();
+  const pendingKey = "librepaper.dropbox.operation.paper";
+  const payload = JSON.stringify({ operation: "v2.1.same", change: { create: [] } });
+  localStorage.setItem(pendingKey, payload);
+  const sent = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.includes("/source-change")) { sent.push(options.body); return Response.json({ ok: true }); }
+    if (url === "/api/config") return Response.json({});
+    if (url.includes("/project?")) return Response.json({ tree: { files: {} }, texts: {} });
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  const client = { accountId: "acct", listFiles: async () => [] };
+  await sync("paper", client, "/folder", []);
+  assert.deepEqual(sent, [payload]);
+  assert.equal(localStorage.getItem(pendingKey), null);
+});

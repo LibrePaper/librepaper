@@ -190,7 +190,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
             ? fullPath.slice(base.length + 1)
             : base ? null : fullPath.replace(/^\//, '');
           if (!relative) throw new Error('Dropbox returned a file outside the selected folder');
-          return { path: relative, rev: entry.rev, hash: entry.content_hash };
+          return { path: relative, ...(entry.id ? { id: entry.id } : {}), rev: entry.rev, hash: entry.content_hash };
         });
     },
     async download(path, rev) {

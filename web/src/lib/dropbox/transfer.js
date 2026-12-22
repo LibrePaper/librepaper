@@ -7,9 +7,9 @@ const PREFIX = "librepaper.dropbox.base.";
 const keyFor = (slug, client, folder) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
 function readBase(slug, client, folder) {
   try { return JSON.parse(localStorage.getItem(keyFor(slug, client, folder)) || "{}"); }
-  catch { return {}; }
+  catch (error) { throw new Error(`Dropbox sync baseline is unreadable: ${error.message}`); }
 }
-function writeBase(slug, client, folder, base) { try { localStorage.setItem(keyFor(slug, client, folder), JSON.stringify(base)); } catch { /* a later preview can rebuild choices */ } }
+function writeBase(slug, client, folder, base) { localStorage.setItem(keyFor(slug, client, folder), JSON.stringify(base)); }
 const fullPath = (folder, path) => `${folder.replace(/\/$/, "")}/${path}`;
 const version = (file) => file ? `${file.hash ?? ""}:${file.rev ?? ""}` : null;
 
@@ -32,7 +32,11 @@ export async function preview(slug, client, folder, linkKey = "") {
   });
   const base = readBase(slug, client, folder);
   const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
-  const rows = plan(localFiles, remoteFiles, filteredBase);
+  let rows = plan(localFiles, remoteFiles, filteredBase);
+  // An empty filtered Dropbox target cannot authorize mass local deletion.
+  if (remoteFiles.length === 0 && Object.keys(filteredBase).length > 0) {
+    rows = rows.map((row) => row.kind === "deletedRemote" ? { ...row, kind: "conflict", action: null, emptyTarget: true } : row);
+  }
   for (const row of rows) {
     if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) base[row.path] = row.local.hash;
     if (!row.local && !row.remote) delete base[row.path];
@@ -137,6 +141,15 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
 export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined) {
   const state = { completed: 0, failedPath: null };
   try {
+    const pendingKey = `librepaper.dropbox.operation.${encodeURIComponent(slug)}`;
+    const pending = localStorage.getItem(pendingKey);
+    if (pending) {
+      const response = await fetch(`/api/documents/${encodeURIComponent(slug)}/source-change`, {
+        method: "POST", body: pending, headers: authHeaders(linkKey, "application/json"),
+      });
+      await jsonResponse(response);
+      localStorage.removeItem(pendingKey);
+    }
     return await syncTask(slug, client, folder, rows, linkKey, state, versionName);
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
