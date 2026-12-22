@@ -7,7 +7,9 @@ use super::connection::{
     validate_ignore_text, IGNORE_FILE, MAX_IGNORE_BYTES,
 };
 use super::git::refuse_because;
-use super::sync::{answer, client_for, failed, parse_link, refuse, Failure};
+use super::sync::{
+    answer, client_for, failed, parse_link, pending_failure, refuse, require_pending_id, Failure,
+};
 use super::*;
 
 use librepaper_base::digest::Digest;
@@ -44,12 +46,18 @@ enum Action {
     File { path: String, review_token: String },
     IgnoreRead,
     IgnoreSave { text: String, revision: String },
-    Retry,
+    Retry { pending_id: String },
 }
 
 #[derive(serde::Deserialize)]
 struct ProjectBody {
     project: String,
+}
+
+#[derive(serde::Deserialize)]
+struct RetryBody {
+    project: String,
+    pending_id: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -86,6 +94,15 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
 
 fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure> {
     match route {
+        Route::Retry => {
+            let body = decode::<RetryBody>(bytes)?;
+            Ok((
+                body.project,
+                Action::Retry {
+                    pending_id: body.pending_id,
+                },
+            ))
+        }
         Route::Apply => {
             let body = decode::<ApplyBody>(bytes)?;
             let message = body
@@ -126,7 +143,6 @@ fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure>
                 Route::Disconnect => Action::Disconnect,
                 Route::Check => Action::Check,
                 Route::IgnoreRead => Action::IgnoreRead,
-                Route::Retry => Action::Retry,
                 _ => unreachable!(),
             };
             Ok((body.project, action))
@@ -243,22 +259,25 @@ impl Selection {
         Ok(state)
     }
 
-    fn pending(&self, state_home: &Path, record: &Record) -> Result<bool, Failure> {
+    fn pending_id(&self, state_home: &Path, record: &Record) -> Result<Option<String>, Failure> {
         let store = FileStore::for_canonical_dir(state_home, &record.root);
         Ok(store
             .load()
             .map_err(|error| failed(&error))?
-            .is_some_and(|state| state.link == self.link && state.pending.is_some()))
+            .filter(|state| state.link == self.link)
+            .and_then(|state| state.pending.map(|pending| pending.request_key)))
     }
 
     fn refuse_pending(&self, state_home: &Path, record: Option<&Record>) -> Result<(), Failure> {
         if let Some(record) = record {
-            if self.pending(state_home, record)? {
-                return Err(refuse_because(
+            if let Some(pending_id) = self.pending_id(state_home, record)? {
+                let (status, mut body) = refuse_because(
                     409,
                     "pending",
                     "A send to the project is still pending. Retry it before changing folders.",
-                ));
+                );
+                body["pending_id"] = json!(pending_id);
+                return Err((status, body));
             }
         }
         Ok(())
@@ -274,9 +293,11 @@ impl Selection {
         };
         let store = FileStore::for_canonical_dir(&inner.state_home, &record.root);
         let state = store.load().map_err(|error| failed(&error))?;
-        let pending = state
+        let pending_id = state
             .as_ref()
-            .is_some_and(|state| state.link == self.link && state.pending.is_some());
+            .filter(|state| state.link == self.link)
+            .and_then(|state| state.pending.as_ref())
+            .map(|pending| pending.request_key.clone());
         let checked = checked_root(&record).and_then(|()| {
             self.checked_state(&record.root, state.ok_or_else(missing)?)?;
             Ok(())
@@ -284,9 +305,12 @@ impl Selection {
         let mut status = json!({
             "connected": true,
             "root": display_path(&record.root),
-            "pending": pending,
+            "pending": pending_id.is_some(),
             "signed_in": !token.is_empty(),
         });
+        if let Some(pending_id) = pending_id {
+            status["pending_id"] = json!(pending_id);
+        }
         if let Err((_, body)) = checked {
             status["missing"] = json!(true);
             status["reason"] = body["reason"].clone();
@@ -386,14 +410,13 @@ impl Selection {
             Action::IgnoreSave { text, revision } => {
                 state
                     .refuse_while_pending()
-                    .map_err(|error| failed(&error))?;
+                    .map_err(|error| pending_failure(&store, &error))?;
                 ignore(&record, Some((&text, &revision)))
             }
-            Action::Retry if state.pending.is_none() => self.status(inner),
             Action::Check => {
                 state
                     .refuse_while_pending()
-                    .map_err(|error| failed(&error))?;
+                    .map_err(|error| pending_failure(&store, &error))?;
                 let client = client_for(inner, &self.link.site)?;
                 let comparison = runtime
                     .block_on(review_folder(&client, root, &store))
@@ -404,7 +427,7 @@ impl Selection {
             Action::File { path, review_token } => {
                 state
                     .refuse_while_pending()
-                    .map_err(|error| failed(&error))?;
+                    .map_err(|error| pending_failure(&store, &error))?;
                 let client = client_for(inner, &self.link.site)?;
                 let diff = runtime
                     .block_on(folder_diff(&client, root, &store, &path, &review_token))
@@ -420,14 +443,15 @@ impl Selection {
             Action::Apply(options) => {
                 state
                     .refuse_while_pending()
-                    .map_err(|error| failed(&error))?;
+                    .map_err(|error| pending_failure(&store, &error))?;
                 let client = client_for(inner, &self.link.site)?;
                 runtime
                     .block_on(apply_folder(&client, root, &store, &options))
                     .map_err(|error| pending_failure(&store, &error))?;
                 self.status(inner)
             }
-            Action::Retry => {
+            Action::Retry { pending_id } => {
+                require_pending_id(Some(&state), &pending_id)?;
                 let client = client_for(inner, &self.link.site)?;
                 let outcome = runtime
                     .block_on(retry_pending(&client, &store))
@@ -540,8 +564,20 @@ fn avoid_repository(root: &Path) -> Result<(), Failure> {
             Err(error) => Err(local_error("inspect the folder", &error)),
         }
     }
+    fn git_marker(path: &Path, at_root: bool) -> Result<bool, Failure> {
+        match fs::symlink_metadata(path) {
+            // Empty ancestor markers can be left by the host, outside the selected folder.
+            Ok(metadata) if metadata.is_dir() && !at_root => fs::read_dir(path)
+                .and_then(|mut entries| entries.next().transpose())
+                .map(|entry| entry.is_some())
+                .map_err(|error| local_error("inspect the folder", &error)),
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(local_error("inspect the folder", &error)),
+        }
+    }
     for dir in root.ancestors() {
-        if exists(&dir.join(".git"))?
+        if git_marker(&dir.join(".git"), dir == root)?
             || (exists(&dir.join("HEAD"))?
                 && exists(&dir.join("objects"))?
                 && exists(&dir.join("refs"))?)
@@ -554,19 +590,6 @@ fn avoid_repository(root: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
-}
-
-fn pending_failure(store: &dyn StateStore, error: &Error) -> Failure {
-    let (status, mut body) = failed(error);
-    if store
-        .load()
-        .ok()
-        .flatten()
-        .is_some_and(|state| state.pending.is_some())
-    {
-        body["pending"] = json!(true);
-    }
-    (status, body)
 }
 
 fn read_ignore(record: &Record) -> Result<(String, String), Failure> {

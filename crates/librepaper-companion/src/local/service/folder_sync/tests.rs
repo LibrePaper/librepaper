@@ -77,7 +77,7 @@ async fn picker_and_status_require_authenticated_matching_origin() {
         "retry",
         "ignore/read",
     ] {
-        let body = json!({"project": PROJECT});
+        let body = json!({"project": PROJECT, "pending_id": "operation"});
         assert_eq!(
             fixture.request(route, body.clone(), ORIGIN, false).await.0,
             401
@@ -273,6 +273,23 @@ async fn another_project_and_git_worktrees_cannot_replace_the_selection() {
 }
 
 #[tokio::test]
+async fn empty_git_marker_in_an_ancestor_does_not_block_folder_selection() {
+    let fixture = Fixture::new().await;
+    let parent = fixture.folder.parent().unwrap();
+    let marker = parent.join(".git");
+    fs::create_dir(&marker).unwrap();
+    fixture.connect();
+
+    fs::write(marker.join("HEAD"), "ref: refs/heads/main
+").unwrap();
+    let error = fixture
+        .selection()
+        .connect(&fixture.inner, &fixture.folder)
+        .unwrap_err();
+    assert_eq!((error.0, &error.1["reason"]), (409, &json!("repository")));
+}
+
+#[tokio::test]
 async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
     let fixture = Fixture::new().await;
     fixture.connect();
@@ -294,11 +311,25 @@ async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
         });
         let (status, refusal) = fixture.send(route, body).await;
         assert_eq!((status, &refusal["reason"]), (409, &json!("pending")));
+        assert_eq!(refusal["pending_id"], "saved-request");
     }
     let (_, status) = fixture.send("status", json!({"project": PROJECT})).await;
     assert_eq!(status["pending"], true);
+    assert_eq!(status["pending_id"], "saved-request");
+
+    let (status, refusal) = fixture
+        .send("retry", json!({"project": PROJECT, "pending_id": "stale-request"}))
+        .await;
+    assert_eq!((status, &refusal["reason"]), (409, &json!("pending-stale")));
     assert_eq!(
         fixture.send("retry", json!({"project": PROJECT})).await.0,
+        400
+    );
+    assert_eq!(
+        fixture
+            .send("retry", json!({"project": PROJECT, "pending_id": "saved-request"}))
+            .await
+            .0,
         401
     );
     let pending = store.load().unwrap().unwrap().pending.unwrap();

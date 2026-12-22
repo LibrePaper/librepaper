@@ -129,14 +129,14 @@ answer = () => response(400, { error: "sign in and approve the code, then retry"
 await assert.rejects(loginConnectionComplete(project, "auth-1"), (error) => error.status === 400);
 
 
-// An interrupted send is settled by its own route, with the project alone.
+// An interrupted send is settled by its own route with the saved operation ID.
 answer = () => response(409, { reason: "pending", error: "an earlier push was interrupted" });
 await assert.rejects(pullConnection(project), (error) => error.status === 409 && error.body.reason === "pending");
 answer = () => response(200, { status: connected, pushed: { files: 2 } });
-assert.deepEqual(await retryConnection(project), { status: connected, pushed: { files: 2 } });
+assert.deepEqual(await retryConnection(project, "saved-operation"), { status: connected, pushed: { files: 2 } });
 assert.equal(last().method, "POST");
 assert.ok(last().url.endsWith("librepaper/local/connections/retry"));
-assert.deepEqual(last().body, { project });
+assert.deepEqual(last().body, { project, pending_id: "saved-operation" });
 
 // The Git panel's one-way routes each post the project and their own fields.
 const ends = (suffix) => assert.ok(last().url.endsWith(`librepaper/local/connections/${suffix}`), last().url);

@@ -28,8 +28,8 @@ use super::git::{
 };
 use super::steps;
 use super::sync::{
-    answer, begin_login, client_for, failed, finish_login, parse_link, project_url, refuse,
-    same_site, token_refused, Failure,
+    answer, begin_login, client_for, failed, finish_login, parse_link, pending_failure, project_url,
+    refuse, require_pending_id, same_site, token_refused, Failure,
 };
 
 use crate::local::credentials;
@@ -401,6 +401,13 @@ async fn add_facts(
     let state = store_for(&repo, &inner.state_home)
         .load()
         .map_err(|error| failed(&error))?;
+    if let Some(pending) = state
+        .as_ref()
+        .filter(|state| state.link == connection.link)
+        .and_then(|state| state.pending.as_ref())
+    {
+        body["pending_id"] = json!(pending.request_key);
+    }
     let (first_sync, head) = match state {
         Some(state) => (state.head.is_none(), state.head.clone()),
         None => (true, None),
@@ -1555,7 +1562,10 @@ pub(super) async fn web_pull(
     .await
     .map_err(|_| refuse(500, "the pull stopped"))?;
     note_web_pull(&outcome);
-    outcome.map_err(|error| failed(&error))
+    outcome.map_err(|error| {
+        let store = store_for(&connection.repo(), &inner.state_home);
+        pending_failure(store.as_ref(), &error)
+    })
 }
 
 /// Merges only the project commit whose effects were compared.
@@ -1573,7 +1583,10 @@ pub(super) async fn web_merge_reviewed(
     .await
     .map_err(|_| refuse(500, "the pull stopped"))?;
     note_web_pull(&outcome);
-    outcome.map_err(|error| failed(&error))
+    outcome.map_err(|error| {
+        let store = store_for(&connection.repo(), &inner.state_home);
+        pending_failure(store.as_ref(), &error)
+    })
 }
 
 async fn web_pull_compared(
@@ -1839,7 +1852,10 @@ pub(super) async fn web_push_reviewed(
     .await
     .map_err(|_| refuse(500, "the push stopped"))?;
     note_web_push(&sent);
-    let (outcome, _) = sent.map_err(|error| failed(&error))?;
+    let (outcome, _) = sent.map_err(|error| {
+        let store = store_for(&connection.repo(), &inner.state_home);
+        pending_failure(store.as_ref(), &error)
+    })?;
     Ok(outcome)
 }
 
@@ -1858,7 +1874,10 @@ async fn web_retry_pending(
     })
     .await
     .map_err(|_| refuse(500, "the retry stopped"))?
-    .map_err(|error| failed(&error))
+    .map_err(|error| {
+        let store = store_for(&connection.repo(), &inner.state_home);
+        pending_failure(store.as_ref(), &error)
+    })
 }
 
 /// Adds what a web push did to the steps log, as a pseudo command.
@@ -2086,6 +2105,12 @@ async fn push_to_repository_reviewed(
     }))
 }
 
+#[derive(serde::Deserialize)]
+struct RetryBody {
+    project: String,
+    pending_id: Option<String>,
+}
+
 /// Settles only the saved web push. Any work that appeared since the
 /// interrupted send waits for a new transfer.
 pub(super) async fn handle_retry(
@@ -2097,21 +2122,30 @@ pub(super) async fn handle_retry(
     if let Err(response) = authenticate(inner, headers, origin) {
         return response;
     }
-    let body = match read_json_body::<ProjectOnly>(request).await {
+    let body = match read_json_body::<RetryBody>(request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(retry_interrupted(inner, origin, &body.project).await)
+    answer(
+        retry_interrupted(inner, origin, &body.project, body.pending_id.as_deref()).await,
+    )
 }
 
 async fn retry_interrupted(
     inner: &Inner,
     origin: Option<&str>,
     project: &str,
+    pending_id: Option<&str>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
+    if let Some(pending_id) = pending_id {
+        let store = store_for(&repo, &inner.state_home);
+        let state = store.load().map_err(|error| failed(&error))?;
+        let state = state.as_ref().filter(|state| state.link == connection.link);
+        require_pending_id(state, pending_id)?;
+    }
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
@@ -3965,12 +3999,14 @@ pub(super) async fn refuse_pending_disconnect(
     let state = store_for(repo, state_home)
         .load()
         .map_err(|error| failed(&error))?;
-    if state.is_some_and(|state| state.pending.is_some()) {
-        return Err(refuse_because(
+    if let Some(pending) = state.and_then(|state| state.pending) {
+        let (status, mut body) = refuse_because(
             409,
             "pending",
             "A send to the project is still pending. Retry it before changing the connection.",
-        ));
+        );
+        body["pending_id"] = json!(pending.request_key);
+        return Err((status, body));
     }
     Ok(())
 }
@@ -5781,9 +5817,27 @@ pub(in crate::local::service) mod tests {
         store.save(&state).unwrap();
         std::fs::write(repo.join("main.tex"), "newer local edit\n").unwrap();
 
-        let result = retry_interrupted(&fixture.inner, Some(&site.url), &site.project())
+        let project = site.project();
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        assert_eq!(status["pending_id"], "interrupted-key");
+
+        let stale = retry_interrupted(&fixture.inner, Some(&site.url), &project, Some("old-key"))
             .await
-            .unwrap();
+            .unwrap_err();
+        assert_eq!((stale.0, &stale.1["reason"]), (409, &json!("pending-stale")));
+        assert_eq!(
+            store.load().unwrap().unwrap().pending.unwrap().request_key,
+            "interrupted-key"
+        );
+
+        let result = retry_interrupted(
+            &fixture.inner,
+            Some(&site.url),
+            &project,
+            Some("interrupted-key"),
+        )
+        .await
+        .unwrap();
         assert_eq!(result["pushed"]["files"], json!(1), "{result}");
         assert_eq!(site.posted(), 1);
         assert_eq!(
@@ -5791,6 +5845,15 @@ pub(in crate::local::service) mod tests {
             "newer local edit\n"
         );
         assert!(store.load().unwrap().unwrap().pending.is_none());
+        let settled = retry_interrupted(
+            &fixture.inner,
+            Some(&site.url),
+            &project,
+            Some("interrupted-key"),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!((settled.0, &settled.1["reason"]), (409, &json!("pending-stale")));
     }
 
     #[tokio::test]
@@ -5906,7 +5969,7 @@ pub(in crate::local::service) mod tests {
             push_to_repository(&fixture.inner, origin, &project)
                 .await
                 .unwrap_err(),
-            retry_interrupted(&fixture.inner, origin, &project)
+            retry_interrupted(&fixture.inner, origin, &project, None)
                 .await
                 .unwrap_err(),
         ] {
@@ -5977,7 +6040,7 @@ pub(in crate::local::service) mod tests {
             push_to_repository(&fixture.inner, origin, &project)
                 .await
                 .unwrap_err(),
-            retry_interrupted(&fixture.inner, origin, &project)
+            retry_interrupted(&fixture.inner, origin, &project, None)
                 .await
                 .unwrap_err(),
         ] {
@@ -6421,7 +6484,7 @@ pub(in crate::local::service) mod tests {
             push_to_repository(&fixture.inner, origin, &project)
                 .await
                 .unwrap_err(),
-            retry_interrupted(&fixture.inner, origin, &project)
+            retry_interrupted(&fixture.inner, origin, &project, None)
                 .await
                 .unwrap_err(),
         ] {

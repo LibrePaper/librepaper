@@ -97,6 +97,32 @@ pub(super) fn failed(error: &Error) -> Failure {
     }
 }
 
+/// Adds the saved operation identity to a refusal while a push is pending.
+pub(super) fn pending_failure(store: &dyn librepaper_sync::StateStore, error: &Error) -> Failure {
+    let (status, mut body) = failed(error);
+    if let Some(pending) = store.load().ok().flatten().and_then(|state| state.pending) {
+        body["pending"] = json!(true);
+        body["pending_id"] = json!(pending.request_key);
+    }
+    (status, body)
+}
+
+/// Checks that a retry still names the saved push while its sync lock is held.
+pub(super) fn require_pending_id(
+    state: Option<&librepaper_sync::State>,
+    expected: &str,
+) -> Result<(), Failure> {
+    let pending = state.and_then(|state| state.pending.as_ref());
+    if pending.is_some_and(|pending| pending.request_key == expected) {
+        return Ok(());
+    }
+    Err(super::git::refuse_because(
+        409,
+        "pending-stale",
+        "The interrupted send changed or was already settled. Check the connection again.",
+    ))
+}
+
 pub(super) fn answer(result: Result<Value, Failure>) -> Reply {
     match result {
         Ok(body) => write_json(200, &body),

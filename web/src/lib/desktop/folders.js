@@ -9,7 +9,7 @@ const post = async (step, jsonBody) => (await send("POST", route(step), { jsonBo
 
 /** Reads whether this project has a native folder connected.
  * @param {string} project the same project address used by the Git adapter
- * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, signed_in?: boolean, missing?: boolean }>} */
+ * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, pending_id?: string, signed_in?: boolean, missing?: boolean }>} */
 export async function folderStatus(project) {
   return post("status", { project });
 }
@@ -17,7 +17,7 @@ export async function folderStatus(project) {
 /** Opens the system folder chooser and connects the selected folder.
  * A cancelled chooser returns the current folder status.
  * @param {string} project
- * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean }>} */
+ * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, pending_id?: string }>} */
 export async function chooseFolder(project) {
   return post("choose", { project });
 }
@@ -74,7 +74,8 @@ export async function saveFolderIgnore(project, text, revision) {
   return post("ignore/save", { project, text, revision });
 }
 
-/** Settles a folder operation left pending by an interrupted request. */
-export async function retryFolder(project) {
-  return post("retry", { project });
+/** Settles the identified folder operation left pending by an interrupted request.
+ * @param {string} project @param {string} pendingId */
+export async function retryFolder(project, pendingId) {
+  return post("retry", { project, pending_id: pendingId });
 }

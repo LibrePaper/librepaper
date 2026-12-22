@@ -27,7 +27,7 @@ test('folder adapter sends each route through the authenticated desktop client',
   await readFolderFile(project, 'a.tex', 'review-token');
   await readFolderIgnore(project);
   await saveFolderIgnore(project, '*.tmp\n', 'ignore-rev');
-  await retryFolder(project);
+  await retryFolder(project, "saved-operation");
 
   assert.deepEqual(calls.map(({ url }) => url.replace('http://desktop/librepaper/local/folders/', '')), [
     'status', 'choose', 'disconnect', 'check', 'apply', 'file', 'ignore/read', 'ignore/save', 'retry',
@@ -48,6 +48,7 @@ test('folder adapter sends each route through the authenticated desktop client',
   });
   assert.deepEqual(JSON.parse(calls[5].options.body), { project, path: 'a.tex', review_token: 'review-token' });
   assert.deepEqual(JSON.parse(calls[7].options.body), { project, text: '*.tmp\n', revision: 'ignore-rev' });
+  assert.deepEqual(JSON.parse(calls[8].options.body), { project, pending_id: "saved-operation" });
 });
 
 test('folder adapter refuses a desktop app older than the folder protocol', async (context) => {

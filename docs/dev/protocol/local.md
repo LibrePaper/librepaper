@@ -52,8 +52,10 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   a fast-forward from the live tip and a lease on that tip. A review push answers `compare_url`.
 - `connections/abort` and `connections/commit` work with local folders and managed clones.
   `commit` answers 409 `conflicts` with `paths` while any are left.
-- `connections/retry`: settles only the send to the project that was interrupted. It does not
-  repeat the original transfer. Start that transfer again after the pending send settles.
+- `connections/retry` `{pending_id}`: settles only the identified send to the project that
+  was interrupted. Status includes `pending_id` while a send is pending. A retry for a
+  replaced or settled send returns 409 `pending-stale`. Older Git clients may omit the ID.
+  Start the original transfer again after the pending send settles.
 - `connections/activity`: the newest 20 entries of the connection's log, newest first.
 - `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text, revision}`
   work with local folders and managed clones. `read` returns a revision bound to the merge
@@ -112,7 +114,7 @@ Call these authenticated POST routes with `since: "3.7.0"`. Each body carries
 
 | Route | Additional body fields | Reply |
 | --- | --- | --- |
-| `folders/status` | | `{connected, root, pending, signed_in}`, with `missing` and `reason` if the selection needs attention |
+| `folders/status` | | `{connected, root, pending, signed_in}`, with `pending_id` during an interrupted send and `missing` and `reason` if the selection needs attention |
 | `folders/choose` | | Opens the native picker and returns status. Cancelling returns the prior status. |
 | `folders/disconnect` | | Forgets the selected folder and returns status. Its files and CLI link remain on disk. |
 | `folders/check` | | `{review_token, rows, empty_target}` |
@@ -120,7 +122,7 @@ Call these authenticated POST routes with `since: "3.7.0"`. Each body carries
 | `folders/file` | `review_token`, `path` | `{oldText, newText}` with the project first, or `{binary: true}` or `{tooLarge: true}` |
 | `folders/ignore/read` | | `{text, revision}` for the root `.librepaperignore` |
 | `folders/ignore/save` | `text`, `revision` | The updated `{text, revision}`, or 409 `stale-ignore` |
-| `folders/retry` | | Status after settling the recorded push |
+| `folders/retry` | `pending_id` | Status after settling the identified push, or 409 `pending-stale` if it was replaced or settled |
 
 Checking records equal eligible files in the CLI baseline and returns an
 opaque token for the reviewed project revision and folder contents. Each row

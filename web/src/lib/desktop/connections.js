@@ -22,7 +22,7 @@ const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 // query of the status and in the body of every other route.
 const forProject = (project) => `${route()}?project=${encodeURIComponent(project)}`;
 
-/** @typedef {{ connected: boolean, signed_in: boolean, local?: boolean, path?: string, url?: string, clone_path?: string, branch?: string, features?: number, missing?: boolean, merging?: null | { side: "project" | "repository", conflicts: string[] }, merge_review_token?: string | null }} ConnectionStatus */
+/** @typedef {{ connected: boolean, signed_in: boolean, local?: boolean, path?: string, url?: string, clone_path?: string, branch?: string, features?: number, pending_id?: string, missing?: boolean, merging?: null | { side: "project" | "repository", conflicts: string[] }, merge_review_token?: string | null }} ConnectionStatus */
 
 /** Where the project stands with its repository. Until it is connected the
  * answer has no repository in it.
@@ -86,13 +86,11 @@ export async function pushConnection(project, reviewToken = "") {
   return response.json();
 }
 
-/** Settles a send to the project that was interrupted, and sends what the
- * copy changed since. It runs only that step: no pull comes first, because a
- * pull is refused while the send is unsettled.
- * @param {string} project
+/** Settles the identified send to the project that was interrupted.
+ * @param {string} project @param {string} [pendingId] Legacy clients can omit this ID.
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true } }>} */
-export async function retryConnection(project) {
-  const response = await send("POST", route("retry"), { jsonBody: { project } });
+export async function retryConnection(project, pendingId) {
+  const response = await send("POST", route("retry"), { jsonBody: { project, pending_id: pendingId } });
   return response.json();
 }
 
