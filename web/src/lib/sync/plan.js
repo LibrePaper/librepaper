@@ -5,14 +5,16 @@
 export function plan(project = [], remote = [], base = {}, { caseInsensitive = true } = {}) {
   const localByPath = index(project);
   const remoteByPath = index(remote);
-  const paths = new Set([...localByPath.keys(), ...remoteByPath.keys(), ...Object.keys(base)]);
+  const livePaths = new Set([...localByPath.keys(), ...remoteByPath.keys()]);
+  const paths = new Set([...livePaths, ...Object.keys(base)]);
   const blocked = new Set();
   const rows = [];
 
   // A target that folds case cannot distinguish these paths, even when
-  // the spellings came from opposite trees.
+  // the spellings came from opposite trees. Baseline-only paths are absent
+  // from both trees and cannot collide with a live path.
   const spellings = new Map();
-  for (const path of paths) {
+  for (const path of livePaths) {
     const key = caseInsensitive ? path.normalize("NFC").toLowerCase() : path;
     if (!spellings.has(key)) spellings.set(key, new Set());
     spellings.get(key).add(path);

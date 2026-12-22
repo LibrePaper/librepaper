@@ -72,6 +72,45 @@ test("raw inventories are compared against the baseline after ignore filtering",
   assert.deepEqual(sync.plan("toTarget").rows.map(({ path }) => path), ["export.tex"]);
 });
 
+test("an agreed case-only rename does not collide with the old baseline spelling", () => {
+  const sync = createSync(adapter());
+  const current = { path: "Paper.tex", hash: "same" };
+  const review = sync.review({
+    revision: "renamed",
+    project: [current],
+    target: [current],
+    base: { "paper.tex": "same" },
+  });
+  assert.equal(review.rows.find(({ path }) => path === "Paper.tex").kind, "same");
+  assert.equal(review.rows.find(({ path }) => path === "paper.tex").kind, "same");
+
+  const collision = sync.review({
+    revision: "different-spellings",
+    project: [current],
+    target: [{ ...current, path: "paper.tex" }],
+    base: { "paper.tex": "same" },
+  });
+  assert.deepEqual(collision.rows.map(({ kind }) => kind), ["blocked", "blocked"]);
+});
+
+test("a blocked-only target cannot authorize deleting project files", () => {
+  const sync = createSync(adapter());
+  const review = sync.review({
+    revision: "blocked-only",
+    project: [{ path: "paper.tex", hash: "same" }],
+    target: [{ path: "blocked.tex", blocked: true }],
+    base: { "paper.tex": "same" },
+  });
+  assert.equal(review.emptyTarget, true);
+  const row = review.rows.find(({ path }) => path === "paper.tex");
+  assert.equal(row.kind, "conflict");
+  assert.equal(resolve(row, "remote"), null);
+  assert.throws(() => sync.plan("toProject", {
+    rows: [{ path: "paper.tex", action: "deleteLocal" }],
+    reviewedDeletions: ["paper.tex"],
+  }), { code: "selection" });
+});
+
 test("an ignored-only target cannot authorize deleting project files", async () => {
   const sync = createSync(adapter({
     snapshot: () => ({
