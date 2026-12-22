@@ -7178,6 +7178,57 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
+    async fn first_sync_requires_a_separate_review_for_a_conflict_resolved_by_deletion() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "project version\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+
+        let review = review_connection(&fixture, &site).await;
+        let (status, stopped) = reviewed_call(
+            &fixture,
+            &site,
+            "connections/first-sync",
+            json!({"keep": "merge", "review_token": review}),
+        )
+        .await;
+        assert_eq!(status, 200, "{stopped}");
+        assert_eq!(stopped["stopped"], json!("conflicts"), "{stopped}");
+
+        plain_git(&repo, &["rm", "main.tex"]);
+        plain_git(&repo, &["commit", "--no-edit"]);
+
+        let review = review_connection(&fixture, &site).await;
+        let (status, refusal) = reviewed_call(
+            &fixture,
+            &site,
+            "connections/first-sync",
+            json!({"keep": "merge", "review_token": review}),
+        )
+        .await;
+        assert_eq!(status, 409, "{refusal}");
+        assert_eq!(refusal["reason"], json!("review-stale"), "{refusal}");
+        assert_eq!(refusal["paths"], json!(["main.tex"]), "{refusal}");
+        assert_eq!(site.posted(), 0);
+
+        let (status, compared) =
+            reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{compared}");
+        assert!(compared["first_sync"].is_null(), "{compared}");
+        assert_eq!(
+            compared["branch"]["files"],
+            json!([{"path": "main.tex", "change": "deleted"}]),
+            "{compared}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_reviewed_project_transfer_never_includes_a_later_project_deletion() {
         if !git_ready().await {
             return;

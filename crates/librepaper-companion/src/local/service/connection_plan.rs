@@ -1156,8 +1156,11 @@ async fn first_sync_reviewed(
             return Err(merging(inner, &connection).await);
         }
         refuse_uncommitted(&connection, &repo).await?;
-        let review = require_review(inner, &connection, approval, !local).await?;
-        if let Some(review) = &review {
+        let mut review = require_review(inner, &connection, approval, !local).await?;
+        if let Some(review) = &mut review {
+            // First sync never approves project deletions. A resolved merge
+            // can remove files that were present in the first comparison.
+            review.deletions = Some(Vec::new());
             if body
                 .branch
                 .as_deref()
