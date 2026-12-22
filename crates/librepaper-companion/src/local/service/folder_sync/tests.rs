@@ -187,7 +187,8 @@ async fn signed_in_routes_preview_and_transfer_only_the_reviewed_files() {
         json!({
             "project": project, "path": "receive.tex", "review_token": reviewed["review_token"],
         }),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 200, "{file}");
     assert_eq!(file, json!({"oldText": "from project\n", "newText": null}));
 
@@ -197,18 +198,27 @@ async fn signed_in_routes_preview_and_transfer_only_the_reviewed_files() {
             "project": project, "review_token": reviewed["review_token"],
             "paths": ["receive.tex"], "direction": "toTarget", "reviewed_deletions": [],
         }),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 200, "{exported}");
-    assert_eq!(fs::read_to_string(fixture.folder.join("receive.tex")).unwrap(), "from project\n");
+    assert_eq!(
+        fs::read_to_string(fixture.folder.join("receive.tex")).unwrap(),
+        "from project\n"
+    );
     assert_eq!(site.posted(), 0);
 
-    let send_file = |review: &Value| json!({
-        "project": project, "review_token": review["review_token"],
-        "paths": ["send.tex"], "direction": "toProject", "reviewed_deletions": [],
-        "message": "Reviewed folder changes",
-    });
+    let send_file = |review: &Value| {
+        json!({
+            "project": project, "review_token": review["review_token"],
+            "paths": ["send.tex"], "direction": "toProject", "reviewed_deletions": [],
+            "message": "Reviewed folder changes",
+        })
+    };
     let (status, stale) = send("apply", send_file(&reviewed)).await;
-    assert_eq!((status, stale["reason"].as_str()), (409, Some("review-stale")));
+    assert_eq!(
+        (status, stale["reason"].as_str()),
+        (409, Some("review-stale"))
+    );
     assert_eq!(site.posted(), 0);
     let (status, fresh) = send("check", json!({"project": project})).await;
     assert_eq!(status, 200, "{fresh}");
@@ -217,7 +227,10 @@ async fn signed_in_routes_preview_and_transfer_only_the_reviewed_files() {
     assert_eq!(imported["pending"], false);
     assert_eq!(site.posted(), 1);
     let posted: Value = serde_json::from_str(&site.last_post()).unwrap();
-    assert_eq!(posted["change"]["create"], json!([{"path": "send.tex", "text": "from folder\n"}]));
+    assert_eq!(
+        posted["change"]["create"],
+        json!([{"path": "send.tex", "text": "from folder\n"}])
+    );
     assert_eq!(posted["sync"]["message"], "Reviewed folder changes");
     let state = fixture.cli_store().load().unwrap().unwrap();
     assert!(state.files.contains_key("shared.tex"));
