@@ -49,7 +49,8 @@ export const compilerAssets = {
       const bytes = Buffer.from(text);
       files[name] = { size: bytes.length, sha256: sha256(bytes), url: latex + "/" + name };
     }
-    files["latexml.wasm"] = { ...latexModule, module: "visual-latex" };
+    // Its address comes from the page: visualModule("latex") in lib/visual-module.js.
+    files["latexml.wasm"] = { ...latexModule, module: "latex" };
     const oxide = { root: latex, worker: "latexml-worker.js", files };
 
     return { define: {

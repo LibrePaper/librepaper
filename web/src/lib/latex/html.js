@@ -29,7 +29,8 @@ function trackSteps(steps) {
 }
 
 /** @typedef {{url: string, sha256: string, size: number}} LatexAsset */
-/** @typedef {{size: number, sha256: string, url?: string, module?: string}} OxideAsset */
+/** A file has the app's own `url`; a `module` is looked up in the page's module map.
+ * @typedef {{size: number, sha256: string, url?: string, module?: string}} OxideAsset */
 /** @typedef {{root: string, worker: string, files: Record<string, OxideAsset>}} OxideAssets */
 /** @typedef {{worker: string, files?: string[]}} LatexEngineSpec */
 /** @typedef {{format: number, id: string, digest?: string, files: Record<string, LatexAsset>, bundles?: {index: string, sha256: string}, engines: {latexml?: LatexEngineSpec}}} LatexRelease */

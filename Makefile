@@ -55,11 +55,12 @@ PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(H
 # rewrites every file in web/dist, which build.rs watches -- so editing the
 # landing page recompiled the whole crate. The site builds on its own: see the
 # site target at the bottom of this file.
-# What the web build reads: its tooling, the q2 sources and the pinned files it
-# stages. Nothing is compiled here; the Visual compilers come from wasm-visual.
+# What the web build reads: its tooling, the q2 sources, the Visual glue, and the
+# two Visual modules whose digests name the directories it stages. Nothing is
+# compiled here; the Visual compilers come from wasm-visual.
 WEB_BUILD := web/bun.lock web/tools/vendor-katex.mjs web/tools/vendor-mermaid.mjs web/tools/compress-shell.mjs web/tests/unit/vocabulary.js
-WEB_BUILD += web/tools/compiler-visual/vite.mjs $(wildcard web/tools/compiler-visual/assets.mjs) \
-             $(filter-out %.md,$(wildcard web/tools/q2/*)) $(PINNED)
+WEB_BUILD += web/tools/compiler-visual/vite.mjs web/tools/compiler-visual/assets.mjs \
+             $(filter-out %.md,$(wildcard web/tools/q2/*)) $(GLUE) web/wasm/visual-latex.wasm web/wasm/visual-quarto.wasm
 WEB     := $(shell find web/src web/public web/messages web/project.inlang -type f -not -path 'web/src/site/*' -not -path 'web/src/lib/paraglide/*') $(wildcard web/pages/*.html web/package.json web/vite.config.js web/vite.frame.config.js) $(WEB_BUILD)
 SOURCES := $(shell find crates -type f -not -path '*/target/*') $(shell find docs/examples -type f) Cargo.toml Cargo.lock .cargo/config.toml assets.lock
 
