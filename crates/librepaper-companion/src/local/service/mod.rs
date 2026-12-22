@@ -59,6 +59,7 @@ pub(crate) fn normalized_server(raw: &str) -> Result<String, String> {
 }
 
 mod activity;
+mod branch_sync;
 mod connection;
 mod connection_plan;
 mod folder_sync;
@@ -869,6 +870,30 @@ async fn dispatch(
         }
         ["connections", "login", "complete"] if *method == Method::POST => {
             connection::handle_login_complete(inner, headers, origin, request).await
+        }
+        ["branch", "status"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Status).await
+        }
+        ["branch", "connect"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Connect).await
+        }
+        ["branch", "branches"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Branches).await
+        }
+        ["branch", "disconnect"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Disconnect).await
+        }
+        ["branch", "check"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Check).await
+        }
+        ["branch", "file"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::File).await
+        }
+        ["branch", "apply"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Apply).await
+        }
+        ["branch", "retry"] if *method == Method::POST => {
+            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Retry).await
         }
         ["folders", "status"] if *method == Method::POST => {
             folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Status).await

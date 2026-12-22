@@ -537,7 +537,7 @@ fn missing() -> Failure {
     )
 }
 
-fn lock(root: &Path, state_home: &Path) -> Result<SyncLock, Failure> {
+pub(super) fn lock(root: &Path, state_home: &Path) -> Result<SyncLock, Failure> {
     lock_folder(root, state_home).map_err(|error| match error {
         Error::SyncBusy => refuse_because(
             409,
