@@ -13,7 +13,7 @@ const encoder = new TextEncoder();
  */
 export function createDropboxAdapter({ slug, linkKey = "", folder = "", client = null }) {
   let reviewed = null;
-  const operations = new Map();
+  let operation = null;
 
   function connectedClient() {
     if (!client) throw Object.assign(new Error("Dropbox is disconnected"), { tag: "expired" });
@@ -29,7 +29,7 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
   async function transfer(plan, completedPaths, { signal, onProgress }) {
     const rows = [...plan.rows].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
     const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, { signal, onProgress, completedPaths });
-    operations.delete(plan.operationId);
+    operation = null;
     return result;
   }
 
@@ -39,7 +39,7 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
       const next = authorizedClient ?? client ?? await authorize();
       if (next !== client) {
         reviewed = null;
-        operations.clear();
+        operation = null;
       }
       client = next;
       return client;
@@ -48,20 +48,13 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
       const previous = client;
       client = null;
       reviewed = null;
-      operations.clear();
+      operation = null;
       await previous?.disconnect();
     },
     async snapshot() {
       const scope = connectedClient();
-      const { rows: files, ignoreRevision } = await previewSnapshot(slug, scope, folder, linkKey);
-      const emptyTarget = files.some((row) => row.emptyTarget);
-      const rows = files.map((row) => {
-        if (row.emptyTarget) return { ...row, kind: "conflict", action: "skip" };
-        if (row.kind === "conflict") return { ...row, action: "skip" };
-        if (row.kind === "deletedLocal") return { ...row, action: "deleteRemote" };
-        if (row.kind === "deletedRemote") return { ...row, action: "deleteLocal" };
-        return row;
-      });
+      const { rows, ignoreRevision } = await previewSnapshot(slug, scope, folder, linkKey);
+      const emptyTarget = rows.some((row) => row.emptyTarget);
       const revision = await sha256Hex(encoder.encode(JSON.stringify({ slug, account: scope.accountId, folder, rows, ignoreRevision })));
       reviewed = { revision, rows, emptyTarget, ignoreRevision };
       return reviewed;
@@ -75,12 +68,11 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
     },
     apply(plan, options) {
       const completedPaths = new Set();
-      operations.set(plan.operationId, { plan, completedPaths });
+      operation = { plan, completedPaths };
       return transfer(plan, completedPaths, options);
     },
     retry(operationId, options) {
-      const operation = operations.get(operationId);
-      if (!operation) throw new Error("Dropbox operation is unavailable");
+      if (operation?.plan.operationId !== operationId) throw new Error("Dropbox operation is unavailable");
       // The transfer lists both sides again and validates every remaining row
       // against the original review before dispatching any further writes.
       return transfer(operation.plan, operation.completedPaths, options);
