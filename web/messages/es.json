@@ -4063,6 +4063,7 @@
   "syncprovider_history_unavailable": "El historial no está disponible para este destino de sincronización.",
   "syncprovider_ignore_unavailable": "Las reglas de exclusión no están disponibles para este destino de sincronización.",
   "syncprovider_unavailable": "El destino de sincronización no está disponible.",
+  "syncprovider_empty_target": "{target} no contiene archivos. Compruebe que sea la ubicación correcta.",
   "syncprogress_failed_path": "La sincronización se detuvo en {path}.",
   "sync_conflicts": "Conflictos de archivos",
   "sync_keep": "Conservar:",

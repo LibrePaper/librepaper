@@ -6,12 +6,19 @@ import { createSyncHistory } from "./history.js";
 
 const encoder = new TextEncoder();
 
+/** @typedef {ReturnType<typeof import("../dropbox/api.js").createDropboxClient>} DropboxClient */
+
 /**
- * A Dropbox account and folder scoped to one LibrePaper project. The desktop
- * authorization dialog and the adapter can both supply the connected client.
- * @param {{ slug: string, linkKey?: string, folder?: string, client?: ReturnType<typeof import('../dropbox/api.js').createDropboxClient> }} context
+ * The Dropbox account and folder of one LibrePaper project. The sign-in lives in
+ * memory; the folder is remembered for each account.
+ * @param {{ slug: string, linkKey?: string }} context
  */
-export function createDropboxAdapter({ slug, linkKey = "", folder = "", client = null }) {
+export function createDropboxAdapter({ slug, linkKey = "" }) {
+  /** @type {DropboxClient | null} */
+  let client = null;
+  // Null until one is chosen, because "" is the Dropbox root.
+  /** @type {string | null} */
+  let folder = null;
   // The reviewed rows back read(); the retained operation lets a failed
   // transfer resume without repeating what already finished.
   let reviewed = null;
@@ -23,11 +30,26 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
     return client;
   }
 
-  function cacheKey(key) {
-    return `librepaper-dropbox:${slug}:${connectedClient().accountId}:${key}:${folder}`;
+  const storageKey = (key) => `librepaper-dropbox:${slug}:${connectedClient().accountId}:${key}`;
+  const history = createSyncHistory(() => storageKey(`history:${folder}`));
+
+  function rememberedFolder() {
+    try { return localStorage.getItem(storageKey("folder")); }
+    catch { return null; }
   }
 
-  const history = createSyncHistory(() => cacheKey("history"));
+  function reset() {
+    reviewed = null;
+    operation = null;
+  }
+
+  const status = () => ({
+    connected: client !== null && folder !== null,
+    root: folder,
+    account: client?.accountId ?? "",
+    accountName: client?.displayName ?? "",
+    client,
+  });
 
   async function transfer(plan, { signal, onProgress }) {
     const { completedPaths, projectChange } = operation;
@@ -38,21 +60,28 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
   }
 
   return {
-    async connect(authorizedClient = null) {
-      const next = authorizedClient ?? client ?? await authorize();
-      if (next !== client) {
-        reviewed = null;
-        operation = null;
+    status,
+    /**
+     * A `folder` alone changes it on the connected account. Anything else signs
+     * in, with the client the desktop dialog authorized or in a browser popup.
+     * @param {{ client?: DropboxClient, folder?: string }} [target]
+     */
+    async connect({ client: authorized, folder: chosen } = {}) {
+      if (authorized || chosen === undefined) client = authorized ?? await authorize();
+      folder = chosen ?? rememberedFolder();
+      if (chosen !== undefined) {
+        try { localStorage.setItem(storageKey("folder"), chosen); } catch { /* folder memory is optional */ }
       }
-      client = next;
-      return client;
+      reset();
+      return status();
     },
     async disconnect() {
       const previous = client;
       client = null;
-      reviewed = null;
-      operation = null;
+      folder = null;
+      reset();
       await previous?.disconnect();
+      return status();
     },
     async snapshot() {
       const scope = connectedClient();
@@ -83,7 +112,7 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
       if (operation?.id !== operationId) throw new Error("Dropbox operation is unavailable");
       return transfer(options.plan, options);
     },
-    history: () => client ? history.list() : [],
+    history: history.list,
     recordHistory: (plan) => history.record(plan, folder),
     readIgnore: () => readDropboxIgnore(connectedClient(), folder),
     saveIgnore: (text, revision) => saveDropboxIgnore(connectedClient(), folder, text, revision),

@@ -1,7 +1,8 @@
 <script>
   // The Sync panel. Every project that can be edited has one.
   //
-  // Providers share one tab strip and can opt to stay mounted while inactive.
+  // Every target shares the tab strip. SyncProvider draws each one that has no
+  // component of its own.
   import PanelTabs from "../PanelTabs.svelte";
   import SyncProvider from "./SyncProvider.svelte";
   import { availableSyncProviders, createProviderSync, selectSyncProvider } from "../../lib/sync/providers.js";
@@ -52,7 +53,8 @@
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
     {#if available.length > 1}<header>{@render picker()}</header>{/if}
     {#each available as entry (entry.id)}
-      {#if entry.keepMounted || provider === entry.id}
+      <!-- The shared panel stays mounted: a sign-in may live in memory only. -->
+      {#if !entry.component || provider === entry.id}
         {#key JSON.stringify([project, linkKey])}
           {@const labels = providerLabels(entry)}
           {@const makeSync = (adapterContext) => createProviderSync(entry, adapterContext)}

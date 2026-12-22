@@ -4063,6 +4063,7 @@
   "syncprovider_history_unavailable": "L’historique est indisponible pour cette cible de synchronisation.",
   "syncprovider_ignore_unavailable": "Les règles d’exclusion sont indisponibles pour cette cible de synchronisation.",
   "syncprovider_unavailable": "La cible de synchronisation est indisponible.",
+  "syncprovider_empty_target": "{target} ne contient aucun fichier. Vérifiez qu’il s’agit du bon emplacement.",
   "syncprogress_failed_path": "La synchronisation s’est arrêtée sur {path}.",
   "sync_conflicts": "Conflits de fichiers",
   "sync_keep": "Garder :",

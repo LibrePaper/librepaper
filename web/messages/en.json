@@ -4063,6 +4063,7 @@
   "syncprovider_history_unavailable": "History is unavailable for this sync target.",
   "syncprovider_ignore_unavailable": "Ignore rules are unavailable for this sync target.",
   "syncprovider_unavailable": "The sync target is unavailable.",
+  "syncprovider_empty_target": "{target} has no files. Check that it is the right place.",
   "syncprogress_failed_path": "Sync stopped at {path}.",
   "sync_conflicts": "File conflicts",
   "sync_keep": "Keep:",

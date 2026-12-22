@@ -4042,6 +4042,7 @@
   "syncprovider_history_unavailable": "此同步目标不提供历史记录。",
   "syncprovider_ignore_unavailable": "此同步目标不提供忽略规则。",
   "syncprovider_unavailable": "同步目标不可用。",
+  "syncprovider_empty_target": "{target} 中没有文件。请确认这是正确的位置。",
   "syncprogress_failed_path": "同步在 {path} 处停止。",
   "sync_conflicts": "文件冲突",
   "sync_keep": "保留：",

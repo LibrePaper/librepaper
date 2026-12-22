@@ -42,7 +42,7 @@ async function sandbox(t, definition) {
     assert.deepEqual(state.writes.map(({ side, path }) => [side, path]), [["target", "first.md"]]);
   }
 
-  return { sync, plan, apply, state, id, content, firstSync, context, renameDeletions, retryId, whole };
+  return { sync, plan, apply, state, id, content, firstSync, context, connectArgs, renameDeletions, retryId, whole };
 }
 
 test("the shared contract has transport fixtures for exactly the registered adapters", () => {
@@ -79,13 +79,14 @@ for (const definition of syncProviders) {
     });
 
     await t.test("refresh, foreign controllers and concurrent or duplicate approvals cannot write", async (t) => {
-      const { sync, plan, state, content, firstSync, context } = await sandbox(t, definition);
+      const { sync, plan, state, content, firstSync, context, connectArgs } = await sandbox(t, definition);
       await firstSync();
       state.put("target", "paper.md", "reviewed\n");
       await sync.refresh();
       const old = plan("toProject");
       await sync.refresh();
       const other = createProviderSync(definition, context);
+      await other.connect(...connectArgs);
       await other.refresh();
       const current = plan("toProject");
       const attempts = state.calls.length;
@@ -406,6 +407,19 @@ for (const changedSide of [null, "project", "target"]) {
     assert.deepEqual(state.writes.filter(({ side }) => side === "project"), projectWrites);
   });
 }
+
+test("Dropbox is connected once a folder is chosen and remembers it for each account", async (t) => {
+  const { context, connectArgs: [{ client, folder }] } = syncTransportFixtures.dropbox(t);
+  const sync = createProviderSync(syncProviders.find(({ id }) => id === "dropbox"), context);
+  const shape = ({ connected, root, account }) => [connected, root, account];
+  assert.deepEqual(shape(await sync.connect({ client })), [false, null, "account"]);
+  assert.deepEqual(shape(await sync.connect({ folder: "" })), [true, "", "account"], "the root is a folder too");
+  assert.deepEqual(shape(await sync.connect({ folder })), [true, folder, "account"]);
+  assert.deepEqual(shape(await sync.disconnect()), [false, null, ""]);
+  assert.deepEqual(shape(await sync.connect({ client })), [true, folder, "account"]);
+  assert.deepEqual(shape(await sync.connect({ client: { ...client, accountId: "other" } })), [false, null, "other"]);
+  assert.deepEqual(shape(sync.status()), [false, null, "other"]);
+});
 
 test("registering a new provider uses the existing picker and transfer workflow", async () => {
   let delivered;

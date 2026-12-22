@@ -1,4 +1,5 @@
-// A fourth adapter uses the same panel and review controls without a custom UI.
+// Targets that register no UI of their own get the whole panel: one that recovers
+// an interrupted transfer by itself, and one the panel retries.
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -31,7 +32,8 @@ try {
       let ignore = "draft/";
       let entries = [];
       return {
-        capabilities: () => ({ cancel: false, recover: true }),
+        recover: true,
+        cancel: false,
         status: async () => ({ connected, pending_id: pendingId }),
         retry: (id) => {
           window.calls.push(["retry", id]);
@@ -45,7 +47,7 @@ try {
         snapshot: () => ({
           revision: done ? "next" : "reviewed",
           rows: done ? [] : [
-            { path: "remove.md", kind: "deletedLocal", action: "deleteRemote", remote: { hash: "a" } },
+            { path: "remove.md", kind: "deletedLocal", remote: { hash: "a" } },
           ],
         }),
         read: (path, revision) => {
@@ -66,11 +68,31 @@ try {
         },
       };
     }
+    // Sends one file, then stops at the next.
+    function createStoppingAdapter() {
+      let left = ["one.md", "two.md"];
+      const send = (stop) => (_, { onProgress }) => {
+        for (const path of [...left]) {
+          if (stop && path === "two.md") throw Object.assign(new Error("offline"), { completed: 1, failedPath: path });
+          left = left.filter((other) => other !== path);
+          onProgress({ completed: 2 - left.length });
+        }
+      };
+      return {
+        snapshot: () => ({ revision: "left:" + left.join(), rows: left.map((path) => ({ path, kind: "export", local: { hash: path } })) }),
+        apply: send(true),
+        retry: (id, operation) => {
+          window.calls.push(["resume", operation.plan.rows.map((row) => row.path)]);
+          send(false)(id, operation);
+        },
+      };
+    }
     const provider = { id: "test-target", name: "Test target", createAdapter };
+    const stopping = { id: "stopping-target", name: "Stopping target", createAdapter: createStoppingAdapter };
     mount(Panel, { target: document.body, props: {
       open: true, slug: "paper", revision: "project-r1",
       web: { state: {}, refresh: async () => {} },
-      providers: [...providersWithUI, provider],
+      providers: [...providersWithUI, provider, stopping],
       onfile: async (file) => { window.diff = await file.read(); },
     } });
   `);
@@ -96,14 +118,18 @@ try {
   await tab.navigate(`http://127.0.0.1:${server.address().port}/`);
   await until("registered sync target appears", () => tab.evaluate("Boolean(document.querySelector('.sync-provider option[value=test-target]'))"), 10000);
   const click = (label, scope = "document") => tab.evaluate(`[...${scope}.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)}).click()`);
-  await tab.evaluate(`const select = document.querySelector('.sync-provider select'); select.value = 'test-target'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
-  await until("restored provider recovery", () => tab.evaluate("document.body.innerText.includes('Retry interrupted transfer')"), 5000);
+  const selectTarget = (id) => tab.evaluate(`(() => { const select = document.querySelector('.sync-provider select'); select.value = ${JSON.stringify(id)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const ready = (label) => tab.evaluate(`[...document.querySelectorAll('button')].some((item) => item.textContent.trim() === ${JSON.stringify(label)} && !item.disabled)`);
+  await selectTarget("test-target");
+  await until("restored provider recovery", () => ready("Retry"), 5000);
+  assert.equal(await tab.evaluate("document.body.innerText.includes('An interrupted sync needs to finish')"), true);
   assert.equal(await tab.evaluate("window.calls.some(([command]) => command === 'connect')"), false);
   assert.equal(await tab.evaluate("document.body.innerText.includes('remove.md')"), false);
-  await click("Retry interrupted transfer");
+  await click("Retry");
   assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'retry')"),
     ["retry", "interrupted-transfer"]);
   await until("default provider review", () => tab.evaluate("document.body.innerText.includes('remove.md')"), 5000);
+  await until("default provider idle", () => ready("Disconnect"), 5000);
   await click("Disconnect");
   await until("default provider setup", () => tab.evaluate("[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Connect' && !button.disabled)"), 5000);
   await click("Connect");
@@ -114,9 +140,9 @@ try {
   assert.deepEqual(await tab.evaluate("window.diff"), { old: null, new: "Remote text." });
 
   await click("Push 1 file to Test target");
-  await until("default provider deletion confirmation", () => tab.evaluate("document.querySelector('[role=dialog]')?.innerText.includes('remove.md')"), 5000);
+  await until("default provider deletion confirmation", () => tab.evaluate("document.querySelector('[role=dialog][data-state=open]')?.innerText.includes('remove.md')"), 5000);
   assert.equal(await tab.evaluate("window.calls.some(([command]) => command === 'apply')"), false);
-  await click("Push 1 file to Test target", "document.querySelector('[role=dialog]')");
+  await click("Push 1 file to Test target", "document.querySelector('[role=dialog][data-state=open]')");
   await until("default provider applied", () => tab.evaluate("document.body.innerText.includes('Everything is up to date.')"), 5000);
   assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'apply')"),
     ["apply", "toTarget", "reviewed", ["remove.md"]]);
@@ -130,6 +156,21 @@ try {
   await until("default provider ignore saved", () => tab.evaluate("window.calls.some(([command]) => command === 'ignore')"), 5000);
   assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'ignore')"),
     ["ignore", "*.tmp", "ignore-v1"]);
+
+  // A transfer that stops part way says where, beside what is left to move.
+  await tab.evaluate("document.getElementById('git-tab-sync').click()");
+  await selectTarget("stopping-target");
+  await until("stopping target review", () => ready("Push 2 files to Stopping target"), 5000);
+  await click("Push 2 files to Stopping target");
+  await until("remaining file compared", () => ready("Push 1 file to Stopping target"), 5000);
+  const stopped = await tab.evaluate("document.querySelector('.sync-target').innerText");
+  assert.ok(stopped.includes("Sync failed."), stopped);
+  assert.ok(stopped.includes("Sync stopped at two.md."), stopped);
+  assert.equal(stopped.includes("one.md"), false, "the file already sent is not offered again");
+  await click("Retry");
+  await until("stopped transfer resumed", () => tab.evaluate("document.body.innerText.includes('Everything is up to date.')"), 5000);
+  assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'resume')"), ["resume", ["one.md", "two.md"]]);
+  assert.equal(await tab.evaluate("document.querySelector('.sync-target').innerText.includes('Sync failed.')"), false);
 } finally {
   await tab?.close();
   server?.close();

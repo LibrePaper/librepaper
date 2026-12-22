@@ -1,14 +1,10 @@
 import * as desktopFolders from "../desktop/folders.js";
 import { createSyncHistory } from "./history.js";
 
-export function folderHistoryKey(project, root) {
-  return `librepaper-folder-history:${JSON.stringify([project, root])}`;
-}
-
 /** @param {{project: string, transport?: typeof desktopFolders, storage?: Pick<Storage, "getItem" | "setItem">}} context */
 export function createFolderAdapter({ project, transport = desktopFolders, storage }) {
   let root = "";
-  const history = createSyncHistory(() => folderHistoryKey(project, root), storage);
+  const history = createSyncHistory(() => `librepaper-folder-history:${JSON.stringify([project, root])}`, storage);
 
   function remember(status) {
     root = status?.root ?? "";

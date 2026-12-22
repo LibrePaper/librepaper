@@ -508,8 +508,8 @@ export const syncTransportFixtures = {
   dropbox(t) {
     const state = scene(t);
     return {
-      state, context: { slug: "paper", folder, client: dropboxTransport(t, state) },
-      connectArgs: [], firstDirection: "toTarget", firstOptions: {},
+      state, context: { slug: "paper" },
+      connectArgs: [{ client: dropboxTransport(t, state), folder }], firstDirection: "toTarget", firstOptions: {},
       renameDeletions: ["old.md"], retryId: (_failure, plan) => plan.operationId,
     };
   },
