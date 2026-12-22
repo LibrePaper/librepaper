@@ -209,7 +209,7 @@ async function main() {
     select.value = "dev";
     select.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
-  await click("Switch to dev", byWords("Switch"));
+  await click("Switch to dev", byWords("Switch", 'document.getElementById("git-switch-branch").closest("[role=dialog]")'));
   await until("the old comparison to close", () => page.evaluate('!document.querySelector(".git-file-workspace")'));
   app.delayFile = false;
   app.releaseFile();
