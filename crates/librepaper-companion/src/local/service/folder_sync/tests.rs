@@ -1,3 +1,4 @@
+use super::super::connection::tests::Site;
 use super::super::{settings_tests::body_json, test_support};
 use super::*;
 
@@ -153,6 +154,76 @@ async fn a_selection_is_available_offline_and_disconnect_preserves_the_cli_link(
             .project_url(),
         PROJECT
     );
+}
+
+#[tokio::test]
+async fn signed_in_routes_preview_and_transfer_only_the_reviewed_files() {
+    let fixture = Fixture::new().await;
+    let site = Site::start(&[("shared.tex", "same\n"), ("receive.tex", "from project\n")]).await;
+    let project = site.project();
+    crate::local::credentials::store_token_at(&fixture.inner.state_home, &site.url, "lp_token")
+        .unwrap();
+    fs::write(fixture.folder.join("shared.tex"), "same\n").unwrap();
+    fs::write(fixture.folder.join("send.tex"), "from folder\n").unwrap();
+    fs::write(fixture.folder.join("skip.tex"), "skip\n").unwrap();
+    let selection = Selection::new(&fixture.inner.state_home, Link::parse(&project).unwrap());
+    let status = selection.connect(&fixture.inner, &fixture.folder).unwrap();
+    assert_eq!(status["signed_in"], true);
+
+    let send = |route: &'static str, body| fixture.request(route, body, &site.url, true);
+    let (status, reviewed) = send("check", json!({"project": project})).await;
+    assert_eq!(status, 200, "{reviewed}");
+    assert_eq!(reviewed["empty_target"], false);
+    assert_eq!(
+        reviewed["rows"],
+        json!([
+            {"path": "receive.tex", "kind": "export", "local": true, "remote": false},
+            {"path": "send.tex", "kind": "import", "local": false, "remote": true},
+            {"path": "skip.tex", "kind": "import", "local": false, "remote": true},
+        ])
+    );
+    let (status, file) = send(
+        "file",
+        json!({
+            "project": project, "path": "receive.tex", "review_token": reviewed["review_token"],
+        }),
+    ).await;
+    assert_eq!(status, 200, "{file}");
+    assert_eq!(file, json!({"oldText": "from project\n", "newText": null}));
+
+    let (status, exported) = send(
+        "apply",
+        json!({
+            "project": project, "review_token": reviewed["review_token"],
+            "paths": ["receive.tex"], "direction": "toTarget", "reviewed_deletions": [],
+        }),
+    ).await;
+    assert_eq!(status, 200, "{exported}");
+    assert_eq!(fs::read_to_string(fixture.folder.join("receive.tex")).unwrap(), "from project\n");
+    assert_eq!(site.posted(), 0);
+
+    let send_file = |review: &Value| json!({
+        "project": project, "review_token": review["review_token"],
+        "paths": ["send.tex"], "direction": "toProject", "reviewed_deletions": [],
+        "message": "Reviewed folder changes",
+    });
+    let (status, stale) = send("apply", send_file(&reviewed)).await;
+    assert_eq!((status, stale["reason"].as_str()), (409, Some("review-stale")));
+    assert_eq!(site.posted(), 0);
+    let (status, fresh) = send("check", json!({"project": project})).await;
+    assert_eq!(status, 200, "{fresh}");
+    let (status, imported) = send("apply", send_file(&fresh)).await;
+    assert_eq!(status, 200, "{imported}");
+    assert_eq!(imported["pending"], false);
+    assert_eq!(site.posted(), 1);
+    let posted: Value = serde_json::from_str(&site.last_post()).unwrap();
+    assert_eq!(posted["change"]["create"], json!([{"path": "send.tex", "text": "from folder\n"}]));
+    assert_eq!(posted["sync"]["message"], "Reviewed folder changes");
+    let state = fixture.cli_store().load().unwrap().unwrap();
+    assert!(state.files.contains_key("shared.tex"));
+    assert!(state.files.contains_key("receive.tex"));
+    assert!(state.files.contains_key("send.tex"));
+    assert!(!state.files.contains_key("skip.tex"));
 }
 
 #[tokio::test]
