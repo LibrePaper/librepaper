@@ -58,6 +58,7 @@ try {
     const provider = { id: "test-target", name: "Test target", createAdapter };
     mount(Panel, { target: document.body, props: {
       open: true, slug: "paper", revision: "project-r1",
+      web: { state: {}, refresh: async () => {} },
       providers: [...providersWithUI, provider],
       onfile: async (file) => { window.diff = await file.read(); },
     } });
