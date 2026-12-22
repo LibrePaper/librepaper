@@ -90,6 +90,9 @@ pub(crate) struct Scan {
     /// The paths the scan was asked to leave out, in the server's spelling.
     exclusions: Exclusions,
     folder_ignores: BTreeMap<PathBuf, Gitignore>,
+    /// For a scan of a branch, the files whose contents are in Git LFS. The
+    /// branch holds only a pointer to each, so they are not among `files`.
+    pub pointers: BTreeSet<String>,
 }
 
 impl Scan {
@@ -415,6 +418,7 @@ pub(crate) fn scan(
         exclusions,
         folder_ignores,
         committed: None,
+        pointers: BTreeSet::new(),
     })
 }
 
@@ -539,11 +543,18 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
 }
 
 /// Reads each blob with its own `git cat-file blob`, so no more than one file
-/// is in memory at a time.
-fn read_entries(git: &Git, found: Vec<Entry>) -> Result<BTreeMap<String, Local>, Error> {
+/// is in memory at a time. `wanted` turns away a file by its path and bytes.
+fn read_entries(
+    git: &Git,
+    found: Vec<Entry>,
+    mut wanted: impl FnMut(&str, &[u8]) -> bool,
+) -> Result<BTreeMap<String, Local>, Error> {
     let mut files = BTreeMap::new();
     for entry in found {
         let bytes = blob(git, &entry.path, &entry.oid)?;
+        if !wanted(&entry.path, &bytes) {
+            continue;
+        }
         let source = Source::Blob {
             git: git.clone(),
             oid: entry.oid,
@@ -578,17 +589,22 @@ pub(crate) fn scan_commit(
         .retain(|entry| !ignored.contains(&entry.spelled) && !unset.contains(&entry.spelled));
 
     Ok(Scan {
-        files: read_entries(git, tree.found)?,
+        files: read_entries(git, tree.found, |_, _| true)?,
         exclusions,
         folder_ignores: BTreeMap::new(),
         committed: Some(tree.committed),
+        pointers: BTreeSet::new(),
     })
 }
+
+/// How the file Git LFS keeps in a commit in place of the contents begins.
+const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 /// Reads the files a branch holds at `tip` from a repository without a work
 /// tree, with the filters of `scan_commit`. The ignore files and attributes
 /// are the commit's own, and they are asked about the `known` paths too, so a
-/// project file the branch has no copy of yet is kept out by them as well.
+/// project file the branch has no copy of yet is kept out by them as well. A
+/// file stored with Git LFS is only named, since its contents are elsewhere.
 /// Without a tip the branch does not exist and holds nothing.
 pub(crate) fn scan_branch(
     git: &Git,
@@ -602,6 +618,7 @@ pub(crate) fn scan_branch(
             exclusions: Exclusions::new(&[], "")?,
             folder_ignores: BTreeMap::new(),
             committed: Some(BTreeMap::new()),
+            pointers: BTreeSet::new(),
         });
     };
     let tree = read_tree(git, tip, rules)?;
@@ -625,10 +642,19 @@ pub(crate) fn scan_branch(
         exclusions: Exclusions::new(&unset, &tree.ignore)?,
         folder_ignores,
         committed: Some(tree.committed),
+        pointers: BTreeSet::new(),
     };
     let mut found = tree.found;
     found.retain(|entry| !scan.excludes(&entry.path));
-    scan.files = read_entries(git, found)?;
+    let mut pointers = BTreeSet::new();
+    scan.files = read_entries(git, found, |path, bytes| {
+        let pointer = bytes.starts_with(LFS_POINTER);
+        if pointer {
+            pointers.insert(path.to_string());
+        }
+        !pointer
+    })?;
+    scan.pointers = pointers;
     Ok(scan)
 }
 

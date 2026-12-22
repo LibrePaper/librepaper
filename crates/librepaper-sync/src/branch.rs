@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use librepaper_base::digest::Digest;
 use librepaper_base::text::LineEnding;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::chain::{write_blob, Chain, Meta};
 use crate::client::Snapshot;
@@ -45,6 +45,9 @@ pub type BranchComparison = FolderComparison;
 pub struct BranchOptions {
     pub review_token: String,
     /// The files to transfer, including conflicts decided for this direction.
+    /// Such a decision settles the places where the changes overlap. The other
+    /// side's changes elsewhere in the file are kept, unless there is no text
+    /// both sides once agreed on to tell them by.
     pub paths: Vec<String>,
     /// Conflicts skipped or decided for the other direction.
     pub leave: Vec<String>,
@@ -90,11 +93,17 @@ pub struct BuiltCommit {
     pub oid: String,
     /// The tip it was built on. The push must fail when the branch has left it.
     pub parent: Option<String>,
+}
+
+/// What a commit settles once the branch has it. This is saved before the
+/// push, so that an app stopped in between learns from the branch itself that
+/// the push arrived.
+#[derive(Serialize, Deserialize)]
+struct Pushing {
+    oid: String,
     /// What the project held at each path when it was reviewed. `None` is a
     /// file it no longer had.
     agreed: BTreeMap<String, Option<FileRecord>>,
-    /// The texts those records name, by their hash.
-    texts: BTreeMap<String, String>,
     /// The newest project version whose changes are all accounted for.
     version: Option<i64>,
 }
@@ -183,8 +192,71 @@ impl BranchCopy {
         (Digest::of(text.as_bytes()).to_hex() == sha).then_some(text)
     }
 
+    fn pushing_file(&self) -> PathBuf {
+        self.dir.join("pushing.json")
+    }
+
+    /// The commit last built for the branch, while nothing says that it
+    /// arrived. A damaged file is as good as none: the next comparison then
+    /// starts from the older agreement.
+    fn pushing(&self) -> Result<Option<Pushing>, Error> {
+        let file = self.pushing_file();
+        let bytes = match std::fs::read(&file) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(Error::io(&file, error)),
+        };
+        Ok(serde_json::from_slice(&bytes)
+            .inspect_err(|error| tracing::warn!("sync: {}: {error}", file.display()))
+            .ok())
+    }
+
+    fn save_pushing(&self, pushing: &Pushing) -> Result<(), Error> {
+        let json = serde_json::to_vec(pushing).map_err(|error| Error::State(error.to_string()))?;
+        librepaper_base::private_files::publish(&self.pushing_file(), &json, "pushed commit")
+            .map_err(Error::State)
+    }
+
+    /// Settles the last commit when the branch at `tip` has it, whoever built
+    /// on it since. Until then it may still arrive, so it is kept.
+    fn settle_landed(&self, tip: Option<&str>) -> Result<(), Error> {
+        let (Some(tip), Some(pushing)) = (tip, self.pushing()?) else {
+            return Ok(());
+        };
+        if self.git().is_ancestor(&pushing.oid, tip) {
+            self.settle_pushing(&pushing)?;
+        }
+        Ok(())
+    }
+
+    fn settle_pushing(&self, pushing: &Pushing) -> Result<(), Error> {
+        let mut state = self.state()?;
+        // The records of a pull that still waits for its answer are older, and
+        // must not come after these. A comparison waits for that answer too,
+        // and finds the commit then.
+        if state.pending.is_some() {
+            return Ok(());
+        }
+        for (path, record) in &pushing.agreed {
+            settle(&mut state, path, record.as_ref());
+        }
+        state.pulled = state.pulled.max(pushing.version);
+        self.store().save(&state)?;
+        // Left behind, the file would undo later agreements.
+        let file = self.pushing_file();
+        std::fs::remove_file(&file).map_err(|error| Error::io(&file, error))?;
+        self.prune(&state);
+        Ok(())
+    }
+
     /// Drops the texts no record names. One that stays costs only its room.
     fn prune(&self, state: &State) {
+        let Ok(pushing) = self.pushing() else {
+            return;
+        };
+        let pushed = pushing
+            .iter()
+            .flat_map(|pushing| pushing.agreed.values().flatten());
         let pending = state
             .pending
             .iter()
@@ -193,6 +265,7 @@ impl BranchCopy {
             .files
             .values()
             .chain(pending)
+            .chain(pushed)
             .map(|record| record.sha.as_str())
             .collect();
         let Ok(entries) = std::fs::read_dir(self.bases()) else {
@@ -208,12 +281,14 @@ impl BranchCopy {
 }
 
 /// Compares the project with the branch and records the files that are already
-/// alike. Neither side is changed.
+/// alike, and what a push settled that was never confirmed. Neither side is
+/// changed.
 pub async fn review(
     client: &Client,
     copy: &BranchCopy,
     tip: Option<&str>,
 ) -> Result<BranchComparison, Error> {
+    copy.settle_landed(tip)?;
     let mut review = Review::read(client, copy, tip).await?;
     let previous = review.state.clone();
     agree(
@@ -295,8 +370,8 @@ pub async fn pull(
             copy.keep(&record.sha, text)?;
         }
         agreed.insert(path.clone(), record);
-        let combined = clean(&review.merges, path);
-        if let Some(text) = options.resolutions.get(path).or(combined) {
+        let merged = merged(&review.merges, path, FolderDirection::ToProject);
+        if let Some(text) = options.resolutions.get(path).or(merged) {
             let text = LineEnding::normalise(text).into_owned();
             file.sha = Digest::of(text.as_bytes()).to_hex();
             file.text = Some(text);
@@ -333,6 +408,7 @@ pub async fn pull(
             &review.revision,
             review.tip.as_deref(),
             &review.merges,
+            copy.pushing()?.map(|pushing| pushing.oid).as_deref(),
         )?;
         if current != options.review_token {
             return Err(Error::ReviewStale);
@@ -363,11 +439,17 @@ pub async fn pull(
 /// Builds the commit that brings the chosen project files to the branch, on
 /// top of `tip`. The caller pushes it, without force, and then calls
 /// `confirm`. Files that are not chosen stay as the branch has them.
+///
+/// `onto_branch` is false for a commit that goes to another branch for review.
+/// It settles nothing, because the branch does not have it yet. One meant for
+/// the branch withdraws the approval it was built from: whether or not its
+/// push arrives, the next transfer needs a new comparison.
 pub async fn commit(
     client: &Client,
     copy: &BranchCopy,
     tip: Option<&str>,
     options: &BranchOptions,
+    onto_branch: bool,
 ) -> Result<BuiltCommit, Error> {
     if !options.resolutions.is_empty() {
         return Err(Error::Invalid(
@@ -395,9 +477,9 @@ pub async fn commit(
             continue;
         };
         texts.insert(record.sha.clone(), text.clone());
-        if let Some(combined) = clean(&review.merges, path) {
-            record.sha = Digest::of(combined.as_bytes()).to_hex();
-            text.clone_from(combined);
+        if let Some(merged) = merged(&review.merges, path, FolderDirection::ToTarget) {
+            record.sha = Digest::of(merged.as_bytes()).to_hex();
+            text.clone_from(merged);
         }
     }
 
@@ -435,31 +517,29 @@ pub async fn commit(
                 FolderRowKind::Import | FolderRowKind::DeletedRemote | FolderRowKind::Blocked
             )
     });
+    if onto_branch {
+        for (sha, text) in &texts {
+            copy.keep(sha, text)?;
+        }
+        copy.save_pushing(&Pushing {
+            oid: oid.clone(),
+            agreed,
+            version: newest.filter(|_| !behind),
+        })?;
+    }
     Ok(BuiltCommit {
         oid,
         parent: review.tip,
-        agreed,
-        texts,
-        version: newest.filter(|_| !behind),
     })
 }
 
-/// Records the agreement once the remote has accepted the push. A commit that
-/// went to another branch for review settles nothing: the branch does not have
-/// it yet.
-pub fn confirm(copy: &BranchCopy, built: &BuiltCommit, onto_branch: bool) -> Result<(), Error> {
-    if !onto_branch {
-        return Ok(());
+/// Records the agreement once the remote has accepted the push. Without this
+/// call the next comparison does it, when it finds the commit on the branch.
+pub fn confirm(copy: &BranchCopy, built: &BuiltCommit) -> Result<(), Error> {
+    match copy.pushing()? {
+        Some(pushing) if pushing.oid == built.oid => copy.settle_pushing(&pushing),
+        _ => Ok(()),
     }
-    let mut state = copy.state()?;
-    for (sha, text) in &built.texts {
-        copy.keep(sha, text)?;
-    }
-    for (path, record) in &built.agreed {
-        settle(&mut state, path, record.as_ref());
-    }
-    state.pulled = state.pulled.max(built.version);
-    copy.save(&state)
 }
 
 /// Settles a pull whose answer was lost, by sending the same request again.
@@ -527,6 +607,9 @@ struct Merge {
     text: String,
     /// The places where the changes overlap, marked in the text.
     conflicts: u32,
+    /// The text with each of those places settled for the project, and for the
+    /// branch. Only a merge with conflicts has them.
+    sides: Option<(String, String)>,
 }
 
 /// The merged text of a file whose changes fit together.
@@ -537,6 +620,22 @@ fn clean<'a>(merges: &'a BTreeMap<String, Merge>, path: &str) -> Option<&'a Stri
         .map(|merge| &merge.text)
 }
 
+/// The text that goes in a direction for a file both sides changed: the merge,
+/// with its overlaps settled for the side it comes from. `None` when there is
+/// no merge, and the file goes as it is.
+fn merged<'a>(
+    merges: &'a BTreeMap<String, Merge>,
+    path: &str,
+    direction: FolderDirection,
+) -> Option<&'a String> {
+    let merge = merges.get(path)?;
+    Some(match (&merge.sides, direction) {
+        (None, _) => &merge.text,
+        (Some((project, _)), FolderDirection::ToTarget) => project,
+        (Some((_, branch)), FolderDirection::ToProject) => branch,
+    })
+}
+
 /// Merges the changes `web` and `branch` made to `base`.
 fn merge(git: &Git, web: &str, base: &str, branch: &str) -> Result<Option<Merge>, Error> {
     // Git takes a text with a NUL in it for a binary file and refuses it.
@@ -544,27 +643,35 @@ fn merge(git: &Git, web: &str, base: &str, branch: &str) -> Result<Option<Merge>
         return Ok(None);
     }
     let scratch = tempfile::tempdir().map_err(|error| Error::io(&std::env::temp_dir(), error))?;
-    let mut args: Vec<String> = [
-        // A person's own style would put the base between the two sides.
-        "-c",
-        "merge.conflictStyle=merge",
-        "merge-file",
-        "-p",
-        "-L",
-        "LibrePaper",
-        "-L",
-        "base",
-        "-L",
-        "Git",
-    ]
-    .map(String::from)
-    .to_vec();
+    let mut names = Vec::new();
     for (name, text) in [("web", web), ("base", base), ("branch", branch)] {
         let file = scratch.path().join(name);
         std::fs::write(&file, text).map_err(|error| Error::io(&file, error))?;
-        args.push(file.to_string_lossy().into_owned());
+        names.push(file.to_string_lossy().into_owned());
     }
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (text, conflicts) = merge_files(git, &names, &[])?;
+    let sides = if conflicts == 0 {
+        None
+    } else {
+        let (project, _) = merge_files(git, &names, &["--ours"])?;
+        let (branch, _) = merge_files(git, &names, &["--theirs"])?;
+        Some((project, branch))
+    };
+    Ok(Some(Merge {
+        text,
+        conflicts,
+        sides,
+    }))
+}
+
+/// Runs `git merge-file` on the files of the project, the base and the branch.
+/// Answers the text and the number of conflicts left in it.
+fn merge_files(git: &Git, names: &[String], favor: &[&str]) -> Result<(String, u32), Error> {
+    // A person's own style would put the base between the two sides.
+    let mut args = vec!["-c", "merge.conflictStyle=merge", "merge-file", "-p"];
+    args.extend(["-L", "LibrePaper", "-L", "base", "-L", "Git"]);
+    args.extend(favor);
+    args.extend(names.iter().map(String::as_str));
     let output = git.output(&args, None, &[])?;
     // Git exits with the number of conflicts, or above 127 for an error.
     let conflicts = output
@@ -578,7 +685,7 @@ fn merge(git: &Git, web: &str, base: &str, branch: &str) -> Result<Option<Merge>
         })?;
     let text = String::from_utf8(output.stdout)
         .map_err(|error| Error::Git(format!("merge-file: {error}")))?;
-    Ok(Some(Merge { text, conflicts }))
+    Ok((text, conflicts))
 }
 
 /// Whether a line still opens or closes a conflict.
@@ -600,12 +707,15 @@ struct Review {
     blocked: BTreeMap<String, String>,
     /// The merge of every text both sides changed whose base is known.
     merges: BTreeMap<String, Merge>,
+    /// The commit that may be on its way to the branch.
+    pushing: Option<String>,
 }
 
 impl Review {
     async fn read(client: &Client, copy: &BranchCopy, tip: Option<&str>) -> Result<Self, Error> {
         let state = copy.state()?;
         state.refuse_while_pending()?;
+        let pushing = copy.pushing()?.map(|pushing| pushing.oid);
         let git = copy.git();
         let tip = match tip {
             Some(tip) => Some(git.rev(tip).ok_or_else(|| {
@@ -623,7 +733,11 @@ impl Review {
             .chain(web.files.keys())
             .collect();
         let here = scan_branch(&git, tip.as_deref(), &rules, &known)?;
-        let known: BTreeSet<&String> = known.into_iter().chain(here.files.keys()).collect();
+        let known: BTreeSet<&String> = known
+            .into_iter()
+            .chain(here.files.keys())
+            .chain(&here.pointers)
+            .collect();
         // The commit answers for the paths it holds, so no directory is asked.
         let mut excluded = here.unavailable(Path::new(""), known.iter().copied());
         let blocked = blocked_paths(
@@ -634,6 +748,9 @@ impl Review {
             &mut excluded,
             |_| false,
             |path, unread| {
+                if here.pointers.contains(path) {
+                    return Some(format!("{path} is stored with Git LFS in the branch"));
+                }
                 if unread {
                     return Some(format!("{path} could not be read as a branch file"));
                 }
@@ -677,6 +794,7 @@ impl Review {
             excluded,
             blocked,
             merges,
+            pushing,
         })
     }
 
@@ -701,6 +819,7 @@ impl Review {
             &self.revision,
             self.tip.as_deref(),
             &self.merges,
+            self.pushing.as_deref(),
         )?;
         Ok(BranchComparison {
             review_token,
@@ -765,19 +884,22 @@ impl Review {
 /// Names everything an approval rests on. The merges are part of it because
 /// they can change while both sides stand still: a base text that is lost
 /// turns a combined file into a conflict, which the same approval would decide
-/// for one side.
+/// for one side. A commit on its way to the branch is part of it because its
+/// push may have arrived, and then the comparison is out of date.
 fn review_token(
     state: &State,
     rules: &Rules,
     revision: &str,
     tip: Option<&str>,
     merges: &BTreeMap<String, Merge>,
+    pushing: Option<&str>,
 ) -> Result<String, Error> {
     fingerprint(&(
         state.to_json()?,
         revision,
         tip,
         merges,
+        pushing,
         &rules.text_extensions,
         &rules.asset_extensions,
         rules.max_files,
@@ -961,8 +1083,24 @@ mod tests {
         }
 
         async fn commit(&self, options: &BranchOptions) -> Result<BuiltCommit, Error> {
+            self.commit_for(options, true).await
+        }
+
+        async fn commit_for(
+            &self,
+            options: &BranchOptions,
+            onto_branch: bool,
+        ) -> Result<BuiltCommit, Error> {
             let tip = self.fetch();
-            commit(&self.fake.client(), &self.copy, tip.as_deref(), options).await
+            let client = self.fake.client();
+            commit(&client, &self.copy, tip.as_deref(), options, onto_branch).await
+        }
+
+        /// A push that reaches the remote just before the app stops.
+        async fn push_and_stop(&self, options: &BranchOptions) -> BuiltCommit {
+            let built = self.commit(options).await.unwrap();
+            assert!(self.send(&built));
+            built
         }
 
         /// Pushes a built commit with plain git and says whether it landed.
@@ -974,9 +1112,8 @@ mod tests {
         }
 
         async fn push(&self, options: &BranchOptions) -> BuiltCommit {
-            let built = self.commit(options).await.unwrap();
-            assert!(self.send(&built));
-            confirm(&self.copy, &built, true).unwrap();
+            let built = self.push_and_stop(options).await;
+            confirm(&self.copy, &built).unwrap();
             built
         }
 
@@ -1059,10 +1196,12 @@ mod tests {
         let tip = fixture.fetch().unwrap();
         let options = choose(&comparison, &["paper.tex"]);
 
-        // A commit that went to a branch of its own settles nothing.
-        let built = fixture.commit(&options).await.unwrap();
+        // A commit that goes to a branch of its own settles nothing, and leaves
+        // the approval as it was.
         let before = fixture.state();
-        confirm(&fixture.copy, &built, false).unwrap();
+        let built = fixture.commit_for(&options, false).await.unwrap();
+        assert!(fixture.copy.pushing().unwrap().is_none());
+        confirm(&fixture.copy, &built).unwrap();
         assert_eq!(fixture.state(), before);
 
         let built = fixture.push(&options).await;
@@ -1266,17 +1405,187 @@ mod tests {
         fixture.edit_project(&[("paper.tex", WEB_EDIT), ("new.tex", "new\n")]);
         let comparison = fixture.review().await;
         let options = choose(&comparison, &["new.tex", "paper.tex"]);
-        let built = fixture.commit(&options).await.unwrap();
-        assert!(fixture.send(&built));
+        let tip = fixture.fetch();
+        let built = fixture.push_and_stop(&options).await;
+        // The push may have arrived, so what was approved before it is not
+        // enough for another transfer, not even from the tip it was read at.
+        let client = fixture.fake.client();
+        let again = pull(&client, &fixture.copy, tip.as_deref(), &options).await;
+        assert!(matches!(again, Err(Error::ReviewStale)));
 
         let comparison = fixture.review().await;
         assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Import)]);
+        assert!(fixture.copy.pushing().unwrap().is_none());
+        let settled = fixture.state();
+        confirm(&fixture.copy, &built).unwrap();
+        assert_eq!(fixture.state(), settled, "it was settled already");
         fixture
             .pull(&choose(&comparison, &["paper.tex"]))
             .await
             .unwrap();
         assert_eq!(fixture.fake.current()["paper.tex"], BOTH);
         fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn an_edit_undone_after_an_unconfirmed_push_stays_undone() {
+        for followed in [false, true] {
+            let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+                return;
+            };
+            fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+            let comparison = fixture.review().await;
+            let options = choose(&comparison, &["paper.tex"]);
+            fixture.push_and_stop(&options).await;
+            fixture.edit_project(&[("paper.tex", START)]);
+            if followed {
+                // The branch holds the commit under one of the coauthor's.
+                fixture.edit_branch(&[("paper.tex", BOTH)]);
+            }
+
+            let comparison = fixture.review().await;
+            let kind = if followed {
+                FolderRowKind::Combined
+            } else {
+                FolderRowKind::Export
+            };
+            assert_eq!(kinds(&comparison), [("paper.tex", kind)]);
+            fixture.push(&choose(&comparison, &["paper.tex"])).await;
+            let expected = if followed { GIT_EDIT } else { START };
+            assert_eq!(fixture.branch("paper.tex").as_deref(), Some(expected));
+            let comparison = fixture.review().await;
+            let left: Vec<&str> = kinds(&comparison).iter().map(|(path, _)| *path).collect();
+            if !left.is_empty() {
+                fixture.pull(&choose(&comparison, &left)).await.unwrap();
+            }
+            assert_eq!(fixture.fake.current()["paper.tex"], expected);
+            fixture.assert_equal().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_restored_after_an_unconfirmed_deletion_stays() {
+        let shared = [("kept.tex", "kept\n"), ("restored.tex", "wanted\n")];
+        let Some(fixture) = Fixture::new(&shared).await else {
+            return;
+        };
+        fixture.drop_from_project("restored.tex");
+        let comparison = fixture.review().await;
+        let mut options = choose(&comparison, &["restored.tex"]);
+        options.deletions = owned(&["restored.tex"]);
+        fixture.push_and_stop(&options).await;
+        assert_eq!(fixture.branch("restored.tex"), None);
+        fixture.edit_project(&[("restored.tex", "wanted\n")]);
+
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [("restored.tex", FolderRowKind::Export)]
+        );
+        fixture.push(&choose(&comparison, &["restored.tex"])).await;
+        fixture.assert_equal().await;
+        assert_eq!(fixture.fake.current(), files(&shared));
+    }
+
+    #[tokio::test]
+    async fn a_push_that_never_arrived_changes_nothing_until_it_does() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+        let comparison = fixture.review().await;
+        let before = fixture.state();
+        let built = fixture
+            .commit(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Combined)]);
+        assert_eq!(fixture.state(), before);
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(GIT_EDIT));
+
+        // Nobody has moved the branch, so the commit can still land. The text
+        // it agreed on outlives a clearing of those no record names.
+        fixture.copy.prune(&before);
+        assert!(fixture.send(&built));
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Import)]);
+        let agreed = fixture.state().files["paper.tex"].sha.clone();
+        assert_eq!(fixture.copy.base(&agreed).as_deref(), Some(WEB_EDIT));
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn a_side_is_chosen_only_where_the_edits_overlap() {
+        let shared = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
+        let web = "1\n2\n3\n4\nweb\n6\n7\n8\nnine\n";
+        let git = "one\n2\n3\n4\ngit\n6\n7\n8\n9\n";
+        for into_project in [true, false] {
+            let Some(fixture) = Fixture::new(&[("paper.tex", shared)]).await else {
+                return;
+            };
+            fixture.edit_branch(&[("paper.tex", git)]);
+            fixture.edit_project(&[("paper.tex", web)]);
+            let comparison = fixture.review().await;
+            assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Conflict)]);
+            let options = choose(&comparison, &["paper.tex"]);
+            let (settled, next) = if into_project {
+                fixture.pull(&options).await.unwrap();
+                let settled = "one\n2\n3\n4\ngit\n6\n7\n8\nnine\n";
+                assert_eq!(fixture.fake.current()["paper.tex"], settled);
+                (settled, FolderRowKind::Export)
+            } else {
+                fixture.push(&options).await;
+                let settled = "one\n2\n3\n4\nweb\n6\n7\n8\nnine\n";
+                assert_eq!(fixture.branch("paper.tex").as_deref(), Some(settled));
+                (settled, FolderRowKind::Import)
+            };
+
+            // The other side is offered what it does not have yet.
+            let comparison = fixture.review().await;
+            assert_eq!(kinds(&comparison), [("paper.tex", next)]);
+            let options = choose(&comparison, &["paper.tex"]);
+            if into_project {
+                fixture.push(&options).await;
+            } else {
+                fixture.pull(&options).await.unwrap();
+            }
+            assert_eq!(fixture.fake.current()["paper.tex"], settled);
+            fixture.assert_equal().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_stored_with_git_lfs_does_not_move_either_way() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", "one\n")]).await else {
+            return;
+        };
+        let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 9\n";
+        fixture.edit_branch(&[("data.csv", pointer), ("figure.pdf", pointer)]);
+        fixture.edit_project(&[("data.csv", "a,b\n")]);
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [
+                ("data.csv", FolderRowKind::Blocked),
+                ("figure.pdf", FolderRowKind::Blocked),
+            ]
+        );
+        for row in &comparison.rows {
+            let reason = row.reason.as_deref().unwrap();
+            assert!(reason.contains("Git LFS"), "{reason}");
+            let options = choose(&comparison, &[&row.path]);
+            assert!(fixture.pull(&options).await.is_err());
+            assert!(fixture.commit(&options).await.is_err());
+        }
+        assert!(fixture.fake.posted().is_empty());
+        assert_eq!(fixture.fake.current()["data.csv"], "a,b\n");
+        assert_eq!(fixture.branch("data.csv").as_deref(), Some(pointer));
     }
 
     #[tokio::test]
@@ -1760,13 +2069,12 @@ mod tests {
 
         /// What to transfer: everything, or a part of it at random. A conflict
         /// that goes along is decided for the side it comes from.
-        fn choices(
+        async fn choices(
             &mut self,
             comparison: &BranchComparison,
             direction: FolderDirection,
             everything: bool,
         ) -> BranchOptions {
-            let web = self.fixture.fake.current();
             let mut options = choose(comparison, &[]);
             for row in &comparison.rows {
                 let goes = match row.kind {
@@ -1784,23 +2092,40 @@ mod tests {
                 }
                 options.paths.push(row.path.clone());
                 if row.kind == FolderRowKind::Conflict {
-                    let (web, branch) = (&web[&row.path], &self.branch[&row.path]);
-                    let (kept, lost) = match direction {
-                        FolderDirection::ToProject => (branch, web),
-                        FolderDirection::ToTarget => (web, branch),
-                    };
-                    let kept: BTreeSet<&str> = kept.lines().collect();
-                    for line in lost.lines().filter(|line| !kept.contains(line)) {
-                        self.alive.remove(line);
-                    }
+                    let shown = self.fixture.file(comparison, &row.path).await;
+                    self.give_up(&shown.merged_text.unwrap(), direction);
                 }
             }
             options
         }
 
+        /// Strikes the lines a choice loses: those of the other side between
+        /// the markers of an overlap, and no others.
+        fn give_up(&mut self, marked: &str, direction: FolderDirection) {
+            // Within an overlap, the direction its lines would go in.
+            let mut overlap = None;
+            let mut kept = BTreeSet::new();
+            let mut lost = Vec::new();
+            for line in marked.lines() {
+                match line {
+                    "<<<<<<< LibrePaper" => overlap = Some(FolderDirection::ToTarget),
+                    "=======" => overlap = Some(FolderDirection::ToProject),
+                    ">>>>>>> Git" => overlap = None,
+                    _ if overlap.is_some_and(|side| side != direction) => lost.push(line),
+                    _ => {
+                        kept.insert(line);
+                    }
+                }
+            }
+            for line in lost.into_iter().filter(|line| !kept.contains(line)) {
+                self.alive.remove(line);
+            }
+        }
+
         async fn pull(&mut self, everything: bool) {
             let comparison = self.fixture.review().await;
-            let options = self.choices(&comparison, FolderDirection::ToProject, everything);
+            let direction = FolderDirection::ToProject;
+            let options = self.choices(&comparison, direction, everything).await;
             if options.paths.is_empty() {
                 return;
             }
@@ -1826,16 +2151,24 @@ mod tests {
 
         async fn push(&mut self, everything: bool) {
             let comparison = self.fixture.review().await;
-            let options = self.choices(&comparison, FolderDirection::ToTarget, everything);
+            let alive = self.alive.clone();
+            let direction = FolderDirection::ToTarget;
+            let options = self.choices(&comparison, direction, everything).await;
             if options.paths.is_empty() {
                 return;
             }
             let built = self.fixture.commit(&options).await.unwrap();
+            let fate = self.dice.below(8);
+            if fate == 0 && !everything {
+                eprintln!("  never sent");
+                self.alive = alive;
+                return;
+            }
             assert!(self.fixture.send(&built));
-            if everything || !self.dice.once_in(4) {
-                confirm(&self.fixture.copy, &built, true).unwrap();
-            } else {
+            if fate <= 2 && !everything {
                 eprintln!("  never confirmed");
+            } else {
+                confirm(&self.fixture.copy, &built).unwrap();
             }
             for (path, body) in &mut self.branch {
                 *body = self.fixture.branch(path).unwrap();
@@ -1860,15 +2193,19 @@ mod tests {
 
     #[tokio::test]
     async fn no_line_is_lost_however_edits_and_transfers_interleave() {
-        const SEED: u64 = 0x5eed_1e55_2026_1222;
+        const SEED: u64 = 6_840_156_760_006_070_818;
         const STEPS: usize = 300;
-        let Some(mut world) = World::new(SEED).await else {
+        let seed = std::env::var("LIBREPAPER_SIM_SEED").map_or(SEED, |seed| {
+            seed.parse().expect("LIBREPAPER_SIM_SEED is a whole number")
+        });
+        assert_ne!(seed, 0, "the generator never leaves zero");
+        let Some(mut world) = World::new(seed).await else {
             return;
         };
         // The last line printed names the step that failed.
         for step in 0..STEPS {
             let action = world.dice.below(10);
-            eprintln!("seed {SEED:#x}, step {step}, action {action}");
+            eprintln!("seed {seed}, step {step}, action {action}");
             match action {
                 0..=2 => world.edit_project(),
                 3..=5 => world.edit_branch(),
@@ -1877,7 +2214,7 @@ mod tests {
             }
             world.check();
         }
-        eprintln!("seed {SEED:#x}, the last pull and push");
+        eprintln!("seed {seed}, the last pull and push");
         world.pull(true).await;
         world.check();
         world.push(true).await;
