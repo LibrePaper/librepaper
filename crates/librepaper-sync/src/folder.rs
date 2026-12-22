@@ -439,17 +439,17 @@ impl DiskReview {
             .chain(here.files.keys())
             .collect();
         let mut excluded = here.unavailable(dir, known.iter().copied());
-        let agreed_case_names: BTreeSet<String> = here
-            .files
-            .iter()
-            .filter(|(path, file)| {
-                !excluded.contains(*path)
-                    && web.files.get(*path).is_some_and(|record| {
-                        record.kind == file.kind && record.sha == file.sha
-                    })
-            })
-            .map(|(path, _)| path.to_lowercase())
-            .collect();
+        let agreed_case_names: BTreeSet<String> =
+            here.files
+                .iter()
+                .filter(|(path, file)| {
+                    !excluded.contains(*path)
+                        && web.files.get(*path).is_some_and(|record| {
+                            record.kind == file.kind && record.sha == file.sha
+                        })
+                })
+                .map(|(path, _)| path.to_lowercase())
+                .collect();
         let mut blocked = BTreeMap::new();
         let mut case_names = BTreeMap::new();
         for path in known {
@@ -570,7 +570,11 @@ fn missing_spelling(dir: &Path, path: &str) -> std::io::Result<bool> {
         let mut matching = None;
         for entry in std::fs::read_dir(&parent)? {
             let entry = entry?;
-            if entry.file_name().to_str().is_some_and(|name| nfc(name) == part) {
+            if entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| nfc(name) == part)
+            {
                 if matching.is_some() {
                     return Ok(false);
                 }
@@ -710,7 +714,9 @@ mod tests {
             .iter()
             .all(|row| row.kind == FolderRowKind::Blocked));
 
-        fixture.fake.set_current(files(&[("paper.tex", "original\n")]));
+        fixture
+            .fake
+            .set_current(files(&[("paper.tex", "original\n")]));
         let comparison = fixture.check().await;
         assert!(comparison.rows.is_empty());
         let state = fixture.store.load().unwrap().unwrap();

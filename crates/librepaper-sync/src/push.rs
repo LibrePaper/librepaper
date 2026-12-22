@@ -317,7 +317,10 @@ async fn settle_pending(
 ) -> Result<PushOutcome, Error> {
     let slug = state.link.slug.clone();
     let sent = match send(client, &slug, &pending.request).await {
-        Err(Error::Http { status: 409, detail }) if detail == EXPIRED_SYNC_KEY => {
+        Err(Error::Http {
+            status: 409,
+            detail,
+        }) if detail == EXPIRED_SYNC_KEY => {
             // An unavailable receipt leaves the original outcome unknown.
             state.uncertain.extend(
                 pending
@@ -1901,8 +1904,14 @@ mod tests {
             Answer::Drop,
             Answer::Drop,
             Answer::Drop,
-            Answer::Reply(409, json!({"reason": "conflict", "error": "stored sync receipt is incomplete"})),
-            Answer::Reply(409, json!({"reason": "conflict", "error": EXPIRED_SYNC_KEY})),
+            Answer::Reply(
+                409,
+                json!({"reason": "conflict", "error": "stored sync receipt is incomplete"}),
+            ),
+            Answer::Reply(
+                409,
+                json!({"reason": "conflict", "error": EXPIRED_SYNC_KEY}),
+            ),
         ]);
         let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
             return;
@@ -1919,7 +1928,10 @@ mod tests {
             retry_pending(&client, &store).await,
             Err(Error::Http { status: 409, .. })
         ));
-        assert_eq!(store.load().unwrap().unwrap().pending.unwrap().request, request);
+        assert_eq!(
+            store.load().unwrap().unwrap().pending.unwrap().request,
+            request
+        );
 
         write(dir.path(), "a.tex", b"newer local edit\n");
         write(dir.path(), "b.tex", b"new file\n");
@@ -1933,12 +1945,22 @@ mod tests {
         assert_eq!(after.web_head, before.web_head);
         assert!(after.files.is_empty() && after.pushed.is_empty());
         assert_eq!(after.uncertain, ["a.tex".to_string()].into_iter().collect());
-        assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"newer local edit\n");
-        assert_eq!(std::fs::read(dir.path().join("b.tex")).unwrap(), b"new file\n");
+        assert_eq!(
+            std::fs::read(dir.path().join("a.tex")).unwrap(),
+            b"newer local edit\n"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("b.tex")).unwrap(),
+            b"new file\n"
+        );
 
         assert_eq!(
-            push(&client, dir.path(), &store, &options(None)).await.unwrap(),
-            PushOutcome::Refused { paths: vec!["a.tex".into()] }
+            push(&client, dir.path(), &store, &options(None))
+                .await
+                .unwrap(),
+            PushOutcome::Refused {
+                paths: vec!["a.tex".into()]
+            }
         );
         let posted = server.posted();
         assert_eq!(posted.len(), 5);
