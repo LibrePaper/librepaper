@@ -45,7 +45,7 @@ _testing.inject({ fetch: async (input, init = {}) => {
 window.component = createClassComponent({ component: Git, target: document.body, props: {
   open: true, desktop: true, slug: "paper", revision: "r1", pending: false,
   web: { state: {}, refresh: async () => {} },
-  onfile: (file) => { window.openedFile = file; window.openedFileResult = file.read(); },
+  onfile: async (file) => { window.openedFile = file; window.openedFileResult = await file.read(); },
 } });
 `);
 
@@ -87,16 +87,20 @@ try {
   // and bulk controls. A local conflict choice is sent with the named transfer.
   await until("folder review loaded", () => tab.evaluate("document.body.innerText.includes('incoming.md')"), 5000);
   await tab.evaluate(`document.querySelector('[name="folder-conflict-file-conflict.md"][value="skip"]').click()`);
+  assert.equal(await tab.evaluate(`document.querySelector('[name="folder-conflict-file-conflict.md"]:checked')?.value`), "skip", "the conflict can be skipped");
   await tab.evaluate(`document.querySelector('[name="folder-conflict-all"][value="local"]').click()`);
+  assert.equal(await tab.evaluate(`document.querySelector('[name="folder-conflict-file-conflict.md"]:checked')?.value`), "local", "bulk choice selects the local side");
   await tab.evaluate(`document.querySelector('[name="folder-conflict-file-conflict.md"][value="skip"]').click()`);
+  assert.equal(await tab.evaluate(`document.querySelector('[name="folder-conflict-file-conflict.md"]:checked')?.value`), "skip", "the conflict can be left untouched after a bulk choice");
   await tab.evaluate(`document.querySelector('button[aria-label*="conflict.md"]').click()`);
   await until("folder diff callback opened", () => tab.evaluate("Boolean(window.openedFile)"), 3000);
-  await until("folder diff read", () => tab.evaluate("window.openedFileResult && window.calls.some((call) => call.step === 'file')"), 3000);
+  await until("folder diff read", () => tab.evaluate("Boolean(window.openedFileResult) && window.calls.some((call) => call.step === 'file')"), 3000);
   assert.deepEqual(await tab.evaluate("window.openedFileResult"), { old: "before", new: "after" });
 
   // Pull uses the chosen version name and preserves the skipped conflict.
-  assert.equal(await tab.evaluate("Boolean([...document.querySelectorAll('input')].find((node) => node.type === 'text'))"), true, "the pull has an editable version name");
-  await tab.evaluate(`(() => { const field = [...document.querySelectorAll('input')].find((node) => node.type === 'text'); field.value = 'Import notes'; field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await tab.evaluate("document.querySelector('.sync-pull .more').click()");
+  assert.equal(await tab.evaluate("Boolean(document.querySelector('.sync-pull input'))"), true, "the pull has an editable version name");
+  await tab.evaluate(`(() => { const field = document.querySelector('.sync-pull input'); field.value = 'Import notes'; field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Pull'))).click()`);
   await until("named folder pull applied", () => tab.evaluate("window.calls.filter((call) => call.step === 'apply').length === 1"), 5000);
   const pulled = await tab.evaluate("window.calls.find((call) => call.step === 'apply').body");
@@ -105,7 +109,6 @@ try {
   assert.ok(pulled.leave.includes("conflict.md"));
 
   // A selected deletion asks first; confirming applies with the reviewed token.
-  await tab.evaluate(`document.querySelector('[name="folder-conflict-file-gone.md"][value="local"]')?.click()`);
   const push = await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push')) || {}).textContent`);
   assert.ok(push?.includes("Push"), "the outgoing folder transfer is present");
   await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push'))).click()`);
