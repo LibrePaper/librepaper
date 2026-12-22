@@ -1,52 +1,39 @@
 <script>
-  // One file's changes from the Git panel's Incoming or Outgoing list, shown
-  // read-only in the main editing area. Incoming: what the project would
-  // receive from the repository. Outgoing: what the repository would receive
-  // from the project. The text is read from `connection` whenever `path` or
-  // `side` changes.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { loadMergeEditor } from "../../../lib/merge-editor.js";
   import { m } from "../../../lib/paraglide/messages.js";
+  import IconButton from "../../IconButton.svelte";
   import ComparisonBar from "../ComparisonBar.svelte";
 
-  let { connection, path, side, comparison = null, onclose } = $props();
+  /** @type {{ file: import("../../../lib/reader/comparison.svelte.js").SyncFile, onclose: () => void }} */
+  let { file, onclose } = $props();
 
   let MergeEditor = $state(null);
   let mergeFailed = $state(false);
-  let read = $state.raw(/** @type {any} */ (null));
-  let failed = $state(false);
+  let read = $state.raw(/** @type {import("../../../lib/reader/comparison.svelte.js").SyncFileDiff | null} */ (null));
+  let mergeEditor = $state(null);
+  let changeCount = $state(0);
+  let activeChange = $state(0);
 
-  const outgoing = $derived(side === "outgoing");
-  const says = $derived(comparison ? path : outgoing ? m.gitfileworkspace_says_outgoing({ path }) : m.gitfileworkspace_says_incoming({ path }));
-  // The left side is the one the file's changes come from: the project's
-  // version when incoming, the repository's when outgoing.
-  const oldLabel = $derived(comparison ? m.dropbox_diff_local() : outgoing ? m.gitfileworkspace_repository() : m.gitfileworkspace_project());
-  const newLabel = $derived(comparison ? m.dropbox_diff_remote() : outgoing ? m.gitfileworkspace_project() : m.gitfileworkspace_repository());
-  const showsText = $derived(Boolean(read) && !read.problem && !read.binary && !read.too_large);
-  const oldText = $derived(read?.old ?? "");
-  const newText = $derived(read?.new ?? "");
-  const note = $derived(!showsText ? ""
+  const showsText = $derived(read && !read.problem && !read.binary && !read.too_large);
+  const note = $derived(!showsText || !read ? ""
     : read.old == null ? m.gitfileworkspace_added()
       : read.new == null ? m.gitfileworkspace_removed()
         : read.old === read.new ? m.gitfileworkspace_same() : "");
 
-  // Read again whenever the file or the side changes. An answer that arrives
-  // after a newer request is dropped.
   $effect(() => {
-    const target = path;
-    const which = side;
-    if (comparison) { read = comparison; failed = false; return; }
+    const requested = file;
     read = null;
-    failed = false;
-    let stale = false;
-    untrack(() => connection.readFile(target, which)).then(
-      (answer) => { if (!stale) read = answer; },
-      () => { if (!stale) failed = true; },
-    );
-    return () => { stale = true; };
+    changeCount = 0;
+    activeChange = 0;
+    if (!requested.valid()) return;
+    let cancelled = false;
+    untrack(requested.read).then((answer) => {
+      if (!cancelled && requested === file && requested.valid()) read = answer;
+    });
+    return () => { cancelled = true; };
   });
 
-  // The comparison editor is fetched only once there is text to show.
   $effect(() => {
     if (!showsText || MergeEditor || mergeFailed) return;
     loadMergeEditor().then(
@@ -55,21 +42,38 @@
     );
   });
 
+  function go(index) {
+    if (index < 0 || index >= changeCount) return;
+    activeChange = index;
+    mergeEditor?.goToChange(index);
+  }
+
   const keydown = (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      onclose?.();
+      onclose();
+    } else if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      go(activeChange + (event.key === "ArrowUp" ? -1 : 1));
     }
   };
 </script>
 
 <!-- Escape closes from anywhere inside, the editor included. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="git-file-workspace" aria-label={says} aria-busy={!read && !failed} onkeydown={keydown}>
-  <ComparisonBar says={says} onclose={() => onclose?.()} />
-  {#if failed}
-    <p class="git-file-problem" role="alert">{m.common_desktop_app_failed()}</p>
-  {:else if !read}
+<section class="git-file-workspace" aria-label={file.says} aria-busy={!read} onkeydown={keydown}>
+  <ComparisonBar says={file.says} {onclose}>
+    {#if showsText && MergeEditor}
+      <span class="panel-meta panel-muted">{changeCount
+        ? m.historyworkspace_change_position({ index: activeChange + 1, count: changeCount })
+        : m.historyworkspace_no_changes()}</span>
+      <IconButton icon="chevron-up" label={m.historyworkspace_previous_change()} size="btn-icon-sm"
+                  disabled={activeChange <= 0} onclick={() => go(activeChange - 1)} />
+      <IconButton icon="chevron-down" label={m.historyworkspace_next_change()} size="btn-icon-sm"
+                  disabled={activeChange >= changeCount - 1} onclick={() => go(activeChange + 1)} />
+    {/if}
+  </ComparisonBar>
+  {#if !read}
     <p class="git-file-note" role="status">{m.common_loading()}</p>
   {:else if read.problem}
     <p class="git-file-problem" role="alert">{read.problem}</p>
@@ -81,8 +85,13 @@
     {#if note}<p class="git-file-note">{note}</p>{/if}
     <div class="git-file-host">
       {#if MergeEditor}
-        <MergeEditor {path} {oldText} {newText} unifiedBelow={720}
-                     baselineLabel={oldLabel} targetLabel={newLabel} />
+        <MergeEditor bind:this={mergeEditor} path={file.path} oldText={read.old ?? ""} newText={read.new ?? ""}
+                     unifiedBelow={720} baselineLabel={file.oldLabel} targetLabel={file.newLabel}
+                     onchanges={(count) => {
+                       changeCount = count;
+                       activeChange = 0;
+                       if (count > 0) void tick().then(() => go(0));
+                     }} />
       {:else if mergeFailed}
         <p role="alert">{m.gitfileworkspace_editor_failed()}</p>
       {:else}

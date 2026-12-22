@@ -2,11 +2,12 @@
   import { m } from "../../lib/paraglide/messages.js";
   // The bar across the top of the editor area while a comparison is open. It
   // names what is being compared, and Close gives the editor area back.
-  let { says, onclose } = $props();
+  let { says, onclose, children = undefined } = $props();
 </script>
 
 <div class="comparison-bar" role="status">
   <p class="comparison-says">{says}</p>
+  {@render children?.()}
   <button type="button" class="btn btn-sm" onclick={onclose}>{m.common_close()}</button>
 </div>
 

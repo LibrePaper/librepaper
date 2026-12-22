@@ -40,6 +40,8 @@ const realOpen = (/** @type {string} */ url) => { globalThis.open?.(url, "_blank
 
 /// Whether the desktop app refused `login/complete` only because the code has
 /// not been approved yet.
+const isStaleReview = (/** @type {any} */ error) => error?.status === 409 && ["review-stale", "review-required"].includes(error.body?.reason);
+
 const isPending = (/** @type {any} */ error) => error?.status === 400 && error?.body?.error === LOGIN_PENDING;
 
 const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.map(String) : []);
@@ -58,7 +60,7 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * `stopped` is set when a transfer stopped at conflicts: when (`at`, a timestamp, new for each stop) and which paths conflicted. `resume` names
  * that transfer, which `commitMerge` runs again once the merge is committed; a first sync still pending is finished with "merge" instead.
  * `stopped` is cleared by a commit, `resume` by an abort or a commit; both by a new connection.
- * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "to-repository" | "to-project" | "branch" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string, stopped: { at: number, paths: string[] } | null, resume: "to-repository" | "to-project" | "first-sync" | null }} WebConnectionState */
+ * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "to-repository" | "to-project" | "branch" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed" | "review-stale" | "review-required", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string, stopped: { at: number, paths: string[] } | null, resume: "to-repository" | "to-project" | "first-sync" | null }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
  * the project. `signedIn` is asked each time Sign in is pressed and each time a
@@ -169,7 +171,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   function refused(/** @type {any} */ error, /** @type {"pull" | "push"} */ action) {
     if (error?.status !== 409) return false;
     const reason = error.body?.reason;
-    if (reason === "changed") set({ refusal: { reason, paths: paths(error.body.paths) } });
+    if (reason === "changed" || isStaleReview(error)) set({ refusal: { reason, paths: paths(error.body.paths) } });
     else if (reason === "dirty") set({ refusal: { reason, paths: paths(error.body.paths) } });
     else if (reason === "suggestion") set({ refusal: { reason, path: String(error.body.path ?? ""), action } });
     else if (reason === "first-sync" || reason === "review-moved") set({ refusal: { reason } });
@@ -352,7 +354,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       } catch (error) {
         if (refused(error, side) || interruptedSend(error)) {
           set({ last: null });
-          if (current.refusal?.reason === "changed") {
+          if ((current.refusal?.reason === "changed" || isStaleReview(error))) {
             // What the project holds moved, so the cached check is stale and is
             // cleared rather than shown.
             set({ check: null });
@@ -369,8 +371,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       set({ steps: Array.isArray(answer.steps) ? answer.steps : [] });
       if (answer.stopped) {
         const stoppedStatus = statusOf(answer);
-        repeat = resumeWith;
-        set({ status: stoppedStatus, result: null, last: null, stopped: { at: Date.now(), paths: paths(stoppedStatus?.merging?.conflicts) }, resume: /** @type {WebConnectionState["resume"]} */ (name) });
+        const canResume = !current.check?.review_token && stoppedStatus?.features !== 3;
+        repeat = canResume ? resumeWith : null;
+        set({ status: stoppedStatus, result: null, last: null,
+          stopped: { at: Date.now(), paths: paths(stoppedStatus?.merging?.conflicts) },
+          resume: canResume ? /** @type {WebConnectionState["resume"]} */ (name) : null });
         return;
       }
       const { result, last } = say(answer);
@@ -387,9 +392,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// for a remote, merges origin and pushes the branch to origin, or to the
   /// review branch with `target` "review". A stop at conflicts is settled one
   /// file at a time, then resumed with the same target.
-  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch") => {
+  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch", /** @type {string[]} */ reviewedDeletions = []) => {
     const reviewToken = current.check?.review_token || "";
-    return transfer("to-repository", "to-repository", "pull", true, () => api.toRepositoryConnection(project, target, reviewToken), (answer) => {
+    return transfer("to-repository", "to-repository", "pull", true, () => reviewToken ? api.toRepositoryConnection(project, target, reviewToken, reviewedDeletions) : api.toRepositoryConnection(project, target), (answer) => {
     const pushed = answer.pushed === "pushed";
     const moved = answer.merged === "merged" || answer.merged === "fast-forward";
     const result = pushed ? (target === "review" ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed())
@@ -403,9 +408,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Pull from repository: sends the branch's changes to the project as one
   /// version, after merging origin for a remote. `message` names the version;
   /// without it the commit summary does.
-  const pullRepository = (/** @type {string} */ message = "") => {
+  const pullRepository = (/** @type {string} */ message = "", /** @type {string[]} */ reviewedDeletions = []) => {
     const reviewToken = current.check?.review_token || "";
-    return transfer("to-project", "to-project", "push", true, () => api.toProjectConnection(project, message, reviewToken), (answer) => {
+    return transfer("to-project", "to-project", "push", true, () => reviewToken ? api.toProjectConnection(project, message, reviewToken, reviewedDeletions) : api.toProjectConnection(project, message), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing(), last: finished("to-project", answer, files, files === 0) };
     }, () => pullRepository(message));
@@ -414,11 +419,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Reads one file of a move for the file view. It is not an action: it runs
   /// while a check is busy and does not set busy. Resolves to the answer, or to
   /// `{ problem }` when the call failed.
-  const readFile = async (/** @type {string} */ path, /** @type {"incoming" | "outgoing"} */ side) => {
+  const readFile = async (/** @type {string} */ path, /** @type {"incoming" | "outgoing"} */ side, reviewToken = "") => {
     try {
-      return await api.readFileConnection(project, path, side);
+      return await (reviewToken ? api.readFileConnection(project, path, side, reviewToken) : api.readFileConnection(project, path, side));
     } catch (error) {
-      return { problem: error?.message || m.common_desktop_app_failed() };
+      return { problem: isStaleReview(error) ? m.gitsync_review_changed() : error?.message || m.common_desktop_app_failed() };
     }
   };
 
@@ -440,7 +445,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// "merge" to finish.
   const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => {
     const reviewToken = current.check?.review_token || "";
-    return transfer("first-sync", "first-sync", "push", true, () => api.firstSyncConnection(project, keep, branch, reviewToken), (answer) => {
+    return transfer("first-sync", "first-sync", "push", true, () => reviewToken ? api.firstSyncConnection(project, keep, branch, reviewToken) : api.firstSyncConnection(project, keep, branch), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_first_sync_files({ count: files }) : m.web_connection_first_sync_done(), last: finished("first-sync", answer, files, files === 0) };
     }, () => firstSync("merge"));
@@ -448,10 +453,10 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Abandons the merge that stopped at conflicts, and the transfer it was
   /// going to resume.
-  const abortMerge = () => run("abort", logged(async () => {
+  const abortMerge = (reviewToken = current.status?.merge_review_token) => run("abort", logged(async () => {
     repeat = null;
     set({ refusal: null, result: null, stopped: null, resume: null });
-    const status = await api.abortConnection(project, current.status?.merge_review_token || current.check?.review_token || "");
+    const status = await (reviewToken ? api.abortConnection(project, reviewToken) : api.abortConnection(project));
     set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
     try {
       await loadCheck();
@@ -467,12 +472,12 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// pending is finished with "merge", otherwise the kept transfer runs again.
   /// Both run after the commit's own action is over, since `run` is not
   /// re-entrant. A failed commit or a merge still open keeps the resume.
-  const commitMerge = async () => {
+  const commitMerge = async (reviewToken = current.status?.merge_review_token) => {
     /** @type {any} */
     let after = null;
     await run("commit", logged(async () => {
       set({ refusal: null, result: null });
-      const status = await api.commitConnection(project, current.status?.merge_review_token || current.check?.review_token || "");
+      const status = await (reviewToken ? api.commitConnection(project, reviewToken) : api.commitConnection(project));
       after = status;
       set({ status, result: MERGED, last: finished("merge", { status }, 0, false), stopped: null });
       try {
@@ -481,7 +486,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         // The merge is committed; the next check shows the rest.
       }
     }), "merge");
-    if (!after || after.merging || closed) return;
+    if (!after || after.merging || closed || after.features === 3 || current.check?.review_token) return;
     const next = repeat;
     repeat = null;
     if (after.first_sync === true) {
@@ -523,8 +528,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let resolved = false;
     await run("resolve", async () => {
       settled(revision
-        ? await api.resolveConnection(project, path, keep, revision, current.status?.merge_review_token || current.check?.review_token || "")
-        : await api.resolveConnection(project, path, keep, undefined, current.status?.merge_review_token || current.check?.review_token || ""));
+        ? await api.resolveConnection(project, path, keep, revision)
+        : await api.resolveConnection(project, path, keep));
       resolved = true;
     }, "merge");
     return resolved;

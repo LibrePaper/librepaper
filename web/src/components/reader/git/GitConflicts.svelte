@@ -26,16 +26,11 @@
   // and the repository. Only a local repository's own merge is named by branch.
   const title = $derived(source === "other" ? m.gitconflicts_title_other({ branch }) : m.gitconflicts_title_both());
   const settled = $derived(source === "other" ? m.gitconflicts_settled_other({ branch }) : m.gitconflicts_settled_both());
-  // The finishing button says what it does: it finishes a first sync that
-  // waits, or sends the pull or push that the conflicts stopped.
-  const finishLabel = $derived(
-    status.first_sync === true || link.resume === "first-sync" ? m.gitconflicts_commit_first_sync()
-    : link.resume === "to-repository" ? m.gitconflicts_commit_push()
-    : link.resume === "to-project" ? m.gitconflicts_commit_pull()
-    : m.gitconflicts_commit()
-  );
-
-  let aborting = $state(false);
+  const reviewToken = $derived(status.merge_review_token ?? "");
+  let abortToken = $state("");
+  $effect(() => {
+    if (abortToken && abortToken !== reviewToken) abortToken = "";
+  });
 </script>
 
 <div class="git-merge">
@@ -65,22 +60,26 @@
   {/if}
 
   <div class="git-commit">
-    <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !merging?.ready} onclick={() => connection.commitMerge()}>
-      {#if link.busy === "commit"}<span class="spinner" aria-hidden="true"></span>{/if}{link.busy === "commit" ? m.gitconflicts_committing() : finishLabel}
+    <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !merging?.ready || !reviewToken} onclick={() => connection.commitMerge(reviewToken)}>
+      {#if link.busy === "commit"}<span class="spinner" aria-hidden="true"></span>{/if}{link.busy === "commit" ? m.gitconflicts_committing() : m.gitconflicts_commit()}
     </button>
   </div>
 
   <div class="git-row">
-    <button type="button" class="git-action" disabled={busy} onclick={() => (aborting = true)}>
+    <button type="button" class="git-action" disabled={busy || !reviewToken} onclick={() => abortToken = reviewToken}>
       {link.busy === "abort" ? m.gitconflicts_aborting() : m.gitconflicts_abort()}
     </button>
   </div>
 </div>
 
-<Modal bind:open={aborting}
-       title={m.gitconflicts_abort_title()}
-       description={source === "project" ? m.gitconflicts_abort_project() : source === "origin" ? m.gitconflicts_abort_origin() : m.gitconflicts_abort_other()}
-       confirm={{ label: m.gitconflicts_abort(), tone: "error", onclick: () => { aborting = false; connection.abortMerge(); } }} />
+{#if abortToken}
+  {@const token = abortToken}
+  <Modal open onclose={() => abortToken = ""}
+         title={m.gitconflicts_abort_title()}
+         description={source === "project" ? m.gitconflicts_abort_project() : source === "origin" ? m.gitconflicts_abort_origin() : m.gitconflicts_abort_other()}
+         confirm={{ label: m.gitconflicts_abort(), tone: "error", disabled: busy || token !== reviewToken,
+           onclick: () => { abortToken = ""; if (!busy && token === reviewToken) void connection.abortMerge(token); } }} />
+{/if}
 
 <style>
   .git-merge-title { margin: 0; font-weight: 500; overflow-wrap: anywhere; }

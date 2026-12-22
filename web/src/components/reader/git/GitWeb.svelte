@@ -61,9 +61,10 @@
   // The panel is for the app that speaks the Git panel's routes.
   // The app is too old for this panel when its status is an older shape, or when
   // the controller reports that the app does not support the panel.
-  const outdated = $derived(linked && (status?.features !== 2 || connection?.supported === false));
+  const outdated = $derived(linked && (status?.features !== 3 || connection?.supported === false));
   const firstSync = $derived(linked && status?.first_sync === true);
   const check = $derived(link?.check ?? null);
+  const reviewChanged = $derived(["review-stale", "review-required"].includes(link?.refusal?.reason));
   // A connection that can be used: the folder is there, the app is signed in
   // and new enough.
   const usable = $derived(linked && !missing && Boolean(status?.signed_in) && !outdated);
@@ -108,7 +109,7 @@
   let target = $state("branch");
   let versionName = $state("");
   let versionEdited = $state(false);
-  const ignoreIdentity = $derived(`${slug}:${local ? status?.path : status?.url}:${status?.branch}`);
+  const ignoreIdentity = $derived(JSON.stringify(["git", slug, status?.path, status?.url, status?.branch]));
 
   $effect(() => {
     if (!open) return;
@@ -510,6 +511,12 @@
                bind:target bind:versionName bind:versionEdited />
     {/if}
     {@render notices()}
+    {#if reviewChanged}
+      <div role="alert">
+        <p class="panel-meta">{m.gitsync_review_changed()}</p>
+        {#each link.refusal.paths as path (path)}<p class="panel-meta">{path}</p>{/each}
+      </div>
+    {/if}
     {#if lastSynced}<p class="panel-meta git-synced">{lastSynced}</p>{/if}
   {/if}
   {@render repoFooter()}

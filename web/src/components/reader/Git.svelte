@@ -24,8 +24,7 @@
     onhistory = null,
     // Opens a conflicted file in the main area: `(path) => void`.
     onconflict = null,
-    // Opens a file's changes from the Incoming or Outgoing list in the main
-    // area: `(path, side) => void`.
+    // Opens either provider’s comparison in the main area.
     onfile = null,
   } = $props();
   let selected = $state("");

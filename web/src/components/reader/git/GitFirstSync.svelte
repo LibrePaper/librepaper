@@ -23,11 +23,9 @@
   // No choice is made for the person: the button waits for one.
   let keep = $state("");
   let branch = $state("");
-  let choiceKey = $state("");
   $effect(() => {
-    const key = `${first?.branch ?? ""}:${check?.review_token ?? ""}`;
-    if (choiceKey && key !== choiceKey) keep = "";
-    choiceKey = key;
+    void check;
+    keep = "";
   });
   // The branch starts as the one that is checked out.
   $effect(() => {
@@ -40,6 +38,7 @@
   // comparison on screen is the one for the branch picked.
   const settled = $derived(!branches.length || (!checking && branch === (first?.branch ?? "")));
   function pick(name) {
+    keep = "";
     branch = name;
     if (name && name !== first?.branch) void connection.check(name);
   }
@@ -52,7 +51,7 @@
   // Nothing is left to decide when no file differs on both sides and no entry
   // is blocked, and there is at most one branch to sync. A first sync that
   // failed is not run again by itself: its own failure shows the choice.
-  const autoSync = $derived(Boolean(first) && !finish && !busy && !checking && !refusal && Boolean(preview)
+  const autoSync = $derived(Boolean(first && check?.review_token) && !finish && !busy && !checking && !refusal && Boolean(preview)
     && preview.different.length === 0 && blocked.length === 0 && branches.length <= 1
     && !(link.last && !link.last.ok && link.last.action === "first-sync"));
 
@@ -128,7 +127,7 @@
     <div class="git-box" role="status">
       <p>{m.gitfirstsync_finish_lead()}</p>
       <div class="git-row">
-        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={() => connection.firstSync("merge")}>
+        <button type="button" class="btn btn-sm lp-control-brand" disabled={busy || !check?.review_token} onclick={() => connection.firstSync("merge")}>
           {link.busy === "first-sync" ? m.gitfirstsync_busy() : m.gitfirstsync_finish()}
         </button>
       </div>
@@ -183,7 +182,7 @@
     {/if}
 
     <div class="git-row">
-      <button type="button" class="btn btn-sm lp-control-brand git-confirm" disabled={busy || (differs && !keep) || !settled || (branches.length > 0 && !branch)}
+      <button type="button" class="btn btn-sm lp-control-brand git-confirm" disabled={busy || !check?.review_token || (differs && !keep) || !settled || (branches.length > 0 && !branch)}
               onclick={() => connection.firstSync(keep || "merge", branches.length ? branch : undefined)}>
         {m.gitfirstsync_confirm()}
       </button>
