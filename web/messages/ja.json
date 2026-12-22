@@ -3977,5 +3977,17 @@
   "syncignore_loading": "除外ルールを読み込み中…",
   "syncignore_load_failed": "除外ルールを読み込めませんでした。もう一度お試しください。",
   "syncignore_save_failed": "除外ルールを保存できませんでした。別の場所で変更された可能性があります。再試行する前に再読み込みしてください。",
-  "syncignore_connect": "同期先を接続すると、その除外ルールを編集できます。"
+  "syncignore_connect": "同期先を接続すると、その除外ルールを編集できます。",
+  "branchsync_title": "Git（実験）",
+  "branchsync_intro": "プロジェクトのファイルを Git リポジトリのブランチと同期します。",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "リポジトリを変更…",
+  "branchsync_disconnect_body": "LibrePaperは、このプロジェクトとこのリポジトリの同期を停止します。リポジトリとプロジェクトはそのまま残ります。",
+  "branchsync_missing": "リポジトリのローカルコピーがありません。再接続すると復元されます。",
+  "branchsync_empty_target": "ブランチにファイルがありません。正しいブランチか確認してください。",
+  "branchsync_push_refused": "リポジトリがプッシュを拒否しました。ブランチが保護されている可能性があります。",
+  "branchsync_branch_missing": "その名前のブランチはリポジトリにありません。",
+  "branchsync_remote_not_allowed": "このリポジトリは許可されていません。",
+  "branchsync_combined": "両方で変更されましたが、変更は両立します。",
+  "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。"
 }

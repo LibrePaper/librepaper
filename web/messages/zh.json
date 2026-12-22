@@ -3977,5 +3977,17 @@
   "syncignore_loading": "正在加载忽略规则…",
   "syncignore_load_failed": "无法加载忽略规则，请重试。",
   "syncignore_save_failed": "无法保存忽略规则。它们可能已在其他位置更改。请重新加载后再试。",
-  "syncignore_connect": "连接同步目标后即可编辑其忽略规则。"
+  "syncignore_connect": "连接同步目标后即可编辑其忽略规则。",
+  "branchsync_title": "Git（实验）",
+  "branchsync_intro": "将项目文件与 Git 仓库的某个分支同步。",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "更改仓库…",
+  "branchsync_disconnect_body": "LibrePaper 将停止同步此项目与此仓库。仓库和项目保持不变。",
+  "branchsync_missing": "仓库的本地副本已丢失。重新连接即可恢复。",
+  "branchsync_empty_target": "该分支没有文件。请确认这是正确的分支。",
+  "branchsync_push_refused": "仓库拒绝了 push。该分支可能受到保护。",
+  "branchsync_branch_missing": "仓库中没有该名称的分支。",
+  "branchsync_remote_not_allowed": "你尚未允许此仓库。",
+  "branchsync_combined": "两边都修改了该文件，且修改互不冲突。",
+  "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。"
 }

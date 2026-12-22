@@ -3995,5 +3995,17 @@
   "syncignore_loading": "Loading ignore rules…",
   "syncignore_load_failed": "Could not load the ignore rules. Try again.",
   "syncignore_save_failed": "Could not save the ignore rules. They may have changed elsewhere. Reload before trying again.",
-  "syncignore_connect": "Connect a sync target to edit its ignore rules."
+  "syncignore_connect": "Connect a sync target to edit its ignore rules.",
+  "branchsync_title": "Git (experiment)",
+  "branchsync_intro": "Sync your project files with a branch of a Git repository.",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "Change repository…",
+  "branchsync_disconnect_body": "LibrePaper will stop syncing this project with this repository. The repository and the project stay as they are.",
+  "branchsync_missing": "The local copy of the repository is gone. Connect again to restore it.",
+  "branchsync_empty_target": "The branch has no files. Check that it is the right branch.",
+  "branchsync_push_refused": "The repository refused the push. The branch may be protected.",
+  "branchsync_branch_missing": "The repository has no branch with that name.",
+  "branchsync_remote_not_allowed": "You have not allowed this repository.",
+  "branchsync_combined": "Both sides changed it. The changes fit together.",
+  "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file."
 }

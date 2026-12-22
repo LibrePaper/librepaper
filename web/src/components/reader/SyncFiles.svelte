@@ -21,7 +21,8 @@
   } = $props();
 
   // Made once: a sign-in may live in it.
-  const sync = untrack(() => createSync(target.createAdapter({ project, slug, linkKey })));
+  const adapter = untrack(() => target.createAdapter({ project, slug, linkKey }));
+  const sync = createSync(adapter);
   // SyncFolderChanges names the target and its radio groups by these.
   const labels = $derived({ id: target.id, name: target.name, ...target.labels });
 
@@ -269,7 +270,7 @@
   <Tabs.Content value="sync">
     <section class="sync-target" aria-label={labels.name()}>
       {#if status}
-        <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {connect} {disconnect}
+        <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {adapter} {connect} {disconnect}
           login={connection ? login : null} onfailure={(failure) => fail(describe(failure, m.syncprovider_connect_failed()))} {refreshButton} />
       {/if}
       <div class="sync-target-body">
@@ -326,7 +327,8 @@
   <Tabs.Content value="ignore">
     <SyncIgnore active={tab === "ignore"} disabled={Boolean(busy) || blocker === "pending"}
       identity={JSON.stringify([project, target.id, status?.account, status?.root])} target={status?.root || labels.name()}
-      unavailable={!status?.connected || status.missing ? m.syncignore_connect() : ""}
+      unavailable={!adapter.readIgnore ? m.syncignore_in_repository()
+        : !status?.connected || status.missing ? m.syncignore_connect() : ""}
       read={() => sync.readIgnore()} save={saveIgnore} />
   </Tabs.Content>
 {/if}

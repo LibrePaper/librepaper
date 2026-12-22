@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { _testing } from '../../src/lib/desktop/client.js';
+import { applyBranch, branchStatus, checkBranch, connectBranch, disconnectBranch, listBranches, readBranchFile, retryBranch } from '../../src/lib/desktop/branches.js';
 import { applyFolder, checkFolder, chooseFolder, disconnectFolder, folderStatus, readFolderFile, readFolderIgnore, retryFolder, saveFolderIgnore } from '../../src/lib/desktop/folders.js';
 
 const project = 'https://example.test/docs/project';
@@ -62,4 +63,42 @@ test('folder adapter refuses a desktop app older than the folder protocol', asyn
   _testing.inject({ fetch: async () => { requested = true; return Response.json({}); } });
   await assert.rejects(folderStatus(project), (error) => error.name === 'DesktopFeatureOutdated');
   assert.equal(requested, false);
+});
+
+test('branch adapter sends each route through the authenticated desktop client', async (context) => {
+  const originalWindow = globalThis.window;
+  const calls = [];
+  context.after(() => { globalThis.window = originalWindow; _testing.reset(); });
+  shell();
+  _testing.inject({ fetch: async (url, options) => {
+    calls.push({ url: String(url), options });
+    return Response.json({ connected: true });
+  } });
+
+  await branchStatus(project);
+  await connectBranch(project, 'https://example.com/a.git');
+  await connectBranch(project, 'https://example.com/a.git', 'draft');
+  await listBranches(project);
+  await disconnectBranch(project);
+  await checkBranch(project);
+  await readBranchFile(project, 'a.tex', 'review-token');
+  await applyBranch(project, ['a.tex'], 'toTarget', 'review-token', 'Reviewed', ['gone.tex'], ['conflict.tex']);
+  await retryBranch(project, 'saved-operation');
+
+  assert.deepEqual(calls.map(({ url }) => url.replace('http://desktop/librepaper/local/branch/', '')), [
+    'status', 'connect', 'connect', 'branches', 'disconnect', 'check', 'file', 'apply', 'retry',
+  ]);
+  for (const { options } of calls) {
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(JSON.parse(options.body).project, project);
+  }
+  assert.deepEqual(JSON.parse(calls[1].options.body), { project, url: 'https://example.com/a.git' });
+  assert.deepEqual(JSON.parse(calls[2].options.body), { project, url: 'https://example.com/a.git', branch: 'draft' });
+  assert.deepEqual(JSON.parse(calls[6].options.body), { project, path: 'a.tex', review_token: 'review-token' });
+  assert.deepEqual(JSON.parse(calls[7].options.body), {
+    project, review_token: 'review-token', paths: ['a.tex'], direction: 'toTarget',
+    message: 'Reviewed', reviewed_deletions: ['gone.tex'], leave: ['conflict.tex'],
+  });
+  assert.deepEqual(JSON.parse(calls[8].options.body), { project, pending_id: 'saved-operation' });
 });
