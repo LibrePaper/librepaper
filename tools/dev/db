@@ -30,6 +30,7 @@ Commands:
   wipe               Drop and recreate the dev database
   test               Run PostgreSQL-gated tests in a throwaway container
   sync-test          Run the librepaper push and pull end-to-end test in a throwaway container
+  branch-sync-test   Run the Git branch target's end-to-end test in a throwaway container
   sqlx-check         Fail if crates/librepaper-engine/.sqlx/ no longer matches the queries in the tree
   sqlx-prepare       Regenerate crates/librepaper-engine/.sqlx/ after changing any query or migration
   help               Show this help text
@@ -199,6 +200,11 @@ cmd_sync_test() {
     run_node_end_to_end sync tests/integration/sync-cli.mjs
 }
 
+# The Git branch target (experiment) against a real server and desktop service.
+cmd_branch_sync_test() {
+    run_node_end_to_end branch-sync tests/integration/branch-sync.mjs
+}
+
 # Main dispatcher.
 main() {
     local cmd="${1:-help}"
@@ -218,6 +224,9 @@ main() {
             ;;
         sync-test)
             cmd_sync_test
+            ;;
+        branch-sync-test)
+            cmd_branch_sync_test
             ;;
         sqlx-check)
             cmd_sqlx_check

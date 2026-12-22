@@ -1,0 +1,378 @@
+// The Git branch target (experiment), end to end: the real desktop service, a
+// real server on a throwaway PostgreSQL database, and a real bare repository
+// that a coauthor pushes to with plain git. Edits on the web go through the
+// room's socket, as a browser makes them.
+//
+// The service only connects to addresses such as https://, so a git
+// configuration of this test's own rewrites one to the bare repository.
+//
+// Needs what sync-cli.mjs needs; `tools/dev/db branch-sync-test` provides it.
+import assert from "node:assert/strict";
+import { execFile, execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { crc32, deflateSync } from "node:zlib";
+import { createProjectSession } from "../../src/lib/project-session.js";
+import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
+import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
+
+const deployment = await startDeployment({
+  label: "branch_sync", handle: "tester", advanced: "[limits]\npublisher_uploads_per_hour = 100000\n",
+});
+if (!deployment || deployment.unavailable) {
+  console.log(`branch-sync: ${deployment?.unavailable || "no librepaper binary; run cargo build"}; skipping`);
+  process.exit(0);
+}
+const base = deployment.base;
+const binary = deploymentBinary();
+const owner = { "x-librepaper-client": "1", cookie: deployment.cookie };
+const root = await mkdtemp(join(tmpdir(), "librepaper-branch-sync-"));
+
+// ------------------------------------------------ isolated git and service
+
+const ADDRESS = "https://git.example.invalid/team/paper.git";
+const remote = join(root, "remote.git");
+const home = join(root, "home");
+for (const name of ["config", "state", "cache", "data"]) mkdirSync(join(home, name), { recursive: true });
+const gitConfig = join(root, "gitconfig");
+writeFileSync(gitConfig, `[init]\n\tdefaultBranch = main\n[user]\n\tname = Ann Coauthor\n\temail = ann@example.invalid\n[url "${remote}"]\n\tinsteadOf = ${ADDRESS}\n`);
+const env = {
+  PATH: process.env.PATH, HOME: home,
+  XDG_CONFIG_HOME: join(home, "config"), XDG_STATE_HOME: join(home, "state"),
+  XDG_CACHE_HOME: join(home, "cache"), XDG_DATA_HOME: join(home, "data"),
+  GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0",
+};
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+const gitText = (cwd, ...args) => git(cwd, ...args).toString("utf8").trim();
+
+/// A forwarding proxy. While `cut` is on, the server gets the first change and
+/// acts on it, its answer is lost, and nothing after that gets through.
+let cut = "";
+const proxy = http.createServer((request, response) => {
+  const change = request.method === "POST" && request.url.includes("/source-change");
+  if (cut === "down") { request.socket.destroy(); return; }
+  const cutting = cut === "next" && change;
+  if (cutting) cut = "down";
+  const target = new URL(base);
+  const upstream = http.request({
+    hostname: target.hostname, port: target.port, path: request.url, method: request.method,
+    headers: { ...request.headers, host: target.host },
+  }, (reply) => {
+    if (cutting) { reply.resume(); reply.once("end", () => request.socket.destroy()); return; }
+    response.writeHead(reply.statusCode, reply.headers);
+    reply.pipe(response);
+  });
+  upstream.on("error", () => { if (!response.headersSent) response.writeHead(502); response.end(); });
+  request.pipe(upstream);
+});
+await new Promise((done) => proxy.listen(0, "127.0.0.1", done));
+const site = `http://127.0.0.1:${proxy.address().port}`;
+const listener = http.createServer();
+await new Promise((done) => listener.listen(0, "127.0.0.1", done));
+env.LIBREPAPER_LOCAL_PORT = String(listener.address().port);
+await new Promise((done) => listener.close(done));
+env.LIBREPAPER_SERVER = `${site}/`;
+const run = (args, options = {}) => promisify(execFile)(binary, args, { env, timeout: 60000, ...options });
+
+// ------------------------------------------------ the project on the web
+
+let slug = "";
+async function texts() {
+  const response = await fetch(`${base}/api/documents/${slug}/project`, { headers: owner });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  return { files: body.tree.files, texts: body.texts };
+}
+const config = await (await fetch(`${base}/api/config`)).json();
+
+/// Opens the project as a page does, changes it, and waits until it is saved.
+async function onWeb(change) {
+  const socket = new WebSocket(`${base.replace("http", "ws")}/ws/${slug}`, { headers: { cookie: deployment.cookie } });
+  await new Promise((done, fail) => { socket.addEventListener("open", done, { once: true }); socket.addEventListener("error", fail, { once: true }); });
+  let pending = 0;
+  const session = createProjectSession({
+    send: (message) => socket.send(JSON.stringify(message)), presenceId: () => `branch-${randomBytes(4).toString("hex")}`,
+    name: "Tester", onState: (next) => { pending = next.pending; },
+    fetchReference: async (reference) => new Uint8Array(await (await fetch(new URL(reference, base), { headers: owner })).arrayBuffer()),
+  });
+  session.setRules(config);
+  socket.addEventListener("message", (event) => {
+    const frame = JSON.parse(String(event.data));
+    if (frame.type === "hello") socket.send(JSON.stringify(session.open()));
+    else if (frame.type === "doc-state") session.start(frame);
+    else if (frame.type === "doc-rows") session.rows(frame);
+    else if (frame.type === "doc-update") session.apply(frame.update);
+    else if (frame.type === "doc-gap") session.gap(frame.vector);
+    else if (frame.type === "doc-ack") session.acknowledge(frame.upTo || 0);
+    else if (frame.type === "doc-durable") session.durable(frame.vector);
+  });
+  await until("the page to join", () => session.joined);
+  try {
+    change(session, (path) => session.list().find((file) => file.path === path).id);
+    session.doc.commit();
+    await new Promise((done) => setTimeout(done, 100));
+    await until("the edit to be saved", () => pending === 0);
+  } finally {
+    session.leave();
+    socket.close();
+  }
+}
+const editOnWeb = (path, from, to) => onWeb((session, id) => {
+  const body = session.textOf(id(path));
+  const at = body.toString().indexOf(from);
+  assert.ok(at >= 0, `${path} contains ${from}`);
+  body.delete(at, from.length);
+  body.insert(at, to);
+});
+
+// ------------------------------------------------ the desktop service
+
+let shell;
+async function send(step, body = {}, headers = {}) {
+  const response = await fetch(`${shell.address}librepaper/local/branch/${step}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${shell.token}`, "X-LibrePaper-Origin": site, "X-LibrePaper-Shell-Ask": "1", "content-type": "application/json", ...headers },
+    body: JSON.stringify({ project: `${site}/docs/${slug}`, ...body }),
+  });
+  return { status: response.status, body: await response.json() };
+}
+async function ok(step, body, headers) {
+  const answer = await send(step, body, headers);
+  assert.equal(answer.status, 200, `${step}: ${JSON.stringify(answer.body)}`);
+  return answer.body;
+}
+const kinds = (review) => Object.fromEntries(review.rows.map((row) => [row.path, row.kind]));
+/// Moves the named files, or everything that can go that way without a choice.
+function move(review, direction, paths, extra = {}) {
+  const goes = { toProject: ["import", "combined", "deletedRemote"], toTarget: ["export", "combined", "deletedLocal"] }[direction];
+  const chosen = paths ?? review.rows.filter((row) => goes.includes(row.kind)).map((row) => row.path);
+  return send("apply", {
+    review_token: review.review_token, direction, paths: chosen,
+    leave: review.rows.filter((row) => row.kind === "conflict" && !chosen.includes(row.path)).map((row) => row.path),
+    reviewed_deletions: review.rows.filter((row) => chosen.includes(row.path) && row.kind === (direction === "toProject" ? "deletedRemote" : "deletedLocal")).map((row) => row.path),
+    ...extra,
+  });
+}
+async function moves(...args) {
+  const answer = await move(...args);
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+}
+
+// ------------------------------------------------ the coauthor
+
+const ann = join(root, "ann");
+function annPushes(message, files, removed = []) {
+  git(ann, "pull", "--quiet", "--rebase");
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(ann, path)), { recursive: true });
+    writeFileSync(join(ann, path), content);
+  }
+  for (const path of removed) rmSync(join(ann, path));
+  git(ann, "add", "--all");
+  git(ann, "commit", "--quiet", "-m", message);
+  git(ann, "push", "--quiet", "origin", "HEAD:main");
+}
+const onBranch = (path) => git(remote, "cat-file", "blob", `main:${path}`).toString("utf8");
+const tip = () => gitText(remote, "rev-parse", "main");
+
+async function scenario(name, body) {
+  try { await body(); } catch (error) { error.message = `${name}: ${error.message}`; throw error; }
+  console.log(`branch-sync: ${name}`);
+}
+
+const PAPER = "First line.\nSecond line.\nThird line.\nFourth line.\nFifth line.\n";
+/// A valid PNG of one grey pixel; the server refuses anything less.
+function png(grey) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const [length, checksum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    checksum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, checksum]);
+  };
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", Buffer.from("00000001000000010800000000", "hex")),
+    chunk("IDAT", deflateSync(Buffer.from([0, grey]))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const WORKFLOW = "on: push\njobs: {}\n";
+
+try {
+  git(root, "init", "--quiet", "--bare", "-b", "main", "remote.git");
+  git(root, "clone", "--quiet", remote, "ann");
+  git(ann, "checkout", "--quiet", "-B", "main");
+  for (const [path, content] of Object.entries({ "paper.md": PAPER, "notes.md": "Notes.\n", "Makefile": "all:\n\ttrue\n", ".github/workflows/ci.yml": WORKFLOW })) {
+    mkdirSync(dirname(join(ann, path)), { recursive: true });
+    writeFileSync(join(ann, path), content);
+  }
+  git(ann, "add", "--all");
+  git(ann, "commit", "--quiet", "-m", "Start");
+  git(ann, "push", "--quiet", "-u", "origin", "main");
+
+  // The project starts as a folder with one file alike and one of its own.
+  const json = { "content-type": "application/json" };
+  const asked = await (await fetch(`${base}/api/auth/device`, { method: "POST", headers: json, body: "{}" })).json();
+  assert.equal((await fetch(`${base}/api/auth/device/approve`, { method: "POST", headers: { ...owner, ...json }, body: JSON.stringify({ user_code: asked.user_code }) })).status, 200);
+  const { token } = await (await fetch(`${base}/api/auth/device/token`, { method: "POST", headers: json, body: JSON.stringify({ device_code: asked.device_code }) })).json();
+  const folder = join(root, "folder");
+  mkdirSync(folder);
+  writeFileSync(join(folder, "paper.md"), PAPER);
+  writeFileSync(join(folder, "draft.md"), "A draft.\n");
+  const made = await run(["push", "--title", "Branch test"], { cwd: folder, env: { ...env, LIBREPAPER_SERVER: base, LIBREPAPER_TOKEN: token } });
+  slug = `${made.stdout}${made.stderr}`.match(/\/docs\/([\w-]+)/)?.[1];
+  assert.ok(slug, `the publish names the project: ${made.stdout}${made.stderr}`);
+  mkdirSync(join(home, "state/librepaper"), { recursive: true });
+  writeFileSync(join(home, "state/librepaper/tokens.json"), JSON.stringify({ [site]: token }), { mode: 0o600 });
+  shell = JSON.parse((await run(["local", "endpoint"])).stdout.trim().split("\n").at(-1));
+
+  await scenario("connecting asks the person once", async () => {
+    const refused = await send("connect", { url: ADDRESS });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.reason, "ask");
+    const status = await ok("connect", { url: ADDRESS }, { "X-LibrePaper-Shell-Answer": refused.body.ask });
+    assert.equal(status.branch, "main");
+    assert.deepEqual((await ok("branches")).branches, ["main"]);
+  });
+
+  await scenario("a first sync moves what one side has and asks nothing", async () => {
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "draft.md": "export", "notes.md": "import" });
+    await moves(review, "toProject");
+    await moves(await ok("check"), "toTarget");
+    assert.deepEqual((await ok("check")).rows, []);
+    assert.equal(onBranch("draft.md"), "A draft.\n");
+    assert.equal((await texts()).texts["notes.md"], "Notes.\n");
+    assert.equal(onBranch("Makefile"), "all:\n\ttrue\n");
+    assert.equal(onBranch(".github/workflows/ci.yml"), WORKFLOW);
+  });
+
+  await scenario("edits to different lines meet, pulling first", async () => {
+    annPushes("Ann edits the first line", { "paper.md": PAPER.replace("First line.", "First line by Ann.") });
+    await editOnWeb("paper.md", "Fifth line.", "Fifth line from the web.");
+    const before = tip();
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "paper.md": "combined" });
+    const both = PAPER.replace("First line.", "First line by Ann.").replace("Fifth line.", "Fifth line from the web.");
+    assert.equal((await ok("file", { path: "paper.md", review_token: review.review_token })).mergedText, both);
+    await moves(review, "toProject");
+    assert.equal((await texts()).texts["paper.md"], both);
+    assert.equal(tip(), before, "a pull leaves the branch alone");
+    const next = await ok("check");
+    assert.deepEqual(kinds(next), { "paper.md": "export" });
+    await moves(next, "toTarget", undefined, { message: "Tidy the ending" });
+    assert.equal(onBranch("paper.md"), both);
+    assert.equal(gitText(remote, "log", "-1", "--format=%P|%s", "main"), `${before}|Tidy the ending`);
+    assert.equal(gitText(remote, "log", "-1", "--format=%an", "main"), "tester", "edits in no saved version are credited to whoever pushes");
+    assert.deepEqual((await ok("check")).rows, []);
+  });
+
+  await scenario("a coauthor who pushes first is not overwritten", async () => {
+    await editOnWeb("draft.md", "A draft.", "A better draft.");
+    const review = await ok("check");
+    annPushes("Ann adds a file", { "appendix.md": "Appendix.\n" });
+    const theirs = tip();
+    const refused = await move(review, "toTarget");
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.reason, "changed");
+    assert.equal(tip(), theirs);
+    const again = await ok("check");
+    assert.deepEqual(kinds(again), { "appendix.md": "import", "draft.md": "export" });
+    await moves(again, "toTarget");
+    await moves(await ok("check"), "toProject");
+    assert.deepEqual((await ok("check")).rows, []);
+    assert.equal(onBranch("draft.md"), "A better draft.\n");
+  });
+
+  await scenario("a choice settles the overlap and keeps the other edits", async () => {
+    const start = onBranch("paper.md");
+    annPushes("Ann edits two places", { "paper.md": start.replace("Second line.", "Second line, Ann.").replace("Fifth line from the web.", "Fifth line, Ann again.") });
+    await editOnWeb("paper.md", "Second line.", "Second line, web.");
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "paper.md": "conflict" });
+    await moves(review, "toTarget", ["paper.md"]);
+    assert.equal(onBranch("paper.md"), start.replace("Second line.", "Second line, web.").replace("Fifth line from the web.", "Fifth line, Ann again."));
+    await moves(await ok("check"), "toProject");
+    assert.deepEqual((await ok("check")).rows, []);
+    assert.equal((await texts()).texts["paper.md"], onBranch("paper.md"));
+  });
+
+  await scenario("an answer that is lost does not undo the person's edit", async () => {
+    const start = onBranch("paper.md");
+    annPushes("Ann edits the third line", { "paper.md": start.replace("Third line.", "Third line, Ann.") });
+    await editOnWeb("paper.md", "First line by Ann.", "First line, web.");
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "paper.md": "combined" });
+    cut = "next";
+    assert.notEqual((await move(review, "toProject")).status, 200);
+    assert.equal(cut, "down", "the server got the change");
+    cut = "";
+    const status = await ok("status");
+    assert.ok(status.pending_id, "the send is waiting to be settled");
+    await ok("retry", { pending_id: status.pending_id });
+    const next = await ok("check");
+    assert.deepEqual(kinds(next), { "paper.md": "export" });
+    await moves(next, "toTarget");
+    assert.equal(onBranch("paper.md"), start.replace("Third line.", "Third line, Ann.").replace("First line by Ann.", "First line, web."));
+  });
+
+  await scenario("figures and deletions travel both ways", async () => {
+    annPushes("Ann adds a figure and drops the notes", { "fig/plot.png": png(1) }, ["notes.md"]);
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "fig/plot.png": "import", "notes.md": "deletedRemote" });
+    const unconfirmed = await move(review, "toProject", undefined, { reviewed_deletions: [] });
+    assert.notEqual(unconfirmed.status, 200, "a deletion needs its own confirmation");
+    await moves(review, "toProject");
+    const held = await texts();
+    assert.equal(held.files["fig/plot.png"].kind, "asset");
+    assert.equal(held.files["notes.md"], undefined);
+    assert.deepEqual((await ok("check")).rows, []);
+    await onWeb((session) => session.removeEntries(session.list().filter((file) => file.path === "draft.md")));
+    const gone = await ok("check");
+    assert.deepEqual(kinds(gone), { "draft.md": "deletedLocal" });
+    await moves(gone, "toTarget");
+    assert.throws(() => onBranch("draft.md"));
+    assert.ok(git(remote, "cat-file", "blob", "main:fig/plot.png").equals(png(1)));
+  });
+
+  await scenario("an open suggestion is never pulled over", async () => {
+    const open = async () => {
+      let found;
+      await onWeb((session) => { found = listChanges(session.doc).length; });
+      return found;
+    };
+    await onWeb((session, id) => {
+      const at = session.textOf(id("appendix.md")).toString().indexOf("Appendix");
+      trackedSplice(session.doc, id("appendix.md"), at, at + 8, "Annex", { author: "Ada", who: "acct-ada" }, { run: null });
+    });
+    // A line elsewhere in the file arrives, and the suggestion stays open.
+    annPushes("Ann extends the appendix", { "appendix.md": "Appendix.\nMore.\n" });
+    await moves(await ok("check"), "toProject");
+    assert.equal(await open(), 1);
+    // The suggested words themselves are for a person to decide first.
+    annPushes("Ann renames the appendix", { "appendix.md": "Supplement.\nMore.\n" });
+    const refused = await move(await ok("check"), "toProject");
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.equal(refused.body.reason, "suggestion");
+    assert.equal(refused.body.path, "appendix.md");
+    assert.equal(await open(), 1);
+  });
+
+  await scenario("the repository is an ordinary one", async () => {
+    git(remote, "fsck", "--strict");
+    assert.equal(readFileSync(join(remote, "HEAD"), "utf8").trim(), "ref: refs/heads/main");
+    assert.equal(gitText(remote, "for-each-ref", "--format=%(refname)"), "refs/heads/main");
+    assert.equal(gitText(remote, "rev-list", "--min-parents=2", "--count", "main"), "0", "no merge commits");
+    console.log(gitText(remote, "log", "--format=branch-sync:   %an: %s", "main"));
+  });
+} finally {
+  await run(["local", "stop"]).catch(() => {});
+  proxy.closeAllConnections();
+  proxy.close();
+  await deployment.stop();
+  await rm(root, { recursive: true, force: true });
+}

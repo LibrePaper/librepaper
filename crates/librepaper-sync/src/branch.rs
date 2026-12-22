@@ -458,7 +458,12 @@ pub async fn commit(
     }
     // The history comes before the project, so whoever saves a version in
     // between is credited by the next push instead of by none.
-    let (people, newest) = contributors(client, &copy.state()?).await?;
+    let (mut people, newest) = contributors(client, &copy.state()?).await?;
+    if people.is_empty() {
+        // Edits made since the last saved version name nobody. The person who
+        // sends them is the best answer there is.
+        people.extend(client.person().await?);
+    }
     let mut review = Review::read(client, copy, tip).await?;
     let comparison = review.approve(&options.review_token)?;
     let paths = comparison.selection(&options.toward(FolderDirection::ToTarget))?;
@@ -1931,14 +1936,12 @@ mod tests {
              Co-authored-by: Ben <Ben@127.0.0.1>"
         );
 
-        // They have had their credit. An edit in no saved version has nobody.
+        // They have had their credit. An edit in no saved version goes to the
+        // person who pushes it.
         fixture.edit_project(&[("paper.tex", "seven\n")]);
         let comparison = fixture.review().await;
         fixture.push(&choose(&comparison, &["paper.tex"])).await;
-        assert_eq!(
-            last(),
-            "LibrePaper <LibrePaper@127.0.0.1>\nReviewed transfer"
-        );
+        assert_eq!(last(), "Dana <Dana@127.0.0.1>\nReviewed transfer");
 
         // A pull is a version too, and its authors are in the branch already.
         fixture.edit_branch(&[("paper.tex", "eight\n")]);

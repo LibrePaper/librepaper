@@ -378,7 +378,7 @@ fn reply(
             .strip_prefix("acct:")
             .and_then(|account| account.split_once(':').map(|(account, _)| account))
             .unwrap_or(principal);
-        return Some((200, json!({"id": account})));
+        return Some((200, json!({"id": account, "handle": "Dana"})));
     }
     if path.ends_with("/history/head") {
         let (Some(head), true) = (&data.head, data.head_check) else {
