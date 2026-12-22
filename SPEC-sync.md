@@ -1,6 +1,6 @@
 # One sync workflow for Dropbox, Git and folders
 
-Status: design agreed except P1 and the open questions, 2026-12-21. Written against `dev` at `f7993e68b` and
+Status: design agreed, including P1, except the open questions, 2026-12-21. Written against `dev` at `f7993e68b` and
 PR #168 (`feature/dropbox`). Related issues: #68, #104, #170.
 
 This spec is based on reading the code. Nothing in it has been built or tested
@@ -37,9 +37,10 @@ A project has one **Sync** panel. The person picks where to sync from a
 dropdown, sees what differs, and moves changes one way at a time:
 
 - **Pull to LibrePaper** brings the target's changes into the project.
-- **Push to Dropbox**, **Push to Git** or **Push to folder** sends the
+- **Push to Dropbox**, **Push to [branch]** or **Push to folder** sends the
   project's changes to the target.
-- A file changed on both sides is settled per file, with a diff.
+- A file changed on both sides is settled per file, with a diff. For normal
+  sync, every conflict must be settled before either action can run.
 
 There are four targets: Dropbox, Git on a server, Git on this computer, and
 Folder on this computer. Dropbox works on the website and in the desktop app.
@@ -55,24 +56,22 @@ Nothing moves until the person clicks a button.
 | # | Decision |
 | --- | --- |
 | A1 | One workflow and one panel for all four targets. |
-| A2 | The actions are **Pull to LibrePaper** and **Push to [target]**. |
+| A2 | The actions are **Pull to LibrePaper** and **Push to [target]**. Git names the branch. |
 | A3 | Conflicts are resolved per file, with a diff where the file is text. |
 | A4 | Target names and order: Dropbox, Git on a server, Git on this computer, Folder on this computer. |
 | A5 | On the website the last three are greyed out. The dropdown ends with "Git and folder sync need the desktop app.", where "desktop app" is a link. |
 | A6 | A transfer moves everything in its list. There is no partial sync: no per-file checkboxes and no Skip. Only file types LibrePaper supports are synced. |
 | A7 | A transfer that deletes files asks first and names them, for all four targets. |
 | A8 | One active target per project on each computer. Switching does not disconnect the other one, except as noted in 11.1. |
-| A9 | Pull and Push wait until every conflict is settled, for all four targets. |
+| A9 | Normal Pull and Push wait until every conflict is settled, for all four targets. Publishing to a separate new Git branch is a reviewed exception; it does not change the normal baseline or selection. |
 | A10 | For signed-in people, the server stores Dropbox sync history: folder path, file paths, fingerprints and dates. Never file contents or a Dropbox credential. |
-| A11 | A `.librepaperignore` file at the top of the target, with `.gitignore` syntax, keeps files out for good. See [7.5](#75-ignored-files). |
+| A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. Dropbox and Folder can edit it through a checked, target-only panel action; Git uses the versioned file in its repository. See [7.5](#75-ignored-files). |
 | A12 | Push never waits for pending suggestions. It sends the accepted text. Pull waits only when it would change a file that has them. |
 | A13 | Dropbox asks for access to the whole account, because an app folder cannot sync a folder that already exists or is shared with a coauthor. |
 | A14 | #168 is not merged as a separate panel. Its code may be reused or rewritten, whichever is simpler for each part. |
 | A15 | This spec replaces #68, which is closed. Automatic sync is not planned. |
 
-### Proposed, to confirm in the mockup test
-
-| # | Proposal | Why |
+| # | Decision | Why |
 | --- | --- | --- |
 | P1 | Conflicts have their own section, **Needs your decision**. Choosing a side moves the file to the Pull or Push list. | A conflict belongs to neither direction until a side is chosen. |
 
@@ -84,6 +83,8 @@ Nothing moves until the person clicks a button.
   conflict without documentation.
 - Learning one target teaches the other three.
 - No transfer silently overwrites or deletes work on either side.
+- Authors can publish project edits on a new branch without first merging
+  upstream changes, then reconcile in Git and pull the merged result.
 - Everything Git can do today still works: branches, review branches, the
   line-level conflict editor, first sync, activity history.
 
@@ -206,6 +207,11 @@ Only the active target is checked in the background.
 While a transfer runs, the dropdown is disabled. While a Git merge is open, the
 person may switch away. The merge waits, and the panel shows it on return.
 
+For **Git on a server**, show a **Branch** selector above the comparison.
+Switching branches clears the old preview and choices, then checks the selected
+branch without transferring anything. **Git on this computer** displays the
+linked, checked-out branch as read-only. It has no branch menu.
+
 ### 6.3 Connected layout
 
 ```
@@ -219,7 +225,7 @@ Nothing moves until you click Pull or Push.
 
 Needs your decision (1)
   paper.qmd          Changed on both sides       View diff
-                     ( Keep LibrePaper | Keep Dropbox )
+                     ( Keep LibrePaper file | Keep Dropbox file )
   Settle this file to pull or push.
 
 Changed in Dropbox (2)
@@ -249,8 +255,8 @@ reason. Files of other types and ignored files are not listed.
 | Target | Identity line | Section titles | Push button |
 | --- | --- | --- | --- |
 | Dropbox | Folder path | Changed in Dropbox | Push to Dropbox |
-| Git on a server | `owner/repo`, branch | Changed in Git | Push to Git |
-| Git on this computer | Folder name, branch | Changed in Git | Push to Git |
+| Git on a server | `owner/repo`, branch selector | Changed in Git | Push to [branch] |
+| Git on this computer | Folder name, checked-out branch (read-only) | Changed in Git | Push to [branch] |
 | Folder on this computer | Folder name | Changed in folder | Push to folder |
 
 The project's section is always **Changed in LibrePaper**, and the pull button
@@ -263,12 +269,24 @@ The `...` menu holds what belongs to one target:
 | Target | Entries |
 | --- | --- |
 | Dropbox | Change folder, Open in Dropbox, Disconnect Dropbox |
-| Git on a server | Open on the host, Switch branch, Push to a review branch, Git documentation, Disconnect |
+| Git on a server | Open on the host, Git documentation, Disconnect |
 | Git on this computer | Show folder, Git documentation, Disconnect |
 | Folder on this computer | Show folder, Change folder, Disconnect |
 
-"Push to a review branch" replaces the chevron beside today's Push button. It
-sends to `librepaper/<slug>` and then offers **Open pull request**, as today.
+For **Git on a server**, the primary actions use the selected branch.
+
+```
+Repository   owner/paper
+Branch       [ main                ▾ ]
+             [ Pull to LibrePaper    ]
+             [ Push to main        ▾ ]
+               Push to another branch…
+               Push to a new branch…
+```
+
+Both alternatives show their own preview and ask for confirmation. Neither
+changes the selected branch or its sync history. Only **Push to a new branch**
+can bypass unresolved upstream differences. See [11.6](#116-comparing-and-reconciling-git).
 
 ### 6.5 Rows
 
@@ -285,13 +303,11 @@ the diff in the editor area.
 
 ### 6.6 Settling a conflict
 
-A conflict offers **View diff**, **Keep LibrePaper** and **Keep [target]**.
+Dropbox and folders offer **View diff** and a choice of whole files.
 
-For Dropbox and folders:
+- **Keep LibrePaper file** moves the row to **Changed in LibrePaper**.
+- **Keep Dropbox file** or **Keep folder file** moves it to the target list.
 
-- Keep LibrePaper moves the row to **Changed in LibrePaper**.
-- Keep Dropbox or Keep folder moves it to **Changed in Dropbox** or **Changed in
-  folder**.
 - The moved row says "Keeping LibrePaper's version" or the equivalent and has an
   **Undo** button.
 - Choosing a side writes nothing. The next Pull or Push does.
@@ -316,8 +332,8 @@ conflicts during the transfer. See [11.3](#113-conflicts).
 
 ### 6.7 Confirming deletions
 
-A transfer that deletes nothing runs on one click. A transfer that deletes files
-asks first:
+An ordinary transfer without deletions runs on one click. Any transfer that
+deletes files asks first and names the files:
 
 ```
 Pull 3 changes to LibrePaper?
@@ -330,6 +346,11 @@ This deletes 1 file from LibrePaper:
 
 The list scrolls past eight files. For large deletions the sentence gives the
 proportion: "This deletes 18 of the 20 files in LibrePaper".
+
+The preview is pinned to the exact project and target revisions reviewed,
+including deletions. If either side changes before confirmation, discard the
+preview, refresh it, and require review of the changed plan. Apply the same rule
+when publishing to another or new Git branch.
 
 **The empty target check.** If the baseline has files and the target now has
 none, Pull is disabled:
@@ -352,7 +373,15 @@ field starts with:
 
 An empty field disables Pull. The server limit is 200 characters.
 
-### 6.9 Freshness
+### 6.9 Ignoring files
+
+For Dropbox and Folder targets, the `...` menu offers **Ignore this file** and
+**Ignore this folder** on eligible rows. A confirmation names the exact target and path and
+previews the `.librepaperignore` edit. Apply the checked edit only to that
+target. For Git, manage ignores by editing the versioned `.librepaperignore`
+file in that repository.
+
+### 6.10 Freshness
 
 - A check runs when the panel opens on a connected target, after a target is
   chosen, after every transfer, and on **Refresh**.
@@ -364,7 +393,7 @@ An empty field disables Pull. The server limit is 200 characters.
   check. An old list can cause a refusal, never an overwrite.
 - While a check runs, the old list stays visible and the buttons are disabled.
 
-### 6.10 States
+### 6.11 States
 
 | State | The panel shows |
 | --- | --- |
@@ -383,20 +412,20 @@ An empty field disables Pull. The server limit is 200 characters.
 | Partial Push | "Pushed 4 of 7 files", the file that failed, and a fresh list |
 | Offline | "You are offline." Buttons disabled |
 
-### 6.11 The website with a Git project
+### 6.12 The website with a Git project
 
 A project may be synced by the GitHub Action or by somebody's desktop app. The
 website keeps today's **last change received from Git** line below the dropdown,
 whatever target is active, with its link to History.
 
-### 6.12 History tab
+### 6.13 History tab
 
 The History tab shows the active target's transfers, newest first, in today's
 Git format. Git and folders use the desktop activity log. Dropbox keeps the
 last 20 entries in the browser. It is a convenience: the authoritative record
 of a Pull is the project's History.
 
-### 6.13 Accessibility and small screens
+### 6.14 Accessibility and small screens
 
 - Every action works from the keyboard, and focus moves to the next conflict
   after one is settled.
@@ -508,9 +537,15 @@ A path's baseline changes only when both sides are known to agree on it: after
 the check found them equal, or after its transfer was confirmed. Settling a
 conflict in the panel does not change it.
 
-Losing an update is safe. If a transfer succeeds and the baseline write fails,
-the next check finds equal content and records it then. A deletion that
-succeeded leaves both sides empty, and the entry is removed.
+If saving the baseline fails, show what transferred and warn that sync history
+was not saved. Require a fresh check and review before another transfer. Equal
+copies still establish agreement. An intervening edit can change the meaning
+of the next comparison.
+
+For example, both sides start at A. LibrePaper pushes B, but the baseline stays
+at A. A coauthor reverts the target to A before the next check. The old baseline
+makes B look like a pending LibrePaper edit. Automatically retrying that push
+would undo the coauthor’s revert.
 
 ### 7.5 Ignored files
 
@@ -534,9 +569,9 @@ articles/*.pdf
 - Dropbox needs a matcher in the browser. Use the Rust `ignore` crate already in
   the workspace through WebAssembly, or a small MIT library, tested against the
   same cases as the crate.
-- The panel has no editor for the file in the first version. People create it in a
-  text editor. If the mockup test shows that this stops people, add an **Ignore
-  this file** action to the rows.
+- Dropbox and Folder expose **Ignore this file** and **Ignore this folder** from the row menu.
+  Preview and confirm the exact target-only `.librepaperignore` edit before
+  applying it. For Git, edit and commit the file in the repository.
 
 ## 8. Web architecture
 
@@ -554,6 +589,10 @@ no target-specific file logic.
  *   disconnect(): Promise<void>,
  *   check(options?: { quiet?: boolean }): Promise<SyncChanges>,
  *   readFile(row: SyncRow): Promise<FilePair>,
+ *   preview(request: TransferRequest, destination?: { branch: string, create: boolean }): Promise<TransferPreview>,
+ *   publishBranch?(preview: TransferPreview): Promise<TransferResult>,
+ *   previewIgnore?(path: string, kind: "file" | "folder"): Promise<IgnorePreview>,
+ *   applyIgnore?(preview: IgnorePreview): Promise<void>,
  *   toProject(request: TransferRequest): Promise<TransferResult>,
  *   toTarget(request: TransferRequest): Promise<TransferResult>,
  *   capabilities: {
@@ -565,6 +604,9 @@ no target-specific file logic.
  * }} SyncProvider */
 
 /** @typedef {{ changes: SyncChanges, choices: Map<string, "project" | "target">, message?: string }} TransferRequest */
+
+/** @typedef {{ projectRevision: string, targetRevision: string | null, destination?: { branch: string, create: boolean, base: string }, changes: SyncChanges, deletions: string[] }} TransferPreview */
+/** @typedef {{ target: string, path: string, before: string, after: string, revision: string }} IgnorePreview */
 
 /** @typedef {{ outcome: "done" | "nothing" | "conflicts" | "partial" | "stale",
  *   moved: number, total: number, failedPath?: string }} TransferResult */
@@ -738,9 +780,18 @@ patches, so comments and cursors elsewhere in the file stay attached.
 4. Update the baseline after each confirmed file, in batches of at most 20 files
    or two seconds.
 
+If baseline persistence fails, show a visible warning and keep the transfer
+result. Do not report the baseline as saved. Recheck before retrying; if another
+edit intervened, report the resulting differences for review.
+
+Ignore changes use separate, explicit panel edits. Each edit names one checked
+target-only file or folder and changes only `.librepaperignore` in the target,
+with a revision condition. Never write the named file or folder. Refuse if the
+deletion set or ignore rules changed since the check.
+
 Dropbox has no transaction across files, so a Push can stop part way. The panel
 reports what was sent, names the file that failed and runs a new check. Files
-already sent then compare as equal. Deleting last means an interrupted Push
+already sent compare as equal if neither copy changed again. Deleting last means an interrupted Push
 leaves extra files, not missing ones.
 
 A `429` or `503` waits for `Retry-After`, up to three times per file.
@@ -806,16 +857,22 @@ in the browser's local storage in the same shape.
 `source-change` accepts `provider: "dropbox"` beside `"cli"`. The provider is
 recorded on the version, so History can say where it came from.
 
-#168 also saves a version named "Before Dropbox import" before each import. This
-is kept for Dropbox. Whether it should apply to every target is an
-[open question](#22-open-questions).
+Keep the "Before Dropbox import" backup before each import until Phase 0 proves
+that History restores the exact prior state, including unnamed edits, deleted
+files and assets. Only after that proof may the backup be omitted.
 
 ## 11. Git
 
 ### 11.1 What changes
 
-Git's behaviour stays. The adapter translates the existing check into the shared
-model:
+For a managed clone, fetch the selected remote branch for comparison.
+For Git on this computer, checking only reads
+the local repository: it must not fetch, checkout, merge, or change the index or
+working tree. Pull and Push use the exact refs captured by the comparison. The
+active branch is preserved. Local-repository Pull never changes the person's
+working folder. Older companions that do not support these comparison and
+transfer fields must refuse the new operation as unsupported, without falling
+back to an unpinned transfer.
 
 | Shared model | From the `connections/check` answer |
 | --- | --- |
@@ -850,9 +907,9 @@ Needs your decision (2)
 Git could not combine these files. Settle them to finish pushing.
 
   paper.qmd     2 places      Edit lines
-                ( Keep LibrePaper | Keep Git )
+                ( Use LibrePaper for conflicting lines | Use Git for conflicting lines )
   refs.bib      1 place       Edit lines
-                ( Keep LibrePaper | Keep Git )
+                ( Use LibrePaper for conflicting lines | Use Git for conflicting lines )
 
 [ Cancel ]                              [ Finish push ]
 ```
@@ -861,12 +918,14 @@ As with the other targets, nothing moves until every file is settled. These part
 differ, because Git is in the middle of a merge:
 
 - The Pull and Push buttons are replaced by **Finish push** or **Finish pull**.
-- **Keep LibrePaper** and **Keep Git** settle only the lines that conflict.
-  Changes Git already combined are kept from both sides. The tooltip says so,
-  since for Dropbox the same words mean the whole file.
+- **Use LibrePaper for conflicting lines** and **Use Git for conflicting lines**
+  settle only the lines that conflict. Changes Git already combined are retained.
 - **Edit lines** opens today's conflict editor.
 - **Cancel** aborts the merge, after the existing confirmation.
-- **Finish push** or **Finish pull** commits the merge and resumes the transfer.
+- **Finish push** or **Finish pull** completes the merge and compares the result
+  with the reviewed plan before transferring. Show any changed plan for approval,
+  including the final list of deletions. If the destination moved, refresh first.
+- To publish separately during a stopped merge, cancel the merge first.
 
 Implementation notes for `connections/resolve`:
 
@@ -896,6 +955,33 @@ with **Combine line by line** as a third choice for the whole set.
 "Push to Git first" applies only to a repository on this computer, because a Pull
 must not change the person's own working folder. For Git on a server the app
 merges in its own copy.
+
+### 11.6 Comparing and reconciling Git
+
+Show the selected remote and branch and compare against that exact remote
+branch. Comparison is read-only. Pull and Push act on the pinned refs shown by
+that comparison; they do not silently retarget after a fetch or merge. Include
+deletions in both directions, including deletions introduced by a completed
+merge. Refuse a stale comparison and require a new comparison before transfer.
+
+For example, Ana edits a chapter in LibrePaper after syncing commit A on
+`main`. Ben edits the same paragraph on `main` in commit B. Ana can publish
+her edits on top of A to `ana-revisions`, open a pull request into `main`,
+resolve the conflict in Git and pull the merged result into LibrePaper.
+
+Push to another existing branch requires a fresh comparison against that
+destination and confirmation. Never force-push. If the destination has advanced,
+show its changes and require another fresh comparison and confirmation.
+
+When the upstream has diverged or conflicts prevent a merge, offer Push to a new
+branch, suggested as `librepaper/<slug>`. Build it from the last shared Git
+commit, applying only LibrePaper project edits. Do not include newer upstream
+edits or overwrite the latest main snapshot. If there is no shared commit, refuse
+and explain that a new branch cannot be based safely. Confirm the name is unused
+before creation; if it is taken, suggest another name and repeat comparison and
+confirmation. After the branch is pushed, offer **Open pull request**. Leave the
+normal baseline and project untouched. If a merge is already in progress, require
+the person to cancel it before creating or publishing a branch.
 
 ## 12. Folder on this computer
 
@@ -988,7 +1074,10 @@ as deleted. Add a test that pins this down for changed, deleted and renamed file
 
 **4. `.librepaperignore`.** Apply the rules in `scan`, `scan_commit` and `preview`,
 and to the project's paths, so that both sides leave out the same files. Read
-only the file at the top of the target. See [7.5](#75-ignored-files).
+only the file at the top of the target. Ignore changes are separate explicit
+panel edits that change only `.librepaperignore` in the target, never the named
+file or folder. Refuse when the deletion set or ignore rules changed since the
+check. See [7.5](#75-ignored-files).
 
 Push to folder uses `pull` with the paths settled for LibrePaper in `theirs`. The
 paths settled for the folder stay out of both lists. `pull` then reports them as
@@ -1003,12 +1092,14 @@ The existing rules stay: files are replaced in one step, deleted files go to the
 system trash, symbolic links are not followed, line endings are kept, and ignored
 or hidden files are never touched.
 
-If writing stops part way, for instance on a full disk, the files already written
-equal the project's version. The next check sees that and lists only the rest.
+If writing stops part way, for instance on a full disk, recheck before retrying.
+Another edit may have changed a file already written, so the next check can
+report differences that need review.
 
 ## 13. Desktop protocol
 
-Version `3.6.0`. Additions only.
+Version `3.6.0` introduces reviewed Git transfers. Gate folder routes separately
+on `features: 3` when Phase 3 ships. Older pages retain the existing routes.
 
 | Route | Change |
 | --- | --- |
@@ -1019,6 +1110,8 @@ Version `3.6.0`. Additions only.
 | `connections/file` | For a folder, `side: "conflict"` reads both current versions |
 | `connections/to-project` | For a folder, accepts `keep`, `leave` and `expect` |
 | `connections/to-target` | New: Push to folder, accepts `keep`, `leave` and `expect` |
+| `connections/folder/ignore` | Apply the confirmed rule only if the root ignore file still matches the preview, then recheck |
+| Git compare and transfer routes | Return the visible remote/branch and pinned refs; reject stale refs. Push requests name the compared destination. New-branch previews identify the shared commit and project revision. The companion verifies both before creating the branch. |
 
 `keep` lists the conflicted paths settled for this direction, and `leave` those
 settled for the other. A conflict in neither list is refused. `expect` maps each
@@ -1026,6 +1119,10 @@ path in the list to the versions the check returned.
 
 New refusal reasons: `not-a-folder`, `in-repository`, `too-broad`,
 `folder-empty`, `conflicts`. Git-only routes called for a folder answer 409 `folder`.
+Git destination changes require a fresh comparison; pushes to an alternate branch
+require confirmation. New-branch push never force-pushes and refuses when there
+is no shared commit. Publishing is refused during an in-progress merge. The UI
+owns the conflict-choice labels and applies choices only to conflicting lines.
 
 Bump `PAGE` in `web/src/lib/desktop/negotiate.js`, the companion's wire version
 and `desktop/src/wire.rs` together, and add the row to
@@ -1107,7 +1204,7 @@ View diff is left out of the first version of the upload dialog.
   rules before use. A name can never lead outside the chosen folder.
 - **Logs.** Neither side logs paths, folder names, codes or tokens.
 
-`docs/privacy.md` is updated on this branch. Publish it with Phase 3, not before,
+Update `docs/privacy.md` with Phase 4
 and check it against the finished feature. It says what is stored for Dropbox: the folder path, file
 paths, fingerprints and sync dates, deleted with the project, the account, or
 Disconnect with the option below. It also says that files travel between the browser and Dropbox
@@ -1123,6 +1220,7 @@ Each message says what happened, whether anything moved, and what to do.
 
 | Case | Message | Action |
 | --- | --- | --- |
+| Sync history write failed | "Your files changed, but we couldn’t save the sync history." | Check again and review the differences |
 | File moved since the check | "paper.qmd changed since the last check. Nothing was moved." | New check runs by itself |
 | Dropbox session expired | "Your Dropbox connection expired." | Reconnect Dropbox |
 | Sign-in window blocked | "Your browser blocked the Dropbox window. Allow popups for this site." | Try again |
@@ -1165,12 +1263,18 @@ strings where the meaning is the same.
 | `sync_changed_folder` | Changed in folder |
 | `sync_pull` | Pull to LibrePaper |
 | `sync_push_dropbox` | Push to Dropbox |
-| `sync_push_git` | Push to Git |
+| `sync_branch` | Branch |
+| `sync_push_git` | Push to {branch} |
+| `sync_push_another_branch` | Push to another branch… |
 | `sync_push_folder` | Push to folder |
-| `sync_keep_librepaper` | Keep LibrePaper |
-| `sync_keep_dropbox` | Keep Dropbox |
-| `sync_keep_git` | Keep Git |
-| `sync_keep_folder` | Keep folder |
+| `sync_keep_librepaper` | Keep LibrePaper file |
+| `sync_use_librepaper` | Use LibrePaper for conflicting lines |
+| `sync_keep_dropbox` | Keep Dropbox file |
+| `sync_use_git` | Use Git for conflicting lines |
+| `sync_keep_folder` | Keep folder file |
+| `sync_push_new_branch` | Push to a new branch |
+| `sync_ignore_folder` | Ignore this folder |
+| `sync_ignore_file` | Ignore this file |
 | `sync_left_out` | {count} files left out (plural) |
 
 Each target has its own full message. Do not insert a translated target name into
@@ -1190,41 +1294,48 @@ Each phase lands on `dev` through its own branch and is usable alone.
 - A clickable mockup of the panel with sample data. Two or three people, at least
   one of whom does not use Git, bring in a Dropbox change and settle a conflict.
   Then they keep a folder of articles out of the project.
+- Pull over unnamed edits, replace an asset and delete a file. Try to restore
+  the entire pre-Pull state from History without a backup version. Keep the
+  backup unless every file and edit is recoverable.
 - The desktop Dropbox sign-in spike on all three systems.
 
-**Done when** nobody needed help to finish the task, or the design was changed to
-fix what stopped them, and the desktop sign-in method is chosen.
+**Done when** nobody needed help to finish the task, the History recovery check
+is complete, and the desktop sign-in method is chosen.
 
-### Phase 1: shared conflict list and uploads
+### Phase 1: shared model and transfer guarantees
 
-`ConflictList.svelte`, the batch upload dialog, messages and tests.
+Build the shared conflict model and JSON fixtures consumed by JavaScript and
+Rust, and test the one-way transfer guarantees in section 19.2.
 
-**Done when** choosing several conflicting files asks once, with mixed answers
-possible.
+**Independent upload work.** The shared conflict list and batch upload dialog
+in section 14 can ship separately. Verify mixed choices in a single dialog.
+No sync phase depends on the upload dialog.
 
 ### Phase 2: the Sync panel with Git
 
 The provider interface, controller, dropdown, shared sections and Git adapter.
-The rail entry becomes Sync. Dropbox is not listed yet. The sync crate learns
-`.librepaperignore`.
+The rail entry becomes Sync. Show the remote branch selector and the read-only
+local branch name. Add Git ignore rules and the 3.6.0 protocol changes. Default Pull and Push pin the reviewed commit. Confirm deletions,
+including after merge. Push to another branch performs a fresh comparison and
+requires confirmation. Preserve selection and baseline, support PR creation,
+and require an app update for pinned Git transfers older apps cannot guarantee.
 
 **Done when** every flow in `git-panel-browser.mjs` passes through the new panel,
-and the website shows the note and the last change received from Git.
+and the website shows the note and last change received from Git.
 
-### Phase 3: Dropbox
+### Phase 3: folders, including UI
 
-Runtime configuration, both sign-in flows, the two-value baseline, the server
-table and routes, one-way transfers, `.librepaperignore` in the browser, setup documentation and the privacy page.
-#168 is closed in favour of this work.
+Add folder comparison, checked transfers, desktop routes, the folder form and
+ignore controls. Run section 19.4 on Linux, macOS and Windows.
+
+### Phase 4: Dropbox
+
+Runtime configuration, both sign-in flows, two-value baseline, server table and
+routes, one-way transfers, ignore controls, setup documentation and privacy page. #168 is closed
+in favour of this work.
 
 **Done when** the scenarios in [19.3](#193-dropbox-scenarios) pass and a person
 can delete a file in one browser and see it as a deletion in another.
-
-### Phase 4: Folder on this computer
-
-The remaining three crate changes, desktop routes, protocol `3.6.0` and the folder form.
-
-**Done when** the same scenarios pass on a folder, on Linux, macOS and Windows.
 
 ### Phase 5: cleanup
 
@@ -1232,8 +1343,8 @@ Remove replaced Git components and unused messages. Rewrite `docs/git.md`, add
 `docs/sync.md`, and explain the opposite direction words of the command line in
 one place that both pages link to.
 
-Phases 1 and 2 can run in parallel after the mockup. Phase 4's crate changes do
-not depend on Phase 3.
+Phases 1 and 2 can run in parallel after the mockup. Folder work can proceed
+independently of Dropbox.
 
 ## 19. Tests
 
@@ -1244,12 +1355,15 @@ not depend on Phase 3.
   and by the Rust folder comparison, so the two cannot drift apart.
 - **Choices.** Moving a conflict each way, undo, and dropping a choice when a
   version changes.
-- **Baseline.** CRLF files stay up to date after a sync, a lost write heals, and a
-  409 merges.
+- **Baseline.** Test CRLF, a 409, and a failed baseline write after pushing B
+  over A. Warn immediately. Test both outcomes from section 7.4, equal copies
+  and a target reverted to A before the next check. Never retry automatically.
 - **Paths.** Letter case, Unicode normalisation, names the server refuses, and
   attempts to leave the folder.
 - **Ignore rules.** One JSON fixture of patterns and paths, read by the browser
-  matcher and the Rust code.
+  matcher and the Rust code. On Dropbox and folders confirm or cancel both
+  ignore actions, preserve existing rules and refuse a stale edit. Verify only
+  the target's root ignore file changed and the comparison refreshed.
 
 ### 19.2 One-way guarantee
 
@@ -1291,6 +1405,17 @@ repository, and a folder already used by the command line.
 
 ### 19.5 Git regression
 
+- Switch remote branches and verify the old preview disappears. Local branch
+  names are read-only. Moving a reviewed ref invalidates the transfer.
+- Introduce a deletion during a merge. Require confirmation of the final list
+  before either direction transfers. Cancel and verify the destination.
+- Push to another existing branch only after reviewing that branch. Refuse a
+  moved destination. Verify the original selection and baseline remain intact.
+- Reproduce Ana and Ben’s conflicting edits in 11.6. Verify the new branch
+  descends from A, contains Ana’s edits and leaves B untouched. Open the pull
+  request, reconcile externally and pull the result. Cover a taken name, a
+  missing base, a stopped merge and an older companion.
+
 `git-panel-browser.mjs`, `git-file-workspace-browser.mjs`,
 `connections-browser.mjs`, `git-reader-browser.mjs` and `sync-cli.mjs` must pass.
 Tests that check wording change with it. Tests that check behaviour do not.
@@ -1310,10 +1435,10 @@ reverse.
 
 | Combination | Result |
 | --- | --- |
-| New page, old desktop app | Git works. Folder is greyed out with an update note. Dropbox sign-in asks for an update |
+| New page, old desktop app | Git works except pinned transfers, which require an update. Folder is greyed out with an update note. Dropbox sign-in asks for an update |
 | Old page, new desktop app | The old Git panel works. A folder connection shows as a missing repository |
-| Server rolled back after Phase 3 | The extra table is ignored. Dropbox is unavailable. No project data is affected |
-| Desktop app rolled back after Phase 4 | Folder connections show as missing and return after updating |
+| Server rolled back after Phase 4 | The extra table is ignored. Dropbox is unavailable. No project data is affected |
+| Desktop app rolled back after Phase 3 | Folder connections show as missing and return after updating |
 | Old command line or GitHub Action, new `.librepaperignore` | The older tool does not know the file and syncs those paths. Update it, or use `.gitignore` in a repository |
 | Existing Git connections | Kept as they are. The panel opens with the right Git target active |
 
@@ -1329,21 +1454,22 @@ release.
 | --- | --- | --- | --- |
 | People expect Dropbox to sync by itself | High | Stale copies, confusion | The permanent note, the badge and "Last checked". Watch for it in the mockup test |
 | Pull and Push are confused | Medium | Changes go the wrong way | Full labels name the destination, deletions ask, and a Pull can be restored from History |
-| "Keep" means a whole file for Dropbox and lines for Git | Medium | Surprise | Tooltip, and the diff before choosing |
+| Confusion about what a choice replaces | Medium | Surprise | Label whole files and conflicting lines explicitly |
 | Desktop Dropbox sign-in is unreliable | Medium | No Dropbox in the app | Spike in Phase 0, copied code as fallback |
-| People cannot create `.librepaperignore` in Dropbox | Medium | Article PDFs fill the project | Mockup test, then an **Ignore this file** action |
-| One hard conflict holds up every file | Low | Delay | Bulk choices. A single file can still be uploaded by hand |
+| Article PDFs fill the project | Medium | File limit reached | Offer file and folder ignore actions in the panel |
+| One hard conflict holds up every file | Medium | Delay | Observe blocked transfers in the mockup test and revisit deferral |
 | Large folders are slow or hit Dropbox limits | Medium | Slow checks | Metadata-only checks, `Retry-After`, and a measurement with 1,000 files |
 | Rebuilding the Git panel breaks a working feature | Medium | Loss of trust | Adapter over existing code, and the existing browser tests as the gate |
 | Dropbox changes made by several people at once | Low | Refused transfers | Revisions on every write |
 
 ## 22. Open questions
 
-1. **"Before Dropbox import" versions.** Keep them for Dropbox only, add them to
-   every Pull, or drop them? Recommendation: check whether History can already
-   restore the state just before a Pull. If it can, drop them.
-2. **Is P1 clear to people?** The mockup test decides.
-3. **Is `.librepaperignore` enough on its own?** The mockup test decides whether to
-   add an **Ignore this file** action.
+1. **Can History restore the exact state before a Pull?** See the Phase 0
+   experiment and the backup rule in section 10.3.
+2. **Is P1 clear?** Test whether people understand where choices move and
+   which action actually writes the file.
+3. **Should Dropbox and folders offer Decide later?** Keep the all-conflicts
+   rule for ordinary transfers in v1. If testing shows frequent delays, consider
+   leaving deferred paths and their baselines untouched while other files move.
 4. **Does the desktop Dropbox sign-in work on all three systems?** The spike in
    Phase 0 decides between the browser flow and a copied code.
