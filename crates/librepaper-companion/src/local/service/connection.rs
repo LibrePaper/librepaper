@@ -3984,11 +3984,21 @@ pub(in crate::local::service) mod tests {
 
         /// One request through the router, as the desktop shell sends it.
         async fn send(&self, method: Method, tail: &str, body: Option<Value>) -> (u16, Value) {
+            self.send_from(PAGE, method, tail, body).await
+        }
+
+        async fn send_from(
+            &self,
+            origin: &str,
+            method: Method,
+            tail: &str,
+            body: Option<Value>,
+        ) -> (u16, Value) {
             let builder = Request::builder()
                 .method(method)
                 .uri(format!("{BASE_PATH}/{tail}"))
                 .header("host", format!("127.0.0.1:{}", test_support::PORT))
-                .header("x-librepaper-origin", PAGE)
+                .header("x-librepaper-origin", origin)
                 .header(
                     "authorization",
                     format!("Bearer {}", test_support::credential(&self.inner)),
@@ -6868,6 +6878,120 @@ pub(in crate::local::service) mod tests {
         connection
     }
 
+    async fn reviewed_call(
+        fixture: &Fixture,
+        site: &Site,
+        route: &str,
+        mut body: Value,
+    ) -> (u16, Value) {
+        body["project"] = json!(site.project());
+        fixture
+            .send_from(&site.url, Method::POST, route, Some(body))
+            .await
+    }
+
+    async fn review_connection(fixture: &Fixture, site: &Site) -> String {
+        let (status, comparison) = reviewed_call(fixture, site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{comparison}");
+        comparison["review_token"].as_str().unwrap().to_owned()
+    }
+
+    #[tokio::test]
+    async fn first_sync_refuses_a_project_edit_after_review_and_accepts_a_fresh_review() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+
+        let head = plain_git(&repo, &["rev-parse", "HEAD"]);
+        let review = review_connection(&fixture, &site).await;
+        site.publish(&[("main.tex", "edited\n")]);
+        let (status, refusal) = reviewed_call(
+            &fixture, &site, "connections/first-sync",
+            json!({"keep": "repository", "review_token": review}),
+        )
+        .await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("review-stale")), "{refusal}");
+        assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
+        assert_eq!(site.posted(), 0);
+
+        let review = review_connection(&fixture, &site).await;
+        let (status, synced) = reviewed_call(
+            &fixture, &site, "connections/first-sync",
+            json!({"keep": "project", "review_token": review}),
+        )
+        .await;
+        assert_eq!(status, 200, "{synced}");
+        assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), "edited\n");
+        assert_eq!(site.posted(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_reviewed_project_transfer_never_includes_a_later_project_deletion() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+
+        site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
+        let review = review_connection(&fixture, &site).await;
+        let head = plain_git(&connection.repo(), &["rev-parse", "HEAD"]);
+        let origin = plain_git(&bare, &["rev-parse", "main"]);
+        site.publish(&[("extra.tex", "more\n")]);
+        let (status, refusal) = reviewed_call(
+            &fixture, &site, "connections/to-repository",
+            json!({"review_token": review, "reviewed_deletions": []}),
+        )
+        .await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("review-stale")), "{refusal}");
+        assert_eq!(plain_git(&connection.repo(), &["rev-parse", "HEAD"]), head);
+        assert_eq!(plain_git(&bare, &["rev-parse", "main"]), origin);
+        assert!(connection.repo().join("main.tex").exists());
+    }
+
+    #[tokio::test]
+    async fn a_reviewed_origin_transfer_refuses_a_new_tip_and_accepts_the_compared_tip() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+
+        let review = review_connection(&fixture, &site).await;
+        let head = plain_git(&connection.repo(), &["rev-parse", "HEAD"]);
+        push_elsewhere(fixture.scratch.path(), &bare);
+        let (status, refusal) = reviewed_call(
+            &fixture, &site, "connections/to-project",
+            json!({"review_token": review, "reviewed_deletions": []}),
+        )
+        .await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("review-stale")), "{refusal}");
+        assert_eq!(plain_git(&connection.repo(), &["rev-parse", "HEAD"]), head);
+        assert_eq!(site.posted(), 0);
+
+        let review = review_connection(&fixture, &site).await;
+        let (status, sent) = reviewed_call(
+            &fixture, &site, "connections/to-project",
+            json!({"review_token": review, "reviewed_deletions": []}),
+        )
+        .await;
+        assert_eq!(status, 200, "{sent}");
+        assert_eq!(sent["pushed"]["files"], json!(1), "{sent}");
+        assert_eq!(site.posted(), 1);
+        assert!(connection.repo().join("extra.tex").exists());
+    }
+
     #[tokio::test]
     async fn to_repository_sends_a_new_project_version_to_the_remote_branch() {
         if !git_ready().await {
@@ -6879,9 +7003,13 @@ pub(in crate::local::service) mod tests {
         let connection = synced_remote(&fixture, &site, &bare).await;
         site.publish(&[("main.tex", "hello\n"), ("extra.tex", "more\n")]);
 
-        let body = to_repository(&fixture.inner, Some(&site.url), &site.project(), None)
-            .await
-            .unwrap();
+        let review = review_connection(&fixture, &site).await;
+        let (status, body) = reviewed_call(
+            &fixture, &site, "connections/to-repository",
+            json!({"review_token": review, "reviewed_deletions": []}),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
         assert_eq!(body["target"], json!("branch"), "{body}");
         assert_eq!(body["pushed"], json!("pushed"), "{body}");
         assert_eq!(body["compare_url"], Value::Null, "{body}");
