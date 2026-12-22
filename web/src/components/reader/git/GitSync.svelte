@@ -18,16 +18,18 @@
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
   import SyncPull from "../SyncPull.svelte";
-  import GitList from "./GitList.svelte";
+  import GitCommits from "./GitCommits.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
-  import Modal from "../../Modal.svelte";
+  import SyncDeletions from "../SyncDeletions.svelte";
+  import SyncFileList from "../SyncFileList.svelte";
 
   // The sync target and the version name belong to GitWeb, so they survive a
   // tab switch. versionEdited is set once the person types in the name.
+  // confirming is the side whose deletions the person is confirming, or "".
   let {
     connection, link, status, check = null, local = false, now = Date.now(), onfile = null,
     target = $bindable("branch"), versionName = $bindable(""), versionEdited = $bindable(false),
-    pendingTransfer = $bindable(null),
+    confirming = $bindable(""),
   } = $props();
 
   const busy = $derived(Boolean(link.busy));
@@ -75,50 +77,46 @@
 
   let showCommits = $state(false);
   let menu = $state(false);
-  onDestroy(() => { pendingTransfer = null; });
-  const repositoryKey = $derived(JSON.stringify([status.path, status.clone_path, status.url, status.branch]));
+  onDestroy(() => { confirming = ""; });
 
-  function validReview(review, key, destination) {
-    return check === review && repositoryKey === key && pushTarget === destination && !busy && !status.merging;
-  }
+  // A comparison of a file is good while the same check is on screen, nothing runs and no merge is open.
+  const validReview = (review) => check === review && !busy && !status.merging;
 
   /** @param {string} path @param {"incoming" | "outgoing"} side */
   function openFile(path, side) {
     if (!reviewed || busy) return;
     const review = check;
-    const key = repositoryKey;
-    const destination = pushTarget;
     const incoming = side === "incoming";
     onfile?.({
       path,
       says: incoming ? m.gitfileworkspace_says_incoming({ path }) : m.gitfileworkspace_says_outgoing({ path }),
       oldLabel: incoming ? m.gitfileworkspace_project() : m.gitfileworkspace_repository(),
       newLabel: incoming ? m.gitfileworkspace_repository() : m.gitfileworkspace_project(),
-      valid: () => validReview(review, key, destination),
+      valid: () => validReview(review),
       read: () => connection.readFile(path, side, review.review_token),
     });
   }
 
+  // The dialog belongs to the comparison it was opened on: a new check, a
+  // transfer running, or another push target closes it.
   $effect(() => {
-    if (pendingTransfer && !validReview(pendingTransfer.review, pendingTransfer.key, pendingTransfer.destination)) {
-      pendingTransfer = null;
-    }
+    void check; void busy; void pushTarget;
+    confirming = "";
   });
+
+  const deletionsOf = (side) => moves[side].filter((file) => file.change === "deleted").map((file) => file.path);
 
   /** @param {"incoming" | "outgoing"} side */
   function requestTransfer(side) {
     if (!reviewed || busy || reasons[side]) return;
-    const deletionPaths = moves[side].filter((file) => file.change === "deleted").map((file) => file.path);
-    const transfer = { side, deletionPaths, review: check, key: repositoryKey, destination: pushTarget };
-    if (deletionPaths.length) pendingTransfer = transfer;
-    else confirmTransfer(transfer);
+    if (deletionsOf(side).length) confirming = side;
+    else transferTo(side);
   }
 
-  function confirmTransfer(transfer) {
-    pendingTransfer = null;
-    if (!validReview(transfer.review, transfer.key, transfer.destination) || reasons[transfer.side]) return;
-    if (transfer.side === "incoming") void pullFromRepository(transfer.deletionPaths);
-    else void pushToRepository(transfer.deletionPaths);
+  function transferTo(side) {
+    confirming = "";
+    if (side === "incoming") void pullFromRepository(deletionsOf(side));
+    else void pushToRepository(deletionsOf(side));
   }
 
   // What a refused transfer is called in the sentence about a pending suggestion.
@@ -176,7 +174,7 @@
   {#if dirty}
     <div class="git-warning lp-text-warning" role="alert">
       <p><Icon name="triangle-alert" size={14} /> <span>{m.gitstatus_local_changes({ count: changes.length })}</span></p>
-      <GitList files={changes} />
+      <SyncFileList files={changes} />
     </div>
   {/if}
 
@@ -204,9 +202,9 @@
           {/if}
         </div>
         {#if showCommits && origin?.upstream && origin.incoming.length}
-          <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
+          <GitCommits commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
         {/if}
-        <GitList files={moves.incoming} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "incoming") : null} />
+        <SyncFileList files={moves.incoming} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "incoming") : null} />
         {#if incomingButton}
           <SyncPull label={moves.incoming.length ? m.sync_pull_count({count:moves.incoming.length}) : m.gitsync_pull()}
             tip={pullTip} bind:versionName onedit={() => versionEdited = true}
@@ -232,12 +230,12 @@
         </div>
         {#if project?.versions_total}
           {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
-          <GitList commits={project.versions} total={project.versions_total} sha={false} limit={5} />
+          <GitCommits commits={project.versions} total={project.versions_total} sha={false} limit={5} />
         {/if}
         {#if origin?.upstream && origin.outgoing.length}
-          <GitList commits={origin.outgoing} total={origin.outgoing_total} remoteWeb={web} limit={5} />
+          <GitCommits commits={origin.outgoing} total={origin.outgoing_total} remoteWeb={web} limit={5} />
         {/if}
-        <GitList files={moves.outgoing} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "outgoing") : null} />
+        <SyncFileList files={moves.outgoing} limit={5} onopen={onfile && reviewed && !busy ? (path) => openFile(path, "outgoing") : null} />
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
         {/if}
@@ -307,13 +305,10 @@
     <p class="git-refusal lp-text-warning" role="alert">{m.gitactions_first_sync_refusal()}</p>
   {/if}
 
-  {#if pendingTransfer}
-    {@const transfer = pendingTransfer}
-    <Modal open title={transfer.side === "incoming" ? m.gitsync_delete_project() : m.gitsync_delete_repository()}
-      onclose={() => pendingTransfer = null}
-      confirm={{ label: transfer.side === "incoming" ? m.gitsync_pull() : m.gitsync_push(), tone: "error", onclick: () => confirmTransfer(transfer) }}>
-      <ul class="git-paths git-deletion-paths">{#each transfer.deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
-    </Modal>
+  {#if confirming}
+    <SyncDeletions title={confirming === "incoming" ? m.gitsync_delete_project() : m.gitsync_delete_repository()}
+      label={confirming === "incoming" ? m.gitsync_pull() : m.gitsync_push()}
+      paths={deletionsOf(confirming)} onclose={() => confirming = ""} onconfirm={() => transferTo(confirming)} />
   {/if}
 </div>
 
@@ -342,7 +337,6 @@
   .git-refusal p { margin: 0 0 calc(var(--spacing) * 1.5); }
   .git-paths { margin: 0 0 calc(var(--spacing) * 2); padding: 0; list-style: none; font-size: var(--panel-meta-size); }
   .git-paths li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .git-deletion-paths li { overflow-wrap: anywhere; white-space: normal; }
   a { color: var(--color-link); }
   @media (max-width: 767px) {
     .git-action { min-height: 2.75rem; }

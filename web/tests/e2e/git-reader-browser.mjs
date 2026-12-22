@@ -213,7 +213,7 @@ async function main() {
   await until("the old comparison to close", () => page.evaluate('!document.querySelector(".git-file-workspace")'));
   app.delayFile = false;
   app.releaseFile();
-  await until("the new branch comparison", () => page.evaluate('Boolean(document.querySelector("button.git-file-row:not(:disabled)"))'));
+  await until("the new branch comparison", () => page.evaluate('Boolean(document.querySelector("button.file-open:not(:disabled)"))'));
   assert.equal(await page.evaluate('Boolean(document.querySelector(".git-file-workspace"))'), false);
 
   // A push that stops at conflicts opens the first conflicted file by itself,

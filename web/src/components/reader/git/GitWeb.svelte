@@ -102,36 +102,41 @@
   // form's actions until the person unlinks, cancels, or picks another one.
   let linkedDismissed = $state(false);
   const linkedShown = $derived(Boolean(link?.linkedTo) && !linkedDismissed && Boolean(attempt));
-  // Relative times ("just now") are read again every half minute while the panel is open.
+  // Relative times ("just now") are read again with each step of the timer below.
   let now = $state(Date.now());
   // The sync target and the version name are kept here, so a transfer does not
   // reset them. versionEdited says the person typed the name.
   let target = $state("branch");
   let versionName = $state("");
   let versionEdited = $state(false);
-  let pendingTransfer = $state.raw(null);
+  let confirming = $state("");
   const ignoreIdentity = $derived(JSON.stringify(["git", slug, status?.path, status?.url, status?.branch]));
 
+  // The repository is checked again, with nothing applied, when the last check
+  // is this old.
+  const QUIET_AFTER = 5 * 60_000;
+  // Nothing is moving, merging or open for review, so a check may run unasked.
+  const idle = $derived(usable && !merging && !busy && !confirming && !fileReviewOpen);
+
+  // One timer every half minute while the panel is open, and a page that is
+  // hidden skips its step. The website reads the project's last push; the
+  // desktop app reads the connection, and checks the repository when the last
+  // check or attempt is old, so incoming changes appear without a click.
   $effect(() => {
-    if (!open) return;
+    if (!open || (desktop && !connection)) return;
     const project = slug;
     const options = { key: linkKey };
-    untrack(() => { void web.refresh(project, options); });
-    const timer = setInterval(() => {
+    const refresh = () => (desktop ? connection.refresh() : web.refresh(project, options));
+    untrack(() => { void refresh(); });
+    let attempted = 0;
+    const timer = setInterval(async () => {
       now = Date.now();
-      if (document.visibilityState !== "hidden") void web.refresh(project, options);
-    }, 30_000);
-    return () => clearInterval(timer);
-  });
-
-  // The connection is read when the panel opens and then again every half
-  // minute while it stays open and the window is showing, because the repository
-  // and the project change under it.
-  $effect(() => {
-    if (!open || !desktop || !connection) return;
-    untrack(() => { void connection.refresh(); });
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") void connection.refresh();
+      if (document.visibilityState === "hidden") return;
+      await refresh();
+      if (desktop && idle && now - Math.max(link.checkedAt, attempted) > QUIET_AFTER) {
+        attempted = now;
+        void connection.check("", { quiet: true });
+      }
     }, 30_000);
     return () => clearInterval(timer);
   });
@@ -141,33 +146,6 @@
   $effect(() => {
     if (!ready) return;
     untrack(() => { void connection.check(); });
-  });
-
-  // While the panel is open and the connection can be used, the repository is
-  // checked every five minutes, so incoming changes appear without a click. A
-  // check only reads and never applies anything. It waits while a transfer,
-  // merge, or review is open. Returning after five minutes away also checks.
-  $effect(() => {
-    if (!open || !usable || merging) return;
-    const every = 5 * 60_000;
-    let hiddenAt = 0;
-    const checkQuietly = () => {
-      if (!link?.busy && !pendingTransfer && !fileReviewOpen) void connection.check("", { quiet: true });
-    };
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") checkQuietly();
-    }, every);
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
-      const away = hiddenAt ? Date.now() - hiddenAt : 0;
-      hiddenAt = 0;
-      if (away > every) checkQuietly();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
   });
 
   // The activity log is read when the connection can be used and is past the
@@ -486,7 +464,7 @@
       <GitFirstSync {connection} {link} {check} {local} finish={finishFirst} />
     {:else}
       <GitSync {connection} {link} {status} {check} {local} {now} {onfile}
-               bind:target bind:versionName bind:versionEdited bind:pendingTransfer />
+               bind:target bind:versionName bind:versionEdited bind:confirming />
     {/if}
     {@render notices()}
     {#if reviewChanged}
