@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createSync } from "../../src/lib/sync/orchestrator.js";
+
+const incoming = (path, hash = "new") =>
+  ({ path, kind: "import", action: "import", local: null, remote: { path, hash } });
+const outgoing = (path) =>
+  ({ path, kind: "export", action: "export", local: { path, hash: "new" }, remote: null });
+const removed = (path) =>
+  ({ path, kind: "deletedRemote", action: "deleteLocal", local: { path, hash: "old" }, remote: null });
+const comparison = (revision = "one", rows = [incoming("one.tex")]) => ({ revision, rows });
+const adapter = (changes = {}) => ({
+  capabilities: () => ({}),
+  snapshot: () => comparison(),
+  apply: () => undefined,
+  ...changes,
+});
+
+test("only the issuing sync can apply an immutable plan once", async () => {
+  const applied = [];
+  const driver = adapter({ apply: (plan) => applied.push(plan) });
+  const left = createSync(driver);
+  const right = createSync(driver);
+  const raw = comparison("pinned", [incoming("chosen.tex"), incoming("unselected.tex")]);
+  left.review(raw);
+  right.review(raw);
+  const choices = [{ path: "chosen.tex", action: "import" }];
+  const target = { nested: ["branch"] };
+  const plan = left.plan("toProject", { rows: choices, target });
+  choices[0].path = "unselected.tex";
+  raw.rows[0].remote.hash = "changed";
+  target.nested[0] = "changed";
+
+  assert.throws(() => { plan.rows[0].remote.hash = "forged"; }, TypeError);
+  await assert.rejects(left.apply({ ...plan }), { code: "stale" });
+  await assert.rejects(right.apply(plan), { code: "stale" });
+  await left.apply(plan);
+  await assert.rejects(left.apply(plan), { code: "stale" });
+  assert.equal(applied.length, 1);
+  assert.deepEqual(applied[0].rows.map(({ path, remote }) => [path, remote.hash]), [["chosen.tex", "new"]]);
+  assert.deepEqual(applied[0].options.target, { nested: ["branch"] });
+});
+
+test("explicit paths are a subset and have to match the direction and review", async () => {
+  const sync = createSync(adapter());
+  sync.review(comparison("one", [incoming("new.tex"), outgoing("local.tex"), removed("old.tex")]));
+  const rows = [{ path: "new.tex", action: "import" }];
+  assert.throws(() => sync.plan("toProject", { rows: [...rows, ...rows] }), { code: "selection" });
+  assert.throws(() => sync.plan("toProject", { rows: [{ path: "local.tex", action: "export" }] }), { code: "selection" });
+  assert.throws(() => sync.plan("toProject", { rows: [{ path: "made-up.tex", action: "import" }] }), { code: "selection" });
+  assert.throws(() => sync.plan("toProject", { rows, reviewedDeletions: ["old.tex"] }), { code: "deletions" });
+  assert.deepEqual(sync.plan("toProject", { rows }).rows.map(({ path }) => path), ["new.tex"]);
+});
+
+test("a late snapshot or read cannot restore a superseded review", async () => {
+  const oldSnapshot = Promise.withResolvers();
+  const oldRead = Promise.withResolvers();
+  const reads = [];
+  const sync = createSync(adapter({
+    snapshot: (revision) => revision === "late" ? oldSnapshot.promise : comparison(revision),
+    read: (path, revision) => {
+      reads.push([path, revision]);
+      return oldRead.promise;
+    },
+  }));
+  const late = sync.refresh("late");
+  await sync.refresh("current");
+  oldSnapshot.resolve(comparison("late"));
+  await assert.rejects(late, { code: "stale" });
+  await assert.rejects(sync.read("one.tex", "late"), { code: "stale" });
+
+  const reading = sync.read("one.tex", "current");
+  await sync.refresh("next");
+  oldRead.resolve({ old: "a", new: "b" });
+  await assert.rejects(reading, { code: "stale" });
+  assert.deepEqual(reads, [["one.tex", "current"]]);
+  assert.equal(sync.plan("toProject").revision, "next");
+});
+
+test("saving ignore rules invalidates the last review and pins the ignore revision", async () => {
+  const settings = [];
+  const sync = createSync(adapter({
+    readIgnore: () => ({ text: "", revision: "ignore-one" }),
+    saveIgnore: (text, revision) => {
+      settings.push([text, revision]);
+      return { text, revision: "ignore-two" };
+    },
+  }));
+  await sync.refresh();
+  const plan = sync.plan("toProject");
+  const { revision } = await sync.readIgnore();
+  assert.deepEqual(await sync.saveIgnore("*.aux", revision), { text: "*.aux", revision: "ignore-two" });
+  assert.deepEqual(settings, [["*.aux", "ignore-one"]]);
+  await assert.rejects(sync.apply(plan), { code: "stale" });
+});
+
+test("a review expires before a plan reaches its provider", async () => {
+  let now = 0;
+  const sync = createSync(adapter({ apply: () => assert.fail("expired plan was dispatched") }), {
+    now: () => now, reviewTTL: 50,
+  });
+  await sync.refresh();
+  const plan = sync.plan("toProject");
+  now = 50;
+  await assert.rejects(sync.apply(plan), { code: "stale" });
+});
+
+test("a cancelled partial operation retries under the original plan and records success once", async () => {
+  const settling = Promise.withResolvers();
+  const calls = [];
+  const history = [];
+  const progress = [];
+  const sync = createSync(adapter({
+    async apply(plan, { signal, onProgress }) {
+      onProgress({ completed: 1, failedPath: "two.tex" });
+      await settling.promise;
+      signal.throwIfAborted();
+    },
+    retry(operationId, { plan }) {
+      calls.push([operationId, plan]);
+      return "recovered";
+    },
+    recordHistory: (plan) => history.push(plan.operationId),
+  }));
+  sync.review(comparison("one", [incoming("one.tex"), incoming("two.tex")]));
+  const plan = sync.plan("toProject");
+  const onProgress = (update) => progress.push(update);
+  const applying = sync.apply(plan, { onProgress });
+  assert.equal(sync.cancel(), true);
+  assert.equal(sync.cancel(), false);
+  await assert.rejects(sync.retry(plan.operationId), { code: "busy" });
+  settling.resolve();
+  await assert.rejects(applying, { name: "AbortError" });
+  assert.deepEqual(history, []);
+  await sync.refresh();
+  assert.equal(await sync.retry(plan.operationId, { onProgress }), "recovered");
+  await assert.rejects(sync.retry(plan.operationId), { code: "stale" });
+  assert.deepEqual(calls, [[plan.operationId, plan]]);
+  assert.deepEqual(history, [plan.operationId]);
+  assert.deepEqual(progress.map(({ phase, completed, operationId }) => [phase, completed, operationId]), [
+    ["applying", 0, plan.operationId], ["applying", 1, plan.operationId], ["cancelled", 1, plan.operationId],
+    ["retrying", 0, plan.operationId], ["complete", 2, plan.operationId],
+  ]);
+});
+
+test("a native atomic operation binds its projected paths and exact deletion review", async () => {
+  const sync = createSync(adapter());
+  sync.review({
+    revision: "native-review", rows: [], native: true,
+    nativeRows: { toProject: [incoming("add.tex"), removed("remove.tex")] },
+    nativeDeletions: { toProject: ["remove.tex"] },
+    nativeAlternatives: { join: { toProject: [outgoing("local.tex"), incoming("remote.tex")] } },
+  });
+  assert.throws(() => sync.plan("toProject", { rows: [incoming("add.tex")] }), { code: "selection" });
+  assert.throws(() => sync.plan("toProject", { reviewedDeletions: ["remove.tex", "extra.tex"] }), { code: "deletions" });
+  const plan = sync.plan("toProject", { reviewedDeletions: ["remove.tex"] });
+  assert.deepEqual(plan.rows.map(({ path }) => path), ["add.tex", "remove.tex"]);
+  assert.deepEqual(plan.deletions, ["remove.tex"]);
+  assert.deepEqual(sync.plan("toProject", { nativeAlternative: "join" }).rows.map(({ path }) => path), ["local.tex", "remote.tex"]);
+});
