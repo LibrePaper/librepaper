@@ -28,8 +28,8 @@ use super::git::{
 };
 use super::steps;
 use super::sync::{
-    answer, begin_login, client_for, failed, finish_login, parse_link, pending_failure, project_url,
-    refuse, require_pending_id, same_site, token_refused, Failure,
+    answer, begin_login, client_for, failed, finish_login, parse_link, pending_failure,
+    project_url, refuse, require_pending_id, same_site, token_refused, Failure,
 };
 
 use crate::local::credentials;
@@ -2126,9 +2126,7 @@ pub(super) async fn handle_retry(
         Ok(body) => body,
         Err(response) => return response,
     };
-    answer(
-        retry_interrupted(inner, origin, &body.project, body.pending_id.as_deref()).await,
-    )
+    answer(retry_interrupted(inner, origin, &body.project, body.pending_id.as_deref()).await)
 }
 
 async fn retry_interrupted(
@@ -5824,7 +5822,10 @@ pub(in crate::local::service) mod tests {
         let stale = retry_interrupted(&fixture.inner, Some(&site.url), &project, Some("old-key"))
             .await
             .unwrap_err();
-        assert_eq!((stale.0, &stale.1["reason"]), (409, &json!("pending-stale")));
+        assert_eq!(
+            (stale.0, &stale.1["reason"]),
+            (409, &json!("pending-stale"))
+        );
         assert_eq!(
             store.load().unwrap().unwrap().pending.unwrap().request_key,
             "interrupted-key"
@@ -5853,7 +5854,10 @@ pub(in crate::local::service) mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!((settled.0, &settled.1["reason"]), (409, &json!("pending-stale")));
+        assert_eq!(
+            (settled.0, &settled.1["reason"]),
+            (409, &json!("pending-stale"))
+        );
     }
 
     #[tokio::test]

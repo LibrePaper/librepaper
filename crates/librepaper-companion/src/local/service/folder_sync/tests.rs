@@ -280,8 +280,12 @@ async fn empty_git_marker_in_an_ancestor_does_not_block_folder_selection() {
     fs::create_dir(&marker).unwrap();
     fixture.connect();
 
-    fs::write(marker.join("HEAD"), "ref: refs/heads/main
-").unwrap();
+    fs::write(
+        marker.join("HEAD"),
+        "ref: refs/heads/main
+",
+    )
+    .unwrap();
     let error = fixture
         .selection()
         .connect(&fixture.inner, &fixture.folder)
@@ -318,7 +322,10 @@ async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
     assert_eq!(status["pending_id"], "saved-request");
 
     let (status, refusal) = fixture
-        .send("retry", json!({"project": PROJECT, "pending_id": "stale-request"}))
+        .send(
+            "retry",
+            json!({"project": PROJECT, "pending_id": "stale-request"}),
+        )
         .await;
     assert_eq!((status, &refusal["reason"]), (409, &json!("pending-stale")));
     assert_eq!(
@@ -327,7 +334,10 @@ async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
     );
     assert_eq!(
         fixture
-            .send("retry", json!({"project": PROJECT, "pending_id": "saved-request"}))
+            .send(
+                "retry",
+                json!({"project": PROJECT, "pending_id": "saved-request"})
+            )
             .await
             .0,
         401
