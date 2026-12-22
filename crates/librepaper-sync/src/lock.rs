@@ -13,7 +13,15 @@ use crate::state::GitRefStore;
 /// Holds a repository's sync lock until dropped.
 #[derive(Debug)]
 pub struct SyncLock {
-    _file: File,
+    file: File,
+}
+
+/// Closing the file alone is not enough: a child process started at that moment
+/// holds a copy of it until it runs its program, and the lock with it.
+impl Drop for SyncLock {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 /// Locks the common Git directory for a top-level worktree. Plain folders and
@@ -61,7 +69,7 @@ pub fn lock_repository(dir: &Path) -> Result<Option<SyncLock>, Error> {
         .open(&lock_path)
         .map_err(|error| Error::io(&lock_path, error))?;
     match file.try_lock() {
-        Ok(()) => Ok(Some(SyncLock { _file: file })),
+        Ok(()) => Ok(Some(SyncLock { file })),
         Err(std::fs::TryLockError::WouldBlock) => Err(Error::SyncBusy),
         Err(std::fs::TryLockError::Error(error)) => Err(Error::io(&lock_path, error)),
     }
@@ -87,8 +95,27 @@ pub fn lock_folder(dir: &Path, state_home: &Path) -> Result<SyncLock, Error> {
         .open(&lock_path)
         .map_err(|error| Error::io(&lock_path, error))?;
     match file.try_lock() {
-        Ok(()) => Ok(SyncLock { _file: file }),
+        Ok(()) => Ok(SyncLock { file }),
         Err(std::fs::TryLockError::WouldBlock) => Err(Error::SyncBusy),
         Err(std::fs::TryLockError::Error(error)) => Err(Error::io(&lock_path, error)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dropped_lock_is_free_while_a_child_still_holds_its_file() {
+        let (folder, state) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let lock = lock_folder(folder.path(), state.path()).unwrap();
+        // What a process forked at this moment has: another handle on the same open file.
+        let _inherited = lock.file.try_clone().unwrap();
+        assert!(matches!(
+            lock_folder(folder.path(), state.path()),
+            Err(Error::SyncBusy)
+        ));
+        drop(lock);
+        lock_folder(folder.path(), state.path()).unwrap();
     }
 }
