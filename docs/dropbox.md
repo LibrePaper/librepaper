@@ -12,7 +12,7 @@ The browser opens a popup for OAuth authorization code flow with PKCE. The acces
 
 ## Sync a project
 
-Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync with**. Connect, then select a Dropbox folder. Nested folders are supported. For later changes, click the folder name to open **Manage connection**. The menu shows your account email. Choose **Change folder…** to open the folder picker, or **Disconnect Dropbox** to open a confirmation. The selected folder and common Dropbox file hashes are remembered in that browser's local storage for the project. The access token remains in memory only, so reloading the page requires reconnecting. Selecting a folder or reconnecting automatically checks for changes. If the token expires while you work, **Reconnect Dropbox** appears in context.
+Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync with**. Connect, then select a Dropbox folder. Nested folders are supported. For later changes, click the folder name to open **Manage connection**. The menu shows your account email. Choose **Change folder…** to open the folder picker, or **Disconnect Dropbox** to open a confirmation. The selected folder and common Dropbox file hashes are remembered in that browser's local storage for the project. The access token remains in memory only, so reloading the page requires reconnecting. Opening the panel, selecting a folder or reconnecting automatically checks for changes. If the token expires while you work, **Reconnect Dropbox** appears in context.
 
 Use **Sync** to compare and transfer files and **History** to review transfers. In **Ignore**, edit [the ignore rules](ignore.html) for this folder. **Save** writes `.librepaperignore` immediately at the top of the selected Dropbox folder. You can also edit it directly in Dropbox.
 
@@ -22,7 +22,7 @@ Under **File conflicts**, each file starts on **Skip**. Choose **LibrePaper** to
 
 **Pull** brings Dropbox changes into LibrePaper. Use the arrow beside Pull to edit the version name. **Push** sends LibrePaper changes to Dropbox. Each button counts all files it will transfer, including conflict choices. Deletions require confirmation.
 
-LibrePaper saves a project version before importing Dropbox changes. It does not merge simultaneous edits automatically. Resolve each conflict by choosing a side or skipping it. After a successful sync, the panel refreshes the remaining changes and updates the last sync time. A failed transfer may leave some files already transferred. Check for changes again to refresh the results. If an import is refused, its pre-import version label may remain even though no import was applied.
+LibrePaper saves a project version before importing Dropbox changes. It does not merge simultaneous edits automatically. Resolve each conflict by choosing a side or skipping it. After a successful sync, the panel refreshes the remaining changes and updates the last sync time. A failed transfer may leave some files already transferred. The panel then says what failed, compares again to show what is left, and offers **Retry** when the same transfer can continue. If an import is refused, its pre-import version label may remain even though no import was applied.
 
 ## Limits and care
 

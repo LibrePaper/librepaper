@@ -654,16 +654,20 @@ articles/*.pdf
 ### 8.1 Adapter boundary
 
 The browser contract lives in `web/src/lib/sync/contract.js`. Each
-`SyncAdapter` provides `capabilities()`, `snapshot()` and
-`apply(plan, operation)`. A snapshot has a revision and can supply project and
-target inventories with their baseline, reviewed rows, or native transfer
-previews. Git and desktop folder operations may delegate native work to the
-companion. Native previews carry the rows and deletion evidence for the
-reviewed operation. Git's branch, commit and merge operations stay with its
-existing connection implementation.
+`SyncAdapter` provides `snapshot()` and `apply(plan, operation)`. A snapshot has
+a revision and one row per path. The adapter says what happened to each path
+(`kind`) and which sides hold it. The orchestrator decides what follows from
+that. An adapter that holds both file lists and a baseline gets its rows from
+`compare()` in `plan.js`, as Dropbox does. A target that moves everything in a
+direction at once, like Git, lists the rows of each direction in `transfers`,
+and a plan then takes all of them. Git's branch, commit and merge operations
+stay with its existing connection implementation.
 
 Adapters may expose connection and status, revision-bound file reads, history,
-retry and revision-bound ignore editing. The adapter owns the target's
+retry and revision-bound ignore editing. The panel offers what the adapter
+implements. Two flags say what methods cannot: `recover` for a target that
+remembers an interrupted transfer itself and retries it by its `pending_id`,
+and `cancel: false` for one whose transfer cannot be stopped. The adapter owns the target's
 transport, authentication, identity, version preconditions and recovery. It
 checks provider preconditions where reads and writes actually happen, including
 on retry. Cancellation uses the operation's abort signal and waits for any
@@ -672,9 +676,11 @@ dispatched write to settle.
 ### 8.2 Shared orchestration
 
 `createSync(adapter)` in `web/src/lib/sync/orchestrator.js` normalizes a
-snapshot into a current review. It discards superseded refreshes, rejects
-expired or unavailable reviews, and uses `plan.js` for shared classification
-and conflict selection. `plan(direction, options)` binds the chosen rows,
+snapshot into a current review that holds only the paths that differ. It
+discards superseded refreshes, rejects expired or unavailable reviews, gives
+each row its default action, and turns what an empty target seems to have
+deleted into conflicts. `plan.js` holds the shared classification and conflict
+selection. `plan(direction, options)` binds the chosen rows,
 direction, revision and exact reviewed deletions. The orchestrator only accepts
 plans it issued for the current review. It consumes the plan on apply and
 invalidates the review when a transfer starts.
@@ -696,17 +702,17 @@ desktop contexts. Dropbox appears when the client build includes a Dropbox
 key. On the website the picker initially prefers Dropbox when available. On
 desktop it initially selects Git. Selection lives in the panel instance and
 the selector appears when more than one entry is available.
-`sync-provider-ui.js` associates the existing adapters with their connection
-and provider-specific controls. An entry with no custom UI uses
-`SyncProvider.svelte` and the shared review, diff, deletion confirmation,
-progress, history and ignore controls. Capabilities determine which controls
-are available. The common panel does not switch on provider names to run
-transfers.
+Every target but Git uses one panel, `SyncProvider.svelte`: status, comparison,
+diffs, deletion confirmation, progress, retry, history and ignore rules.
+`sync-provider-ui.js` holds what a target adds to it, each with a default: a
+`connection` component for its onboarding and menu, `explain()` to read its
+failures, and its labels. Dropbox and Local folder add all three. The panel
+does not switch on provider names.
 
 To add a target, implement the adapter, register its definition in
 `providers.js`, and add a transport fixture to the shared contract suite.
 Use localized messages for production labels. A target with provider-specific
-onboarding can supply its own setup controls through the registration.
+onboarding can supply its own `connection` component.
 
 **Acceptance criterion.** A fourth adapter works by adding an adapter and
 registration, without modifying the common panel, planner, or orchestrator.
@@ -1072,7 +1078,9 @@ replacement, trash for deletions and no traversal through symbolic links.
 ## 13. Desktop protocol
 
 Version `3.6.0` introduces reviewed Git transfers. Version `3.7.0` introduces
-the native folder routes. Gate each call on the version that introduced it.
+the native folder routes. Gate each call on the version that introduced it,
+except the Git panel, which needs `3.7.0` as a whole: no earlier app can review a
+transfer.
 Older pages retain the existing routes.
 
 | Route | Purpose |

@@ -25,12 +25,19 @@ ago. An older major stops being answered after that.
 | `3.4.0` | `0.0.97` | 2026-12-10 | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 | `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
-| `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder |
+| `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder; every Git transfer and file read needs the `review_token` of a check; `pending_id` in the status |
 
 ## Git connection routes (3.4.0)
 
-Each route takes `project` (the page address) and is called with `since: "3.4.0"`. The older
-`connections/pull` and `connections/push` stay for older pages.
+Each route takes `project` (the page address). The panel needs `3.7.0`: an older app has no
+review tokens, so the page shows the connection and asks for a newer app. `check` answers a
+`review_token`, which `first-sync`, `to-project`, `to-repository` and `file` require. A missing
+token is refused with 409 `review-required`, a token that no longer matches with `review-stale`.
+
+`connections/pull`, `connections/push`, `connections/project/pull`, `connections/project/push`
+and `connections/origin/sync` belong to pages that send no token. They answer 409
+`review-required` and do nothing else. They stay in the wire because removing a route needs a
+new major version.
 
 - `connections/check` `{branch?}`: fetches without merging. Before a URL connection's first sync, `branch` switches the clone to that branch first. Answers `status`, `first_sync` (preview,
   `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
@@ -44,12 +51,6 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
 - `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the
   project into the repository, sends the result to the project, then to origin. Nothing is
   deleted. Conflicts answer `stopped: "conflicts"`; call it again with `keep: "merge"` to finish.
-- `connections/project/pull`: project to branch only.
-- `connections/project/push` `{message?}`: branch to project only. Refuses with `changed`
-  when the project changed a file since the last pull.
-- `connections/origin/sync` `{target?: "branch" | "review"}`: URL connections only. Merges
-  the exact commit fetched from the approved origin, then pushes. A branch update requires
-  a fast-forward from the live tip and a lease on that tip. A review push answers `compare_url`.
 - `connections/abort` and `connections/commit` work with local folders and managed clones.
   `commit` answers 409 `conflicts` with `paths` while any are left.
 - `connections/retry` `{pending_id}`: settles only the identified send to the project that
@@ -65,13 +66,13 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   include a `revision`. Send it with `keep` to `connections/resolve`.
 - `connections/reveal`: opens the repository folder in the file manager.
 
-With `since: "3.6.0"`, POST `connections/ignore/read` with `{project}` to get
+Since 3.6.0, POST `connections/ignore/read` with `{project}` to get
 `{text, revision}`. A missing file reads as empty. POST `connections/ignore/save`
 with `{project, text, revision}` for the updated pair. A changed file or branch
 returns 409 `stale-ignore`. Saving leaves a local folder edit unstaged and
 commits only this file in a managed clone, without pushing.
 
-Routes added in 3.5.0 (called with `since: "3.5.0"`):
+Routes added in 3.5.0:
 
 - `connections/to-repository` and `connections/to-project`: end-to-end transfers, taking
   `target` and `message`.
