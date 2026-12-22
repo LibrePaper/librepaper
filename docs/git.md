@@ -10,9 +10,27 @@ There are three ways to sync. The command line names them from the repository: `
 
 | Way | Best for |
 | --- | --- |
-| [The Git panel](#the-git-panel) in the desktop app | Syncing by hand, with buttons |
+| The desktop Sync panel | Syncing by hand with [Git](#the-git-panel) or a [local folder](#sync-a-local-folder) |
 | [The `librepaper` command](#the-command-line) | Scripts, servers, and plain folders without Git |
 | [The GitHub Action](#github-action) | Syncing automatically, with nobody's laptop involved |
+
+## Sync a local folder
+
+In the desktop app, open **Sync**, select **Local folder** and click **Choose
+folder**. You can reuse a folder already linked to this project by the
+`librepaper` command. LibrePaper refuses folders linked to another project,
+folders inside Git repositories, your home directory and filesystem roots.
+
+Review the changes in **Sync**. For conflicts, choose which version to keep
+or use the bulk **Keep** controls. Conflicts start at **Skip**. **Pull into
+project** brings in the reviewed folder changes, and **Push to folder** sends
+the reviewed project changes. Confirm any listed deletions before applying
+the transfer.
+
+**History** shows activity. **Ignore** edits the folder's `.librepaperignore`.
+The desktop app and CLI share the folder's lock, sync state, file safety rules
+and recovery. Disconnecting forgets the desktop connection and leaves the
+folder and CLI link intact.
 
 ## The Git panel
 

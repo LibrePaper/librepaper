@@ -65,7 +65,7 @@ Nothing moves until the person clicks a button.
 | A8 | One active target per project on each computer. Switching does not disconnect the other one, except as noted in 11.1. |
 | A9 | Skipped whole-file conflicts do not block Pull or Push. An open Git merge still needs resolution. Publishing to a separate new Git branch is a reviewed exception; it does not change the normal baseline or selection. |
 | A10 | For signed-in people, the server stores Dropbox sync history: folder path, file paths, fingerprints and dates. Never file contents or a Dropbox credential. |
-| A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. The shared Ignore tab edits it for Git and Dropbox. See [7.5](#75-ignored-files). |
+| A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. The shared Ignore tab edits it for all targets. See [7.5](#75-ignored-files). |
 | A12 | Push never waits for pending suggestions. It sends the accepted text. Pull waits only when it would change a file that has them. |
 | A13 | Dropbox asks for access to the whole account, because an app folder cannot sync a folder that already exists or is shared with a coauthor. |
 | A14 | #168 is not merged as a separate panel. Its code may be reused or rewritten, whichever is simpler for each part. |
@@ -360,7 +360,7 @@ An empty field disables Pull. The server limit is 200 characters.
 
 ### 6.9 Ignoring files
 
-Git and Dropbox share one strip with **Sync**, **History** and **Ignore**.
+Git, Dropbox and local folders share one strip with **Sync**, **History** and **Ignore**.
 **Sync** opens by default. **Ignore** shows a plain text editor for the active
 target's root `.librepaperignore` and links to [syntax and examples](docs/ignore.md).
 Users can also edit that file directly. **Revert** discards unsaved edits.
@@ -643,7 +643,7 @@ articles/*.pdf
 - If Dropbox has the file but it cannot be read, the check fails. It does not
   continue as if nothing were ignored.
 - Dropbox matches rules in the browser. Test the same cases as the Rust matcher.
-- Git and Dropbox use the [Ignore tab](#69-ignoring-files). Saving changes
+- All targets use the [Ignore tab](#69-ignoring-files). Saving changes
   only the root rules file and leaves matching files untouched.
 
 ## 8. Web architecture
@@ -762,31 +762,11 @@ five minutes. The page cannot observe the popup reliably across
 
 ### 9.3 Sign-in in the desktop app
 
-The desktop app cannot host the popup, and signing in inside an embedded window
-would hide the address bar from the person typing a password. So the desktop flow
-uses the system browser:
-
-1. The page creates the PKCE verifier and state and keeps both in memory.
-2. It opens the Dropbox address with `window.open(url)`. The shell already sends
-   external addresses to the system browser.
-3. Dropbox redirects to `/dropbox-callback.html` in the system browser. The
-   state carries a marker saying the sign-in began in the desktop app.
-4. The callback page shows **Return to LibrePaper**, which opens
-   `librepaper://dropbox?origin=...&state=...&code=...`.
-5. The shell checks that the origin is trusted and passes the code and state to
-   that origin's windows. It keeps neither.
-6. The page whose state matches exchanges the code. Every other page ignores it.
-
-A code captured by another program is useless without the verifier, which never
-leaves the page.
-
-The shell already handles `librepaper://` links for account sign-in, and this
-follows the same pattern. An older desktop app ignores the new link, so the
-option is gated on the shell version and the note asks for an update.
-
-**To verify first:** a spike on Linux, macOS and Windows. If the deep link is
-unreliable, the fallback is Dropbox's flow without a redirect, where the person
-copies a code into the panel.
+When Dropbox is configured, the desktop app opens Dropbox authorization in the
+system browser and uses PKCE without a redirect URI. The page keeps the PKCE
+verifier in memory. After approving access, the person copies the one-time code
+shown by Dropbox, pastes it into the Sync panel and submits it. The page
+exchanges the code with the verifier.
 
 ### 9.4 Choosing a folder
 
@@ -1062,150 +1042,56 @@ the person to cancel it before creating or publishing a branch.
 
 ### 12.1 Connecting
 
-1. The person clicks **Choose folder**. The native chooser opens.
-2. The app checks that the folder is readable and writable.
-3. A folder inside a Git repository is refused: "This folder is in a Git
-   repository. Use Git on this computer." The sync crate switches to Git
-   behaviour there, so accepting it would give the person a different workflow
-   from the one they chose.
-4. A folder linked to another project shows that project and offers **Unlink and
-   connect here**.
-5. The connection is saved and the first check runs.
+Select **Local folder** and click **Choose folder** to open the native chooser.
+The desktop app requires a readable, writable directory. It refuses the home
+directory, a filesystem root, a folder in a Git repository and a folder linked to
+another project. An existing link to the same project can be used directly.
 
-The home folder and a disk's top level are refused, for the same reason as the
-top of a Dropbox account.
+The desktop app and the CLI share the folder lock, the on-disk sync state,
+file safety rules, ignore rules and recovery. Each desktop installation
+remembers its own project-to-folder binding. Disconnecting forgets that
+binding and leaves the folder and shared sync state intact.
 
-The folder's state is the same file the command line uses. A folder already
-linked with `librepaper pull` connects without starting over, and both can be
-used on it.
+### 12.2 Reviewing and transferring changes
 
-### 12.2 The record
+The panel has **Sync**, **History** and **Ignore** tabs. As with Dropbox, a
+check previews changes in both directions. **Pull into project** takes changes
+from the folder. **Push to folder** sends changes from the project. For
+conflicts, choose which version to keep per path or use the bulk **Keep**
+controls. **Skip** is the default. Each transfer applies only the exact
+reviewed paths for that direction, including confirmed deletions. A changed
+preview requires a fresh check.
 
-`connection.json` gains a `kind`:
-
-```json
-{ "project": "https://.../docs/<slug>", "kind": "folder", "root": "/home/me/thesis" }
-```
-
-A missing `kind` means today's behaviour: `url` for a server, `root` for a local
-repository. An older desktop app that reads a folder record finds no repository
-at `root` and reports the folder as missing. It changes nothing.
-
-### 12.3 Changes to `librepaper-sync`
-
-The engine can already write a project into a folder and send a folder to a
-project. Four things are missing.
-
-**1. A read-only comparison.** Today `pull` for a folder computes the three-way
-result and writes in the same call. Split the comparison out:
-
-```rust
-/// What a folder and its project would exchange. Reads both and writes nothing.
-pub async fn compare_folder(
-    client: &Client,
-    dir: &Path,
-    store: &dyn StateStore,
-) -> Result<FolderComparison, Error>;
-
-pub struct FolderComparison {
-    /// The project changed these and the folder did not.
-    pub to_folder: Vec<PlannedChange>,
-    /// The folder changed these and the project did not.
-    pub to_project: Vec<PlannedChange>,
-    pub conflicts: Vec<FolderConflict>,
-    pub left_out: Vec<(String, String)>,
-    /// The folder has no synced file although the state records some.
-    pub folder_empty: bool,
-}
-```
-
-It is built on the existing `reconcile` with no files settled: `apply` is
-`to_folder`, `kept` is `to_project`, and `conflicts` is `conflicts`. `pull` for a
-folder then uses the same code, so the list and the transfer cannot disagree.
-
-**2. Sending a file that also changed in the project.** `push` refuses a file
-whose project version moved since the baseline. That is right by default, and
-wrong after the person chose Keep folder. `PushOptions` gains:
-
-```rust
-/// Files changed on both sides whose folder version was chosen, each with the
-/// project version the person saw. The push replaces exactly that version and
-/// is refused when the project has moved again.
-pub mine: BTreeMap<String, Option<String>>,
-```
-
-For these paths the current project text is the base of the patch, and the seen
-digest is the condition. The baseline changes only when the server accepts.
-
-Using `pull` with its `mine` option instead would be wrong. It also writes every
-other project change into the folder, so one click on Pull would move files both
-ways.
-
-**3. Leaving alone files settled the other way.** Someone may choose Keep
-LibrePaper for one file and then click Pull. That file must not be sent, and its
-changed project version must not make `push` refuse. Pass such paths in the
-existing `exclude` option. By its documentation an excluded path is not treated
-as deleted. Add a test that pins this down for changed, deleted and renamed files.
-
-**4. `.librepaperignore`.** Apply the rules in `scan`, `scan_commit` and `preview`,
-and to the project's paths, so that both sides leave out the same files. Read
-only the file at the top of the target. Ignore changes are separate explicit
-panel edits that change only `.librepaperignore` in the target, never the named
-file or folder. Refuse when the deletion set or ignore rules changed since the
-check. See [7.5](#75-ignored-files).
-
-Push to folder uses `pull` with the paths settled for LibrePaper in `theirs`. The
-paths settled for the folder stay out of both lists. `pull` then reports them as
-conflicts and leaves them alone, which is expected and not a failure.
-
-Both transfers refuse with `conflicts` when a conflict has no choice. They
-take the versions the person saw and refuse with `changed` when they moved.
-
-### 12.4 Writing files
-
-The existing rules stay: files are replaced in one step, deleted files go to the
-system trash, symbolic links are not followed, line endings are kept, and ignored
-or hidden files are never touched.
-
-If writing stops part way, for instance on a full disk, recheck before retrying.
-Another edit may have changed a file already written, so the next check can
-report differences that need review.
+History shows the desktop activity log. Ignore reads and saves the root
+`.librepaperignore` with the same rules used by the CLI. Transfers use the
+folder engine's existing safety and recovery behavior, including safe file
+replacement, trash for deletions and no traversal through symbolic links.
 
 ## 13. Desktop protocol
 
-Version `3.6.0` introduces reviewed Git transfers. Gate folder routes separately
-on `features: 3` when Phase 3 ships. Older pages retain the existing routes.
+Version `3.6.0` introduces reviewed Git transfers. Version `3.7.0` introduces
+the native folder routes. Gate each call on the version that introduced it.
+Older pages retain the existing routes.
 
-| Route | Change |
+| Route | Purpose |
 | --- | --- |
-| `connections/local/choose` | Accepts `kind: "folder"` |
-| `connections/local` | Accepts `kind: "folder"` |
-| `connections` status | Adds `kind` and `features: 3` |
-| `connections/check` | For a folder, answers `folder: {to_project, to_folder, conflicts, left_out, folder_empty}` |
-| `connections/file` | For a folder, `side: "conflict"` reads both current versions |
-| `connections/to-project` | For a folder, accepts `keep`, `leave` and `expect` |
-| `connections/to-target` | New: Push to folder, accepts `keep`, `leave` and `expect` |
-| `connections/folder/ignore` | Apply the confirmed rule only if the root ignore file still matches the preview, then recheck |
-| Git compare and transfer routes | Return the visible remote/branch and pinned refs; reject stale refs. Push requests name the compared destination. New-branch previews identify the shared commit and project revision. The companion verifies both before creating the branch. |
+| `folders/status` | Read the project's desktop folder binding |
+| `folders/choose` | Choose and bind a validated local folder |
+| `folders/check` | Compare the project and folder without transferring files |
+| `folders/apply` | Apply one direction of the reviewed transfer, checking paths and deletions against the preview |
+| `folders/file` | Read file versions for a comparison |
+| `folders/disconnect` | Forget the desktop binding |
+| `folders/retry` | Retry a pending operation through the shared recovery path |
+| `folders/ignore/read` | Read the root ignore file |
+| `folders/ignore/save` | Save reviewed rules to the root ignore file |
+| Git compare and transfer routes | Return the visible remote and branch and pinned refs. Reject stale refs. Push names the compared destination. A new-branch preview identifies the shared commit and project revision, which the companion verifies before creating the branch. |
 
-`keep` lists the conflicted paths settled for this direction, and `leave` those
-settled for the other or skipped. A conflict in neither list is refused. `expect` maps each
-path in the list to the versions the check returned.
-
-New refusal reasons: `not-a-folder`, `in-repository`, `too-broad`,
-`folder-empty`, `conflicts`. Git-only routes called for a folder answer 409 `folder`.
-Git destination changes require a fresh comparison; pushes to an alternate branch
+Git destination changes require a fresh comparison. Pushes to an alternate branch
 require confirmation. New-branch push never force-pushes and refuses when there
 is no shared commit. Publishing is refused during an in-progress merge. The UI
-owns the conflict-choice labels and applies choices only to conflicting lines.
+owns the Git conflict-choice labels and applies choices only to conflicting lines.
 
-Bump `PAGE` in `web/src/lib/desktop/negotiate.js`, the companion's wire version
-and `desktop/src/wire.rs` together, and add the row to
-`docs/dev/protocol/local.md`. Page and app versions differ in practice, so every
-new call passes `since: "3.6.0"`.
-
-`SKILL_VERSION` and `MIN_SKILL_VERSION` do not change: the command line and the
-agent tools keep working as they are.
+The CLI and agent tools keep their existing contracts.
 
 ## 14. The shared conflict list and uploads
 
@@ -1509,7 +1395,7 @@ reverse.
 
 | Combination | Result |
 | --- | --- |
-| New page, old desktop app | Git works except pinned transfers, which require an update. Folder is greyed out with an update note. Dropbox sign-in asks for an update |
+| New page, old desktop app | Git works except pinned transfers, which require an update. Folder is greyed out with an update note. Configured Dropbox sign-in uses a one-time code |
 | Old page, new desktop app | The old Git panel works. A folder connection shows as a missing repository |
 | Server rolled back after Phase 4 | The extra table is ignored. Dropbox is unavailable. No project data is affected |
 | Desktop app rolled back after Phase 3 | Folder connections show as missing and return after updating |
