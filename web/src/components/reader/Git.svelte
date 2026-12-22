@@ -1,17 +1,16 @@
 <script>
   // The Sync panel. Every project that can be edited has one.
   //
-  // Providers share one tab strip. Keep Dropbox mounted across provider
-  // changes so it can finish an authorization already in progress.
-  import GitWeb from "./git/GitWeb.svelte";
+  // Providers share one tab strip and can opt to stay mounted while inactive.
   import PanelTabs from "../PanelTabs.svelte";
-  import Dropbox from "./Dropbox.svelte";
-  import LocalFolder from "./LocalFolder.svelte";
-  import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
+  import SyncProvider from "./SyncProvider.svelte";
+  import { availableSyncProviders, createProviderSync, selectSyncProvider } from "../../lib/sync/providers.js";
+  import { providerLabels, providersWithUI } from "./sync-provider-ui.js";
   import { m } from "../../lib/paraglide/messages.js";
 
   let {
     open = false,
+    providers = providersWithUI,
     // The controller, the project and what the reader may do.
     web = null,
     slug = "",
@@ -30,21 +29,19 @@
   } = $props();
   let selected = $state("");
   let tab = $state("sync");
-  const hasDropbox = dropboxConfigured;
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const provider = $derived(
-    hasDropbox && (selected === "dropbox" || (!selected && !desktop)) ? "dropbox"
-      : desktop && selected === "folder" ? "folder" : "git",
-  );
+  const context = $derived({ project, open, web, slug, linkKey, desktop, connection, revision, pending, onhistory, onconflict, onfile, tab });
+  const available = $derived(availableSyncProviders(providers, context));
+  const provider = $derived(selectSyncProvider(available, selected, context));
 </script>
 
 {#snippet picker()}
   <label class="sync-provider">
     <span>{m.sync_with()}</span>
-    <select value={provider} onchange={(event) => selected = event.currentTarget.value}>
-      <option value="git">{m.panels_git()}</option>
-      {#if desktop}<option value="folder">{m.localfolder_title()}</option>{/if}
-      {#if hasDropbox}<option value="dropbox">{m.dropbox_title()}</option>{/if}
+    <select value={provider?.id} onchange={(event) => selected = event.currentTarget.value}>
+      {#each available as entry (entry.id)}
+        <option value={entry.id}>{providerLabels(entry).name()}</option>
+      {/each}
     </select>
   </label>
 {/snippet}
@@ -52,18 +49,17 @@
 <section class="panel panel-tabbed git-panel" aria-label={m.gitweb_tab_sync()}>
   <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
-    {#if hasDropbox || desktop}<header>{@render picker()}</header>{/if}
-    {#if hasDropbox}
-      <Dropbox {desktop} {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} {onfile} />
-    {/if}
-    {#if desktop}
-      {#key project}
-        <LocalFolder {project} {open} {tab} {revision} {pending} {connection} active={provider === "folder"} {onfile} />
-      {/key}
-    {/if}
-    {#if provider === "git"}
-      <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} {tab} />
-    {/if}
+    {#if available.length > 1}<header>{@render picker()}</header>{/if}
+    {#each available as entry (entry.id)}
+      {#if entry.keepMounted || provider === entry}
+        {#key project}
+          {@const labels = providerLabels(entry)}
+          {@const makeSync = (adapterContext) => createProviderSync(entry, adapterContext)}
+          {@const Component = entry.component ?? /** @type {import("svelte").Component<any>} */ (SyncProvider)}
+          <Component {...context} {labels} {makeSync} definition={entry} active={provider === entry} />
+        {/key}
+      {/if}
+    {/each}
   </PanelTabs>
 </section>
 

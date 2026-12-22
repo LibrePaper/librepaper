@@ -3995,6 +3995,45 @@
       }
     }
   ],
+  "syncfolderchanges_target_changed": "{target}での変更",
+  "syncfolderchanges_target_push": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "{count}件のファイルを{target}へプッシュ"
+      }
+    }
+  ],
+  "syncfolderreview_target_delete": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "{target}から{count}件のファイルを削除しますか？"
+      }
+    }
+  ],
+  "syncprogress_files": "ファイルを同期中… {completed}/{total}",
+  "syncprogress_cancelled": "同期をキャンセルしました。",
+  "syncprovider_version": "{target}からプル",
+  "syncprovider_connect_failed": "同期先に接続できませんでした。",
+  "syncprovider_disconnect_failed": "同期先との接続を解除できませんでした。",
+  "syncprovider_preview_failed": "変更を確認できませんでした。",
+  "syncprovider_history_unavailable": "この同期先の履歴は利用できません。",
+  "syncprovider_ignore_unavailable": "この同期先では除外ルールを利用できません。",
   "sync_conflicts": "ファイルの競合",
   "sync_keep": "保持:",
   "sync_all": "すべてのファイル",
