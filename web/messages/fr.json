@@ -3872,5 +3872,216 @@
   "newproject_storage_exceeded": "Les fichiers sélectionnés totalisent {size}. Il vous reste {remaining} de stockage. Supprimez des fichiers ou libérez de l’espace, puis réessayez.",
   "common_project_storage_full": "Le propriétaire du projet n’a pas assez d’espace de stockage pour ce fichier. Libérez de l’espace ou choisissez un fichier plus petit.",
   "common_server_storage_full": "Le serveur n’a pas assez d’espace de stockage pour ce téléversement. Réessayez plus tard.",
-  "common_upload_check_failed": "Impossible de vérifier l’espace de stockage disponible. Veuillez réessayer."
+  "common_upload_check_failed": "Impossible de vérifier l’espace de stockage disponible. Veuillez réessayer.",
+  "dropbox_title": "Dropbox",
+  "dropbox_connect": "Connecter Dropbox",
+  "dropbox_folder_label": "Dossier du projet",
+  "dropbox_choose_folder": "Choisir un dossier",
+  "dropbox_change_folder": "Changer de dossier",
+  "dropbox_folder_root": "Racine de Dropbox",
+  "dropbox_folder_empty": "Aucun sous-dossier.",
+  "dropbox_folder_failed": "Impossible de charger les dossiers Dropbox.",
+  "dropbox_connect_failed": "Impossible de se connecter à Dropbox.",
+  "dropbox_disconnect": "Déconnecter Dropbox",
+  "dropbox_last_sync": "Dernière synchronisation : {time}",
+  "dropbox_never_synced": "Pas encore synchronisé",
+  "dropbox_preview_loading": "Vérification des fichiers…",
+  "dropbox_preview_empty": "Tout est à jour.",
+  "dropbox_action": "Pour {path}",
+  "dropbox_keep_local": "Garder LibrePaper",
+  "dropbox_keep_remote": "Garder Dropbox",
+  "dropbox_view_diff": "Afficher les changements de texte",
+  "dropbox_diff_local": "Version locale",
+  "dropbox_diff_remote": "Version Dropbox",
+  "dropbox_delete_choice": "Fichier supprimé sur {side}",
+  "dropbox_delete_restore_local": "Garder la copie locale",
+  "dropbox_delete_remote": "Supprimer de Dropbox",
+  "dropbox_delete_local": "Supprimer la copie locale",
+  "dropbox_confirm": "Appliquer la synchronisation",
+  "dropbox_busy": "Synchronisation…",
+  "dropbox_sync_failed": "La synchronisation s’est arrêtée. Prévisualisez de nouveau les fichiers avant de relancer une synchronisation.",
+  "dropbox_close_diff": "Fermer la comparaison",
+  "dropbox_preview_failed": "Impossible de comparer le projet avec Dropbox.",
+  "dropbox_diff_failed": "Impossible de charger cette comparaison de texte.",
+  "dropbox_blocked_files": "Certains fichiers doivent être traités avant de pouvoir être synchronisés.",
+  "dropbox_blocked_label": "Fichier bloqué",
+  "dropbox_local_side": "LibrePaper",
+  "dropbox_confirm_title": "Confirmer la synchronisation Dropbox",
+  "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
+  "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
+  "dropbox_folder_scope_error": "Activez {scope} dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
+  "dropbox_folder_error_detail": "Chargement des dossiers impossible (statut {status}, {tag}).",
+  "dropbox_check": "Vérifier les changements",
+  "dropbox_intro": "Synchronisez les fichiers de votre projet avec un dossier Dropbox.",
+  "dropbox_disconnect_title": "Déconnecter Dropbox ?",
+  "dropbox_disconnect_body": "Les fichiers des deux emplacements resteront inchangés.",
+  "dropbox_expired": "La connexion Dropbox a expiré.",
+  "dropbox_reconnect": "Reconnecter Dropbox",
+  "dropbox_missing": "Dossier associé indisponible.",
+  "dropbox_stale": "Les fichiers ont changé. Vérifiez les changements avant de synchroniser.",
+  "dropbox_partial": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier synchronisé avant l’arrêt",
+        "countPlural=*": "{count} fichiers synchronisés avant l’arrêt"
+      }
+    }
+  ],
+  "dropbox_uploads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} envoi",
+        "countPlural=*": "{count} envois"
+      }
+    }
+  ],
+  "dropbox_downloads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} téléchargement",
+        "countPlural=*": "{count} téléchargements"
+      }
+    }
+  ],
+  "dropbox_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} élément ignoré",
+        "countPlural=*": "{count} éléments ignorés"
+      }
+    }
+  ],
+  "dropbox_deletions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} suppression",
+        "countPlural=*": "{count} suppressions"
+      }
+    }
+  ],
+  "dropbox_unresolved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Résolvez {count} conflit pour continuer.",
+        "countPlural=*": "Résolvez {count} conflits pour continuer."
+      }
+    }
+  ],
+  "dropbox_sync_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Synchroniser {count} fichier",
+        "countPlural=*": "Synchroniser {count} fichiers"
+      }
+    }
+  ],
+  "dropbox_delete_here": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Supprimer {count} fichier de LibrePaper ?",
+        "countPlural=*": "Supprimer {count} fichiers de LibrePaper ?"
+      }
+    }
+  ],
+  "dropbox_delete_there": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Supprimer {count} fichier de Dropbox ?",
+        "countPlural=*": "Supprimer {count} fichiers de Dropbox ?"
+      }
+    }
+  ],
+  "dropbox_pending": "Modifications en attente",
+  "dropbox_conflicts": "Conflits",
+  "dropbox_other": "Autres changements",
+  "dropbox_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} fichier",
+        "countPlural=*": "{count} fichiers"
+      }
+    }
+  ],
+  "dropbox_upload": "Envoyer",
+  "dropbox_differ": "Les versions diffèrent et aucune direction sûre n’est connue.",
+  "dropbox_bulk": "Actions groupées",
+  "dropbox_upload_all": "Envoyer tous les fichiers admissibles",
+  "dropbox_download_all": "Télécharger tous les fichiers admissibles",
+  "dropbox_skip_all": "Tout ignorer",
+  "dropbox_reset": "Réinitialiser les actions",
+  "dropbox_failed": "Échec de la synchronisation.",
+  "dropbox_use_folder": "Utiliser ce dossier",
+  "dropbox_filter_folders": "Filtrer les dossiers",
+  "dropbox_no_matches": "Aucun dossier correspondant.",
+  "dropbox_manage": "Gérer la connexion"
 }

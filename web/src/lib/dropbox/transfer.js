@@ -1,0 +1,143 @@
+import { plan, resolve } from "./plan.js";
+import { projectFiles, applyChanges } from "./project.js";
+import { checkPath } from "../paths.js";
+
+const PREFIX = "librepaper.dropbox.base.";
+const keyFor = (slug, client, folder) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
+function readBase(slug, client, folder) {
+  try { return JSON.parse(localStorage.getItem(keyFor(slug, client, folder)) || "{}"); }
+  catch { return {}; }
+}
+function writeBase(slug, client, folder, base) { try { localStorage.setItem(keyFor(slug, client, folder), JSON.stringify(base)); } catch { /* a later preview can rebuild choices */ } }
+const fullPath = (folder, path) => `${folder.replace(/\/$/, "")}/${path}`;
+const version = (file) => file ? `${file.hash ?? ""}:${file.rev ?? ""}` : null;
+
+export async function preview(slug, client, folder, linkKey = "") {
+  const [local, remote, configResponse] = await Promise.all([
+    projectFiles(slug, linkKey), client.listFiles(folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
+  ]);
+  const kindFor = (path) => checkPath(configResponse, path).kind || "blocked";
+  const localFiles = local.map(({ bytes, ...file }) => file);
+  const localKinds = new Map(localFiles.map((file) => [file.path, file.kind]));
+  const remoteFiles = remote.map((file) => {
+    const kind = localKinds.get(file.path) || kindFor(file.path);
+    return { ...file, kind, blocked: kind === "blocked" };
+  });
+  const rows = plan(localFiles, remoteFiles, readBase(slug, client, folder));
+  const base = readBase(slug, client, folder);
+  for (const row of rows) {
+    if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) base[row.path] = row.local.hash;
+    if (!row.local && !row.remote) delete base[row.path];
+  }
+  writeBase(slug, client, folder, base);
+  return rows;
+}
+
+export async function differences(slug, client, folder, row, linkKey = "") {
+  if (row.local?.kind === "asset" || row.remote?.kind === "asset") return null;
+  const files = await projectFiles(slug, linkKey);
+  const local = files.find((file) => file.path === row.path);
+  if (version(local || null) !== version(row.local || null)) throw new Error(`Reviewed file changed: ${row.path}`);
+  let remote = null;
+  if (row.remote) remote = await client.download(fullPath(folder, row.path), row.remote.rev);
+  return {
+    local: local ? new TextDecoder("utf-8", { fatal: true }).decode(local.bytes) : "",
+    remote: remote ? new TextDecoder("utf-8", { fatal: true }).decode(remote) : "",
+  };
+}
+
+async function syncTask(slug, client, folder, rows, linkKey, state) {
+  const [localFiles, remoteFiles] = await Promise.all([projectFiles(slug, linkKey), client.listFiles(folder)]);
+  const localMap = new Map(localFiles.map((file) => [file.path, file]));
+  const remoteMap = new Map(remoteFiles.map((file) => [file.path, file]));
+  const selected = [];
+  const output = { imported: 0, exported: 0, skipped: 0, deleted: 0 };
+  const base = readBase(slug, client, folder);
+  const update = { ...base };
+  const pendingWrites = [];
+  for (const row of rows) {
+    if (row.kind === "blocked" || row.action === "skip") continue;
+    const nowLocal = localMap.get(row.path) || null;
+    const nowRemote = remoteMap.get(row.path) || null;
+    if (nowLocal?.blocked || nowRemote?.blocked || version(nowLocal) !== version(row.local) || version(nowRemote) !== version(row.remote)) {
+      throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
+    }
+  }
+  for (const row of rows) {
+    const action = row.action;
+    if (action === "skip" || row.kind === "blocked") {
+      output.skipped++;
+      if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) update[row.path] = row.local.hash;
+      continue;
+    }
+    if (!new Set(["export", "import", "deleteLocal", "deleteRemote"]).has(action)) throw new Error(`Choose an action for ${row.path}`);
+    const nowLocal = localMap.get(row.path) || null;
+    const nowRemote = remoteMap.get(row.path) || null;
+    if (action === "import") {
+      if (nowRemote) {
+        state.failedPath = row.path;
+        const bytes = await client.download(fullPath(folder, row.path), nowRemote.rev);
+        selected.push({ ...row, action: "import", local: nowLocal, remote: { ...nowRemote, kind: nowLocal?.kind || row.remote.kind, bytes } });
+        update[row.path] = nowRemote.hash;
+        output.imported++;
+        state.failedPath = null;
+      } else if (nowLocal) {
+        throw new Error(`Remote file is missing: ${row.path}`);
+      }
+    } else if (action === "export") {
+      if (nowLocal) {
+        pendingWrites.push(async () => {
+          state.failedPath = row.path;
+          const uploaded = await client.upload(fullPath(folder, row.path), nowLocal.bytes, nowRemote?.rev ?? null);
+          update[row.path] = uploaded.hash;
+          writeBase(slug, client, folder, update);
+          output.exported++;
+          state.completed++;
+          state.failedPath = null;
+        });
+      } else if (nowRemote) {
+        throw new Error(`Local file is missing: ${row.path}`);
+      }
+    } else if (action === "deleteLocal") {
+      selected.push({ ...row, action, local: nowLocal }); delete update[row.path]; output.deleted++;
+    } else if (action === "deleteRemote") {
+      if (nowRemote) pendingWrites.push(async () => {
+        state.failedPath = row.path;
+        await client.remove(fullPath(folder, row.path), nowRemote.rev);
+        delete update[row.path]; writeBase(slug, client, folder, update); output.deleted++;
+        state.completed++;
+        state.failedPath = null;
+      });
+    }
+  }
+  // Project changes are one checked source-change transaction. If it fails,
+  // no baseline is advanced; successful Dropbox writes are discoverable on retry.
+  if (selected.length) {
+    state.failedPath = selected.length === 1 ? selected[0].path : null;
+    await applyChanges(slug, selected, linkKey);
+    state.completed += selected.length;
+    state.failedPath = null;
+  }
+  writeBase(slug, client, folder, update);
+  for (const write of pendingWrites) await write();
+  return output;
+}
+
+export async function sync(slug, client, folder, rows, linkKey = "") {
+  const state = { completed: 0, failedPath: null };
+  try {
+    return await syncTask(slug, client, folder, rows, linkKey, state);
+  } catch (error) {
+    const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
+    const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {
+      completed: state.completed,
+      stale: details?.stale ?? false,
+      ...(Number.isInteger(details?.status) ? { status: details.status } : {}),
+      ...(typeof details?.tag === "string" ? { tag: details.tag } : {}),
+      ...(state.failedPath && details?.failedPath === undefined ? { failedPath: state.failedPath } : {}),
+    });
+    throw failure;
+  }
+}
+
+export { resolve };

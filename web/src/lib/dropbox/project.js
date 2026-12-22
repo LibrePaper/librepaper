@@ -1,0 +1,108 @@
+import { contentHash } from "./api.js";
+import { authHeaders } from "../api.js";
+import { sha256Hex } from "../digest.js";
+import { wordDiff } from "../word-diff.js";
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
+
+async function jsonResponse(response) {
+  if (!response.ok) throw Object.assign(new Error(`LibrePaper request failed (${response.status})`), {
+    status: response.status,
+    ...(response.status === 409 ? { tag: "stale", stale: true } : {}),
+  });
+  return response.json();
+}
+
+function endpoint(slug, suffix) {
+  return `/api/documents/${encodeURIComponent(slug)}${suffix}`;
+}
+
+/** Read the accepted project tree, with pending suggestions removed. */
+export async function projectFiles(slug, key = "") {
+  const snapshot = await jsonResponse(await fetch(endpoint(slug, "/project?unsuggested=1"), { headers: authHeaders(key) }));
+  const entries = snapshot?.tree?.files;
+  const texts = snapshot?.texts;
+  const blockedPaths = new Set((Array.isArray(snapshot?.changes) ? snapshot.changes : [])
+    .map((change) => change?.path).filter((path) => typeof path === "string"));
+  if (!entries || typeof entries !== "object" || !texts || typeof texts !== "object") {
+    throw new Error("LibrePaper returned an invalid project snapshot");
+  }
+  const files = [];
+  for (const [path, entry] of Object.entries(entries)) {
+    if (entry.kind === "text") {
+      const bytes = encoder.encode(texts[path] ?? "");
+      if (typeof texts[path] !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
+      files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: blockedPaths.has(path) });
+    } else if (entry.kind === "asset") {
+      const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(entry.digest)}`), { headers: authHeaders(key) });
+      if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (await sha256Hex(bytes) !== entry.digest) throw new Error(`LibrePaper returned a damaged asset: ${path}`);
+      files.push({ path, kind: "asset", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: false });
+    }
+  }
+  return files.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Apply selected Dropbox imports and local deletions as one checked change. */
+export async function applyChanges(slug, rows, key = "") {
+  const imports = rows.filter((row) => row.action === "import");
+  const deletes = rows.filter((row) => row.action === "deleteLocal");
+  if (!imports.length && !deletes.length) return;
+  const create = [];
+  const patches = [];
+  const dependencies = [];
+  const deleteFiles = [];
+  const putBinary = [];
+
+  for (const row of imports) {
+    if (!row.remote?.bytes) throw new Error(`Dropbox bytes are missing for ${row.path}`);
+    const bytes = row.remote.bytes instanceof Uint8Array ? row.remote.bytes : new Uint8Array(row.remote.bytes);
+    const digest = await sha256Hex(bytes);
+    if (row.local) {
+      if (row.local.kind === "asset") {
+        await jsonResponse(await fetch(endpoint(slug, "/assets"), {
+          method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
+        }));
+        putBinary.push({ path: row.path, hash: digest, expect: row.local.serverHash ?? row.local.hash });
+      } else {
+        const before = decoder.decode(row.local.bytes);
+        const after = decoder.decode(bytes);
+        dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
+        for (const change of wordDiff(before, after)) {
+          patches.push({
+            path: row.path,
+            start: encoder.encode(before.slice(0, change.fromA)).byteLength,
+            end: encoder.encode(before.slice(0, change.toA)).byteLength,
+            exact: before.slice(change.fromA, change.toA),
+            replacement: after.slice(change.fromB, change.toB),
+          });
+        }
+      }
+    } else if (row.remote.kind === "asset") {
+      await jsonResponse(await fetch(endpoint(slug, "/assets"), {
+        method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
+      }));
+      putBinary.push({ path: row.path, hash: digest, expect: null });
+    } else {
+      create.push({ path: row.path, text: decoder.decode(bytes) });
+    }
+  }
+  for (const row of deletes) {
+    if (!row.local) continue;
+    if (row.local.kind === "text") dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
+    deleteFiles.push({ path: row.path, expect: row.local.serverHash ?? row.local.hash });
+  }
+
+  const response = await fetch(endpoint(slug, "/source-change"), {
+    method: "POST",
+    body: JSON.stringify({
+      operation: `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`,
+      change: { dependencies, patches, create, delete: deleteFiles, put_binary: putBinary },
+      sync: { provider: "dropbox", message: "Dropbox sync" },
+    }),
+    headers: authHeaders(key, "application/json"),
+  });
+  await jsonResponse(response);
+}

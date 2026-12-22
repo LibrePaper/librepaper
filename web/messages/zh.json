@@ -3857,5 +3857,206 @@
   "newproject_storage_exceeded": "所选文件共占用 {size}。剩余存储空间为 {remaining}。请删除文件或释放空间后重试。",
   "common_project_storage_full": "项目所有者没有足够的存储空间来保存此文件。请释放空间或选择较小的文件。",
   "common_server_storage_full": "服务器没有足够的存储空间来接收此次上传。请稍后重试。",
-  "common_upload_check_failed": "无法检查可用存储空间。请重试。"
+  "common_upload_check_failed": "无法检查可用存储空间。请重试。",
+  "dropbox_title": "Dropbox",
+  "dropbox_connect": "连接 Dropbox",
+  "dropbox_folder_label": "项目文件夹",
+  "dropbox_choose_folder": "选择文件夹",
+  "dropbox_change_folder": "更改文件夹",
+  "dropbox_folder_root": "Dropbox 根目录",
+  "dropbox_folder_empty": "没有子文件夹。",
+  "dropbox_folder_failed": "无法加载 Dropbox 文件夹。",
+  "dropbox_connect_failed": "无法连接 Dropbox。",
+  "dropbox_disconnect": "断开 Dropbox",
+  "dropbox_last_sync": "上次同步时间：{time}",
+  "dropbox_never_synced": "尚未同步",
+  "dropbox_preview_loading": "正在检查文件…",
+  "dropbox_preview_empty": "所有内容均为最新。",
+  "dropbox_action": "针对 {path}",
+  "dropbox_keep_local": "保留 LibrePaper",
+  "dropbox_keep_remote": "保留 Dropbox",
+  "dropbox_view_diff": "查看文本更改",
+  "dropbox_diff_local": "本地版本",
+  "dropbox_diff_remote": "Dropbox 版本",
+  "dropbox_delete_choice": "文件已在 {side} 删除",
+  "dropbox_delete_restore_local": "保留本地副本",
+  "dropbox_delete_remote": "从 Dropbox 删除",
+  "dropbox_delete_local": "删除本地副本",
+  "dropbox_confirm": "应用同步",
+  "dropbox_busy": "正在同步…",
+  "dropbox_sync_failed": "同步已停止。再次应用同步前，请重新预览文件。",
+  "dropbox_close_diff": "关闭比较",
+  "dropbox_preview_failed": "无法比较项目与 Dropbox。",
+  "dropbox_diff_failed": "无法加载此文本比较。",
+  "dropbox_blocked_files": "部分文件需要处理后才能同步。",
+  "dropbox_blocked_label": "受阻文件",
+  "dropbox_local_side": "LibrePaper",
+  "dropbox_confirm_title": "确认 Dropbox 同步",
+  "dropbox_choose_resolution": "选择如何解决此差异。",
+  "dropbox_diff_binary": "此文件不包含可比较的文本。",
+  "dropbox_folder_scope_error": "请在 Dropbox 应用设置中启用 {scope}，然后断开连接并重新连接。",
+  "dropbox_folder_error_detail": "无法加载文件夹（状态 {status}，{tag}）。",
+  "dropbox_check": "检查更改",
+  "dropbox_intro": "将项目文件与 Dropbox 中的文件夹同步。",
+  "dropbox_disconnect_title": "断开 Dropbox？",
+  "dropbox_disconnect_body": "两个位置中的文件都将保持不变。",
+  "dropbox_expired": "Dropbox 连接已过期。",
+  "dropbox_reconnect": "重新连接 Dropbox",
+  "dropbox_missing": "关联的文件夹不可用。",
+  "dropbox_stale": "文件已更改。同步前请检查更改。",
+  "dropbox_partial": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "停止前已同步 {count} 个文件"
+      }
+    }
+  ],
+  "dropbox_uploads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "上传 {count} 项"
+      }
+    }
+  ],
+  "dropbox_downloads": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "下载 {count} 项"
+      }
+    }
+  ],
+  "dropbox_skipped": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "跳过 {count} 项"
+      }
+    }
+  ],
+  "dropbox_deletions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "删除 {count} 项"
+      }
+    }
+  ],
+  "dropbox_unresolved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "请解决 {count} 个冲突以继续。"
+      }
+    }
+  ],
+  "dropbox_sync_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "同步 {count} 个文件"
+      }
+    }
+  ],
+  "dropbox_delete_here": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "从 LibrePaper 删除 {count} 个文件？"
+      }
+    }
+  ],
+  "dropbox_delete_there": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "从 Dropbox 删除 {count} 个文件？"
+      }
+    }
+  ],
+  "dropbox_pending": "待处理更改",
+  "dropbox_conflicts": "冲突",
+  "dropbox_other": "其他更改",
+  "dropbox_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=*": "{count} 个文件"
+      }
+    }
+  ],
+  "dropbox_upload": "上传",
+  "dropbox_differ": "版本不同，无法确定安全的处理方向。",
+  "dropbox_bulk": "批量操作",
+  "dropbox_upload_all": "上传所有符合条件的文件",
+  "dropbox_download_all": "下载所有符合条件的文件",
+  "dropbox_skip_all": "全部跳过",
+  "dropbox_reset": "重置操作",
+  "dropbox_failed": "同步失败。",
+  "dropbox_use_folder": "使用此文件夹",
+  "dropbox_filter_folders": "筛选文件夹",
+  "dropbox_no_matches": "没有匹配的文件夹。",
+  "dropbox_manage": "管理连接"
 }

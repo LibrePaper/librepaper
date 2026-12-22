@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { contentHash, configured, createDropboxClient } from '../../src/lib/dropbox/api.js';
+
+test('Dropbox API remains unconfigured without an app key', () => {
+  assert.equal(configured, false);
+});
+
+test('contentHash follows Dropbox block hash encoding', async () => {
+  const reference = (bytes) => {
+    const blocks = [];
+    for (let i = 0; i < bytes.length; i += 4 * 1024 * 1024) {
+      blocks.push(createHash('sha256').update(bytes.subarray(i, i + 4 * 1024 * 1024)).digest());
+    }
+    return createHash('sha256').update(Buffer.concat(blocks)).digest('hex');
+  };
+  const empty = new Uint8Array();
+  const multiBlock = Uint8Array.from({ length: 4 * 1024 * 1024 + 19 }, (_, i) => i % 251);
+  assert.equal(await contentHash(empty), reference(empty));
+  assert.equal(await contentHash(multiBlock), reference(multiBlock));
+});
+
+test('OAuth callback returns state and code on a state-keyed same-origin channel', async () => {
+  const html = await readFile(new URL('../../public/dropbox-callback.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../../public/dropbox-callback.js', import.meta.url), 'utf8');
+  assert.match(html, /src="\/dropbox-callback\.js"/);
+  assert.match(script, /state, code, error/);
+  assert.match(script, /new BroadcastChannel\(`librepaper-dropbox:\$\{state\}`\)/);
+  assert.match(script, /channel\.postMessage\(\{ type: 'librepaper-dropbox-oauth', state, code, error \}\)/);
+  const api = await readFile(new URL('../../src/lib/dropbox/api.js', import.meta.url), 'utf8');
+  assert.match(api, /new BroadcastChannel\(`librepaper-dropbox:\$\{state\}`\)/);
+  assert.doesNotMatch(api, /popup\.closed|window\.opener/);
+});
+
+test('Dropbox client lists recursive relative paths and uses revisions for writes', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith('/files/list_folder')) return Response.json({ entries: [
+      { '.tag': 'file', path_display: '/Root/Sub/Doc.tex', rev: 'r1', content_hash: 'h1' },
+    ], has_more: false });
+    if (String(url).endsWith('/files/upload')) return Response.json({ rev: 'r2', content_hash: 'h2' });
+    if (String(url).endsWith('/files/delete_v2')) return Response.json({ metadata: { '.tag': 'file' } });
+    return new Response(null, { status: 200 });
+  };
+  const client = createDropboxClient('test-token', 'account', Date.now() + 60_000);
+  assert.deepEqual(await client.listFiles('/Root'), [{ path: 'Sub/Doc.tex', rev: 'r1', hash: 'h1' }]);
+  const listArgs = JSON.parse(calls[0].options.body);
+  assert.equal(listArgs.recursive, true);
+  assert.deepEqual(await client.upload('/Root/Sub/Doc.tex', new Uint8Array([1]), 'r1'), { rev: 'r2', hash: 'h2' });
+  const uploadArgs = JSON.parse(calls[1].options.headers['Dropbox-API-Arg']);
+  assert.deepEqual(uploadArgs.mode, { '.tag': 'update', update: 'r1' });
+  await client.remove('/Root/Sub/Doc.tex', 'r2');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { path: '/Root/Sub/Doc.tex', parent_rev: 'r2' });
+});
+
+test('Dropbox client rejects stale download revisions and missing delete revisions', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response('bytes', { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'newer' }) } });
+  const client = createDropboxClient('test-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.download('/doc.tex', 'older'), /revision changed/);
+  await assert.rejects(client.remove('/doc.tex', null), /revision are required/);
+});
+
+test('folder listing exposes only safe structured Dropbox error fields', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => Response.json({ error: { '.tag': 'missing_scope', required_scope: 'files.metadata.read', token: 'secret' }, error_summary: 'also/bad' }, { status: 403 });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.listFolders(''), (error) => {
+    assert.equal(error.status, 403);
+    assert.equal(error.tag, 'missing_scope');
+    assert.equal(error.requiredScope, 'files.metadata.read');
+    assert.equal(JSON.stringify(error).includes('secret'), false);
+    assert.equal(error.token, undefined);
+    return true;
+  });
+});
+
+test('folder listing checks a provided token scope before requesting', async () => {
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000, 'files.content.read');
+  await assert.rejects(client.listFolders(''), (error) => error.tag === 'missing_scope' && error.requiredScope === 'files.metadata.read');
+  await assert.rejects(client.listFiles(''), (error) => error.tag === 'missing_scope' && error.requiredScope === 'files.metadata.read');
+});
+
+test('expired and missing Dropbox paths keep safe status tags', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const expired = createDropboxClient('secret-token', 'account', Date.now() - 1);
+  await assert.rejects(expired.listFiles(''), (error) => error.status === 401 && error.tag === 'expired');
+
+  globalThis.fetch = async () => Response.json({ error: { path: { '.tag': 'not_found' } } }, { status: 409 });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.listFiles('/gone'), (error) => error.status === 409 && error.tag === 'not_found');
+  assert.equal(client.displayName, null);
+});
+
+test('Dropbox preserves missing-scope 401 and tags stale upload conflicts', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const client = createDropboxClient('secret-token', 'account', Date.now() + 60_000);
+  globalThis.fetch = async () => Response.json({ error: { '.tag': 'missing_scope', required_scope: 'files.content.write' } }, { status: 401 });
+  await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), null), (error) => {
+    assert.equal(error.status, 401);
+    assert.equal(error.tag, 'missing_scope');
+    assert.equal(error.requiredScope, 'files.content.write');
+    return true;
+  });
+
+  globalThis.fetch = async () => Response.json({ error: { path: { '.tag': 'conflict' } } }, { status: 409 });
+  await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), 'r1'), (error) => error.status === 409 && error.tag === 'stale' && error.stale === true);
+});

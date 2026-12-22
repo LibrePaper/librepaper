@@ -28,6 +28,7 @@ export const nav = [
   { path: "collaborate", label: "Collaborate" },
   { path: "git", label: "Git" },
   { path: "agents", label: "Agents" },
+  { path: "dropbox", label: "Dropbox sync" },
   { path: "cli", label: "Command line" },
   {
     label: "Editors",
