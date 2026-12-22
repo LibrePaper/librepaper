@@ -19,6 +19,9 @@ use crate::Error;
 /// How many pushed versions a state remembers until a pull meets them.
 const MAX_PUSHED: usize = 200;
 
+// Match the server's exact conflict until it exposes a distinct reason.
+const EXPIRED_SYNC_KEY: &str = "the sync operation key expired or is dated too far in the future; refresh the project before trying again";
+
 #[derive(Clone, Debug)]
 pub struct PushOptions {
     /// What the version is called in the project's history.
@@ -300,8 +303,9 @@ fn is_operation_validation_refusal(error: &Error, request: &Value) -> bool {
 
 /// Posts the request a pending push holds and settles the state by what the
 /// server said. Only the effects saved with the request are applied. A
-/// refusal clears the attempt and leaves the baseline where it was; an error
-/// keeps the attempt, key and effects, for the next push. `renamed` is how
+/// refusal clears the attempt and leaves the baseline where it was. An
+/// expired key requires a fresh comparison of its paths. Other ambiguous
+/// errors keep the attempt, key and effects for the next push. `renamed` is how
 /// many of the files are renames, which the summary counts once.
 async fn settle_pending(
     client: &Client,
@@ -313,6 +317,22 @@ async fn settle_pending(
 ) -> Result<PushOutcome, Error> {
     let slug = state.link.slug.clone();
     let sent = match send(client, &slug, &pending.request).await {
+        Err(Error::Http { status: 409, detail }) if detail == EXPIRED_SYNC_KEY => {
+            // An unavailable receipt leaves the original outcome unknown.
+            state.uncertain.extend(
+                pending
+                    .upsert_files
+                    .keys()
+                    .chain(&pending.deleted_paths)
+                    .cloned(),
+            );
+            state.pending = None;
+            store.save(state)?;
+            return Err(Error::Http {
+                status: 409,
+                detail: "The server can no longer confirm the previous push. Refresh the project and review your local changes before pushing again.".into(),
+            });
+        }
         Err(error)
             if is_sync_validation_refusal(&error)
                 && (!replay || is_operation_validation_refusal(&error, &pending.request)) =>
@@ -1872,6 +1892,57 @@ mod tests {
         assert_eq!(posted.len(), 4);
         assert!(posted.iter().all(|body| body["operation"] == key.as_str()));
         assert!(store.load().unwrap().unwrap().pending.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_expired_key_requires_refresh_before_resending_affected_paths() {
+        let server = Fake::start().await;
+        server.script(vec![
+            Answer::Drop,
+            Answer::Drop,
+            Answer::Drop,
+            Answer::Reply(409, json!({"reason": "conflict", "error": "stored sync receipt is incomplete"})),
+            Answer::Reply(409, json!({"reason": "conflict", "error": EXPIRED_SYNC_KEY})),
+        ]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client();
+        assert!(matches!(
+            push(&client, dir.path(), &store, &options(None)).await,
+            Err(Error::Network(_))
+        ));
+        let before = store.load().unwrap().unwrap();
+        let request = before.pending.as_ref().unwrap().request.clone();
+
+        assert!(matches!(
+            retry_pending(&client, &store).await,
+            Err(Error::Http { status: 409, .. })
+        ));
+        assert_eq!(store.load().unwrap().unwrap().pending.unwrap().request, request);
+
+        write(dir.path(), "a.tex", b"newer local edit\n");
+        write(dir.path(), "b.tex", b"new file\n");
+        assert!(matches!(
+            push(&client, dir.path(), &store, &options(None)).await,
+            Err(Error::Http { status: 409, detail }) if detail.contains("Refresh the project")
+        ));
+        let after = store.load().unwrap().unwrap();
+        assert!(after.pending.is_none());
+        assert_eq!(after.head, before.head);
+        assert_eq!(after.web_head, before.web_head);
+        assert!(after.files.is_empty() && after.pushed.is_empty());
+        assert_eq!(after.uncertain, ["a.tex".to_string()].into_iter().collect());
+        assert_eq!(std::fs::read(dir.path().join("a.tex")).unwrap(), b"newer local edit\n");
+        assert_eq!(std::fs::read(dir.path().join("b.tex")).unwrap(), b"new file\n");
+
+        assert_eq!(
+            push(&client, dir.path(), &store, &options(None)).await.unwrap(),
+            PushOutcome::Refused { paths: vec!["a.tex".into()] }
+        );
+        let posted = server.posted();
+        assert_eq!(posted.len(), 5);
+        assert!(posted.iter().all(|body| *body == request));
     }
 
     #[tokio::test]
