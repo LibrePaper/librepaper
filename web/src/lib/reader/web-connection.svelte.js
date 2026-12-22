@@ -39,10 +39,10 @@ const INTERRUPTED = m.web_connection_interrupted_default();
 const realWait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const realOpen = (/** @type {string} */ url) => { globalThis.open?.(url, "_blank", "noopener"); };
 
-/// Whether the desktop app refused `login/complete` only because the code has
-/// not been approved yet.
 const isStaleReview = (/** @type {any} */ error) => error?.status === 409 && ["review-stale", "review-required"].includes(error.body?.reason);
 
+/// Whether the desktop app refused `login/complete` only because the code has
+/// not been approved yet.
 const isPending = (/** @type {any} */ error) => error?.status === 400 && error?.body?.error === LOGIN_PENDING;
 
 const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.map(String) : []);
