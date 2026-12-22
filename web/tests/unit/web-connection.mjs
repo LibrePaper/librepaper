@@ -159,7 +159,7 @@ const summary = (/** @type {any} */ last) => {
   assert.equal(await web.choose(), "/home/me/My Papers");
   assert.equal(busyDuringChoice, "choose");
   assert.equal(web.state.busy, "");
-  assert.equal(web.state.status, before);
+  assert.deepEqual(web.state.status, before);
   assert.equal(web.state.last, null);
   assert.equal(web.state.refusal, null);
   assert.equal(web.state.problem, "");
@@ -220,7 +220,7 @@ const summary = (/** @type {any} */ last) => {
   const web = createWebConnection({ api, project });
   await web.connectLocal("/x");
   assert.equal(calls.filter(([name]) => name === "checkConnection").length, 1);
-  assert.equal(web.state.check.status, local);
+  assert.deepEqual(web.state.check.status, local);
   assert.equal(web.state.busy, "");
 }
 
