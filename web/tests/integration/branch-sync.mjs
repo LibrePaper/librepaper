@@ -9,7 +9,7 @@
 // Needs what sync-cli.mjs needs; `tools/dev/db branch-sync-test` provides it.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateSync } from "node:zlib";
 import { createProjectSession } from "../../src/lib/project-session.js";
-import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
+import { listChanges, reject, trackedSplice } from "../../src/lib/track-changes.js";
 import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
 
 const deployment = await startDeployment({
@@ -360,6 +360,90 @@ try {
     assert.equal(refused.body.reason, "suggestion");
     assert.equal(refused.body.path, "appendix.md");
     assert.equal(await open(), 1);
+  });
+
+  // A normal clone on disk as the target. The system folder chooser cannot run
+  // headless, so the test writes what choosing a folder stores: a grant that
+  // lets this project use the folder's path as its remote, and the branch record
+  // that names it. Then `connect` without a url reconnects the known repository,
+  // as the page does after a restart. Both files are keyed by hashes of the
+  // project address (Target::new and RemoteGrants::file), which are the same
+  // strings the service computes.
+  const clone = join(root, "my papers");
+  git(root, "clone", "--quiet", remote, clone);
+  assert.equal(gitText(clone, "branch", "--show-current"), "main");
+  const hashed = (text) => createHash("sha256").update(text).digest("hex").slice(0, 32);
+  const projectAddress = `${site}/docs/${slug}`;
+  await ok("disconnect");
+  const stateHome = join(home, "state");
+  mkdirSync(join(stateHome, "remote-grants"), { recursive: true });
+  writeFileSync(join(stateHome, "remote-grants", `${hashed(`${projectAddress}\n${clone}`)}.json`), JSON.stringify({ project: projectAddress, url: clone }), { mode: 0o600 });
+  mkdirSync(join(stateHome, "librepaper/local/branches"), { recursive: true });
+  writeFileSync(join(stateHome, "librepaper/local/branches", `${hashed(projectAddress)}.json`), JSON.stringify({ project: projectAddress, url: clone, branch: "main", local: true }), { mode: 0o600 });
+  const linked = await ok("connect", {});
+  assert.deepEqual([linked.connected, linked.local, linked.url, linked.branch], [true, true, clone, "main"]);
+  // Start where both sides agree: the suggestion left open above is rejected,
+  // then whatever is still different goes across, one direction at a time.
+  await onWeb((session) => {
+    for (const change of listChanges(session.doc)) reject(session.doc, change.id);
+  });
+  const settle = await ok("check");
+  if (settle.rows.length) {
+    await moves(settle, "toProject");
+    await moves(await ok("check"), "toTarget");
+  }
+  assert.deepEqual((await ok("check")).rows, []);
+
+  await scenario("a clone on disk takes a push into its files", async () => {
+    const before = tip();
+    await editOnWeb("paper.md", "Fourth line.", "Fourth line, web one.");
+    await moves(await ok("check"), "toTarget", ["paper.md"], { message: "Edit from the web" });
+    assert.ok(readFileSync(join(clone, "paper.md"), "utf8").includes("Fourth line, web one."));
+    assert.equal(gitText(clone, "status", "--porcelain"), "");
+    assert.equal(gitText(clone, "log", "-1", "--format=%s"), "Edit from the web");
+    assert.equal(tip(), before, "the bare remote did not move");
+  });
+
+  await scenario("commits in the clone reach the project", async () => {
+    const text = readFileSync(join(clone, "paper.md"), "utf8");
+    writeFileSync(join(clone, "paper.md"), `${text}Clone line.\n`);
+    git(clone, "commit", "--quiet", "-am", "Commit in the clone");
+    const review = await ok("check");
+    assert.equal(kinds(review)["paper.md"], "import");
+    await moves(review, "toProject", ["paper.md"]);
+    assert.ok((await texts()).texts["paper.md"].includes("Clone line."));
+  });
+
+  await scenario("an edit without a commit is named and never overwritten", async () => {
+    const text = readFileSync(join(clone, "paper.md"), "utf8");
+    writeFileSync(join(clone, "paper.md"), `${text}Uncommitted on disk.\n`);
+    await editOnWeb("appendix.md", "More.", "More from the web.");
+    const review = await ok("check");
+    assert.ok(review.uncommitted.includes("paper.md"), JSON.stringify(review.uncommitted));
+    const head = gitText(clone, "rev-parse", "HEAD");
+    const refused = await move(review, "toTarget");
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.reason, "dirty");
+    assert.ok(refused.body.paths.includes("paper.md"));
+    assert.ok(readFileSync(join(clone, "paper.md"), "utf8").includes("Uncommitted on disk."));
+    assert.equal(gitText(clone, "rev-parse", "HEAD"), head, "the clone's branch did not move");
+    git(clone, "commit", "--quiet", "-am", "Commit the disk edit");
+    const next = await ok("check");
+    assert.equal(next.uncommitted, undefined);
+    await moves(next, "toTarget");
+    await moves(await ok("check"), "toProject");
+    assert.ok(readFileSync(join(clone, "appendix.md"), "utf8").includes("More from the web."));
+    assert.ok(readFileSync(join(clone, "paper.md"), "utf8").includes("Uncommitted on disk."));
+    const held = (await texts()).texts;
+    assert.ok(held["appendix.md"].includes("More from the web."));
+    assert.ok(held["paper.md"].includes("Uncommitted on disk."));
+    assert.deepEqual((await ok("check")).rows, []);
+  });
+
+  await scenario("the clone's own remote still works", async () => {
+    git(clone, "push", "--quiet", "origin", "HEAD:main");
+    assert.equal(tip(), gitText(clone, "rev-parse", "HEAD"));
+    git(clone, "fsck", "--strict");
   });
 
   await scenario("the repository is an ordinary one", async () => {
