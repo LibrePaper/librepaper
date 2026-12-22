@@ -3922,51 +3922,13 @@
       }
     }
   ],
-  "syncfolderchanges_target_changed": "Changed in {target}",
-  "syncfolderchanges_target_push": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Push {count} file to {target}",
-        "countPlural=*": "Push {count} files to {target}"
-      }
-    }
-  ],
-  "syncfolderreview_target_delete": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Delete {count} file from {target}?",
-        "countPlural=*": "Delete {count} files from {target}?"
-      }
-    }
-  ],
   "syncprogress_files": "Syncing files… {completed} of {total}",
   "syncprogress_cancelled": "Sync cancelled.",
-  "syncprovider_version": "Pulled from {target}",
   "syncprovider_connect_failed": "Could not connect.",
   "syncprovider_disconnect_failed": "Could not disconnect.",
   "syncprovider_permission_denied": "You do not have access to these files.",
   "syncprovider_status_failed": "Could not read the connection.",
   "syncprovider_preview_failed": "Could not check for changes.",
-  "syncprovider_history_unavailable": "History is unavailable for this sync target.",
-  "syncprovider_ignore_unavailable": "Ignore rules are unavailable for this sync target.",
-  "syncprovider_unavailable": "The sync target is unavailable.",
-  "syncprovider_empty_target": "{target} has no files. Check that it is the right place.",
   "syncprogress_failed_path": "Sync stopped at {path}.",
   "sync_conflicts": "File conflicts",
   "sync_keep": "Keep:",

@@ -3922,51 +3922,13 @@
       }
     }
   ],
-  "syncfolderchanges_target_changed": "Modifié dans {target}",
-  "syncfolderchanges_target_push": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Envoyer {count} fichier vers {target}",
-        "countPlural=*": "Envoyer {count} fichiers vers {target}"
-      }
-    }
-  ],
-  "syncfolderreview_target_delete": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Supprimer {count} fichier de {target}?",
-        "countPlural=*": "Supprimer {count} fichiers de {target}?"
-      }
-    }
-  ],
   "syncprogress_files": "Synchronisation des fichiers… {completed} sur {total}",
   "syncprogress_cancelled": "Synchronisation annulée.",
-  "syncprovider_version": "Récupéré depuis {target}",
   "syncprovider_connect_failed": "Connexion impossible.",
   "syncprovider_disconnect_failed": "Déconnexion impossible.",
   "syncprovider_permission_denied": "Vous n’avez pas accès à ces fichiers.",
   "syncprovider_status_failed": "Impossible de lire l’état de la connexion.",
   "syncprovider_preview_failed": "Impossible de vérifier les modifications.",
-  "syncprovider_history_unavailable": "L’historique est indisponible pour cette cible de synchronisation.",
-  "syncprovider_ignore_unavailable": "Les règles d’exclusion sont indisponibles pour cette cible de synchronisation.",
-  "syncprovider_unavailable": "La cible de synchronisation est indisponible.",
-  "syncprovider_empty_target": "{target} ne contient aucun fichier. Vérifiez qu’il s’agit du bon emplacement.",
   "syncprogress_failed_path": "La synchronisation s’est arrêtée sur {path}.",
   "sync_conflicts": "Conflits de fichiers",
   "sync_keep": "Garder :",
