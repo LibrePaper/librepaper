@@ -70,6 +70,12 @@ pub(super) fn failed(error: &Error) -> Failure {
             error: error.to_string(),
         }
         .reply(),
+        Error::UnreviewedDeletions(paths) => {
+            let (status, mut body) = super::git::refuse_because(409, "review-stale", &error.to_string());
+            body["paths"] = json!(paths);
+            (status, body)
+        }
+        Error::ReviewStale => super::git::refuse_because(409, "review-stale", &error.to_string()),
         Error::SyncBusy => refuse(409, "another git operation is running for this repository"),
         Error::OtherProject { .. } => refuse(409, &error.to_string()),
         Error::BranchNeedsRepository | Error::Link(_) | Error::Rules(_) | Error::Invalid(_) => {

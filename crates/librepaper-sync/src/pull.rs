@@ -120,9 +120,59 @@ pub async fn pull(
         store.save(&state)?;
     }
     match store.repository() {
-        Some(root) => pull_repository(client, root, store, options, state).await,
+        Some(root) => pull_repository(client, root, store, options, state, None).await,
         None => pull_folder(client, dir, store, options, state).await,
     }
+}
+
+/// Fetches Git versions only if the current snapshot is the one reviewed.
+pub async fn pull_reviewed(
+    client: &Client,
+    store: &dyn StateStore,
+    options: &PullOptions,
+    revision: &str,
+) -> Result<PullOutcome, Error> {
+    let root = store.repository().ok_or(Error::BranchNeedsRepository)?;
+    let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    state.refuse_while_pending()?;
+    if state.pin_branch(Some(root), options.branch.as_deref())? {
+        store.save(&state)?;
+    }
+    pull_repository(client, root, store, options, state, Some(revision)).await
+}
+
+/// Merges the saved project tip by object ID, without reading newer versions.
+pub fn merge_reviewed(
+    store: &dyn StateStore,
+    reference: Option<&str>,
+) -> Result<PullOutcome, Error> {
+    let root = store.repository().ok_or(Error::BranchNeedsRepository)?;
+    let git = Git::at(root);
+    let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    state.refuse_while_pending()?;
+    recheck_branch(&git, &mut state)?;
+    if git.rev(MAIN_REF).as_deref() != reference {
+        return Err(Error::ReviewStale);
+    }
+    let Some(tip) = reference else {
+        return Ok(PullOutcome::UpToDate);
+    };
+    let Some(fetched) = &state.fetched else {
+        return Ok(PullOutcome::UpToDate);
+    };
+    if fetched.commit != tip {
+        return Err(Error::ReviewStale);
+    }
+    let merge = merge_fetched(&git, tip)?;
+    if matches!(merge, MergeOutcome::FastForward | MergeOutcome::Merged | MergeOutcome::AlreadyMerged) {
+        promote(&git, &mut state);
+        store.save(&state)?;
+    }
+    Ok(PullOutcome::Repository {
+        versions: Vec::new(),
+        merge,
+        trimmed: false,
+    })
 }
 
 // ---------------------------------------------------------------- versions
@@ -256,11 +306,23 @@ async fn pull_repository(
     store: &dyn StateStore,
     options: &PullOptions,
     mut state: State,
+    revision: Option<&str>,
 ) -> Result<PullOutcome, Error> {
     let git = Git::at(root);
     let settled = settle(&git, &mut state);
     let slug = state.link.slug.clone();
     let found = discover(client, &slug, state.pulled, state.web_head.as_deref()).await?;
+    // Read the snapshot after discovery so a concurrently created named
+    // version cannot be imported under an approval for an older file map.
+    let snapshot = if let Some(revision) = revision {
+        let snapshot = client.head(&slug).await?;
+        if crate::preview::snapshot_revision(&snapshot)? != revision {
+            return Err(Error::ReviewStale);
+        }
+        Some(snapshot)
+    } else {
+        None
+    };
     let nothing_new = found.is_quiet(&state);
     let pending = state.fetched.is_some();
     // A trim is said even when the project holds what the chain already has,
@@ -310,6 +372,7 @@ async fn pull_repository(
             &found,
             &rules,
             &options.exclude,
+            snapshot,
         )
         .await?;
         if versions.is_empty() && state.fetched.is_none() {
@@ -327,7 +390,7 @@ async fn pull_repository(
 
     let merge = if options.merge {
         recheck_branch(&git, &mut state)?;
-        merge_fetched(&git)?
+        merge_fetched(&git, MAIN_REF)?
     } else {
         MergeOutcome::Skipped
     };
@@ -362,6 +425,7 @@ async fn fetch(
     found: &Discovery,
     rules: &Rules,
     exclude: &[String],
+    current: Option<Snapshot>,
 ) -> Result<Vec<VersionCommit>, Error> {
     let slug = state.link.slug.clone();
     let host = state
@@ -438,7 +502,10 @@ async fn fetch(
     // The project as it stands comes after the named versions, so an edit
     // nobody named still lands, and lands last. The history page was read
     // first, so its identity cannot be newer than what is read here.
-    let mut snapshot = client.head(&slug).await?;
+    let mut snapshot = match current {
+        Some(snapshot) => snapshot,
+        None => client.head(&slug).await?,
+    };
     snapshot.retain_synced(rules);
     // The files of the project as the web holds them, the paths left out of
     // the commit included, so lifting an exclusion later reads as a change
@@ -565,11 +632,11 @@ fn said(output: &crate::git::Output) -> String {
     .to_string()
 }
 
-fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
-    crate::check_merge_ignored(git.dir(), MAIN_REF)?;
+fn merge_fetched(git: &Git, tip: &str) -> Result<MergeOutcome, Error> {
+    crate::check_merge_ignored(git.dir(), tip)?;
     let before = git.rev("HEAD");
     let mut output = git.output(
-        &["merge", "--no-edit", "--no-overwrite-ignore", MAIN_REF],
+        &["merge", "--no-edit", "--no-overwrite-ignore", tip],
         None,
         &[],
     )?;
@@ -583,7 +650,7 @@ fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
                 "--no-edit",
                 "--allow-unrelated-histories",
                 "--no-overwrite-ignore",
-                MAIN_REF,
+                tip,
             ],
             None,
             &[],
@@ -593,7 +660,7 @@ fn merge_fetched(git: &Git) -> Result<MergeOutcome, Error> {
         let after = git.rev("HEAD");
         return Ok(if after == before {
             MergeOutcome::AlreadyMerged
-        } else if after == git.rev(MAIN_REF) {
+        } else if after == git.rev(tip) {
             MergeOutcome::FastForward
         } else {
             MergeOutcome::Merged
@@ -1587,7 +1654,7 @@ mod tests {
             ],
         );
 
-        assert_eq!(merge_fetched(&git).unwrap(), MergeOutcome::Merged);
+        assert_eq!(merge_fetched(&git, MAIN_REF).unwrap(), MergeOutcome::Merged);
         assert_eq!(git.line(&["show", "HEAD:notes.txt"]).unwrap(), "mine");
         assert_eq!(git.line(&["show", "HEAD:a.tex"]).unwrap(), "two");
         assert_eq!(git.line(&["show", "HEAD:b.tex"]).unwrap(), "added");
@@ -1606,7 +1673,7 @@ mod tests {
         project_versions(&git, &[vec![("a.tex", "theirs\n")]]);
 
         assert_eq!(
-            merge_fetched(&git).unwrap(),
+            merge_fetched(&git, MAIN_REF).unwrap(),
             MergeOutcome::Conflicts(vec!["a.tex".into()])
         );
         assert!(git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"]));
@@ -2048,10 +2115,10 @@ mod tests {
         write(&git, "local.tex", "local\n");
         commit_all(&git, "Local");
         project_versions(&git, &[vec![("a.tex", "web\n")]]);
-        merge_fetched(&git).unwrap();
+        merge_fetched(&git, MAIN_REF).unwrap();
         let merged = git.rev("HEAD");
 
-        assert_eq!(merge_fetched(&git).unwrap(), MergeOutcome::AlreadyMerged);
+        assert_eq!(merge_fetched(&git, MAIN_REF).unwrap(), MergeOutcome::AlreadyMerged);
         assert_eq!(git.rev("HEAD"), merged);
     }
 

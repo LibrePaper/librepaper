@@ -281,6 +281,45 @@ pub(super) async fn initial_origin_creation_allowed(
     Ok(true)
 }
 
+/// The origin destination and the exact commit shown in a comparison.
+#[derive(serde::Serialize)]
+pub(super) struct ReviewedOrigin {
+    pub destination: String,
+    pub tip: Option<String>,
+    tracked: bool,
+}
+
+pub(super) async fn reviewed_origin(root: &Path, branch: &str) -> Result<ReviewedOrigin, Failure> {
+    let upstream = require_origin_upstream(root).await?;
+    let tracked = upstream.is_some();
+    let destination = upstream.unwrap_or_else(|| format!("refs/heads/{branch}"));
+    let tip = if tracked {
+        let tracking = format!("refs/remotes/origin/{}", destination.trim_start_matches("refs/heads/"));
+        commit_id(root, &tracking).await?
+    } else {
+        None
+    };
+    Ok(ReviewedOrigin { destination, tip, tracked })
+}
+
+impl ReviewedOrigin {
+    pub(super) async fn require_live(&self, root: &Path, url: &str) -> Result<(), Failure> {
+        if live_branch_tip(root, url, &self.destination).await? != self.tip {
+            return Err(super::connection_plan::stale_review());
+        }
+        if self.tracked && self.tip.is_none()
+            && !initial_origin_creation_is_valid(root, url, &self.destination).await?
+        {
+            return Err(refuse_because(
+                409,
+                "upstream-deleted",
+                "The origin branch this repository follows was deleted. Choose a new upstream before syncing.",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// The live tip of one origin branch; a deleted ref is distinct from outage.
 pub(super) async fn live_branch_tip(
     root: &Path,
@@ -826,10 +865,21 @@ pub(super) async fn run_pull(
 /// upstream.
 /// Pushes only while the branch captured before the preceding pull remains
 /// checked out.
+#[cfg(test)]
 pub(super) async fn run_push_for_branch(
     root: &Path,
     expected_branch: &str,
     approved_url: &str,
+) -> Result<Value, Failure> {
+    run_push_reviewed(root, expected_branch, approved_url, None, None).await
+}
+
+pub(super) async fn run_push_reviewed(
+    root: &Path,
+    expected_branch: &str,
+    approved_url: &str,
+    review: Option<&ReviewedOrigin>,
+    expected_head: Option<&str>,
 ) -> Result<Value, Failure> {
     require_repository(root)?;
     require_same_branch(root, expected_branch).await?;
@@ -847,12 +897,23 @@ pub(super) async fn run_push_for_branch(
     let source_oid = must(root, Limit::Local, &["rev-parse", "--verify", "HEAD"])
         .await?
         .text();
+    if expected_head.is_some_and(|head| head != source_oid) {
+        return Err(super::connection_plan::stale_review());
+    }
     let remotes = read_remotes(root).await?;
     let remote = pick_remote(&remotes)?;
     let configured_destination = require_origin_upstream(root).await?;
     let was_untracked = configured_destination.is_none();
     let (destination, lease) = if let Some(destination) = configured_destination {
-        match live_branch_tip(root, approved_url, &destination).await? {
+        let tip = if let Some(review) = review {
+            if !review.tracked || review.destination != destination {
+                return Err(super::connection_plan::stale_review());
+            }
+            review.tip.clone()
+        } else {
+            live_branch_tip(root, approved_url, &destination).await?
+        };
+        match tip {
             Some(tip) => {
                 clear_initial_origin_creation(root).await?;
                 let ancestry = run(
@@ -894,7 +955,16 @@ pub(super) async fn run_push_for_branch(
             }
         }
     } else {
-        (format!("refs/heads/{branch}"), None)
+        let destination = format!("refs/heads/{branch}");
+        let lease = if let Some(review) = review {
+            if review.tracked || review.destination != destination || review.tip.is_some() {
+                return Err(super::connection_plan::stale_review());
+            }
+            Some(format!("--force-with-lease={destination}:"))
+        } else {
+            None
+        };
+        (destination, lease)
     };
     let refspec = format!("{source_oid}:{destination}");
     require_same_branch(root, expected_branch).await?;
@@ -943,6 +1013,9 @@ pub(super) async fn run_push_for_branch(
             "pushed"
         };
         return Ok(json!({"status": state, "branch": branch, "remote": remote}));
+    }
+    if review.is_some() && output.said().contains("stale info") {
+        return Err(super::connection_plan::stale_review());
     }
     if remote::behind(&output.said()) {
         return Err(refuse_because(

@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use librepaper_base::digest::Digest;
 use serde::Serialize;
 
 use crate::client::Snapshot;
@@ -45,6 +46,32 @@ pub async fn preview(
     let git = Git::toplevel(dir);
     let here = scan(dir, &rules, git.as_ref(), exclude)?;
     Ok(plan(dir, &web, &here, &rules))
+}
+
+/// Compares the folder and returns the identity of the project files used.
+pub async fn preview_with_revision(
+    client: &Client,
+    dir: &Path,
+    link: &Link,
+    exclude: &[String],
+) -> Result<(Preview, String), Error> {
+    let rules = client.rules().await?;
+    let web = client.head(&link.slug).await?;
+    let revision = snapshot_revision(&web)?;
+    let git = Git::toplevel(dir);
+    let here = scan(dir, &rules, git.as_ref(), exclude)?;
+    Ok((plan(dir, &web, &here, &rules), revision))
+}
+
+/// The current project file identity, as used by a reviewed preview.
+pub async fn project_revision(client: &Client, link: &Link) -> Result<String, Error> {
+    snapshot_revision(&client.head(&link.slug).await?)
+}
+
+pub(crate) fn snapshot_revision(snapshot: &Snapshot) -> Result<String, Error> {
+    serde_json::to_vec(&snapshot.files)
+        .map(|bytes| Digest::of(&bytes).to_hex())
+        .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))
 }
 
 /// Sorts the paths of the two sides. A project path the rules refuse is

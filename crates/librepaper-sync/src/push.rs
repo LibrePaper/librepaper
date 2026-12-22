@@ -404,7 +404,33 @@ pub async fn push(
     store: &dyn StateStore,
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
+    push_inner(client, dir, store, options, None, None).await
+}
+
+/// Sends only the committed source and checked project snapshot that were approved.
+pub async fn push_reviewed(
+    client: &Client,
+    dir: &Path,
+    store: &dyn StateStore,
+    options: &PushOptions,
+    revision: &str,
+    deletions: Option<&[String]>,
+) -> Result<PushOutcome, Error> {
+    push_inner(client, dir, store, options, Some(revision), deletions).await
+}
+
+async fn push_inner(
+    client: &Client,
+    dir: &Path,
+    store: &dyn StateStore,
+    options: &PushOptions,
+    revision: Option<&str>,
+    deletions: Option<&[String]>,
+) -> Result<PushOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    if revision.is_some() {
+        state.refuse_while_pending()?;
+    }
     let git = store.repository().map(Git::at);
     // A merge that stopped with conflicts leaves markers in the files.
     if let Some(git) = &git {
@@ -472,6 +498,16 @@ pub async fn push(
         if plan.is_empty() {
             return Ok(settled.unwrap_or(PushOutcome::Nothing));
         }
+        if let Some(deletions) = deletions {
+            let unexpected: Vec<String> = plan.delete.iter()
+                .filter_map(|delete| delete["path"].as_str())
+                .filter(|path| !deletions.iter().any(|approved| approved == path))
+                .map(str::to_owned)
+                .collect();
+            if !unexpected.is_empty() {
+                return Err(Error::UnreviewedDeletions(unexpected));
+            }
+        }
         for (path, file) in &plan.uploads {
             upload(client, &slug, path, file).await?;
         }
@@ -483,6 +519,11 @@ pub async fn push(
             .filter(|author| !author.is_empty())
         {
             sync["author"] = json!(author);
+        }
+        if let Some(revision) = revision {
+            if crate::preview::project_revision(client, &state.link).await? != revision {
+                return Err(Error::ReviewStale);
+            }
         }
         let request_key = librepaper_base::util::new_request_key();
         let request = plan.body(&request_key, sync);
