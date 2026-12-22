@@ -141,6 +141,15 @@ async fn review_token(repo: &Path, project_revision: &str) -> Result<String, Fai
     Ok(librepaper_base::digest::Digest::of(parts.join("\n").as_bytes()).to_hex())
 }
 
+pub(super) async fn require_review_token(repo: &Path, supplied: Option<&str>) -> Result<(), Failure> {
+    let Some(supplied) = supplied else { return Ok(()); };
+    let current = review_token(repo, "none").await?;
+    if supplied != current {
+        return Err(refuse_because(409, "review-stale", "The repository changed after comparison. Compare again before syncing."));
+    }
+    Ok(())
+}
+
 /// The project's named versions fetched into `refs/librepaper/main`, and not
 /// merged into the branch.
 async fn web_fetch(inner: &Inner, connection: &Connection) -> Result<PullOutcome, Failure> {
@@ -1131,6 +1140,7 @@ async fn switch_branch(
     if current_branch_of(repo).await? == branch {
         return Ok(());
     }
+    let branch_changed = state.branch.as_deref().is_some_and(|previous| previous != branch);
     if !origin_branches(repo)
         .await?
         .iter()
@@ -1170,6 +1180,19 @@ async fn switch_branch(
     if state.branch.is_some() {
         state.branch = Some(branch.to_owned());
         changed = true;
+    }
+    // Agreement belongs to one branch. Carrying it to another branch can
+    // turn files that never existed there into deletion candidates.
+    if branch_changed {
+        state.head = None;
+        state.pulled = None;
+        state.web_head = None;
+        state.files.clear();
+        state.synced.clear();
+        state.pushed.clear();
+        state.fetched = None;
+        changed = true;
+        run(repo, Limit::Local, &["update-ref", "-d", "refs/librepaper/main"]).await?;
     }
     if is_first_sync(state) {
         if state.fetched.take().is_some() {
