@@ -477,6 +477,27 @@ async fn a_replayed_push_returns_the_first_label() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_push_rejects_an_asset_pruned_before_commit() {
+    let Some(d) = deployment("sync-missing-asset").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    let body = json!({
+        "operation": operation(),
+        "change": { "put_binary": [{
+            "path": "figures/chart.png",
+            "hash": sha("uploaded bytes that were pruned")
+        }] },
+        "sync": { "provider": "cli", "message": "Add chart" }
+    });
+
+    let (status, value) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 409, "{value}");
+    assert_eq!(label_count(&d).await, 0, "the refused batch writes no label");
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn a_push_is_refused_for_a_caller_who_cannot_edit() {
     let Some(d) = deployment("sync-push-refused").await else {
         return;

@@ -188,10 +188,16 @@ struct Exclusions {
 }
 
 impl Exclusions {
-    fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
+    fn new(dir: &Path, exclude: &[String], contents: &str) -> Result<Self, Error> {
         // All callers supply project-relative paths, including paths absent
         // from the checkout and paths read from another commit.
-        let mut builder = GitignoreBuilder::new(".");
+        let mut builder = GitignoreBuilder::new(dir);
+        let gitignore = dir.join(".gitignore");
+        if gitignore.is_file() {
+            if let Some(error) = builder.add(&gitignore) {
+                return Err(Error::Invalid(format!(".gitignore: {error}")));
+            }
+        }
         for (index, line) in contents.lines().enumerate() {
             builder
                 .add_line(None, &nfc(line))
@@ -237,7 +243,7 @@ pub(crate) fn scan(
     git: Option<&Git>,
     exclude: &[String],
 ) -> Result<Scan, Error> {
-    let exclusions = Exclusions::new(exclude, &read_ignore(dir)?)?;
+    let exclusions = Exclusions::new(dir, exclude, &read_ignore(dir)?)?;
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
         .ignore(false)

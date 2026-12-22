@@ -77,6 +77,9 @@ pub struct State {
     pub web_head: Option<String>,
     /// A web push posted and not yet known to have been settled.
     pub pending: Option<PendingPush>,
+    /// Identity of the directory first bound to this state. Detects a folder
+    /// removed and recreated at the same pathname on Unix.
+    pub directory_identity: Option<String>,
 }
 
 /// The state file's shape: the link flattened beside the rest.
@@ -100,6 +103,8 @@ struct Record {
     web_head: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pending: Option<PendingPush>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    directory_identity: Option<String>,
 }
 
 impl State {
@@ -116,6 +121,7 @@ impl State {
             branch: None,
             web_head: None,
             pending: None,
+            directory_identity: None,
         }
     }
 
@@ -125,6 +131,23 @@ impl State {
         match self.pending {
             Some(_) => Err(Error::PendingPush),
             None => Ok(()),
+        }
+    }
+
+    /// Binds legacy/unbound state to this directory or rejects a replacement.
+    pub fn bind_directory(&mut self, dir: &Path) -> Result<(), Error> {
+        let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
+        let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
+        #[cfg(unix)]
+        let identity = format!("{}:{}", std::os::unix::fs::MetadataExt::dev(&metadata), std::os::unix::fs::MetadataExt::ino(&metadata));
+        #[cfg(not(unix))]
+        let identity = canonical.to_string_lossy().into_owned();
+        match &self.directory_identity {
+            Some(previous) if previous != &identity => Err(Error::Invalid(
+                "this sync state belongs to a replaced directory; review it before syncing".into(),
+            )),
+            Some(_) => Ok(()),
+            None => { self.directory_identity = Some(identity); Ok(()) }
         }
     }
 
@@ -181,6 +204,7 @@ impl State {
             branch: self.branch.clone(),
             web_head: self.web_head.clone(),
             pending: self.pending.clone(),
+            directory_identity: self.directory_identity.clone(),
         };
         serde_json::to_vec_pretty(&record).map_err(|error| Error::State(error.to_string()))
     }
@@ -201,6 +225,7 @@ impl State {
             branch: record.branch,
             web_head: record.web_head,
             pending: record.pending,
+            directory_identity: record.directory_identity,
         })
     }
 }
@@ -398,6 +423,19 @@ mod tests {
             commit: Some("b".repeat(40)),
         });
         state
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn state_refuses_a_directory_recreated_at_the_same_path() {
+        let parent = tempfile::tempdir().unwrap();
+        let path = parent.path().join("workspace");
+        std::fs::create_dir(&path).unwrap();
+        let mut state = State::new(Link::parse("https://app.librepaper.org/docs/paper").unwrap());
+        state.bind_directory(&path).unwrap();
+        std::fs::rename(&path, parent.path().join("old-workspace")).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(state.bind_directory(&path).is_err());
     }
 
     #[test]

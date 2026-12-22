@@ -115,6 +115,7 @@ pub async fn pull(
     options: &PullOptions,
 ) -> Result<PullOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    if store.repository().is_none() { state.bind_directory(dir)?; }
     state.refuse_while_pending()?;
     if state.pin_branch(store.repository(), options.branch.as_deref())? {
         store.save(&state)?;
@@ -739,8 +740,8 @@ async fn pull_folder(
     web.retain_synced(rules);
     let here = scan(dir, rules, None, &options.exclude)?;
     leave_out(&mut web, &here);
-    let mut excluded = here.left_out(dir, web.files.keys());
-    excluded.extend(web.files.keys().filter(|path| here.excludes(path)).cloned());
+    let mut excluded = here.left_out(dir, web.files.keys().chain(state.files.keys()));
+    excluded.extend(web.files.keys().chain(state.files.keys()).filter(|path| here.excludes(path)).cloned());
     let hashes: BTreeMap<String, String> = here
         .files
         .iter()
@@ -755,12 +756,24 @@ async fn pull_folder(
         &options.theirs,
     );
 
+    // Finish every remote read before changing the folder. A failed download
+    // therefore leaves all targets and the saved baseline untouched.
+    let mut staged = BTreeMap::new();
+    for path in &plan.apply {
+        if let Some(record) = web.files.get(path) {
+            staged.insert(path.clone(), remote_bytes(
+                client, &slug, path, record, &web, here.files.get(path),
+            ).await?);
+        }
+    }
     let mut written = Vec::new();
     let mut trashed = Vec::new();
     for path in &plan.apply {
         match web.files.get(path) {
             Some(record) => {
-                write_remote(client, &slug, dir, path, record, &web, here.files.get(path)).await?;
+                let bytes = staged.get(path).ok_or_else(|| Error::Invalid(format!("{path} was not staged")))?;
+                recheck_target(dir, path, here.files.get(path))?;
+                write_file(dir, path, bytes)?;
                 written.push(path.clone());
             }
             None => {
@@ -803,17 +816,16 @@ fn leave_out(web: &mut Snapshot, here: &Scan) {
     web.texts.retain(|path, _| !here.excludes(path));
 }
 
-/// Writes one file of the web version. A text file keeps the line ending it
+/// Reads one file of the web version. A text file keeps the line ending it
 /// has; a new one gets LF.
-async fn write_remote(
+async fn remote_bytes(
     client: &Client,
     slug: &str,
-    dir: &Path,
     path: &str,
     record: &FileRecord,
     web: &Snapshot,
     existing: Option<&Local>,
-) -> Result<(), Error> {
+) -> Result<Vec<u8>, Error> {
     let bytes = match record.kind {
         Kind::Text => {
             let text = web
@@ -831,6 +843,10 @@ async fn write_remote(
     // The scan predates the network read above. Refuse to replace a file
     // whose bytes changed while the asset was downloading (or while the
     // request was otherwise in flight).
+    Ok(bytes)
+}
+
+fn recheck_target(dir: &Path, path: &str, existing: Option<&Local>) -> Result<(), Error> {
     if let Some(existing) = existing {
         let file = existing.disk().ok_or_else(|| Error::Invalid(format!(
             "{path} is not a plain folder file"
@@ -848,10 +864,10 @@ async fn write_remote(
         if current_sha != existing.sha {
             return Err(Error::Invalid(format!("{path} changed while the pull was in progress")));
         }
-    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(dir.join(path), error))? {
+    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(&dir.join(path), error))? {
         return Err(Error::Invalid(format!("{path} appeared while the pull was in progress")));
     }
-    write_file(dir, path, &bytes)
+    Ok(())
 }
 
 /// Replaces a file in one step, so an editor watching the folder never sees
@@ -1020,6 +1036,38 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn shared_sync_contract_matches_folder_reconciliation() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            base: Option<String>,
+            project: Option<String>,
+            target: Option<String>,
+            expected: String,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../../../tests/sync-contract.json"))
+            .expect("shared sync contract fixture");
+        for case in cases {
+            let hash = |value: &Option<String>| value.as_ref().map(|value| Digest::of(value.as_bytes()).to_hex());
+            let to_record = |value: &Option<String>| hash(value).map(|sha| FileRecord { kind: Kind::Text, sha });
+            let recorded = to_record(&case.base).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
+            let local = hash(&case.target).map(|sha| BTreeMap::from([("file.tex".to_string(), sha)])).unwrap_or_default();
+            let web = to_record(&case.project).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
+            let plan = reconcile(&recorded, &local, &web, &BTreeSet::new(), &[], &[]);
+            let expected = match case.expected.as_str() {
+                "same" => plan.apply.is_empty() && plan.conflicts.is_empty(),
+                "toTarget" => plan.apply == ["file.tex"] && plan.conflicts.is_empty(),
+                "toProject" => plan.kept == ["file.tex"] && plan.conflicts.is_empty(),
+                "deleteTarget" => plan.apply == ["file.tex"] && !web.contains_key("file.tex"),
+                "deleteProject" => plan.kept == ["file.tex"] && !local.contains_key("file.tex"),
+                "conflict" => plan.conflicts == ["file.tex"],
+                other => panic!("unknown contract outcome {other}"),
+            };
+            assert!(expected, "sync contract case: {}", case.name);
+        }
+    }
+
     fn none() -> BTreeSet<String> {
         BTreeSet::new()
     }
@@ -1171,6 +1219,7 @@ mod tests {
             ("new.tex", "1"),
         ]);
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        assert!(here.excludes("build/out.tex"), "ignore rules cover absent candidates too");
         let excluded = here.left_out(root, web.keys());
         assert_eq!(
             excluded.iter().map(String::as_str).collect::<Vec<_>>(),

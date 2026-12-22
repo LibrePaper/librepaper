@@ -405,6 +405,7 @@ pub async fn push(
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    if store.repository().is_none() { state.bind_directory(dir)?; }
     let git = store.repository().map(Git::at);
     // A merge that stopped with conflicts leaves markers in the files.
     if let Some(git) = &git {
