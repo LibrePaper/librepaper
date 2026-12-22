@@ -1,13 +1,6 @@
 import * as desktopFolders from "../desktop/folders.js";
 import { createSyncHistory } from "./history.js";
 
-const defaultActions = {
-  import: "import",
-  export: "export",
-  deletedLocal: "deleteRemote",
-  deletedRemote: "deleteLocal",
-};
-
 export function folderHistoryKey(project, root) {
   return `librepaper-folder-history:${JSON.stringify([project, root])}`;
 }
@@ -29,13 +22,7 @@ export function createFolderAdapter({ project, transport = desktopFolders, stora
     disconnect: async () => remember(await transport.disconnectFolder(project)),
     async snapshot() {
       const { review_token: revision, rows, empty_target: emptyTarget } = await transport.checkFolder(project);
-      return {
-        revision,
-        emptyTarget,
-        rows: rows.map((row) => row.kind === "deletedRemote" && emptyTarget
-          ? { ...row, kind: "conflict", action: "skip", emptyTarget: true }
-          : { ...row, action: defaultActions[row.kind] ?? "skip", emptyTarget: emptyTarget && !row.remote }),
-      };
+      return { revision, rows, emptyTarget };
     },
     async read(path, revision) {
       const result = await transport.readFolderFile(project, path, revision);

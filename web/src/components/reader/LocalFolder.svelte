@@ -242,7 +242,18 @@
       clearReview();
       refreshWhenSaved = true;
     } catch (failure) {
-      showError(failure, m.dropbox_failed());
+      if (failure?.body?.reason === "pending-stale") {
+        clearReview();
+        refreshWhenSaved = false;
+        try {
+          status = await sync.status();
+          error = m.dropbox_stale();
+        } catch (statusFailure) {
+          showError(statusFailure, m.localfolder_status_failed());
+        }
+      } else {
+        showError(failure, m.dropbox_failed());
+      }
     } finally {
       progress = null;
       busy = false;
