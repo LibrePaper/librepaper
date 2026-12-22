@@ -53,6 +53,17 @@ pub struct PendingPush {
     pub commit: Option<String>,
 }
 
+/// Intent saved before a plain-folder operation changes one path.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct FolderStep {
+    pub path: String,
+    /// The original local spelling, which may differ from the project path.
+    pub relative: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    pub record: Option<FileRecord>,
+}
+
 /// One record per working directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
@@ -80,6 +91,9 @@ pub struct State {
     /// Identity of the directory first bound to this state. Detects a folder
     /// removed and recreated at the same pathname on Unix.
     pub directory_identity: Option<String>,
+    /// Paths that need a fresh comparison before they can be sent again.
+    pub(crate) uncertain: BTreeSet<String>,
+    pub(crate) folder_step: Option<FolderStep>,
 }
 
 /// The state file's shape: the link flattened beside the rest.
@@ -105,6 +119,12 @@ struct Record {
     pending: Option<PendingPush>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     directory_identity: Option<String>,
+    #[serde(default)]
+    agreement_format: u32,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    uncertain: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    folder_step: Option<FolderStep>,
 }
 
 impl State {
@@ -122,6 +142,8 @@ impl State {
             web_head: None,
             pending: None,
             directory_identity: None,
+            uncertain: BTreeSet::new(),
+            folder_step: None,
         }
     }
 
@@ -139,15 +161,21 @@ impl State {
         let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
         let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
         #[cfg(unix)]
-        let identity = format!("{}:{}", std::os::unix::fs::MetadataExt::dev(&metadata), std::os::unix::fs::MetadataExt::ino(&metadata));
+        let identity = {
+            use std::os::unix::fs::MetadataExt;
+            format!("{}:{}:{:?}", metadata.dev(), metadata.ino(), metadata.created().ok())
+        };
         #[cfg(not(unix))]
-        let identity = canonical.to_string_lossy().into_owned();
+        let identity = format!("{}:{:?}", canonical.display(), metadata.created().ok());
         match &self.directory_identity {
             Some(previous) if previous != &identity => Err(Error::Invalid(
                 "this sync state belongs to a replaced directory; review it before syncing".into(),
             )),
             Some(_) => Ok(()),
-            None => { self.directory_identity = Some(identity); Ok(()) }
+            None => {
+                self.directory_identity = Some(identity);
+                Ok(())
+            }
         }
     }
 
@@ -205,15 +233,26 @@ impl State {
             web_head: self.web_head.clone(),
             pending: self.pending.clone(),
             directory_identity: self.directory_identity.clone(),
+            agreement_format: 1,
+            uncertain: self.uncertain.clone(),
+            folder_step: self.folder_step.clone(),
         };
         serde_json::to_vec_pretty(&record).map_err(|error| Error::State(error.to_string()))
     }
 
     pub fn from_json(bytes: &[u8]) -> Result<State, Error> {
-        let record: Record = serde_json::from_slice(bytes)
+        let mut record: Record = serde_json::from_slice(bytes)
             .map_err(|error| Error::State(format!("the record is unreadable: {error}")))?;
         let site = Url::parse(&record.site)
             .map_err(|error| Error::State(format!("the recorded site is unreadable: {error}")))?;
+        if record.agreement_format == 0 {
+            // Earlier clients could record the project version of a skipped
+            // file. Keep it as historical context until the next comparison.
+            record.uncertain.extend(record.files.keys().cloned());
+            if let Some(fetched) = &record.fetched {
+                record.uncertain.extend(fetched.files.keys().cloned());
+            }
+        }
         Ok(State {
             link: Link::at(&site, record.slug),
             pulled: record.pulled,
@@ -226,6 +265,8 @@ impl State {
             web_head: record.web_head,
             pending: record.pending,
             directory_identity: record.directory_identity,
+            uncertain: record.uncertain,
+            folder_step: record.folder_step,
         })
     }
 }

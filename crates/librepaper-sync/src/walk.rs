@@ -34,6 +34,7 @@ pub(crate) struct Local {
     pub kind: Kind,
     /// SHA-256 hex of the LF text, or of the asset's bytes.
     pub sha: String,
+    pub raw_sha: String,
     pub source: Source,
     /// The LF text of a text file.
     pub text: Option<String>,
@@ -108,6 +109,16 @@ impl Scan {
             || self.folder_ignores.as_ref().is_some_and(|ignore| {
                 ignore.matched_path_or_any_parents(path, false).is_ignore()
             })
+    }
+
+    pub(crate) fn unavailable<'a>(
+        &self,
+        dir: &Path,
+        paths: impl Clone + IntoIterator<Item = &'a String>,
+    ) -> BTreeSet<String> {
+        let mut unavailable = self.left_out(dir, paths.clone());
+        unavailable.extend(paths.into_iter().filter(|path| self.excludes(path)).cloned());
+        unavailable
     }
 
     /// The paths among `paths` that sit in the directory although the scan
@@ -270,7 +281,9 @@ pub(crate) fn scan(
                         }
                     }
                     Ok(_) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) if matches!(error.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+                    ) => {}
                     Err(error) => return Err(Error::io(&path, error)),
                 }
             }
@@ -339,6 +352,7 @@ pub(crate) fn scan(
 /// The file the bytes make, or `None` (with a warning) when a text file is not
 /// UTF-8. Line endings are normalised to LF before the hash is taken.
 fn local_of(path: &str, kind: Kind, bytes: Vec<u8>, source: Source) -> Option<Local> {
+    let raw_sha = Digest::of(&bytes).to_hex();
     match kind {
         Kind::Text => match String::from_utf8(bytes) {
             Ok(text) => {
@@ -350,6 +364,7 @@ fn local_of(path: &str, kind: Kind, bytes: Vec<u8>, source: Source) -> Option<Lo
                 Some(Local {
                     kind,
                     sha: Digest::of(text.as_bytes()).to_hex(),
+                    raw_sha,
                     source,
                     text: Some(text),
                 })
@@ -361,7 +376,8 @@ fn local_of(path: &str, kind: Kind, bytes: Vec<u8>, source: Source) -> Option<Lo
         },
         Kind::Asset => Some(Local {
             kind,
-            sha: Digest::of(&bytes).to_hex(),
+            sha: raw_sha.clone(),
+            raw_sha,
             source,
             text: None,
         }),

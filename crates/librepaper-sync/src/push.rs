@@ -405,7 +405,10 @@ pub async fn push(
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    if store.repository().is_none() { state.bind_directory(dir)?; }
+    if store.repository().is_none() {
+        state.bind_directory(dir)?;
+        crate::pull::recover_folder_step(dir, store, &mut state)?;
+    }
     let git = store.repository().map(Git::at);
     // A merge that stopped with conflicts leaves markers in the files.
     if let Some(git) = &git {
@@ -440,6 +443,12 @@ pub async fn push(
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
+    let previous = state.uncertain.len();
+    state.uncertain.extend(found.unavailable(dir, state.files.keys()));
+    state.uncertain.extend(state.files.keys().filter(|path| rules.check(path).is_err()).cloned());
+    if state.uncertain.len() != previous {
+        store.save(&state)?;
+    }
     let changes = sync_changes(
         dir,
         &state,
@@ -449,6 +458,10 @@ pub async fn push(
     )?;
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
+    }
+    let unknown = uncertain_changes(&state, &changes);
+    if !unknown.is_empty() {
+        return Ok(PushOutcome::Refused { paths: unknown });
     }
     validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
@@ -626,6 +639,12 @@ pub async fn plan(
     options: &PushOptions,
 ) -> Result<Vec<PlannedChange>, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    if store.repository().is_none() {
+        state.bind_directory(dir)?;
+        if state.folder_step.is_some() {
+            return Err(Error::Invalid("run pull to recover the interrupted folder transfer".into()));
+        }
+    }
     let git = store.repository().map(Git::at);
     if let Some(git) = &git {
         if git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
@@ -648,6 +667,10 @@ pub async fn plan(
         git.as_ref(),
         options.from_commit.is_some(),
     )?;
+    let unknown = uncertain_changes(&state, &changes);
+    if !unknown.is_empty() {
+        return Err(Error::Invalid(format!("pull to compare these paths again: {}", unknown.join(", "))));
+    }
     if changes.is_empty() {
         return Ok(Vec::new());
     }
@@ -792,8 +815,18 @@ pub async fn publish(
     state.files = found.records();
     state.synced = state.files.keys().cloned().collect();
     state.head = git.as_ref().and_then(|git| git.rev("HEAD"));
+    if git.is_none() {
+        state.bind_directory(dir)?;
+    }
     store.save(&state)?;
     Ok(link)
+}
+
+fn uncertain_changes(state: &State, changes: &LocalChanges) -> Vec<String> {
+    changes.added.iter().chain(&changes.changed).chain(&changes.deleted)
+        .filter(|path| state.uncertain.contains(*path))
+        .cloned()
+        .collect()
 }
 
 fn sync_changes(
@@ -804,8 +837,7 @@ fn sync_changes(
     from_commit: bool,
 ) -> Result<LocalChanges, Error> {
     let mut changes = compare(dir, &state.files, found);
-    // A promoted Git fetch records every web hash, even for paths the
-    // local scan excluded. Only an imported or sent path can be deleted.
+    // Legacy Git state can contain paths it never imported or sent.
     if state.head.is_some() {
         changes.deleted.retain(|path| state.synced.contains(path));
     }
@@ -825,6 +857,13 @@ fn sync_changes(
             let sparse = git.skip_worktree(&changes.deleted)?;
             changes.deleted.retain(|path| !sparse.contains(path));
         }
+    }
+    if git.is_none() && !changes.deleted.is_empty()
+        && !state.files.keys().any(|path| found.files.contains_key(path))
+    {
+        return Err(Error::Invalid(
+            "none of the previously synced files remain in this folder; review the folder before deleting project files".into(),
+        ));
     }
     Ok(changes)
 }
