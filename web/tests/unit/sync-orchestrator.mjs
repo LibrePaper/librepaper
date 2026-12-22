@@ -278,3 +278,51 @@ test("a native atomic operation binds its projected paths and exact deletion rev
   assert.deepEqual(plan.deletions, ["remove.tex"]);
   assert.deepEqual(sync.plan("toProject", { nativeAlternative: "join" }).rows.map(({ path }) => path), ["local.tex", "remote.tex"]);
 });
+
+test("folder choices survive an identical refresh without reviving a deletion choice", async () => {
+  const both = { path: "both.tex", kind: "conflict", local: true, remote: true };
+  const missing = { path: "missing.tex", kind: "conflict", local: true, remote: false };
+  let revision = "same";
+  const driver = adapter({ snapshot: () => comparison(revision, [both, missing]) });
+  const sync = createSync(driver);
+  const first = await sync.refresh();
+  sync.chooseConflict(first, "remote");
+  assert.equal(sync.conflictChoices(first).get("missing.tex"), "deleteLocal");
+
+  sync.invalidate();
+  const next = await sync.refresh();
+  assert.deepEqual([...sync.conflictChoices(next)], [["both.tex", "import"]]);
+  assert.equal(sync.conflictChoices(first).size, 0);
+
+  const other = createSync(driver);
+  assert.equal(other.conflictChoices(await other.refresh()).size, 0);
+
+  revision = "changed";
+  assert.equal(sync.conflictChoices(await sync.refresh()).size, 0);
+});
+
+test("per-file choices follow matching versions and ignore rules through refresh", async () => {
+  const conflict = (path) => ({
+    path, kind: "conflict", local: { hash: "local" },
+    remote: { hash: "remote", rawHash: "remote", id: "id", rev: "remote-revision" },
+  });
+  let revision = "first";
+  let ignoreRevision = null;
+  let rows = [conflict("pull.tex"), conflict("push.tex"), conflict("change.tex"), conflict("Case.tex")];
+  const sync = createSync(adapter({ snapshot: () => ({ revision, ignoreRevision, rows }) }));
+  const first = await sync.refresh();
+  sync.chooseConflict(first, "local");
+  sync.chooseConflict(first, "remote", "pull.tex");
+
+  const selected = [{ path: "pull.tex", action: "import" }];
+  await sync.apply(sync.plan("toProject", { rows: selected }));
+  revision = "second";
+  rows = [rows[0], rows[1], { ...rows[2], remote: { ...rows[2].remote, rev: "new" } }, conflict("case.tex")];
+
+  const second = await sync.refresh();
+  assert.deepEqual([...sync.conflictChoices(second)], [["push.tex", "export"]]);
+
+  ignoreRevision = "new";
+  revision = "third";
+  assert.equal(sync.conflictChoices(await sync.refresh()).size, 0);
+});

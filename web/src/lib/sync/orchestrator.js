@@ -1,4 +1,4 @@
-import { canSelect, choiceMap, inDirection, isDeletion, plan as compare, select } from "./plan.js";
+import { canSelect, choiceMap, choose, inDirection, isDeletion, plan as compare, select } from "./plan.js";
 
 export { choose, resolve, select, selection } from "./plan.js";
 
@@ -110,6 +110,24 @@ function normalize(snapshot) {
   });
 }
 
+/**
+ * A review revision can pin the entire comparison. Adapters with per-file
+ * evidence can also carry a choice across changes elsewhere in the comparison.
+ * @param {SyncReview} snapshot
+ * @param {SyncRow} row
+ */
+function conflictVersion(snapshot, row) {
+  if (snapshot.native || snapshot.unavailable || row.kind !== "conflict" || !row.local || !row.remote) return null;
+  const { local, remote } = row;
+  if (Object.hasOwn(snapshot, "ignoreRevision") &&
+      typeof local === "object" && local.hash &&
+      typeof remote === "object" && remote.hash && remote.rev) {
+    return JSON.stringify(["files", snapshot.ignoreRevision, local.hash, local.serverHash,
+      remote.hash, remote.rawHash, remote.id, remote.rev]);
+  }
+  return JSON.stringify(["review", snapshot.revision]);
+}
+
 /** @param {Iterable<string>} paths */
 function uniquePaths(paths) {
   if (typeof paths === "string") throw new SyncError("deletions", "Review each deletion path");
@@ -141,6 +159,10 @@ function confirmDeletions(required, confirmed) {
 export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } = {}) {
   /** @type {SyncReview | null} */
   let current = null;
+  /** @type {Map<string, string | null>} */
+  let choices = new Map();
+  /** @type {Map<string, string>} */
+  let versions = new Map();
   let generation = 0;
   let changing = false;
   /** @type {AbortController | null} */
@@ -193,6 +215,21 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const fresh = normalize(snapshot);
     const expiresAt = Math.min(now() + reviewTTL, fresh.expiresAt ?? Infinity);
     current = Object.freeze({ ...fresh, expiresAt });
+    /** @type {Map<string, string | null>} */
+    const retained = new Map();
+    /** @type {Map<string, string>} */
+    const freshVersions = new Map();
+    for (const row of current.rows) {
+      const version = conflictVersion(current, row);
+      if (!version) continue;
+      freshVersions.set(row.path, version);
+      const action = choices.get(row.path);
+      if (version === versions.get(row.path) && (action === "import" || action === "export") && canSelect(row, action)) {
+        retained.set(row.path, action);
+      }
+    }
+    versions = freshVersions;
+    choices = retained;
     return current;
   }
 
@@ -208,6 +245,20 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     }
     if (request !== generation) throw stale();
     return review(result);
+  }
+
+  /** @param {SyncReview | null} snapshot */
+  function conflictChoices(snapshot) {
+    return snapshot && snapshot === current ? new Map(choices) : new Map();
+  }
+
+  /** @param {SyncReview | null} snapshot @param {string} side @param {string} [path] */
+  function chooseConflict(snapshot, side, path) {
+    if (!snapshot || snapshot !== current || now() >= snapshot.expiresAt || snapshot.unavailable) {
+      return new Map();
+    }
+    choices = choose(snapshot.rows.filter((row) => row.kind === "conflict"), choices, side, path);
+    return new Map(choices);
   }
 
   /** @param {string} path @param {string} [revision] @param {...any} args */
@@ -307,6 +358,11 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const controller = new AbortController();
     active = controller;
     invalidate();
+    if (prepared && !prepared.snapshot.native) {
+      for (const { path } of prepared.rows) choices.delete(path);
+    } else {
+      choices.clear();
+    }
     /** @type {SyncProgress} */
     let progress = {
       operationId, completed: 0, total: prepared?.rows.length ?? 0,
@@ -389,12 +445,14 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     changing = true;
     invalidate();
     failures.clear();
+    choices.clear();
+    versions.clear();
     try { return await action(); }
     finally { changing = false; }
   }
 
   return {
-    capabilities, refresh, review, invalidate, read, plan, apply, retry, cancel,
+    capabilities, refresh, review, invalidate, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
     status: (...args) => adapter.status?.(...args),
     connect: (...args) => change(capabilities().connect, () => adapter.connect(...args)),
     disconnect: (...args) => change(capabilities().disconnect, () => adapter.disconnect(...args)),
