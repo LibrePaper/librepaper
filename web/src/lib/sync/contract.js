@@ -1,10 +1,12 @@
 /**
  * @typedef {"toProject" | "toTarget"} SyncDirection
- * @typedef {"import" | "export" | "deleteLocal" | "deleteRemote" | "skip"} SyncAction
- * @typedef {"import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "same" | "blocked"} SyncKind
+ * @typedef {"import" | "export" | "deleteLocal" | "deleteRemote" | "combined" | "skip"} SyncAction
+ * @typedef {"import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "combined" | "same" | "blocked"} SyncKind
  * @typedef {{path?: string, hash?: string, blocked?: boolean, [key: string]: any}} SyncFile
  * The adapter reports `kind`; the orchestrator alone fills in `action` and
- * `emptyTarget`. Adapters leave ignored files out.
+ * `emptyTarget`. Adapters leave ignored files out. A `combined` row is a file
+ * both sides changed in different places: it moves in either direction, with
+ * no choice and no deletion.
  * @typedef {{
  *   path: string,
  *   kind: SyncKind,

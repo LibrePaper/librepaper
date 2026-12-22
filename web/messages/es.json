@@ -3995,5 +3995,17 @@
   "syncignore_loading": "Cargando reglas de exclusión…",
   "syncignore_load_failed": "No se pudieron cargar las reglas de exclusión. Inténtalo de nuevo.",
   "syncignore_save_failed": "No se pudieron guardar las reglas de exclusión. Puede que hayan cambiado en otro lugar. Vuelve a cargarlas antes de intentarlo de nuevo.",
-  "syncignore_connect": "Conecta un destino de sincronización para editar sus reglas de exclusión."
+  "syncignore_connect": "Conecta un destino de sincronización para editar sus reglas de exclusión.",
+  "branchsync_title": "Git (experimento)",
+  "branchsync_intro": "Sincronice los archivos del proyecto con una rama de un repositorio de Git.",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "Cambiar de repositorio…",
+  "branchsync_disconnect_body": "LibrePaper dejará de sincronizar este proyecto con este repositorio. El repositorio y el proyecto se quedan como están.",
+  "branchsync_missing": "Falta la copia local del repositorio. Vuelva a conectar para restaurarla.",
+  "branchsync_empty_target": "La rama no tiene archivos. Compruebe que sea la rama correcta.",
+  "branchsync_push_refused": "El repositorio rechazó el push. Puede que la rama esté protegida.",
+  "branchsync_branch_missing": "El repositorio no tiene ninguna rama con ese nombre.",
+  "branchsync_remote_not_allowed": "No ha permitido este repositorio.",
+  "branchsync_combined": "Ambos lados lo modificaron. Los cambios son compatibles.",
+  "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio."
 }

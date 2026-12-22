@@ -3995,5 +3995,17 @@
   "syncignore_loading": "Carregando regras de exclusão…",
   "syncignore_load_failed": "Não foi possível carregar as regras de exclusão. Tente novamente.",
   "syncignore_save_failed": "Não foi possível salvar as regras de exclusão. Elas podem ter sido alteradas em outro lugar. Recarregue antes de tentar novamente.",
-  "syncignore_connect": "Conecte um destino de sincronização para editar as regras de exclusão."
+  "syncignore_connect": "Conecte um destino de sincronização para editar as regras de exclusão.",
+  "branchsync_title": "Git (experimento)",
+  "branchsync_intro": "Sincronize os arquivos do projeto com um branch de um repositório Git.",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "Trocar de repositório…",
+  "branchsync_disconnect_body": "O LibrePaper vai parar de sincronizar este projeto com este repositório. O repositório e o projeto permanecem como estão.",
+  "branchsync_missing": "A cópia local do repositório não existe mais. Conecte de novo para restaurá-la.",
+  "branchsync_empty_target": "O branch não tem arquivos. Confira se é o branch certo.",
+  "branchsync_push_refused": "O repositório recusou o push. O branch pode estar protegido.",
+  "branchsync_branch_missing": "O repositório não tem nenhum branch com esse nome.",
+  "branchsync_remote_not_allowed": "Você não permitiu este repositório.",
+  "branchsync_combined": "Os dois lados alteraram o arquivo. As alterações são compatíveis.",
+  "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório."
 }

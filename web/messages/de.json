@@ -3995,5 +3995,17 @@
   "syncignore_loading": "Ausschlussregeln werden geladen…",
   "syncignore_load_failed": "Die Ausschlussregeln konnten nicht geladen werden. Versuche es erneut.",
   "syncignore_save_failed": "Die Ausschlussregeln konnten nicht gespeichert werden. Sie wurden möglicherweise an anderer Stelle geändert. Lade sie neu und versuche es erneut.",
-  "syncignore_connect": "Verbinde ein Sync-Ziel, um dessen Ausschlussregeln zu bearbeiten."
+  "syncignore_connect": "Verbinde ein Sync-Ziel, um dessen Ausschlussregeln zu bearbeiten.",
+  "branchsync_title": "Git (Experiment)",
+  "branchsync_intro": "Synchronisieren Sie Ihre Projektdateien mit einem Branch eines Git-Repositorys.",
+  "branchsync_address_placeholder": "https://example.com/name/project.git",
+  "branchsync_change_repository": "Repository wechseln…",
+  "branchsync_disconnect_body": "LibrePaper synchronisiert dieses Projekt nicht mehr mit diesem Repository. Das Repository und das Projekt bleiben unverändert.",
+  "branchsync_missing": "Die lokale Kopie des Repositorys fehlt. Verbinden Sie erneut, um sie wiederherzustellen.",
+  "branchsync_empty_target": "Der Branch enthält keine Dateien. Prüfen Sie, ob es der richtige Branch ist.",
+  "branchsync_push_refused": "Das Repository hat den Push abgelehnt. Möglicherweise ist der Branch geschützt.",
+  "branchsync_branch_missing": "Das Repository hat keinen Branch mit diesem Namen.",
+  "branchsync_remote_not_allowed": "Sie haben dieses Repository nicht erlaubt.",
+  "branchsync_combined": "Beide Seiten haben die Datei geändert. Die Änderungen passen zusammen.",
+  "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository."
 }
