@@ -11,6 +11,7 @@
   // date, with both buttons disabled. A refused transfer is said under the
   // section it belongs to, with the one action that fixes it. A file row shows
   // its changes in the editor area, through onfile.
+  import { onDestroy } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
   import { repositoryIdentity } from "../../../lib/git-url.js";
   import { gitMoves } from "../../../lib/reader/git-moves.js";
@@ -26,6 +27,7 @@
   let {
     connection, link, status, check = null, local = false, now = Date.now(), onfile = null,
     target = $bindable("branch"), versionName = $bindable(""), versionEdited = $bindable(false),
+    pendingTransfer = $bindable(null),
   } = $props();
 
   const busy = $derived(Boolean(link.busy));
@@ -73,7 +75,7 @@
 
   let showCommits = $state(false);
   let menu = $state(false);
-  let pendingTransfer = $state.raw(null);
+  onDestroy(() => { pendingTransfer = null; });
   const repositoryKey = $derived(JSON.stringify([status.path, status.clone_path, status.url, status.branch]));
 
   function validReview(review, key, destination) {
