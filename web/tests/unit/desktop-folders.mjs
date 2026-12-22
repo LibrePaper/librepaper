@@ -69,7 +69,7 @@ test('branch adapter sends each route through the authenticated desktop client',
   const originalWindow = globalThis.window;
   const calls = [];
   context.after(() => { globalThis.window = originalWindow; _testing.reset(); });
-  shell();
+  shell('3.8.0');
   _testing.inject({ fetch: async (url, options) => {
     calls.push({ url: String(url), options });
     return Response.json({ connected: true });

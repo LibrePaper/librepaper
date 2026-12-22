@@ -22,7 +22,7 @@ import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
 import Git from ${JSON.stringify(join(root, "web/src/components/reader/Git.svelte"))};
 import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};
 import { _testing } from ${JSON.stringify(join(root, "web/src/lib/desktop/client.js"))};
-window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.7.0" } };
+window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.8.0" } };
 window.calls = [];
 window.mock = { connected: false, url: null, branch: null, rows: [], review_token: "review-1", applyError: null };
 const status = () => {
@@ -120,10 +120,16 @@ try {
   assert.deepEqual(pulled.reviewed_deletions, []);
   assert.equal(pulled.review_token, "review-1");
 
-  // The panel compares again once the pulled files reach the editor. A conflict
-  // chosen for the branch's side then goes with the next pull.
-  await tab.evaluate("window.component.$set({ revision: 'r1-pulled' })");
-  await until("compared again after the pull", async () => (await calls("check")).length === 2 && await tab.evaluate("Boolean(document.querySelector('[name=\"branch-conflict-file-clash.md\"]'))"), 5000);
+  // The panel compares after a pull, and once more when the pulled files reach
+  // the editor. A conflict chosen for the branch's side then goes with the next pull.
+  const pullReady = () => tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Pull') && !item.disabled)");
+  const pulledFilesArrive = async (revision) => {
+    await until("compared after the pull", pullReady, 5000);
+    const checked = (await calls("check")).length;
+    await tab.evaluate(`window.component.$set({ revision: ${JSON.stringify(revision)} })`);
+    await until("compared again for the pulled files", async () => (await calls("check")).length === checked + 1 && await pullReady(), 5000);
+  };
+  await pulledFilesArrive("r2");
   await tab.evaluate(`document.querySelector('[name="branch-conflict-file-clash.md"][value="remote"]').click()`);
   await pull();
   await until("conflict pull applied", async () => (await calls("apply")).length === 2, 5000);
@@ -131,12 +137,11 @@ try {
   assert.deepEqual((await calls("apply"))[1].leave, []);
 
   // Someone pushed between the check and the push: the panel says so and checks again.
-  await tab.evaluate("window.component.$set({ revision: 'r2' })");
-  const pullReady = () => tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Pull') && !item.disabled)");
-  await until("compared once more", async () => (await calls("check")).length === 3 && await pullReady(), 5000);
+  await pulledFilesArrive("r3");
+  const beforeRefusal = (await calls("check")).length;
   await tab.evaluate("window.mock.applyError = { error: 'The branch moved.', reason: 'changed' }");
   await pull();
-  await until("a new check is asked for", async () => (await calls("apply")).length === 3 && (await calls("check")).length === 4, 5000);
+  await until("a new check is asked for", async () => (await calls("apply")).length === 3 && (await calls("check")).length === beforeRefusal + 1, 5000);
 
   // The branch is chosen from the remote's list, and switching connects again with the same address.
   await until("panel idle", () => tab.evaluate("document.querySelector('.sync-target-trigger')?.disabled === false"), 5000);

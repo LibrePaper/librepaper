@@ -19,12 +19,12 @@ export function createBranchAdapter({ project, transport = desktopBranches, stor
     ...createCompanionAdapter({
       project, storage, historyKey: "librepaper-branch-history", describe: named,
       ops: {
-        status: (...args) => transport.branchStatus(...args),
-        disconnect: (...args) => transport.disconnectBranch(...args),
-        check: (...args) => transport.checkBranch(...args),
-        file: (...args) => transport.readBranchFile(...args),
-        apply: (...args) => transport.applyBranch(...args),
-        retry: (...args) => transport.retryBranch(...args),
+        status: transport.branchStatus,
+        disconnect: transport.disconnectBranch,
+        check: transport.checkBranch,
+        file: transport.readBranchFile,
+        apply: transport.applyBranch,
+        retry: transport.retryBranch,
       },
       // Connecting again with another address or branch switches.
       connect: async (remember, { url, branch } = {}) => remember(await transport.connectBranch(project, url, branch)),

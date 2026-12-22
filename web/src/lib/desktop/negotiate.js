@@ -5,7 +5,7 @@
 // the answer.
 
 /** The version this page speaks. */
-export const PAGE = "3.7.0";
+export const PAGE = "3.8.0";
 
 /** What an app released before `protocol` existed is taken to speak. */
 export const LEGACY_RANGE = Object.freeze({ oldest: 3, current: "3.0.0" });

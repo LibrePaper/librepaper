@@ -26,6 +26,7 @@ ago. An older major stops being answered after that.
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 | `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
 | `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder; every Git transfer and file read needs the `review_token` of a check; `pending_id` in the status |
+| `3.8.0` | Unreleased | — | Experiment: `branch/...` routes to sync a branch of a remote repository as a set of files |
 
 ## Git connection routes (3.4.0)
 

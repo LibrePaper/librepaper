@@ -7,12 +7,12 @@ export function createFolderAdapter({ project, transport = desktopFolders, stora
     ...createCompanionAdapter({
       project, storage, historyKey: "librepaper-folder-history",
       ops: {
-        status: (...args) => transport.folderStatus(...args),
-        disconnect: (...args) => transport.disconnectFolder(...args),
-        check: (...args) => transport.checkFolder(...args),
-        file: (...args) => transport.readFolderFile(...args),
-        apply: (...args) => transport.applyFolder(...args),
-        retry: (...args) => transport.retryFolder(...args),
+        status: transport.folderStatus,
+        disconnect: transport.disconnectFolder,
+        check: transport.checkFolder,
+        file: transport.readFolderFile,
+        apply: transport.applyFolder,
+        retry: transport.retryFolder,
       },
       connect: async (remember) => remember(await transport.chooseFolder(project)),
       message: (plan) => (plan.direction === "toProject" ? plan.message : ""),

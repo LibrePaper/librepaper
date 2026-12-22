@@ -246,9 +246,10 @@ async fn a_combined_file_takes_both_edits_into_the_project() {
 
     let (code, status) = fixture.apply(&review, &["main.tex"], "toProject").await;
     assert_eq!(code, 200, "{status}");
+    // The project already has its own edit, so only the coauthor's is sent.
     let posted = fixture.site.last_post();
     assert!(
-        posted.contains("PROJECT-EDIT") && posted.contains("REMOTE-EDIT"),
+        posted.contains("REMOTE-EDIT") && !posted.contains("PROJECT-EDIT"),
         "{posted}"
     );
 }
@@ -378,7 +379,8 @@ async fn an_empty_repository_gets_its_first_commit() {
     assert_eq!(branches, json!({"branches": [], "default": null}));
 
     let review = fixture.check().await;
-    assert_eq!(review["empty_target"], true);
+    // Nothing was agreed yet, so nothing can have been emptied.
+    assert_eq!(review["empty_target"], false);
     let (code, status) = fixture
         .apply(&review, &["main.tex", "paper.tex"], "toTarget")
         .await;

@@ -5,7 +5,7 @@
 import { send } from "./client.js";
 
 const route = (step) => `branch/${step}`;
-const BRANCH_SINCE = "3.7.0";
+const BRANCH_SINCE = "3.8.0";
 const post = async (step, jsonBody) => (await send("POST", route(step), { jsonBody, since: BRANCH_SINCE })).json();
 
 /** Reads whether this project has a branch connected.

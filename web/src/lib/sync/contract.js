@@ -79,9 +79,10 @@
  *   history: (...args: any[]) => any,
  *   recordHistory?: (plan: SyncPlan) => void | Promise<void>,
  *   retry: (operationId: string, operation: SyncOperationContext) => any,
- *   readIgnore: (...args: any[]) => any,
- *   saveIgnore: (text: string, revision: string | null, ...args: any[]) => any,
+ *   readIgnore?: (...args: any[]) => any,
+ *   saveIgnore?: (text: string, revision: string | null, ...args: any[]) => any,
  * }} SyncAdapter
+ * A target that keeps its ignore rules elsewhere leaves out the last two.
  *
  * The adapter pins snapshot revisions to its target and validates them before reads
  * and writes. It checks provider preconditions at the point of mutation, including
