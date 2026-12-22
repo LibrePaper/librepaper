@@ -43,6 +43,15 @@ pub enum Error {
     /// A reviewed transfer would delete paths outside the confirmation.
     #[error("The files to delete changed after comparison. Compare again before syncing.")]
     UnreviewedDeletions(Vec<String>),
+    /// An empty previously synced folder may be unavailable or unmounted.
+    #[error("The folder has no synced files. Check the folder before pulling.")]
+    FolderEmpty,
+    /// Every conflict needs an explicit choice or skip.
+    #[error("Choose a side or skip each conflict before syncing.")]
+    FolderConflicts(Vec<String>),
+    /// A pending suggestion prevents the selected project file from changing.
+    #[error("A pending suggestion prevents syncing {0}.")]
+    FolderSuggestion(String),
     /// The interrupted push was sent under another sign-in.
     #[error("the interrupted push was sent under a different sign-in; sign in as the same account and run `librepaper push` again")]
     PendingActor,

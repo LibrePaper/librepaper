@@ -903,76 +903,22 @@ async fn pull_folder(
             .filter(|path| rules.check(path).is_err())
             .cloned(),
     );
-    let hashes: BTreeMap<String, String> = here
-        .files
-        .iter()
-        .map(|(path, file)| (path.clone(), file.sha.clone()))
-        .collect();
-    let plan = reconcile(
-        &state.files,
-        &hashes,
-        &web.files,
+    let plan = reconcile_scan(
+        &state,
+        &here,
+        &web,
         &excluded,
-        &state.uncertain,
         &options.mine,
         &options.theirs,
     );
 
-    // Finish every remote read before changing the folder. A failed download
-    // therefore leaves all targets and the saved baseline untouched.
-    let mut staged = BTreeMap::new();
-    for path in &plan.apply {
-        if let Some(record) = web.files.get(path) {
-            staged.insert(
-                path.clone(),
-                remote_bytes(client, &slug, path, record, &web, here.files.get(path)).await?,
-            );
-        }
-    }
+    let staged = stage_folder_writes(client, &slug, &web, &here, &plan.apply).await?;
     state.bind_directory(dir)?;
-    let mut written = Vec::new();
-    let mut trashed = Vec::new();
     // Keep unresolved comparisons blocked even if a later write in this
     // batch fails. Uncertainty for an applied path clears only after its write.
     state.uncertain.extend(plan.skipped.iter().cloned());
     store.save(&state)?;
-    for path in &plan.apply {
-        state.bind_directory(dir)?;
-        let existing = here.files.get(path);
-        let relative = match existing.and_then(Local::disk) {
-            Some(file) => disk_relative(dir, file)?,
-            None => path.clone(),
-        };
-        let bytes = staged.get(path);
-        let step = FolderStep {
-            path: path.clone(),
-            relative,
-            before: existing.map(|file| file.raw_sha.clone()),
-            after: bytes.map(|bytes| Digest::of(bytes).to_hex()),
-            record: web.files.get(path).cloned(),
-        };
-        let target = checked_target(dir, &step.relative)?;
-        let current = target_bytes(&target)?;
-        if current.as_deref().map(|bytes| Digest::of(bytes).to_hex()) != step.before {
-            return Err(folder_changed(path));
-        }
-        if let Some(current) = current {
-            back_up(dir, &step.relative, &current)?;
-        }
-        state.folder_step = Some(step.clone());
-        store.save(&state)?;
-        if let Some(bytes) = bytes {
-            write_file(dir, &step.relative, bytes, step.before.as_deref())?;
-            written.push(path.clone());
-        } else {
-            recheck_target(&target, step.before.as_deref())?;
-            move_to_trash(&target)?;
-            sync_directory(target.parent().unwrap_or(dir))?;
-            trashed.push(path.clone());
-        }
-        finish_folder_step(&mut state, step);
-        store.save(&state)?;
-    }
+    let (written, trashed) = apply_folder_writes(dir, store, &mut state, &web, &here, &plan.apply, &staged)?;
 
     state.files = plan.records;
     state.uncertain.retain(|path| plan.conflicts.contains(path));
@@ -996,6 +942,102 @@ async fn pull_folder(
         skipped: plan.skipped,
         trimmed: found.trimmed,
     })
+}
+
+pub(crate) fn reconcile_scan(
+    state: &State,
+    here: &Scan,
+    web: &Snapshot,
+    excluded: &BTreeSet<String>,
+    mine: &[String],
+    theirs: &[String],
+) -> Reconciliation {
+    let hashes = here
+        .files
+        .iter()
+        .map(|(path, file)| (path.clone(), file.sha.clone()))
+        .collect();
+    reconcile(
+        &state.files,
+        &hashes,
+        &web.files,
+        excluded,
+        &state.uncertain,
+        mine,
+        theirs,
+    )
+}
+
+pub(crate) async fn stage_folder_writes(
+    client: &Client,
+    slug: &str,
+    web: &Snapshot,
+    here: &Scan,
+    paths: &[String],
+) -> Result<BTreeMap<String, Vec<u8>>, Error> {
+    // Finish every remote read before changing the folder. A failed download
+    // therefore leaves all targets and the saved baseline untouched.
+    let mut staged = BTreeMap::new();
+    for path in paths {
+        if let Some(record) = web.files.get(path) {
+            staged.insert(
+                path.clone(),
+                remote_bytes(client, slug, path, record, web, here.files.get(path)).await?,
+            );
+        }
+    }
+    Ok(staged)
+}
+
+pub(crate) fn apply_folder_writes(
+    dir: &Path,
+    store: &dyn StateStore,
+    state: &mut State,
+    web: &Snapshot,
+    here: &Scan,
+    paths: &[String],
+    staged: &BTreeMap<String, Vec<u8>>,
+) -> Result<(Vec<String>, Vec<String>), Error> {
+    let mut written = Vec::new();
+    let mut trashed = Vec::new();
+    for path in paths {
+        state.bind_directory(dir)?;
+        let existing = here.files.get(path);
+        let relative = match existing.and_then(Local::disk) {
+            Some(file) => disk_relative(dir, file)?,
+            None => path.clone(),
+        };
+        let bytes = staged.get(path);
+        let step = FolderStep {
+            path: path.clone(),
+            relative,
+            before: existing.map(|file| file.raw_sha.clone()),
+            after: bytes.map(|bytes| Digest::of(bytes).to_hex()),
+            record: web.files.get(path).cloned(),
+        };
+        let target = checked_target(dir, &step.relative)?;
+        let current = target_bytes(&target)?;
+        if current.as_deref().map(|bytes| Digest::of(bytes).to_hex()) != step.before {
+            return Err(folder_changed(path));
+        }
+        if let Some(current) = current {
+            back_up(dir, &step.relative, &current)?;
+        }
+        state.folder_step = Some(step.clone());
+        store.save(state)?;
+        if let Some(bytes) = bytes {
+            write_file(dir, &step.relative, bytes, step.before.as_deref())?;
+            written.push(path.clone());
+        } else {
+            recheck_target(&target, step.before.as_deref())?;
+            move_to_trash(&target)?;
+            sync_directory(target.parent().unwrap_or(dir))?;
+            trashed.push(path.clone());
+        }
+        finish_folder_step(state, step);
+        store.save(state)?;
+    }
+    Ok((written, trashed))
 }
 
 /// Reads one file of the web version. A text file keeps the line ending it
@@ -1091,26 +1133,39 @@ pub(crate) fn recover_folder_step(
     store: &dyn StateStore,
     state: &mut State,
 ) -> Result<(), Error> {
-    let Some(step) = state.folder_step.clone() else {
+    if state.folder_step.is_none() {
         return Ok(());
+    }
+    let mut recovered = state.clone();
+    if let Some(parent) = inspect_folder_step(dir, &mut recovered)? {
+        sync_directory(&parent)?;
+    }
+    *state = recovered;
+    store.save(state)
+}
+
+/// Computes the journal's outcome from disk without changing the saved state.
+pub(crate) fn inspect_folder_step(dir: &Path, state: &mut State) -> Result<Option<PathBuf>, Error> {
+    let Some(step) = state.folder_step.clone() else {
+        return Ok(None);
     };
     let target = checked_target(dir, &step.relative)?;
     let current = target_sha(&target)?;
     if current == step.after {
-        sync_directory(target.parent().unwrap_or(dir))?;
         finish_folder_step(state, step);
+        Ok(Some(target.parent().unwrap_or(dir).to_path_buf()))
     } else {
         if current != step.before {
             // A save following an interrupted operation has unknown ancestry.
             state.uncertain.insert(step.path);
         }
         state.folder_step = None;
+        Ok(None)
     }
-    store.save(state)
 }
 
 /// Checks parent components before reading or creating anything.
-fn checked_target(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
+pub(crate) fn checked_target(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
     let target = inside(dir, relative)?;
     let parent = target.parent().unwrap_or(dir);
     let mut walked = dir.to_path_buf();
