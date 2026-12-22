@@ -4014,6 +4014,49 @@
       }
     }
   ],
+  "syncfolderchanges_target_changed": "Geändert in {target}",
+  "syncfolderchanges_target_push": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Push: {count} Datei zu {target}",
+        "countPlural=*": "Push: {count} Dateien zu {target}"
+      }
+    }
+  ],
+  "syncfolderreview_target_delete": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei aus {target} löschen?",
+        "countPlural=*": "{count} Dateien aus {target} löschen?"
+      }
+    }
+  ],
+  "syncprogress_files": "Dateien werden synchronisiert… {completed} von {total}",
+  "syncprogress_cancelled": "Synchronisierung abgebrochen.",
+  "syncprovider_version": "Pull aus {target}",
+  "syncprovider_connect_failed": "Verbindung zum Synchronisierungsziel fehlgeschlagen.",
+  "syncprovider_disconnect_failed": "Das Synchronisierungsziel konnte nicht getrennt werden.",
+  "syncprovider_preview_failed": "Änderungen konnten nicht geprüft werden.",
+  "syncprovider_history_unavailable": "Für dieses Synchronisierungsziel ist kein Verlauf verfügbar.",
+  "syncprovider_ignore_unavailable": "Für dieses Synchronisierungsziel sind keine Ignorierregeln verfügbar.",
+  "syncprovider_unavailable": "Das Synchronisierungsziel ist nicht verfügbar.",
+  "syncprogress_failed_path": "Die Synchronisierung wurde bei {path} angehalten.",
   "sync_conflicts": "Dateikonflikte",
   "sync_keep": "Behalten:",
   "sync_all": "Alle Dateien",

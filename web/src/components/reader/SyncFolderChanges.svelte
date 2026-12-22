@@ -2,33 +2,28 @@
   import { locale } from "../../lib/locale.js";
   import { m } from "../../lib/paraglide/messages.js";
   import Icon from "../Icon.svelte";
-  import { resolve } from "../../lib/dropbox/plan.js";
+  import { resolve } from "../../lib/sync/orchestrator.js";
   import SyncPull from "./SyncPull.svelte";
 
-  let { rows = $bindable([]), disabled = false, emptyTarget = false, onDiff, failedPath = "", localFolder = false, versionName = $bindable(""), onTransfer } = $props();
+  let {
+    rows, incoming, outgoing, labels, choices, onChoose, disabled = false, emptyTarget = false,
+    onDiff, failedPath = "", versionName = $bindable(""), onTransfer, pullAllowed = true, pushAllowed = true,
+  } = $props();
 
   const limit = 5;
+  const sides = ["local", "remote", "skip"];
   let expanded = $state({ conflicts: false, incoming: false, outgoing: false, blocked: false });
   const conflicts = $derived(rows.filter((row) => row.kind === "conflict"));
-  const incoming = $derived(rows.filter((row) => row.action === "import" || row.action === "deleteLocal"));
-  const outgoing = $derived(rows.filter((row) => row.action === "export" || row.action === "deleteRemote"));
   const blocked = $derived(rows.filter((row) => row.kind === "blocked"));
-  const allowed = (row, side) => side !== "remote" || !row.emptyTarget;
-  const eligible = (side) => conflicts.filter((row) => allowed(row, side));
-  const bulkSide = (side) => eligible(side).length > 0 && eligible(side).every((row) => row.action === resolve(row, side));
+  const eligible = (side) => conflicts.filter((row) => resolve(row, side) !== null);
+  const action = (row) => choices.get(row.path) ?? row.action ?? "skip";
+  const bulkSide = (side) => eligible(side).length > 0 && eligible(side).every((row) => action(row) === resolve(row, side));
   const pullLabel = $derived(m.sync_pull_count({ count: incoming.length }));
-  const pushLabel = $derived(localFolder ? m.syncfolderchanges_push({ count: outgoing.length }) : m.sync_push_dropbox({ count: outgoing.length }));
-  const remoteName = $derived(localFolder ? m.localfolder_title() : m.dropbox_title());
-  const radioPrefix = $derived(localFolder ? "folder" : "dropbox");
-  const incomingFiles = $derived(incoming.filter(row => row.kind !== "conflict"));
-  const outgoingFiles = $derived(outgoing.filter(row => row.kind !== "conflict"));
+  const pushLabel = $derived(labels.push({ count: outgoing.length }));
+  const remoteName = $derived(labels.name());
+  const incomingFiles = $derived(incoming.filter((row) => row.kind !== "conflict"));
+  const outgoingFiles = $derived(outgoing.filter((row) => row.kind !== "conflict"));
 
-  function setAll(side) {
-    for (const row of eligible(side)) row.action = resolve(row, side);
-  }
-  function setOne(row, side) {
-    if (allowed(row, side)) row.action = resolve(row, side);
-  }
   function sideLabel(row, side) {
     if (side === "skip") return m.common_skip();
     const entry = side === "local" ? row.local : row.remote;
@@ -58,15 +53,15 @@
     <section class="conflicts" aria-label={m.sync_conflicts()}>
       <header class="conflict-heading"><h3>{m.sync_conflicts()}</h3></header>
       <div class="conflict-labels"><strong>{m.sync_keep()}</strong><span>{m.dropbox_local_side()}</span><span>{remoteName}</span><span>{m.common_skip()}</span></div>
-      <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each ["local", "remote", "skip"] as side (side)}<label class="radio-cell"><input type="radio" name={`${radioPrefix}-conflict-all`} value={side} checked={bulkSide(side)} disabled={disabled || !eligible(side).length} onchange={() => setAll(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? remoteName : m.common_skip()}</span></label>{/each}</div>
+      <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each sides as side (side)}<label class="radio-cell"><input type="radio" name={`${labels.id}-conflict-all`} value={side} checked={bulkSide(side)} disabled={disabled || !eligible(side).length} onchange={() => onChoose(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? remoteName : m.common_skip()}</span></label>{/each}</div>
       <ul class="conflict-list">
         {#each expanded.conflicts ? conflicts : conflicts.slice(0, limit) as row (row.path)}
           <li class:failed={failedPath === row.path}>
-            <button class="conflict-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })} aria-label={m.gitlist_open_changes({ path: row.path })} onclick={() => onDiff?.(row)} disabled={disabled}>
+            <button class="conflict-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })} aria-label={m.gitlist_open_changes({ path: row.path })} onclick={() => onDiff?.(row)} disabled={disabled || !onDiff}>
               <span>{row.path}</span><Icon name="diff" size={14} />
             </button>
-            {#each ["local", "remote", "skip"] as side (side)}
-              <label class="radio-cell"><input type="radio" name={`${radioPrefix}-conflict-file-${row.path}`} value={side} checked={row.action === (side === "skip" ? "skip" : resolve(row, side))} disabled={disabled || !allowed(row, side)} onchange={() => setOne(row, side)} /><span class="sr-only">{sideLabel(row, side)}: {row.path}</span></label>
+            {#each sides as side (side)}
+              <label class="radio-cell"><input type="radio" name={`${labels.id}-conflict-file-${row.path}`} value={side} checked={action(row) === resolve(row, side)} disabled={disabled || resolve(row, side) === null} onchange={() => onChoose(side, row.path)} /><span class="sr-only">{sideLabel(row, side)}: {row.path}</span></label>
             {/each}
             {#if !row.local || !row.remote}
               <span class="deleted-side">{m.dropbox_delete_choice({ side: row.local ? remoteName : m.dropbox_local_side() })}</span>
@@ -85,7 +80,7 @@
       <section class="change-section">
         {#if files.length}
           <header>
-            <h3>{pull ? (localFolder ? m.syncfolderchanges_changed() : m.sync_changed_dropbox()) : m.sync_changed_project()}</h3>
+            <h3>{pull ? labels.changed() : m.sync_changed_project()}</h3>
             <span class="panel-meta">{files.length.toLocaleString(locale())}</span>
           </header>
           <ul>
@@ -93,7 +88,7 @@
               {@const mark = changeMark(row)}
               <li class:failed={failedPath === row.path}>
                 <button class="ordinary-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })}
-                  aria-label={m.gitlist_open_changes({path: row.path})} onclick={() => onDiff(row)} {disabled}>
+                  aria-label={m.gitlist_open_changes({path: row.path})} onclick={() => onDiff?.(row)} disabled={disabled || !onDiff}>
                   <Icon name={fileIcon(row)} size={14} /><span class="path">{row.path}</span>
                 </button>
                 <span class="kind sync-mark-{mark.tone}" data-tip={mark.label}>
@@ -105,10 +100,10 @@
           {@render disclosure(group, files.length)}
         {/if}
         {#if pull}
-          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget} onclick={() => onTransfer("pull")} />
+          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget || !pullAllowed} onclick={() => onTransfer("toProject")} />
         {:else}
           <div class="push-action">
-            <button class="btn btn-sm lp-control-tonal-brand" {disabled} onclick={() => onTransfer("push")}>
+            <button class="btn btn-sm lp-control-tonal-brand" disabled={disabled || !pushAllowed} onclick={() => onTransfer("toTarget")}>
               <Icon name="arrow-up" size={14} />{pushLabel}
             </button>
           </div>

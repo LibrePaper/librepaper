@@ -1,59 +1,95 @@
 <script>
   import Modal from "../Modal.svelte";
   import SyncFolderChanges from "./SyncFolderChanges.svelte";
+  import SyncProgress from "./SyncProgress.svelte";
+  import { choose, selection } from "../../lib/sync/orchestrator.js";
   import { m } from "../../lib/paraglide/messages.js";
 
   let {
-    rows = $bindable([]), localFolder = false, emptyTarget = false, disabled = false, failedPath = "",
-    versionName = $bindable(""), onDiff, onApply,
+    sync, snapshot = null, labels, disabled = false, failedPath = "", progress = null,
+    versionName = $bindable(""), onDiff, onApply, onCancel, onRetry,
   } = $props();
 
-  let confirmedRows = $state.raw(null);
-  let direction = $state("pull");
-  const activeRows = $derived(rows.filter((row) => direction === "pull"
-    ? row.action === "import" || row.action === "deleteLocal"
-    : row.action === "export" || row.action === "deleteRemote"));
-  const deletionRows = $derived(confirmedRows?.filter((row) => row.action === "deleteLocal" || row.action === "deleteRemote") ?? []);
+  let choices = $state.raw(new Map());
+  let confirmed = $state.raw(null);
+  let planError = $state("");
+  const rows = $derived(snapshot?.rows.filter((row) => row.kind !== "same") ?? []);
+  const incoming = $derived(selection(rows, "toProject", choices));
+  const outgoing = $derived(selection(rows, "toTarget", choices));
   const name = $derived(versionName.trim());
-  const canApply = $derived(!disabled && activeRows.length > 0
-    && (direction === "push" || (!emptyTarget && name && [...name].length <= 200)));
-  const stillReviewed = $derived(confirmedRows && canApply && confirmedRows.length === activeRows.length
-    && confirmedRows.every((row, index) => row === activeRows[index]));
+  const capabilities = $derived(sync.capabilities());
 
   $effect(() => {
-    if (confirmedRows && !stillReviewed) confirmedRows = null;
+    void snapshot;
+    choices = new Map();
+    confirmed = null;
+    planError = "";
   });
 
-  function requestTransfer(requestedDirection) {
-    direction = requestedDirection;
-    if (!canApply) return;
-    const selected = [...activeRows];
-    if (selected.some(({ action }) => action === "deleteLocal" || action === "deleteRemote")) confirmedRows = selected;
-    else void onApply(selected, direction, name);
+  $effect(() => {
+    if (confirmed && (disabled || (confirmed.direction === "toProject" && confirmed.message !== name))) {
+      confirmed = null;
+    }
+  });
+
+  function changeChoice(side, path = undefined) {
+    choices = choose(rows.filter((row) => row.kind === "conflict"), choices, side, path);
+    confirmed = null;
+    planError = "";
   }
 
-  function confirmTransfer() {
-    const selected = confirmedRows;
-    const approved = stillReviewed;
-    confirmedRows = null;
-    if (approved) void onApply(selected, direction, name);
+  function applyTransfer(reviewed) {
+    if (!reviewed || disabled || reviewed.snapshot !== snapshot) return;
+    if (reviewed.direction === "toProject" && reviewed.message !== name) return;
+    let plan;
+    try {
+      plan = sync.plan(reviewed.direction, {
+        message: reviewed.message, rows: reviewed.rows, reviewedDeletions: reviewed.deletions,
+      });
+    } catch {
+      planError = m.dropbox_stale();
+      return;
+    }
+    void onApply(plan);
+  }
+
+  function requestTransfer(direction) {
+    if (disabled || !snapshot) return;
+    const pull = direction === "toProject";
+    if (pull && (snapshot.emptyTarget || !name || [...name].length > 200)) return;
+    const selected = pull ? incoming : outgoing;
+    if (!selected.rows.length) return;
+    planError = "";
+    const reviewed = { ...selected, direction, snapshot, message: pull ? name : "" };
+    if (reviewed.deletions.length) confirmed = reviewed;
+    else applyTransfer(reviewed);
   }
 </script>
 
-<SyncFolderChanges bind:rows bind:versionName {localFolder} {emptyTarget} {disabled} {onDiff} {failedPath}
-  onTransfer={requestTransfer} />
+{#if rows.length}
+  <SyncFolderChanges {rows} incoming={incoming.rows} outgoing={outgoing.rows} {labels} {choices}
+    bind:versionName emptyTarget={snapshot.emptyTarget} {disabled} {onDiff}
+    pullAllowed={capabilities.pull} pushAllowed={capabilities.push}
+    failedPath={progress?.failedPath ?? failedPath} onChoose={changeChoice} onTransfer={requestTransfer} />
+{/if}
+{#if planError}<p class="lp-text-error" role="alert">{planError}</p>{/if}
+<SyncProgress {progress} {onCancel} {onRetry} />
 
-{#if confirmedRows}
-  {@const count = deletionRows.length}
-  {@const total = confirmedRows.length}
-  <Modal open title={direction === "pull" ? m.dropbox_delete_here({ count })
-      : localFolder ? m.syncfolderreview_delete({ count }) : m.dropbox_delete_there({ count })}
-    onclose={() => confirmedRows = null}
+{#if confirmed}
+  {@const count = confirmed.deletions.length}
+  {@const total = confirmed.rows.length}
+  {@const pull = confirmed.direction === "toProject"}
+  <Modal open title={pull ? m.dropbox_delete_here({ count }) : labels.deleteThere({ count })}
+    onclose={() => confirmed = null}
     confirm={{
-      label: direction === "pull" ? m.sync_pull_count({ count: total })
-        : localFolder ? m.syncfolderchanges_push({ count: total }) : m.sync_push_dropbox({ count: total }),
-      tone: "error", disabled: !stillReviewed, onclick: confirmTransfer,
+      label: pull ? m.sync_pull_count({ count: total }) : labels.push({ count: total }),
+      tone: "error", disabled: disabled || (pull && confirmed.message !== name),
+      onclick: () => {
+        const reviewed = confirmed;
+        confirmed = null;
+        applyTransfer(reviewed);
+      },
     }}>
-    {#each deletionRows as row (row.path)}<p>{row.path}</p>{/each}
+    {#each confirmed.deletions as path (path)}<p>{path}</p>{/each}
   </Modal>
 {/if}

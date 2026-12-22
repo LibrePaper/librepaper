@@ -4014,6 +4014,49 @@
       }
     }
   ],
+  "syncfolderchanges_target_changed": "Alterações em {target}",
+  "syncfolderchanges_target_push": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Fazer push de {count} arquivo para {target}",
+        "countPlural=*": "Fazer push de {count} arquivos para {target}"
+      }
+    }
+  ],
+  "syncfolderreview_target_delete": [
+    {
+      "declarations": [
+        "input count",
+        "input target",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Excluir {count} arquivo de {target}?",
+        "countPlural=*": "Excluir {count} arquivos de {target}?"
+      }
+    }
+  ],
+  "syncprogress_files": "Sincronizando arquivos… {completed} de {total}",
+  "syncprogress_cancelled": "Sincronização cancelada.",
+  "syncprovider_version": "Pull de {target}",
+  "syncprovider_connect_failed": "Não foi possível conectar ao destino da sincronização.",
+  "syncprovider_disconnect_failed": "Não foi possível desconectar o destino da sincronização.",
+  "syncprovider_preview_failed": "Não foi possível verificar as alterações.",
+  "syncprovider_history_unavailable": "O histórico não está disponível para este destino de sincronização.",
+  "syncprovider_ignore_unavailable": "As regras de exclusão não estão disponíveis para este destino de sincronização.",
+  "syncprovider_unavailable": "O destino da sincronização não está disponível.",
+  "syncprogress_failed_path": "A sincronização parou em {path}.",
   "sync_conflicts": "Conflitos de arquivos",
   "sync_keep": "Manter:",
   "sync_all": "Todos os arquivos",
