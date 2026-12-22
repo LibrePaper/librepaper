@@ -864,7 +864,7 @@ fn recheck_target(dir: &Path, path: &str, existing: Option<&Local>) -> Result<()
         if current_sha != existing.sha {
             return Err(Error::Invalid(format!("{path} changed while the pull was in progress")));
         }
-    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(dir.join(path), error))? {
+    } else if inside(dir, path)?.try_exists().map_err(|error| Error::io(&dir.join(path), error))? {
         return Err(Error::Invalid(format!("{path} appeared while the pull was in progress")));
     }
     Ok(())
@@ -1036,6 +1036,38 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn shared_sync_contract_matches_folder_reconciliation() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            base: Option<String>,
+            project: Option<String>,
+            target: Option<String>,
+            expected: String,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../../../tests/sync-contract.json"))
+            .expect("shared sync contract fixture");
+        for case in cases {
+            let hash = |value: &Option<String>| value.as_ref().map(|value| Digest::of(value.as_bytes()).to_hex());
+            let to_record = |value: &Option<String>| hash(value).map(|sha| FileRecord { kind: Kind::Text, sha });
+            let recorded = to_record(&case.base).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
+            let local = hash(&case.target).map(|sha| BTreeMap::from([("file.tex".to_string(), sha)])).unwrap_or_default();
+            let web = to_record(&case.project).map(|record| BTreeMap::from([("file.tex".to_string(), record)])).unwrap_or_default();
+            let plan = reconcile(&recorded, &local, &web, &BTreeSet::new(), &[], &[]);
+            let expected = match case.expected.as_str() {
+                "same" => plan.apply.is_empty() && plan.conflicts.is_empty(),
+                "toTarget" => plan.apply == ["file.tex"] && plan.conflicts.is_empty(),
+                "toProject" => plan.kept == ["file.tex"] && plan.conflicts.is_empty(),
+                "deleteTarget" => plan.apply == ["file.tex"] && !web.contains_key("file.tex"),
+                "deleteProject" => plan.kept == ["file.tex"] && !local.contains_key("file.tex"),
+                "conflict" => plan.conflicts == ["file.tex"],
+                other => panic!("unknown contract outcome {other}"),
+            };
+            assert!(expected, "sync contract case: {}", case.name);
+        }
+    }
+
     fn none() -> BTreeSet<String> {
         BTreeSet::new()
     }
@@ -1187,6 +1219,7 @@ mod tests {
             ("new.tex", "1"),
         ]);
         let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        assert!(here.excludes("build/out.tex"), "ignore rules cover absent candidates too");
         let excluded = here.left_out(root, web.keys());
         assert_eq!(
             excluded.iter().map(String::as_str).collect::<Vec<_>>(),
