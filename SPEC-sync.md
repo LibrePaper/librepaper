@@ -879,6 +879,52 @@ browser `localStorage`, keyed by account, project and folder as described in
 §9.6. Their entries retain canonical and remote hashes plus Dropbox IDs and
 revisions.
 
+### 10.2 Planned server-persisted Dropbox baselines
+
+The following table and routes are a future design only. The current Dropbox
+baseline remains browser-local. Any server migration number for this proposal
+is still to be assigned.
+
+The proposed table would hold what one Dropbox folder and project last agreed
+on, keyed by project, account and folder. It would store fingerprints and
+metadata, never credentials or file contents:
+
+```sql
+CREATE TABLE sync_baselines (
+    document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    provider text NOT NULL CHECK (provider IN ('dropbox')),
+    target_key text NOT NULL,
+    target_label text NOT NULL,
+    revision bigint NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    entries jsonb NOT NULL DEFAULT '{}'::jsonb,
+    last_pull_at timestamptz,
+    last_push_at timestamptz,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (document_id, account_id, provider, target_key)
+);
+```
+
+The proposed `target_key` is the SHA-256 of provider, Dropbox account ID and
+folder ID. The account ID itself is not stored. `target_label` holds the folder
+path for display. Each account has independent baselines, so coauthors can
+connect separate folders.
+
+| Proposed route | Planned behavior |
+| --- | --- |
+| `GET /api/documents/{slug}/sync-baselines/dropbox` | List the caller's rows without `entries` |
+| `GET .../dropbox/{target_key}` | Read one baseline with `entries` and `revision` |
+| `PUT .../dropbox/{target_key}` | Apply `{revision, set, remove, label, pulled, pushed}` |
+| `DELETE .../dropbox/{target_key}` | Forget one baseline |
+
+The proposal requires edit access and a signed-in account, and limits rows to
+the caller. `PUT` changes named paths only. A stale revision returns 409 with
+the current row, and the browser rereads both sides before retrying. Paths
+follow project path rules. Per-project file limits and a limit of eight folders
+per account are planned. An older folder baseline would be removed when that
+limit is reached. People editing through a link without an account would keep
+their browser-local baseline.
+
 ### 10.3 Source changes
 
 `source-change` accepts `provider: "dropbox"` beside `"cli"`. The provider is
