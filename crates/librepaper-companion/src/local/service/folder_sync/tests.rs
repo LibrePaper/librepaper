@@ -1,0 +1,207 @@
+use super::super::{settings_tests::body_json, test_support};
+use super::*;
+
+const ORIGIN: &str = "https://paper.example";
+const PROJECT: &str = "https://paper.example/docs/abc123";
+
+struct Fixture {
+    inner: Arc<Inner>,
+    folder: PathBuf,
+    _scratch: tempfile::TempDir,
+}
+
+impl Fixture {
+    async fn new() -> Self {
+        let scratch = tempfile::tempdir().unwrap();
+        let state_home = scratch.path().join("state");
+        let folder = scratch.path().join("working-folder");
+        fs::create_dir_all(&folder).unwrap();
+        let inner = test_support::inner(&state_home, &scratch.path().join("cache")).await;
+        Self { inner, folder, _scratch: scratch }
+    }
+
+    fn selection(&self) -> Selection {
+        Selection::new(&self.inner.state_home, Link::parse(PROJECT).unwrap())
+    }
+
+    fn connect(&self) -> Value {
+        self.selection().connect(&self.inner, &self.folder).unwrap()
+    }
+
+    fn cli_store(&self) -> FileStore {
+        FileStore::for_dir(&self.inner.state_home, &self.folder)
+    }
+
+    async fn send(&self, route: &str, body: Value) -> (u16, Value) {
+        self.request(route, body, ORIGIN, true).await
+    }
+
+    async fn request(
+        &self,
+        route: &str,
+        body: Value,
+        origin: &str,
+        authorized: bool,
+    ) -> (u16, Value) {
+        let mut request = Request::post(format!("{BASE_PATH}/folders/{route}"))
+            .header("host", format!("127.0.0.1:{}", test_support::PORT))
+            .header("x-librepaper-origin", origin)
+            .header("content-type", "application/json");
+        if authorized {
+            request = request.header(
+                "authorization",
+                format!("Bearer {}", test_support::credential(&self.inner)),
+            );
+        }
+        let request = request.body(Body::from(body.to_string())).unwrap();
+        let peer = "127.0.0.1:12345".parse().unwrap();
+        let response = super::super::handle(
+            State(Arc::clone(&self.inner)),
+            ConnectInfo(peer),
+            request,
+        ).await;
+        (response.status().as_u16(), body_json(response).await)
+    }
+}
+
+#[tokio::test]
+async fn picker_and_status_require_authenticated_matching_origin() {
+    let fixture = Fixture::new().await;
+    for route in ["choose", "status", "disconnect", "check", "retry", "ignore/read"] {
+        let body = json!({"project": PROJECT});
+        assert_eq!(fixture.request(route, body.clone(), ORIGIN, false).await.0, 401);
+        assert_eq!(fixture.request(route, body, "https://other.example", true).await.0, 400);
+    }
+    fixture.connect();
+    let (status, other) = fixture.request(
+        "status",
+        json!({"project": "https://other.example/docs/abc123"}),
+        "https://other.example",
+        true,
+    ).await;
+    assert_eq!(status, 200);
+    assert_eq!(other["connected"], false);
+    assert_eq!(other["root"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_selection_is_available_offline_and_disconnect_preserves_the_cli_link() {
+    let fixture = Fixture::new().await;
+    fs::write(fixture.folder.join("paper.tex"), "paper").unwrap();
+    fixture.connect();
+    let status = fixture.send("status", json!({"project": PROJECT})).await;
+    assert_eq!(status.0, 200);
+    assert_eq!(status.1["connected"], true);
+    assert_eq!(status.1["root"], display_path(&fixture.folder.canonicalize().unwrap()));
+    assert_eq!(status.1["signed_in"], false);
+    assert_eq!(fixture.cli_store().load().unwrap().unwrap().link.project_url(), PROJECT);
+    assert_eq!(fixture.send("check", json!({"project": PROJECT})).await.0, 401);
+    let git = super::super::connection::Connection::open(
+        &fixture.inner,
+        Link::parse(PROJECT).unwrap(),
+    );
+    assert!(!git.connected());
+
+    let (status, disconnected) = fixture.send("disconnect", json!({"project": PROJECT})).await;
+    assert_eq!(status, 200);
+    assert_eq!(disconnected["connected"], false);
+    assert_eq!(fs::read_to_string(fixture.folder.join("paper.tex")).unwrap(), "paper");
+    assert_eq!(fixture.cli_store().load().unwrap().unwrap().link.project_url(), PROJECT);
+}
+
+#[tokio::test]
+async fn another_project_and_git_worktrees_cannot_replace_the_selection() {
+    let fixture = Fixture::new().await;
+    let original = fixture.connect();
+    let repo = fixture.folder.with_file_name("repository");
+    let subfolder = repo.join("child");
+    fs::create_dir_all(&subfolder).unwrap();
+    fs::write(repo.join(".git"), "gitdir: elsewhere").unwrap();
+    let error = fixture.selection().connect(&fixture.inner, &subfolder).unwrap_err();
+    assert_eq!((error.0, &error.1["reason"]), (409, &json!("repository")));
+
+    let linked = fixture.folder.with_file_name("other-project");
+    fs::create_dir_all(&linked).unwrap();
+    let store = FileStore::for_dir(&fixture.inner.state_home, &linked);
+    store.save(&SyncState::new(Link::parse("https://paper.example/docs/other").unwrap()))
+        .unwrap();
+    let error = fixture.selection().connect(&fixture.inner, &linked).unwrap_err();
+    assert_eq!((error.0, &error.1["reason"]), (409, &json!("linked")));
+    assert_eq!(fixture.send("status", json!({"project": PROJECT})).await, (200, original));
+}
+
+#[tokio::test]
+async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let store = fixture.cli_store();
+    let mut state = store.load().unwrap().unwrap();
+    state.pending = Some(librepaper_sync::PendingPush {
+        request_key: "saved-request".into(),
+        actor: "actor".into(),
+        request: json!({}),
+        upsert_files: Default::default(),
+        deleted_paths: Vec::new(),
+        commit: None,
+    });
+    store.save(&state).unwrap();
+    for route in ["check", "choose", "disconnect", "apply"] {
+        let body = json!({
+            "project": PROJECT, "review_token": "old", "paths": ["paper.tex"],
+            "direction": "toProject", "reviewed_deletions": [],
+        });
+        let (status, refusal) = fixture.send(route, body).await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("pending")));
+    }
+    let (_, status) = fixture.send("status", json!({"project": PROJECT})).await;
+    assert_eq!(status["pending"], true);
+    assert_eq!(fixture.send("retry", json!({"project": PROJECT})).await.0, 401);
+    let pending = store.load().unwrap().unwrap().pending.unwrap();
+    assert_eq!(pending.request_key, "saved-request");
+}
+
+#[tokio::test]
+async fn ignore_save_requires_the_current_file_and_preserves_external_edits() {
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let project = json!({"project": PROJECT});
+    let (status, missing) = fixture.send("ignore/read", project.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(missing["text"], "");
+    let file = fixture.folder.join(IGNORE_FILE);
+    fs::write(&file, "").unwrap();
+    let save = |revision: &Value| {
+        json!({"project": PROJECT, "text": "build/\n", "revision": revision})
+    };
+    let (status, refusal) = fixture.send("ignore/save", save(&missing["revision"])).await;
+    assert_eq!((status, &refusal["reason"]), (409, &json!("stale-ignore")));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "");
+    let (_, current) = fixture.send("ignore/read", project).await;
+    let (status, saved) = fixture.send("ignore/save", save(&current["revision"])).await;
+    assert_eq!(status, 200);
+    assert_ne!(saved["revision"], current["revision"]);
+    assert_eq!(saved["text"], "build/\n");
+    assert_eq!(fs::read_to_string(file).unwrap(), "build/\n");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_replacement_directory_and_a_symlinked_ignore_file_are_refused() {
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let outside = fixture.folder.with_file_name("outside.txt");
+    fs::write(&outside, "private").unwrap();
+    std::os::unix::fs::symlink(&outside, fixture.folder.join(IGNORE_FILE)).unwrap();
+    let project = json!({"project": PROJECT});
+    let (status, refusal) = fixture.send("ignore/read", project.clone()).await;
+    assert_eq!((status, &refusal["reason"]), (409, &json!("not-text")));
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "private");
+
+    fs::rename(&fixture.folder, fixture.folder.with_file_name("moved")).unwrap();
+    fs::create_dir(&fixture.folder).unwrap();
+    let (status, visible) = fixture.send("status", project.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(visible["missing"], true);
+    let (status, refusal) = fixture.send("ignore/read", project).await;
+    assert_eq!((status, &refusal["reason"]), (409, &json!("missing")));
+}
