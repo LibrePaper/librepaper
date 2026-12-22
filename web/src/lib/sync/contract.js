@@ -19,13 +19,15 @@
  * }} SyncRow
  * @typedef {ReadonlyMap<string, SyncAction | null>} SyncChoices
  * `transfers` is for a target that moves everything in a direction at once or
- * nothing (Git): it lists the rows of each direction.
+ * nothing (Git): it lists the rows of each direction. `uncommitted` lists the files
+ * the target cannot compare until the person commits them.
  * @typedef {{
  *   revision: string,
  *   rows?: readonly SyncRow[],
  *   emptyTarget?: boolean,
  *   unavailable?: boolean,
  *   transfers?: {toProject?: readonly SyncRow[], toTarget?: readonly SyncRow[]},
+ *   uncommitted?: readonly string[],
  *   [key: string]: any,
  * }} SyncSnapshot
  * @typedef {Readonly<SyncSnapshot & {rows: readonly Readonly<SyncRow>[]}>} SyncReview

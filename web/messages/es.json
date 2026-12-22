@@ -4007,5 +4007,11 @@
   "branchsync_branch_missing": "El repositorio no tiene ninguna rama con ese nombre.",
   "branchsync_remote_not_allowed": "No ha permitido este repositorio.",
   "branchsync_combined": "Combinado",
+  "branchsync_choose_local": "Elegir una carpeta de este equipo…",
+  "branchsync_uncommitted": "Estos archivos tienen cambios sin hacer commit, así que aquí no se comparan sus últimas ediciones. Haga commit de ellos antes de hacer push:",
+  "branchsync_not_repository": "Elija la carpeta principal de un repositorio Git.",
+  "branchsync_detached": "No hay ninguna rama activa en este repositorio. Cambie a una rama y vuelva a intentarlo.",
+  "branchsync_folder_missing": "La carpeta del repositorio se movió o se eliminó. Elíjala de nuevo.",
+  "branchsync_worktree_refused": "Git no pudo actualizar los archivos de este repositorio. Haga commit de sus cambios o mueva los archivos que estorban, y luego vuelva a comprobar.",
   "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio."
 }

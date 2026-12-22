@@ -24,19 +24,20 @@ import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modul
 import { _testing } from ${JSON.stringify(join(root, "web/src/lib/desktop/client.js"))};
 window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.8.0" } };
 window.calls = [];
-window.mock = { connected: false, url: null, branch: null, rows: [], review_token: "review-1", applyError: null };
+window.mock = { connected: false, url: null, branch: null, local: false, rows: [], uncommitted: null, review_token: "review-1", applyError: null };
 const status = () => {
-  const { connected, url, branch } = window.mock;
-  return { connected, signed_in: true, pending: false, ...(connected && { url, branch }) };
+  const { connected, url, branch, local } = window.mock;
+  return { connected, signed_in: true, pending: false, ...(connected && { url, branch, ...(local && { local }) }) };
 };
 _testing.inject({ fetch: async (input, init = {}) => {
   const step = new URL(input).pathname.split("/branch/")[1];
   const body = JSON.parse(init.body || "{}");
   window.calls.push({ step, body });
   let result;
-  if (step === "connect") { Object.assign(window.mock, { connected: true, url: body.url, branch: body.branch ?? "main" }); result = status(); }
+  if (step === "connect" && body.folder) { Object.assign(window.mock, { connected: true, local: true, url: "/home/me/papers/thesis", branch: "main" }); result = status(); }
+  else if (step === "connect") { Object.assign(window.mock, { connected: true, local: false, url: body.url ?? window.mock.url, branch: body.branch ?? "main" }); result = status(); }
   else if (step === "branches") result = { branches: ["main", "draft"], default: "main" };
-  else if (step === "check") result = { review_token: window.mock.review_token, rows: structuredClone(window.mock.rows), empty_target: false };
+  else if (step === "check") result = { review_token: window.mock.review_token, rows: structuredClone(window.mock.rows), empty_target: false, ...(window.mock.uncommitted && { uncommitted: window.mock.uncommitted }) };
   else if (step === "file") result = { oldText: "mine", newText: "theirs", mergedText: "both" };
   else if (step === "apply" && window.mock.applyError) {
     const failure = window.mock.applyError;
@@ -153,8 +154,7 @@ try {
   await click("Switch", "[role=dialog][data-state=open]");
   await until("branch switched", async () => (await calls("connect")).length === 2, 5000);
   const switched = (await calls("connect"))[1];
-  assert.equal(switched.url, "https://example.com/team/paper.git");
-  assert.equal(switched.branch, "draft");
+  assert.deepEqual(switched, { project: `${address.replace(/\/$/, "")}/docs/paper`, branch: "draft" });
   await until("switched branch named", () => tab.evaluate("document.querySelector('.sync-target-name')?.textContent.trim() === 'team/paper (draft)'"), 5000);
 
   // The ignore rules live in the repository, so the tab edits nothing.
@@ -173,6 +173,27 @@ try {
   await click("Disconnect", "[role=dialog][data-state=open]");
   await until("address field back", () => tab.evaluate("Boolean(document.querySelector('#branch-address'))"), 5000);
   assert.equal((await calls("disconnect")).length, 1);
+
+  // A folder on this computer is chosen from the form, and named by its folder.
+  await tab.evaluate("window.mock.rows = []; window.mock.uncommitted = ['draft.md'];");
+  await click("Choose a folder on this computer…");
+  await until("folder connected", async () => (await calls("connect")).length === 3 && (await calls("check")).length > 0, 5000);
+  assert.deepEqual((await calls("connect"))[2], { project: `${address.replace(/\/$/, "")}/docs/paper`, folder: true });
+  await until("folder named", () => tab.evaluate("document.querySelector('.sync-target-name')?.textContent.trim() === 'thesis (main)'"), 5000);
+
+  // Uncommitted files are named above the comparison, even with nothing to move.
+  const warned = () => tab.evaluate("[...document.querySelectorAll('.sync-target [role=status]')].some((node) => node.textContent.includes('uncommitted changes') && [...node.querySelectorAll('li')].some((item) => item.textContent.trim() === 'draft.md'))");
+  await until("uncommitted files named", warned, 5000);
+
+  // With a file to push, the warning stays and a refused push names its file.
+  await tab.evaluate("window.mock.rows = [{ path: 'notes.md', kind: 'export', local: true, remote: false }];");
+  await click("Check for changes");
+  await until("file to push listed", () => panelText("notes.md"), 5000);
+  assert.ok(await warned());
+  await tab.evaluate(`window.mock.applyError = { error: 'x', reason: 'dirty', paths: ['draft.md'] }`);
+  await tab.evaluate(`[...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push 1 file')).click()`);
+  await until("push refused", () => tab.evaluate("[...document.querySelectorAll('.sync-target .lp-text-error')].some((node) => node.textContent.includes('Commit your changes first') && [...node.querySelectorAll('li')].some((item) => item.textContent.trim() === 'draft.md'))"), 5000);
+  assert.equal((await calls("apply")).at(-1).direction, "toTarget");
 } finally {
   await tab?.close();
   server?.close();

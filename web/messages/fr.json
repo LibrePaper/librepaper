@@ -4007,5 +4007,11 @@
   "branchsync_branch_missing": "Le dépôt n’a aucune branche de ce nom.",
   "branchsync_remote_not_allowed": "Vous n’avez pas autorisé ce dépôt.",
   "branchsync_combined": "Combiné",
+  "branchsync_choose_local": "Choisir un dossier sur cet ordinateur…",
+  "branchsync_uncommitted": "Ces fichiers ont des modifications qui ne font pas encore partie d’un commit, donc leurs dernières modifications ne sont pas comparées ici. Créez un commit de ces fichiers avant d’envoyer :",
+  "branchsync_not_repository": "Choisissez le dossier racine d’un dépôt Git.",
+  "branchsync_detached": "Aucune branche n’est active dans ce dépôt. Basculez sur une branche, puis réessayez.",
+  "branchsync_folder_missing": "Le dossier du dépôt a été déplacé ou supprimé. Choisissez-le à nouveau.",
+  "branchsync_worktree_refused": "Git n’a pas pu mettre à jour les fichiers de ce dépôt. Créez un commit de vos modifications ou déplacez les fichiers gênants, puis vérifiez à nouveau.",
   "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt."
 }

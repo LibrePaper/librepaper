@@ -10,16 +10,24 @@ const post = async (step, jsonBody) => (await send("POST", route(step), { jsonBo
 
 /** Reads whether this project has a branch connected.
  * @param {string} project the same project address used by the folder adapter
- * @returns {Promise<{ connected: boolean, pending: boolean, signed_in?: boolean, url?: string, branch?: string, pending_id?: string, missing?: boolean }>} */
+ * @returns {Promise<{ connected: boolean, pending: boolean, signed_in?: boolean, url?: string, branch?: string, pending_id?: string, missing?: boolean, local?: boolean }>} */
 export async function branchStatus(project) {
   return post("status", { project });
 }
 
-/** Connects a repository, or switches to another one or another branch.
- * Without a branch the app picks the remote's default.
- * @param {string} project @param {string} url @param {string} [branch] */
-export async function connectBranch(project, url, branch) {
-  return post("connect", { project, url, ...(branch ? { branch } : {}) });
+/** Connects a repository, switches to another one or another branch, or restores a lost copy.
+ * `url` is a remote address. `folder: true` opens the app's folder chooser. Neither
+ * means the connected repository again. Without a branch the app picks the remote's
+ * default, or the branch checked out in the folder.
+ * @param {string} project
+ * @param {{ url?: string, folder?: boolean, branch?: string }} [options] */
+export async function connectBranch(project, { url, folder, branch } = {}) {
+  return post("connect", {
+    project,
+    ...(url ? { url } : {}),
+    ...(folder ? { folder: true } : {}),
+    ...(branch ? { branch } : {}),
+  });
 }
 
 /** Lists the branches of the connected remote.
@@ -36,7 +44,7 @@ export async function disconnectBranch(project) {
 
 /** Fetches, then returns a review token with the rows to review.
  * @param {string} project
- * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked" | "combined", local: boolean, remote: boolean, reason?: string, choice_revision?: string }[], empty_target: boolean }>} */
+ * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked" | "combined", local: boolean, remote: boolean, reason?: string, choice_revision?: string }[], empty_target: boolean, uncommitted?: string[] }>} */
 export async function checkBranch(project) {
   return post("check", { project });
 }

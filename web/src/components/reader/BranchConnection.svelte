@@ -1,7 +1,8 @@
 <script>
-  // A Git branch's own part of the sync panel: the repository address, the
-  // branch, and the way out. The desktop app keeps the repository; the adapter
-  // lists its branches.
+  // A Git branch's own part of the sync panel: the repository address or a folder
+  // on this computer, the branch, and the way out. The desktop app keeps the
+  // repository; the adapter lists its branches. A folder that was moved or
+  // deleted is chosen again.
   import Modal from "../Modal.svelte";
   import SyncTargetMenu from "./SyncTargetMenu.svelte";
   import { remoteUrlProblem } from "../../lib/git-url.js";
@@ -23,6 +24,12 @@
     { icon: "link-off", label: m.gitweb_disconnect_repository(), danger: true, run: () => { disconnecting = true; } },
   ];
 
+  // A connected repository closes the form. A cancelled chooser answers the
+  // current status, so it closes the form too while changing.
+  function finish(next) {
+    if (next?.connected) { address = ""; changing = false; }
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
@@ -30,11 +37,14 @@
     if (problem) return;
     sending = true;
     try {
-      const next = await connect({ url: address.trim() });
-      if (next?.connected) { address = ""; changing = false; }
+      finish(await connect({ url: address.trim() }));
     } finally {
       sending = false;
     }
+  }
+
+  async function chooseFolder() {
+    finish(await connect({ folder: true }));
   }
 
   async function openSwitch() {
@@ -51,7 +61,7 @@
 
   function confirmSwitch() {
     switching = false;
-    if (picked && picked !== status.branch) connect({ url: status.url, branch: picked });
+    if (picked && picked !== status.branch) connect({ branch: picked });
   }
 </script>
 
@@ -68,6 +78,7 @@
     {#if problem}<p class="lp-text-error" role="alert">{problem}</p>{/if}
     <div class="flex flex-wrap items-center gap-2">
       <button type="submit" class="btn btn-sm lp-control-brand" disabled={busy || !address.trim()}>{sending ? m.common_connecting() : m.gitweb_connect()}</button>
+      <button type="button" class="btn btn-sm" disabled={busy} onclick={chooseFolder}>{m.branchsync_choose_local()}</button>
       {#if changing}<button type="button" class="btn btn-sm" disabled={busy} onclick={() => { changing = false; }}>{m.common_cancel()}</button>{/if}
     </div>
   </form>
@@ -84,10 +95,13 @@
   <SyncTargetMenu name={status.root} disabled={busy || blocker === "pending"} {items} {refreshButton} />
   {#if blocker === "signed-out"}
     {@render signIn()}
+  {:else if blocker === "missing" && status.local}
+    <p role="alert">{m.branchsync_folder_missing()}</p>
+    <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy} onclick={chooseFolder}>{m.dropbox_choose_folder()}</button>
   {:else if blocker === "missing"}
     <p role="alert">{m.branchsync_missing()}</p>
     <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={busy}
-      onclick={() => connect({ url: status.url, branch: status.branch })}>{m.gitweb_connect()}</button>
+      onclick={() => connect({ branch: status.branch })}>{m.gitweb_connect()}</button>
   {/if}
   {#if changing}{@render repositoryForm()}{/if}
   <Modal bind:open={disconnecting} title={m.gitweb_disconnect_title()}

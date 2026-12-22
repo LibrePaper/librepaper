@@ -4007,5 +4007,11 @@
   "branchsync_branch_missing": "Das Repository hat keinen Branch mit diesem Namen.",
   "branchsync_remote_not_allowed": "Sie haben dieses Repository nicht erlaubt.",
   "branchsync_combined": "Kombiniert",
+  "branchsync_choose_local": "Ordner auf diesem Computer auswählen…",
+  "branchsync_uncommitted": "Diese Dateien haben nicht committete Änderungen. Ihre neuesten Änderungen werden hier daher nicht verglichen. Committen Sie sie, bevor Sie pushen:",
+  "branchsync_not_repository": "Wählen Sie den obersten Ordner eines Git-Repositorys.",
+  "branchsync_detached": "In diesem Repository ist kein Branch ausgecheckt. Checken Sie einen Branch aus und versuchen Sie es erneut.",
+  "branchsync_folder_missing": "Der Ordner des Repositorys wurde verschoben oder gelöscht. Wählen Sie ihn erneut aus.",
+  "branchsync_worktree_refused": "Git konnte die Dateien in diesem Repository nicht aktualisieren. Committen Sie Ihre Änderungen oder verschieben Sie Dateien, die im Weg sind, und prüfen Sie dann erneut.",
   "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository."
 }

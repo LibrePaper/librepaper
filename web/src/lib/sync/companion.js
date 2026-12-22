@@ -35,12 +35,13 @@ export function createCompanionAdapter({ project, storage, historyKey, ops, conn
     connect: (...args) => connect(remember, ...args),
     disconnect: async (...args) => remember(await ops.disconnect(project, ...args)),
     async snapshot() {
-      const { review_token: revision, rows, empty_target: emptyTarget } = await ops.check(project);
+      const { review_token: revision, rows, empty_target: emptyTarget, uncommitted } = await ops.check(project);
       return {
         revision,
         rows: rows.map(({ choice_revision: choiceRevision, ...row }) =>
           choiceRevision ? { ...row, choiceRevision } : row),
         emptyTarget,
+        ...(uncommitted ? { uncommitted } : {}),
       };
     },
     async read(path, revision) {

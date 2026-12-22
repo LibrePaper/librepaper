@@ -427,7 +427,9 @@ function branchTransport() {
     calls,
     transport: {
       branchStatus: record("status", connected),
-      connectBranch: record("connect", (_project, url, branch) => ({ ...connected, url, branch: branch ?? "main" })),
+      connectBranch: record("connect", (_project, { url, folder, branch } = {}) => (folder
+        ? { ...connected, local: true, url: "/home/me/papers/thesis", branch: branch ?? "main" }
+        : { ...connected, url: url ?? connected.url, branch: branch ?? "main" })),
       listBranches: record("branches", { branches: ["main", "draft"], default: "main" }),
       disconnectBranch: record("disconnect", { connected: false, pending: false }),
       checkBranch: record("check", {
@@ -451,10 +453,29 @@ test("the branch adapter names the repository and branch, and switches by connec
   assert.equal((await sync.status()).root, "team/paper (main)");
   const switched = await sync.connect({ url: "https://example.com/team/paper.git", branch: "draft" });
   assert.equal(switched.root, "team/paper (draft)");
-  assert.deepEqual(calls.at(-1), ["connect", "p", "https://example.com/team/paper.git", "draft"]);
+  assert.deepEqual(calls.at(-1), ["connect", "p", { url: "https://example.com/team/paper.git", branch: "draft" }]);
   await sync.connect({ url: "https://example.com/other.git" });
-  assert.deepEqual(calls.at(-1), ["connect", "p", "https://example.com/other.git", undefined]);
+  assert.deepEqual(calls.at(-1), ["connect", "p", { url: "https://example.com/other.git" }]);
   assert.equal((await sync.disconnect()).root, undefined);
+});
+
+test("a folder connection is named by its folder, and connecting for a branch sends only the branch", async () => {
+  const { transport, calls } = branchTransport();
+  const sync = createSync(createBranchAdapter({ project: "p", transport, storage: memory() }));
+  assert.equal((await sync.connect({ folder: true })).root, "thesis (main)");
+  assert.deepEqual(calls.at(-1), ["connect", "p", { folder: true }]);
+  assert.equal((await sync.connect({ branch: "draft" })).root, "thesis (draft)");
+  assert.deepEqual(calls.at(-1), ["connect", "p", { branch: "draft" }]);
+});
+
+test("uncommitted files reach the review only when the check reports them", async () => {
+  const { transport } = branchTransport();
+  const check = transport.checkBranch;
+  const plain = await createSync(createBranchAdapter({ project: "p", transport, storage: memory() })).refresh();
+  assert.equal("uncommitted" in plain, false);
+  transport.checkBranch = async (project) => ({ ...(await check(project)), rows: [], uncommitted: ["draft.md"] });
+  const review = await createSync(createBranchAdapter({ project: "p", transport, storage: memory() })).refresh();
+  assert.deepEqual(review.uncommitted, ["draft.md"]);
 });
 
 test("the branch adapter maps choice revisions, reads both sides and leaves unchosen conflicts", async () => {

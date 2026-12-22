@@ -9,7 +9,7 @@ import { createCompanionAdapter } from "./companion.js";
  */
 function named(status) {
   if (!status?.connected || !status.url) return status;
-  const { name } = repositoryIdentity({ url: status.url });
+  const { name } = repositoryIdentity(status.local ? { local: true, path: status.url } : { url: status.url });
   return { ...status, root: status.branch ? `${name} (${status.branch})` : name };
 }
 
@@ -27,7 +27,7 @@ export function createBranchAdapter({ project, transport = desktopBranches, stor
         retry: transport.retryBranch,
       },
       // Connecting again with another address or branch switches.
-      connect: async (remember, { url, branch } = {}) => remember(await transport.connectBranch(project, url, branch)),
+      connect: async (remember, options) => remember(await transport.connectBranch(project, options)),
       // The message is the version name on a pull and the commit message on a push.
       message: (plan) => plan.message,
     }),

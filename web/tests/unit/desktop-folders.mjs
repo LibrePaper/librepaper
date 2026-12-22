@@ -65,6 +65,22 @@ test('folder adapter refuses a desktop app older than the folder protocol', asyn
   assert.equal(requested, false);
 });
 
+test('connectBranch posts only the fields it is given', async (context) => {
+  const originalWindow = globalThis.window;
+  const bodies = [];
+  context.after(() => { globalThis.window = originalWindow; _testing.reset(); });
+  shell('3.8.0');
+  _testing.inject({ fetch: async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return Response.json({ connected: true });
+  } });
+
+  await connectBranch(project, { folder: true });
+  await connectBranch(project, { branch: 'draft' });
+  await connectBranch(project);
+  assert.deepEqual(bodies, [{ project, folder: true }, { project, branch: 'draft' }, { project }]);
+});
+
 test('branch adapter sends each route through the authenticated desktop client', async (context) => {
   const originalWindow = globalThis.window;
   const calls = [];
@@ -76,8 +92,8 @@ test('branch adapter sends each route through the authenticated desktop client',
   } });
 
   await branchStatus(project);
-  await connectBranch(project, 'https://example.com/a.git');
-  await connectBranch(project, 'https://example.com/a.git', 'draft');
+  await connectBranch(project, { url: 'https://example.com/a.git' });
+  await connectBranch(project, { url: 'https://example.com/a.git', branch: 'draft' });
   await listBranches(project);
   await disconnectBranch(project);
   await checkBranch(project);

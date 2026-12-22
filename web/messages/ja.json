@@ -3989,5 +3989,11 @@
   "branchsync_branch_missing": "その名前のブランチはリポジトリにありません。",
   "branchsync_remote_not_allowed": "このリポジトリは許可されていません。",
   "branchsync_combined": "統合",
+  "branchsync_choose_local": "このコンピューター上のフォルダーを選択…",
+  "branchsync_uncommitted": "これらのファイルには未コミットの変更があるため、最新の編集はここでは比較されません。プッシュする前にコミットしてください：",
+  "branchsync_not_repository": "Git リポジトリの最上位のフォルダーを選択してください。",
+  "branchsync_detached": "このリポジトリではブランチがチェックアウトされていません。ブランチをチェックアウトしてから、もう一度お試しください。",
+  "branchsync_folder_missing": "リポジトリのフォルダーが移動されたか削除されました。もう一度選択してください。",
+  "branchsync_worktree_refused": "Git はこのリポジトリのファイルを更新できませんでした。変更をコミットするか、邪魔になっているファイルを移動してから、もう一度確認してください。",
   "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。"
 }

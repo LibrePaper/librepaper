@@ -4007,5 +4007,11 @@
   "branchsync_branch_missing": "O repositório não tem nenhum branch com esse nome.",
   "branchsync_remote_not_allowed": "Você não permitiu este repositório.",
   "branchsync_combined": "Combinado",
+  "branchsync_choose_local": "Escolher uma pasta neste computador…",
+  "branchsync_uncommitted": "Estes arquivos têm alterações sem commit, por isso as edições mais recentes não são comparadas aqui. Faça commit deles antes de fazer push:",
+  "branchsync_not_repository": "Escolha a pasta de nível superior de um repositório Git.",
+  "branchsync_detached": "Nenhum branch está em uso neste repositório. Faça checkout de um branch e tente de novo.",
+  "branchsync_folder_missing": "A pasta do repositório foi movida ou apagada. Escolha-a novamente.",
+  "branchsync_worktree_refused": "O Git não conseguiu atualizar os arquivos deste repositório. Faça commit das suas alterações ou mova os arquivos que estão no caminho e verifique novamente.",
   "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório."
 }

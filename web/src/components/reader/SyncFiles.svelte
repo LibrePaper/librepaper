@@ -259,6 +259,12 @@
   const stamp = (at) => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 </script>
 
+{#snippet pathList(paths)}
+  <ul class="list-disc pl-5">
+    {#each paths as path}<li>{path}</li>{/each}
+  </ul>
+{/snippet}
+
 {#snippet refreshButton()}
   {#if status?.connected}
     <IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()}
@@ -282,11 +288,7 @@
         {#if error}
           <div class="lp-text-error" role="alert">
             <p>{error.message}</p>
-            {#if error.paths.length}
-              <ul class="list-disc pl-5">
-                {#each error.paths as path}<li>{path}</li>{/each}
-              </ul>
-            {/if}
+            {#if error.paths.length}{@render pathList(error.paths)}{/if}
           </div>
         {/if}
         {#if stopped}
@@ -296,6 +298,12 @@
           <p role="alert">{status.missing ? m.localfolder_pending_missing() : m.localfolder_pending()}</p>
           <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={Boolean(busy)}
             onclick={() => retry(status.pending_id)}>{m.common_retry()}</button>
+        {/if}
+        {#if snapshot?.uncommitted?.length && !stale}
+          <div class="lp-text-warning" role="status">
+            <p>{m.branchsync_uncommitted()}</p>
+            {@render pathList(snapshot.uncommitted)}
+          </div>
         {/if}
         {#if snapshot && !snapshot.rows.length && !stale}
           <div class="sync-target-empty"><Icon name="circle-check" size={16} /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>

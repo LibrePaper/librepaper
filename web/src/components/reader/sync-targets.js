@@ -69,6 +69,10 @@ function explainFolder(failure) {
 function explainBranch(failure) {
   switch (failure?.body?.reason) {
     case "folder-empty": return { message: m.branchsync_empty_target() };
+    case "dirty": return { message: m.gitactions_dirty_refusal(), paths: failure.body.paths };
+    case "not-repository": return { message: m.branchsync_not_repository() };
+    case "detached": return { message: m.branchsync_detached() };
+    case "worktree-refused": return { message: m.branchsync_worktree_refused() };
     case "push-refused": return { message: m.branchsync_push_refused() };
     case "branch-missing": return { message: m.branchsync_branch_missing() };
     case "remote-not-allowed": return { message: m.branchsync_remote_not_allowed() };
