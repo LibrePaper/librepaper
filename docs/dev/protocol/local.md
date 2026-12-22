@@ -25,6 +25,7 @@ ago. An older major stops being answered after that.
 | `3.4.0` | `0.0.97` | 2026-12-10 | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 | `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
+| `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder |
 
 ## Git connection routes (3.4.0)
 
@@ -103,6 +104,35 @@ answers 403 with `{"reason": "ask", "ask": "<id>", "question": "...", "error": "
 same request again with `X-LibrePaper-Shell-Answer: <id>`; the helper then keeps the grant. A
 request without the ask header gets the folder chooser instead, as before. Only the shell can add
 these headers, so the page never sees the `ask` body and cannot answer for the person.
+
+## Local folder sync (3.7.0)
+
+Call these authenticated POST routes with `since: "3.7.0"`. Each body carries
+`project`, a project URL on the requesting origin.
+
+| Route | Additional body fields | Reply |
+| --- | --- | --- |
+| `folders/status` | | `{connected, root, pending, signed_in}`, with `missing` and `reason` if the selection needs attention |
+| `folders/choose` | | Opens the native picker and returns status. Cancelling returns the prior status. |
+| `folders/disconnect` | | Forgets the selected folder and returns status. Its files and CLI link remain on disk. |
+| `folders/check` | | `{review_token, rows, empty_target}` |
+| `folders/apply` | `review_token`, `paths`, `direction` (`toProject` or `toTarget`), `reviewed_deletions`, `leave`, optional `message` | Status after transferring selected paths |
+| `folders/file` | `review_token`, `path` | `{oldText, newText}` with the project first, or `{binary: true}` or `{tooLarge: true}` |
+| `folders/ignore/read` | | `{text, revision}` for the root `.librepaperignore` |
+| `folders/ignore/save` | `text`, `revision` | The updated `{text, revision}`, or 409 `stale-ignore` |
+| `folders/retry` | | Status after settling the recorded push |
+
+Checking records equal eligible files in the CLI baseline and returns an
+opaque token for the reviewed project revision and folder contents. Each row
+has a `path`, a `kind` of `import`, `export`, `deletedLocal`, `deletedRemote`,
+`conflict`, or `blocked`, and booleans `local` (project copy) and `remote`
+(folder copy). Include conflicts skipped or decided for the other direction in
+`leave`. Applying a stale review returns 409 `review-stale`. An empty folder
+can receive project files, and sending from it is refused.
+
+Choosing, checking, and applying use the canonical folder and the CLI's
+folder lock. A previous send awaiting confirmation stops a comparison,
+transfer, or change of folder until the saved request settles.
 
 ## Run directory (3.2.0)
 

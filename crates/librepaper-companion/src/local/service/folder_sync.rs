@@ -19,6 +19,9 @@ use librepaper_sync::{
 use std::fs;
 use std::io::ErrorKind;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Copy)]
 pub(super) enum Route {
     Status,
