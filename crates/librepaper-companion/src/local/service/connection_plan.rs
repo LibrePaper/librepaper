@@ -10,9 +10,9 @@ use super::*;
 use std::path::Component;
 
 use super::connection::{
-    claim_connection, merge_stopped, merging, must, open_connection, open_merge, pushed_refusal,
-    refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped, sync_branch,
-    web_pull, Connection,
+    claim_connection, merge_stopped, merging, must, open_connection, open_merge, pushed_answer,
+    read_route, refuse_uncommitted, require_connected, require_remote_allowed, status_of, stopped,
+    sync_branch, with_steps, Connection,
 };
 use super::git::{refuse_because, run, SYNC_MESSAGE};
 use super::steps;
@@ -21,7 +21,7 @@ use super::sync::{answer, client_for, failed, refuse, Failure};
 use crate::local::git::Limit;
 
 use librepaper_sync::{
-    commit_summary, plan, pull, store_for, Error, PlannedChange, PullOptions, PullOutcome,
+    commit_summary, plan, store_for, Error, PlannedChange, PullOptions, PullOutcome,
     PushOptions, PushOutcome, State,
 };
 
@@ -76,26 +76,6 @@ fn note_result<T>(command: impl Into<String>, result: &Result<T, Failure>) {
     }
 }
 
-/// Runs `work` collecting the steps it ran, and adds them to the answer. A
-/// refusal carries them too, when any ran.
-async fn with_steps(
-    work: impl std::future::Future<Output = Result<Value, Failure>>,
-) -> Result<Value, Failure> {
-    let (result, ran) = steps::scope(work).await;
-    match result {
-        Ok(mut body) => {
-            body["steps"] = json!(ran);
-            Ok(body)
-        }
-        Err((status, mut body)) => {
-            if !ran.is_empty() {
-                body["steps"] = json!(ran);
-            }
-            Err((status, body))
-        }
-    }
-}
-
 /// Whether the repository has no synced commit yet. A fetch alone records the
 /// versions it took in but not a commit, so a first sync stopped at a conflict
 /// is still a first sync.
@@ -116,7 +96,9 @@ pub(super) struct Review {
     pub project_ref: Option<String>,
     pub project_revision: String,
     pub origin: Option<super::git::ReviewedOrigin>,
-    pub deletions: Option<Vec<String>>,
+    /// The project files the person approved removing. Empty until a transfer
+    /// that carries approvals fills it.
+    pub deletions: Vec<String>,
 }
 
 pub(super) fn stale_review() -> Failure {
@@ -180,50 +162,43 @@ async fn reviewed_inputs(
             project_ref,
             project_revision,
             origin,
-            deletions: None,
+            deletions: Vec::new(),
         },
         token,
     ))
 }
 
-pub(super) enum ReviewRequirement<'a> {
-    Required(Option<&'a str>),
-    #[cfg(test)]
-    Fixture,
-}
-
 pub(super) async fn require_review(
     inner: &Inner,
     connection: &Connection,
-    approval: ReviewRequirement<'_>,
+    token: Option<&str>,
     uses_origin: bool,
-) -> Result<Option<Review>, Failure> {
-    let supplied = match approval {
-        ReviewRequirement::Required(token) => {
-            let state = load_state(inner, &connection.repo())?;
-            state.refuse_while_pending().map_err(|error| {
-                let (status, mut body) = failed(&error);
-                if let Some(pending) = state.pending.filter(|_| state.link == connection.link) {
-                    body["pending_id"] = json!(pending.request_key);
-                }
-                (status, body)
-            })?;
-            require_wire_review(token)?
+) -> Result<Review, Failure> {
+    let state = load_state(inner, &connection.repo())?;
+    state.refuse_while_pending().map_err(|error| {
+        let (status, mut body) = failed(&error);
+        if let Some(pending) = state.pending.filter(|_| state.link == connection.link) {
+            body["pending_id"] = json!(pending.request_key);
         }
-        #[cfg(test)]
-        ReviewRequirement::Fixture => return Ok(None),
+        (status, body)
+    })?;
+    let supplied = require_wire_review(token)?;
+    // An origin the person never allowed is refused before any network read.
+    let url = if uses_origin {
+        Some(require_remote_allowed(inner, connection).await?)
+    } else {
+        None
     };
     let revision = web_revision(inner, connection).await?;
     let (review, resolved) = reviewed_inputs(inner, connection, revision).await?;
     if supplied != resolved {
         return Err(stale_review());
     }
-    if let Some(origin) = review.origin.as_ref().filter(|_| uses_origin) {
-        let url = require_remote_allowed(inner, connection).await?;
+    if let (Some(origin), Some(url)) = (review.origin.as_ref(), url) {
         origin.require_live(&connection.repo(), &url).await?;
     }
     review.require_head(&connection.repo()).await?;
-    Ok(Some(review))
+    Ok(review)
 }
 
 impl Review {
@@ -251,13 +226,13 @@ pub(super) async fn web_revision(
 async fn web_fetch(
     inner: &Inner,
     connection: &Connection,
-    revision: Option<&str>,
+    revision: &str,
 ) -> Result<PullOutcome, Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, state_home) = (connection.repo(), inner.state_home.clone());
     let handle = tokio::runtime::Handle::current();
     let local = connection.local_root().is_some();
-    let revision = revision.map(str::to_owned);
+    let revision = revision.to_owned();
     let outcome = tokio::task::spawn_blocking(move || {
         let store = store_for(&root, &state_home);
         let options = PullOptions {
@@ -267,15 +242,12 @@ async fn web_fetch(
             exclude: Vec::new(),
             branch: sync_branch(&root, local)?,
         };
-        match revision {
-            Some(revision) => handle.block_on(librepaper_sync::pull_reviewed(
-                &client,
-                store.as_ref(),
-                &options,
-                &revision,
-            )),
-            None => handle.block_on(pull(&client, &root, store.as_ref(), &options)),
-        }
+        handle.block_on(librepaper_sync::pull_reviewed(
+            &client,
+            store.as_ref(),
+            &options,
+            &revision,
+        ))
     })
     .await
     .map_err(|_| refuse(500, "the fetch stopped"))?
@@ -506,10 +478,7 @@ pub(super) async fn handle_check(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    if let Err(response) = authenticate(inner, headers, origin) {
-        return response;
-    }
-    let body = match read_json_body::<CheckBody>(request).await {
+    let body = match read_route::<CheckBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -576,7 +545,7 @@ async fn check(
             web_revision(inner, &connection).await?
         };
         if !first {
-            let fetched = web_fetch(inner, &connection, Some(&project_revision)).await;
+            let fetched = web_fetch(inner, &connection, &project_revision).await;
             note_result(
                 "librepaper fetch project versions into refs/librepaper/main",
                 &fetched,
@@ -662,13 +631,11 @@ async fn project_files(repo: &Path, head: &str, project: &str) -> Result<Vec<Val
 }
 
 pub(super) async fn require_project_deletions(repo: &Path, review: &Review) -> Result<(), Failure> {
-    let (Some(head), Some(project), Some(deletions)) = (
-        review.head.as_deref(),
-        review.project_ref.as_deref(),
-        review.deletions.as_ref(),
-    ) else {
+    let (Some(head), Some(project)) = (review.head.as_deref(), review.project_ref.as_deref())
+    else {
         return Ok(());
     };
+    let deletions = &review.deletions;
     let files = project_files(repo, head, project).await?;
     let unexpected: Vec<String> = files
         .iter()
@@ -821,10 +788,7 @@ pub(super) async fn handle_file(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    if let Err(response) = authenticate(inner, headers, origin) {
-        return response;
-    }
-    let body = match read_json_body::<FileBody>(request).await {
+    let body = match read_route::<FileBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -856,15 +820,7 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     let local = connection.local_root().is_some();
     let path = body.path.as_str();
     let review = match body.review_token.as_deref() {
-        Some(token) => {
-            require_review(
-                inner,
-                &connection,
-                ReviewRequirement::Required(Some(token)),
-                !local,
-            )
-            .await?
-        }
+        Some(token) => Some(require_review(inner, &connection, Some(token), !local).await?),
         None => None,
     };
     let head = review
@@ -1056,10 +1012,7 @@ pub(super) async fn handle_branch(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    if let Err(response) = authenticate(inner, headers, origin) {
-        return response;
-    }
-    let body = match read_json_body::<BranchBody>(request).await {
+    let body = match read_route::<BranchBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -1112,47 +1065,28 @@ pub(super) async fn handle_first_sync(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    if let Err(response) = authenticate(inner, headers, origin) {
-        return response;
-    }
-    let body = match read_json_body::<FirstSyncBody>(request).await {
+    let body = match read_route::<FirstSyncBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
-    let result = Box::pin(first_sync_reviewed(
-        inner,
-        origin,
-        &body,
-        ReviewRequirement::Required(body.review_token.as_deref()),
-    ))
-    .await;
+    let result = Box::pin(first_sync(inner, origin, &body)).await;
     if let Ok(connection) = open_connection(inner, origin, &body.project) {
         super::activity::record(&connection, "first-sync", &result);
     }
     answer(result)
 }
 
-#[cfg(test)]
 async fn first_sync(
     inner: &Inner,
     origin: Option<&str>,
     body: &FirstSyncBody,
-) -> Result<Value, Failure> {
-    first_sync_reviewed(inner, origin, body, ReviewRequirement::Fixture).await
-}
-
-async fn first_sync_reviewed(
-    inner: &Inner,
-    origin: Option<&str>,
-    body: &FirstSyncBody,
-    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, &body.project)?;
         let _hold = claim_connection(inner, &connection)?;
         let repo = require_connected(inner, &connection).await?;
         let local = connection.local_root().is_some();
-        let mut state = load_state(inner, &repo)?;
+        let state = load_state(inner, &repo)?;
         if !is_first_sync(&state) {
             return Err(refuse_because(
                 409,
@@ -1164,25 +1098,17 @@ async fn first_sync_reviewed(
             return Err(merging(inner, &connection).await);
         }
         refuse_uncommitted(&connection, &repo).await?;
-        let mut review = require_review(inner, &connection, approval, !local).await?;
-        if let Some(review) = &mut review {
-            // First sync never approves project deletions. A resolved merge
-            // can remove files that were present in the first comparison.
-            review.deletions = Some(Vec::new());
-            if body
-                .branch
-                .as_deref()
-                .is_some_and(|branch| branch != review.branch)
-            {
-                return Err(stale_review());
-            }
-        } else if !local {
-            let url = require_remote_allowed(inner, &connection).await?;
-            if let Some(branch) = &body.branch {
-                switch_branch(inner, &repo, &mut state, branch).await?;
-            }
-            let branch = super::git::branch_name(&repo).await?;
-            super::git::adopt_live_unborn_origin(&repo, &url, &branch).await?;
+        // First sync never approves project deletions, so the review's stay
+        // empty: a resolved merge can remove files that were present in the
+        // first comparison.
+        let review =
+            require_review(inner, &connection, body.review_token.as_deref(), !local).await?;
+        if body
+            .branch
+            .as_deref()
+            .is_some_and(|branch| branch != review.branch)
+        {
+            return Err(stale_review());
         }
         let transfer_branch = super::git::branch_name(&repo).await?;
         if !local {
@@ -1198,19 +1124,14 @@ async fn first_sync_reviewed(
         // The project's commit is merged into the branch, unless it already
         // is: a merge the person resolved is finished by this same call.
         if !fetched_is_merged(&repo, &state).await? {
-            let revision = review
-                .as_ref()
-                .map(|review| review.project_revision.as_str());
-            let fetched = web_fetch(inner, &connection, revision).await;
+            let fetched = web_fetch(inner, &connection, &review.project_revision).await;
             note_result(
                 "librepaper fetch project versions into refs/librepaper/main",
                 &fetched,
             );
             fetched?;
             super::git::require_same_branch(&repo, &transfer_branch).await?;
-            if let Some(review) = &review {
-                review.require_head(&repo).await?;
-            }
+            review.require_head(&repo).await?;
             if let Some(project_tip) = super::git::commit_id(&repo, PROJECT_REF).await? {
                 let mut args = vec![
                     "merge",
@@ -1238,12 +1159,9 @@ async fn first_sync_reviewed(
 
         // The web pull finds the fetch merged and records it as the baseline.
         super::git::require_same_branch(&repo, &transfer_branch).await?;
-        let promoted = if review.is_some() {
-            let project_tip = super::git::commit_id(&repo, PROJECT_REF).await?;
-            super::connection::web_merge_reviewed(inner, &connection, project_tip.as_deref()).await
-        } else {
-            web_pull(inner, &connection).await
-        };
+        let project_tip = super::git::commit_id(&repo, PROJECT_REF).await?;
+        let promoted =
+            super::connection::web_merge_reviewed(inner, &connection, project_tip.as_deref()).await;
         note_result(
             "librepaper record the project's versions as merged",
             &promoted,
@@ -1253,8 +1171,7 @@ async fn first_sync_reviewed(
         }
 
         super::git::require_same_branch(&repo, &transfer_branch).await?;
-        let sent =
-            super::connection::web_push_reviewed(inner, &connection, None, review.as_ref()).await;
+        let sent = super::connection::web_push_reviewed(inner, &connection, None, &review).await;
         let command = match &sent {
             Ok(PushOutcome::Pushed { files, .. }) => {
                 format!("librepaper send {files} files to the project")
@@ -1262,14 +1179,7 @@ async fn first_sync_reviewed(
             _ => "librepaper send the branch's changes to the project".to_owned(),
         };
         note_result(command, &sent);
-        let sent = sent?;
-        if let Some(refusal) = pushed_refusal(&sent) {
-            return Err(refusal);
-        }
-        let pushed = match sent {
-            PushOutcome::Pushed { files, .. } => json!({"files": files}),
-            _ => json!({"nothing": true}),
-        };
+        let pushed = pushed_answer(sent?)?;
 
         let origin_result = if local {
             Value::Null
@@ -1280,7 +1190,7 @@ async fn first_sync_reviewed(
                 &repo,
                 &transfer_branch,
                 &url,
-                review.as_ref().and_then(|review| review.origin.as_ref()),
+                review.origin.as_ref(),
                 None,
             )
             .await?["status"]
@@ -1408,7 +1318,7 @@ async fn switch_branch(
 #[cfg(test)]
 mod tests {
     use super::super::connection::tests::{
-        bare_remote, git_ready, local_repository, plain_git, text, Fixture, Site,
+        bare_remote, git_ready, local_repository, plain_git, text, transfer, Fixture, Site,
     };
     use super::super::connection::{connect_local, run_connect};
     use super::*;
@@ -1427,13 +1337,22 @@ mod tests {
         (fixture, repo, site)
     }
 
-    fn sync_request(site: &Site, keep: Keep) -> FirstSyncBody {
-        FirstSyncBody {
+    /// A first sync as the panel makes it: a check, with the branch when one
+    /// is chosen, then the sync with the token the check answered.
+    async fn first_sync_checked(
+        fixture: &Fixture,
+        site: &Site,
+        keep: Keep,
+        branch: Option<&str>,
+    ) -> Result<Value, Failure> {
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), branch).await?;
+        let body = FirstSyncBody {
             project: site.project(),
             keep,
-            review_token: None,
-            branch: None,
-        }
+            review_token: checked["review_token"].as_str().map(str::to_owned),
+            branch: branch.map(str::to_owned),
+        };
+        first_sync(&fixture.inner, Some(&site.url), &body).await
     }
 
     #[tokio::test]
@@ -1490,11 +1409,7 @@ mod tests {
             .await
             .unwrap();
         assert!(checked["first_sync"].is_object(), "{checked}");
-        let synced = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Merge),
-        )
+        let synced = first_sync_checked(&fixture, &site, Keep::Merge, None)
         .await
         .unwrap();
         assert_eq!(synced["origin"], json!("pushed"), "{synced}");
@@ -1552,11 +1467,7 @@ mod tests {
             super::super::git::head_id(&repo).await.unwrap(),
             Some(plain_git(&seed, &["rev-parse", "HEAD"])),
         );
-        let synced = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Merge),
-        )
+        let synced = first_sync_checked(&fixture, &site, Keep::Merge, None)
         .await
         .unwrap();
         assert_eq!(
@@ -1658,11 +1569,7 @@ mod tests {
         assert_eq!(preview["different"], json!([]), "{checked}");
         assert_eq!(preview["blocked"], json!([]), "{checked}");
 
-        let outcome = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Merge),
-        )
+        let outcome = first_sync_checked(&fixture, &site, Keep::Merge, None)
         .await
         .unwrap();
         assert_eq!(
@@ -1679,12 +1586,9 @@ mod tests {
         // never entered the branch into a committed deletion.
         std::fs::remove_file(repo.join("extra.tex")).unwrap();
         std::fs::write(repo.join(".git/info/exclude"), "").unwrap();
-        assert!(matches!(
-            super::super::connection::web_push(&fixture.inner, &connection)
-                .await
-                .unwrap(),
-            PushOutcome::Nothing
-        ));
+        let (status, sent) = transfer(&fixture, &site, "connections/to-project", json!({})).await;
+        assert_eq!(status, 200, "{sent}");
+        assert_eq!(sent["pushed"], json!({"nothing": true}), "{sent}");
         assert_eq!(site.posted(), 0);
     }
 
@@ -1694,11 +1598,7 @@ mod tests {
             return;
         }
         let (fixture, repo, site) = unsynced().await;
-        let body = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Repository),
-        )
+        let body = first_sync_checked(&fixture, &site, Keep::Repository, None)
         .await
         .unwrap();
         assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
@@ -1717,11 +1617,7 @@ mod tests {
             .is_some_and(|steps| !steps.is_empty()));
 
         // The first sync is done, and cannot be run again.
-        let again = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Repository),
-        )
+        let again = first_sync_checked(&fixture, &site, Keep::Repository, None)
         .await
         .unwrap_err();
         assert_eq!((again.0, &again.1["reason"]), (409, &json!("synced")));
@@ -1733,11 +1629,7 @@ mod tests {
             return;
         }
         let (fixture, repo, site) = unsynced().await;
-        let body = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Project),
-        )
+        let body = first_sync_checked(&fixture, &site, Keep::Project, None)
         .await
         .unwrap();
         assert_eq!(body["pushed"], json!({"nothing": true}), "{body}");
@@ -1755,11 +1647,7 @@ mod tests {
             return;
         }
         let (fixture, repo, site) = unsynced().await;
-        let stopped = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Merge),
-        )
+        let stopped = first_sync_checked(&fixture, &site, Keep::Merge, None)
         .await
         .unwrap();
         assert_eq!(stopped["stopped"], json!("conflicts"), "{stopped}");
@@ -1769,11 +1657,7 @@ mod tests {
         plain_git(&repo, &["add", "main.tex"]);
         plain_git(&repo, &["commit", "--no-edit"]);
 
-        let body = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Merge),
-        )
+        let body = first_sync_checked(&fixture, &site, Keep::Merge, None)
         .await
         .unwrap();
         assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
@@ -1844,11 +1728,7 @@ mod tests {
         run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
-        first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Project),
-        )
+        first_sync_checked(&fixture, &site, Keep::Project, None)
         .await
         .unwrap();
         let repo = connection.repo();
@@ -2228,16 +2108,15 @@ mod tests {
         }
         let (fixture, repo, site) = unsynced().await;
         let connection = fixture.connection_on(&site);
-        web_fetch(&fixture.inner, &connection, None).await.unwrap();
+        let revision = web_revision(&fixture.inner, &connection).await.unwrap();
+        web_fetch(&fixture.inner, &connection, &revision)
+            .await
+            .unwrap();
 
         std::fs::write(repo.join(".git/info/exclude"), "extra.tex\n").unwrap();
         let local = "ignored local copy\n";
         std::fs::write(repo.join("extra.tex"), local).unwrap();
-        let outcome = first_sync(
-            &fixture.inner,
-            Some(&site.url),
-            &sync_request(&site, Keep::Repository),
-        )
+        let outcome = first_sync_checked(&fixture, &site, Keep::Repository, None)
         .await;
 
         let (status, refusal) = outcome.unwrap_err();

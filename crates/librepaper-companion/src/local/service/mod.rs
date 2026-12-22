@@ -793,19 +793,19 @@ async fn dispatch(
             connection::handle_choose_local(inner, headers, origin, request).await
         }
         ["connections", "pull"] if *method == Method::POST => {
-            connection::handle_pull(inner, headers, origin, request).await
+            connection::handle_retired(inner, headers, origin, request).await
         }
         ["connections", "push"] if *method == Method::POST => {
-            connection::handle_push(inner, headers, origin, request).await
+            connection::handle_retired(inner, headers, origin, request).await
         }
         ["connections", "project", "pull"] if *method == Method::POST => {
-            connection::handle_project_pull(inner, headers, origin, request).await
+            connection::handle_retired(inner, headers, origin, request).await
         }
         ["connections", "project", "push"] if *method == Method::POST => {
-            connection::handle_project_push(inner, headers, origin, request).await
+            connection::handle_retired(inner, headers, origin, request).await
         }
         ["connections", "origin", "sync"] if *method == Method::POST => {
-            connection::handle_origin_sync(inner, headers, origin, request).await
+            connection::handle_retired(inner, headers, origin, request).await
         }
         ["connections", "abort"] if *method == Method::POST => {
             connection::handle_abort(inner, headers, origin, request).await
