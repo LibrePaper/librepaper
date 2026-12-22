@@ -257,7 +257,9 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       const metadata = await response.json();
       if (!metadata.rev || !metadata.content_hash) throw new Error('Dropbox returned incomplete upload metadata');
-      if (revOrNull != null && metadata.rev === revOrNull) throw new Error('Dropbox upload did not create a new revision');
+      if (revOrNull != null && metadata.rev === revOrNull && metadata.content_hash !== await contentHash(bytes)) {
+        throw new Error('Dropbox upload did not create a new revision');
+      }
       return { ...(metadata.id ? { id: metadata.id } : {}), rev: metadata.rev, hash: metadata.content_hash };
     },
     async remove(path, rev) {

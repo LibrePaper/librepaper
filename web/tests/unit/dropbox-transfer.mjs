@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { preview, resolve, sync } from "../../src/lib/dropbox/transfer.js";
+import { differences, preview, resolve, sync } from "../../src/lib/dropbox/transfer.js";
 import { contentHash } from "../../src/lib/dropbox/api.js";
 
 function storage() {
@@ -345,7 +345,8 @@ test("blocked Dropbox entries cannot authorize project deletions", async () => {
   const refreshed = rows.find(({ path }) => path === missing.path);
   assert.equal(refreshed.emptyTarget, true);
   assert.equal(resolve(refreshed, "remote"), null);
-  for (const entry of blocked) assert.equal(rows.find(({ path }) => path === entry.path).kind, "blocked");
+  for (const entry of blocked.slice(0, 2)) assert.equal(rows.some(({ path }) => path === entry.path), false);
+  for (const entry of blocked.slice(2)) assert.equal(rows.find(({ path }) => path === entry.path).kind, "blocked");
 });
 
 test("a reviewed Dropbox move with a stable id becomes a checked project rename", async () => {
@@ -374,4 +375,40 @@ test("a reviewed Dropbox move with a stable id becomes a checked project rename"
   assert.deepEqual(requests[0].change.delete, []);
   assert.deepEqual(requests[0].change.create, []);
   assert.deepEqual((await preview("paper", client, "/folder")).map(({ kind }) => kind), ["same"]);
+});
+
+test("unsupported remote paths preserve shared history, pending changes, and case collisions", async () => {
+  storage();
+  const prior = { hash: "shared", remoteHash: "shared", remoteRev: "r1" };
+  localStorage.setItem(BASE_KEY, JSON.stringify({ "prior.log": prior }));
+  globalThis.fetch = projectFetch([], [{ path: "pending.log" }]);
+  const files = ["prior.log", "pending.log", "Build.log", "build.log", ".DS_Store"]
+    .map((path) => ({ path, hash: "shared", rev: "r1" }));
+  const client = { accountId: "acct", listFiles: async () => files };
+  const rows = await preview("paper", client, "/folder");
+  assert.deepEqual(new Set(rows.map(({ path }) => path)), new Set(files.slice(0, 4).map(({ path }) => path)));
+  assert.ok(rows.every(({ kind }) => kind === "blocked"));
+  assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY)), { "prior.log": prior });
+});
+
+test("a text diff reads only the selected text and rejects a path that became an asset", async () => {
+  const local = await file("paper.md", "before");
+  const row = { path: local.path, local, remote: { kind: "text", rev: "r1" } };
+  let kind = "text";
+  let downloads = 0;
+  globalThis.fetch = async (url) => {
+    assert.match(url, /\/project\?/);
+    return Response.json({
+      tree: { files: { "paper.md": { kind }, "image.png": { kind: "asset", digest: "image" } } },
+      texts: { "paper.md": "before" },
+    });
+  };
+  const client = { download: async () => {
+    downloads++;
+    return new TextEncoder().encode("after\r\n");
+  } };
+  assert.deepEqual(await differences("paper", client, "/folder", row), { local: "before", remote: "after\n" });
+  kind = "asset";
+  await assert.rejects(differences("paper", client, "/folder", row), { stale: true });
+  assert.equal(downloads, 1);
 });
