@@ -1,10 +1,14 @@
 import { plan, resolve } from "./plan.js";
-import { projectFiles, applyChanges } from "./project.js";
+import { projectFiles, applyChanges, canonicalText } from "./project.js";
 import { checkPath } from "../paths.js";
 import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 import { contentHash } from "./api.js";
 
 const PREFIX = "librepaper.dropbox.base.";
+const TRANSFER_ACTIONS = new Set(["export", "import", "deleteLocal", "deleteRemote"]);
+const DIFF_SIZE_LIMIT = 1024 * 1024;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
 const keyFor = (slug, client, folder) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
 function readBase(slug, client, folder) {
   try { return JSON.parse(localStorage.getItem(keyFor(slug, client, folder)) || "{}"); }
@@ -12,83 +16,103 @@ function readBase(slug, client, folder) {
 }
 function writeBase(slug, client, folder, base) { localStorage.setItem(keyFor(slug, client, folder), JSON.stringify(base)); }
 const fullPath = (folder, path) => `${folder.replace(/\/$/, "")}/${path}`;
-const version = (file) => file ? `${file.rawHash ?? file.hash ?? ""}:${file.rev ?? ""}` : null;
-const canonicalText = (bytes) => new TextEncoder().encode(new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/\r\n?/g, "\n"));
+const rawHash = (file) => file.rawHash ?? file.hash;
+
+function sameVersion(current, reviewed) {
+  if (!current || !reviewed) return !current && !reviewed;
+  return rawHash(current) === rawHash(reviewed) && (current.id ?? null) === (reviewed.id ?? null) && current.rev === reviewed.rev;
+}
+
+function sharedRecord(hash, remote, lineEnding = undefined) {
+  return {
+    hash,
+    remoteHash: rawHash(remote),
+    remoteId: remote.id ?? null,
+    remoteRev: remote.rev ?? null,
+    ...(lineEnding !== undefined ? { lineEnding } : {}),
+  };
+}
+
+function lineEndingOf(bytes) {
+  const first = bytes.findIndex((byte) => byte === 13 || byte === 10);
+  if (bytes[first] !== 13) return "\n";
+  return bytes[first + 1] === 10 ? "\r\n" : "\r";
+}
+
+function rememberedLineEnding(record, remote) {
+  if (!remote || record?.remoteHash === rawHash(remote)) return record?.lineEnding;
+}
+
+function sharedReviewedRecord(row, record) {
+  const lineEnding = rememberedLineEnding(record, row.remote) ??
+    (row.local.kind === "text" && row.local.hash === rawHash(row.remote) ? "\n" : undefined);
+  return sharedRecord(row.local.hash, row.remote, lineEnding);
+}
 
 async function listDropboxFiles(client, folder) {
   const files = await client.listFiles(folder);
-  const { text } = await readDropboxIgnore(client, folder, files);
-  return { files, ignored: ignoreMatcher(text) };
+  const { text, revision } = await readDropboxIgnore(client, folder, files);
+  const ignored = ignoreMatcher(text);
+  return { files: files.filter((file) => !ignored(file.path)), ignored, ignoreRevision: revision };
 }
 
 export async function preview(slug, client, folder, linkKey = "") {
   const base = readBase(slug, client, folder);
-  const [local, { files: remote, ignored }, configResponse] = await Promise.all([
+  const [local, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
     projectFiles(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
   ]);
-  const kindFor = (path) => checkPath(configResponse, path).kind || "blocked";
-  const localFiles = local.filter((file) => !ignored(file.path)).map(({ bytes, ...file }) => file);
+  const localFiles = local.filter((file) => !ignored(file.path)).map(({ bytes, ...file }) => ({ ...file, size: bytes.byteLength }));
   const localKinds = new Map(localFiles.map((file) => [file.path, file.kind]));
-  const remoteFiles = await Promise.all(remote.filter((file) => !ignored(file.path)).map(async (file) => {
-    const kind = localKinds.get(file.path) || kindFor(file.path);
+  const remoteFiles = remote.map((file) => {
+    const kind = localKinds.get(file.path) ?? checkPath(configResponse, file.path).kind ?? "blocked";
     const record = base[file.path];
-    const savedHash = record && typeof record === "object" ? record.hash : record;
-    if (kind !== "text" || file.path.toLowerCase() === ".librepaperignore") return { ...file, kind, blocked: kind === "blocked" };
-    if (record && typeof record === "object" && record.remoteHash === file.hash && record.remoteRev === file.rev) {
-      return { ...file, rawHash: file.hash, hash: savedHash, kind, blocked: kind === "blocked" };
-    }
-    // Only fetch changed remote text that has a corresponding project file.
-    // New remote files are canonicalized when selected for import.
-    if (!localKinds.has(file.path)) return { ...file, kind, blocked: kind === "blocked" };
-    const bytes = canonicalText(await client.download(fullPath(folder, file.path), file.rev));
-    return { ...file, rawHash: file.hash, hash: await contentHash(bytes), kind, blocked: kind === "blocked" };
-  }));
+    // Reuse the canonical hash for known bytes. Other text is normalized
+    // when selected for import so preview needs only Dropbox metadata.
+    const hash = kind === "text" && record && record.remoteHash === file.hash ? record.hash : file.hash;
+    return { ...file, rawHash: file.hash, hash, kind, blocked: kind === "blocked" };
+  });
   const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
-  let rows = plan(localFiles, remoteFiles, filteredBase);
-  const uncertainPaths = new Set(remoteFiles.filter((file) => {
-    const record = base[file.path];
-    return record && typeof record === "object" && record.remoteHash === (file.rawHash ?? file.hash) &&
-      record.remoteRev && file.rev && record.remoteRev !== file.rev;
-  }).map((file) => file.path));
-  rows = rows.map((row) => uncertainPaths.has(row.path) && row.kind !== "same"
-    ? { ...row, kind: "conflict", action: null, remoteHistoryChanged: true }
-    : row);
-  // An empty filtered Dropbox target cannot authorize mass local deletion.
-  if (remoteFiles.length === 0 && Object.keys(filteredBase).length > 0) {
-    rows = rows.map((row) => !row.remote && Object.hasOwn(filteredBase, row.path)
-      ? { ...row, kind: row.kind === "same" ? "conflict" : row.kind, action: null, emptyTarget: true }
-      : row);
-  }
-  for (const row of rows) {
-    if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) base[row.path] = {
-      hash: row.local.hash, remoteHash: row.remote.rawHash ?? row.remote.hash, remoteId: row.remote.id ?? null, remoteRev: row.remote.rev ?? null,
-    };
+  const rows = plan(localFiles, remoteFiles, filteredBase).map((row) => {
+    const reviewed = { ...row, ignoreRevision, emptyTarget: false, remoteHistoryChanged: false };
+    const record = filteredBase[row.path];
+    if (row.kind === "same" && row.local && row.remote) {
+      base[row.path] = sharedReviewedRecord(row, record);
+    }
     if (!row.local && !row.remote) delete base[row.path];
-  }
+    if (row.kind === "blocked" || row.kind === "same") return reviewed;
+    if (remoteFiles.length === 0 && row.local && Object.hasOwn(filteredBase, row.path)) {
+      return { ...reviewed, action: null, emptyTarget: true };
+    }
+    if (row.remote && record?.remoteHash === rawHash(row.remote) &&
+        ((record.remoteRev && record.remoteRev !== row.remote.rev) || (record.remoteId && record.remoteId !== row.remote.id))) {
+      return { ...reviewed, kind: "conflict", action: null, remoteHistoryChanged: true };
+    }
+    return reviewed;
+  });
   writeBase(slug, client, folder, base);
   return rows;
 }
 
 export async function differences(slug, client, folder, row, linkKey = "") {
   if (row.local?.kind === "asset" || row.remote?.kind === "asset") return { binary: true };
-  if ((row.local?.bytes?.byteLength ?? 0) > 1024 * 1024 || (row.remote?.size ?? 0) > 1024 * 1024) return { too_large: true };
+  if ((row.local?.size ?? row.local?.bytes?.byteLength ?? 0) > DIFF_SIZE_LIMIT || (row.remote?.size ?? 0) > DIFF_SIZE_LIMIT) return { too_large: true };
   const files = await projectFiles(slug, linkKey);
   const local = files.find((file) => file.path === row.path);
-  if (version(local || null) !== version(row.local || null)) throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true });
+  if (!sameVersion(local, row.local)) throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true });
   let remote = null;
   if (row.remote) {
-    remote = await client.download(fullPath(folder, row.path), row.remote.rev);
-    if (remote.byteLength > 1024 * 1024) return { too_large: true };
-    remote = canonicalText(remote);
+    const bytes = await client.download(fullPath(folder, row.path), row.remote.rev, row.remote.id);
+    if (bytes.byteLength > DIFF_SIZE_LIMIT) return { too_large: true };
+    remote = canonicalText(decoder.decode(bytes));
   }
   return {
-    local: local ? new TextDecoder("utf-8", { fatal: true }).decode(local.bytes) : null,
-    remote: remote ? new TextDecoder("utf-8", { fatal: true }).decode(remote) : null,
+    local: local ? decoder.decode(local.bytes) : null,
+    remote,
   };
 }
 
 async function syncTask(slug, client, folder, rows, linkKey, state, versionName) {
-  const [localFiles, { files: remoteFiles, ignored }] = await Promise.all([projectFiles(slug, linkKey), listDropboxFiles(client, folder)]);
+  const [localFiles, { files: remoteFiles, ignored, ignoreRevision }] = await Promise.all([projectFiles(slug, linkKey), listDropboxFiles(client, folder)]);
   for (const row of rows) {
     if (ignored(row.path)) throw Object.assign(new Error(`Ignored file: ${row.path}`), { stale: true, failedPath: row.path });
   }
@@ -97,8 +121,7 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
   const selected = [];
   const output = { imported: 0, exported: 0, skipped: 0, deleted: 0 };
   const base = readBase(slug, client, folder);
-  if (!remoteFiles.some((file) => !ignored(file.path)) && Object.keys(Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)))).length > 0 &&
-      rows.some((row) => row.action === "deleteLocal")) {
+  if (remoteFiles.length === 0 && Object.keys(base).some((path) => !ignored(path)) && rows.some((row) => row.action === "deleteLocal")) {
     throw Object.assign(new Error("Dropbox target is empty; review is required before deleting project files"), { stale: true });
   }
   const update = { ...base };
@@ -107,31 +130,34 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
     if (row.kind === "blocked" || row.action === "skip") continue;
     const nowLocal = localMap.get(row.path) || null;
     const nowRemote = remoteMap.get(row.path) || null;
-    if (nowLocal?.blocked || nowRemote?.blocked || version(nowLocal) !== version(row.local) || version(nowRemote) !== version(row.remote)) {
+    if ((Object.hasOwn(row, "ignoreRevision") && row.ignoreRevision !== ignoreRevision) ||
+        nowLocal?.blocked || nowRemote?.blocked || !sameVersion(nowLocal, row.local) || !sameVersion(nowRemote, row.remote)) {
       throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
     }
   }
   for (const row of rows) {
     const action = row.action;
-    if (action === "skip" || row.kind === "blocked") {
-      output.skipped++;
-      if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) update[row.path] = {
-        hash: row.local.hash, remoteHash: row.remote.rawHash ?? row.remote.hash, remoteId: row.remote.id ?? null, remoteRev: row.remote.rev ?? null,
-      };
-      continue;
-    }
-    if (!new Set(["export", "import", "deleteLocal", "deleteRemote"]).has(action)) throw new Error(`Choose an action for ${row.path}`);
     const nowLocal = localMap.get(row.path) || null;
     const nowRemote = remoteMap.get(row.path) || null;
+    if (action === "skip" || row.kind === "blocked") {
+      output.skipped++;
+      if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash &&
+          !nowLocal?.blocked && sameVersion(nowLocal, row.local) && sameVersion(nowRemote, row.remote)) {
+        update[row.path] = sharedReviewedRecord(row, base[row.path]);
+      }
+      continue;
+    }
+    if (!TRANSFER_ACTIONS.has(action)) throw new Error(`Choose an action for ${row.path}`);
     if (action === "import") {
       if (nowRemote) {
         state.failedPath = row.path;
-        let bytes = await client.download(fullPath(folder, row.path), nowRemote.rev);
-        if ((row.remote?.kind ?? nowLocal?.kind) === "text") bytes = canonicalText(bytes);
+        const raw = await client.download(fullPath(folder, row.path), nowRemote.rev, nowRemote.id);
+        const kind = nowLocal?.kind ?? row.remote.kind;
+        const lineEnding = kind === "text" ? lineEndingOf(raw) : undefined;
+        const bytes = kind === "text" ? encoder.encode(canonicalText(decoder.decode(raw))) : raw;
         const canonicalHash = await contentHash(bytes);
-        selected.push({ ...row, action: "import", local: nowLocal, remote: { ...nowRemote, rawHash: nowRemote.hash,
-          hash: canonicalHash, kind: nowLocal?.kind || row.remote.kind, bytes } });
-        update[row.path] = { hash: canonicalHash, remoteHash: nowRemote.hash, remoteId: nowRemote.id ?? null, remoteRev: nowRemote.rev ?? null };
+        selected.push({ ...row, action: "import", local: nowLocal, remote: { ...nowRemote, hash: canonicalHash, kind, bytes } });
+        update[row.path] = sharedRecord(canonicalHash, nowRemote, lineEnding);
         output.imported++;
         state.failedPath = null;
       } else if (nowLocal) {
@@ -141,8 +167,18 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
       if (nowLocal) {
         pendingWrites.push(async () => {
           state.failedPath = row.path;
-          const uploaded = await client.upload(fullPath(folder, row.path), nowLocal.bytes, nowRemote?.rev ?? null);
-          update[row.path] = { hash: nowLocal.hash, remoteHash: uploaded.hash, remoteId: uploaded.id ?? nowRemote?.id ?? null, remoteRev: uploaded.rev ?? null };
+          const path = fullPath(folder, row.path);
+          let bytes = nowLocal.bytes;
+          let lineEnding;
+          if (nowLocal.kind === "text") {
+            lineEnding = rememberedLineEnding(base[row.path], nowRemote);
+            if (lineEnding === undefined) {
+              lineEnding = nowRemote ? lineEndingOf(await client.download(path, nowRemote.rev, nowRemote.id)) : "\n";
+            }
+            if (lineEnding !== "\n") bytes = encoder.encode(decoder.decode(bytes).replaceAll("\n", lineEnding));
+          }
+          const uploaded = await client.upload(path, bytes, nowRemote?.rev ?? null);
+          update[row.path] = sharedRecord(nowLocal.hash, { ...uploaded, id: uploaded.id ?? nowRemote?.id }, lineEnding);
           writeBase(slug, client, folder, update);
           output.exported++;
           state.completed++;
@@ -181,8 +217,6 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
       removed.action = "pairedRename";
       output.deleted--;
       delete update[removed.path];
-      update[imported.path] = { hash: imported.local.hash, remoteHash: imported.remote.rawHash ?? imported.remote.hash,
-        remoteId: imported.remote.id, remoteRev: imported.remote.rev ?? null };
     }
   }
   if (selected.length) {

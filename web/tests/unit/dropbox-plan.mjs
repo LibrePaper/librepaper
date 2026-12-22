@@ -67,7 +67,7 @@ test("resolve maps conflict choices and skip explicitly", () => {
 
 test("Dropbox planner follows the shared sync contract", () => {
   const fixtures = JSON.parse(readFileSync(new URL("../../../tests/sync-contract.json", import.meta.url), "utf8"));
-  const expectedKind = { same: "same", toTarget: "export", toProject: "import", deleteProject: "deletedLocal", deleteTarget: "deletedRemote", conflict: "conflict" };
+  const expectedKind = { same: "same", toTarget: "export", toProject: "import", deleteProject: "deletedRemote", deleteTarget: "deletedLocal", conflict: "conflict" };
   for (const item of fixtures) {
     const project = item.project === null ? [] : [file("paper.md", item.project)];
     const target = item.target === null ? [] : [file("paper.md", item.target)];
