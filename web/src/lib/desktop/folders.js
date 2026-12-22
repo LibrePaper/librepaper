@@ -30,7 +30,7 @@ export async function disconnectFolder(project) {
 
 /** Checks both sides and returns a review token with the rows to review.
  * @param {string} project
- * @returns {Promise<{ status: object, review_token?: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked", local: boolean, remote: boolean }[], empty_target?: boolean }>} */
+ * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked", local: boolean, remote: boolean }[], empty_target: boolean }>} */
 export async function checkFolder(project) {
   return post("check", { project });
 }
@@ -59,7 +59,7 @@ export async function applyFolder(project, paths, direction, reviewToken, messag
 
 /** Reads the project and folder sides of a file from the checked snapshot.
  * @param {string} project @param {string} path @param {string} reviewToken
- * @returns {Promise<{ oldText?: string | null, newText?: string | null, binary?: boolean }>} */
+ * @returns {Promise<{ oldText?: string | null, newText?: string | null, binary?: boolean, too_large?: boolean }>} */
 export async function readFolderFile(project, path, reviewToken) {
   return post("file", { project, path, review_token: reviewToken });
 }
