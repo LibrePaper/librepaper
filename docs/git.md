@@ -164,6 +164,30 @@ The commands also work in a folder that is not a Git repository. Pull writes the
 
 Run `librepaper push` again. Push saves the request before it sends it, so the retry finishes the earlier send first and then sends anything new. Until it succeeds, `pull` refuses to start. In the desktop Git panel, **Retry interrupted transfer** only settles the pending send; it does not repeat the pull or push that stopped. Start that transfer again afterwards.
 
+The saved push is the exact request first sent. A retry uses its original
+operation key, so the server can return the first result instead of creating a
+second version. The server retains that receipt for 24 hours. Retry within that
+window; after it expires, inspect project History and the repository before
+starting a new push, because a lost response may already have been applied.
+
+### Interrupted plain-folder pull
+
+The command line also syncs plain folders. Before replacing or deleting an
+existing file, it saves a recovery copy under
+`.librepaper-sync-recovery/<operation>/<path>` and records the intended step in
+the folder's sync state. If the process stops, the next `pull` or `push` checks
+that step. When the file matches the intended result, it records the step as
+complete. If the file matches neither the before nor after version, sync marks
+that path uncertain and requires a fresh comparison; it does not infer that
+the path was agreed or authorize a deletion from the uncertain record.
+
+Review the current file and its recovery copy before resolving a conflict or
+choosing `--mine` or `--theirs`. Keep the recovery directory until you no
+longer need those original bytes. The copies preserve each file's earlier
+bytes. Earlier successful file operations can remain applied if a later
+operation fails. The desktop Git panel does not provide manual plain-folder
+sync.
+
 ## GitHub Action
 
 The [`LibrePaper/sync-action`](https://github.com/LibrePaper/sync-action) runs pull and push on GitHub. Every push to your branch reaches the project at once. Web edits reach the repository on a schedule.

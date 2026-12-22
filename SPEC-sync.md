@@ -459,6 +459,58 @@ tree that will be transferred. These are requirements for a safe implementation.
 Adapter rollback support varies; shipped behavior and known gaps are documented
 in §5.
 
+### Implemented safeguards and recovery evidence
+
+This section describes behavior currently shipped in the sync implementation.
+The requirements above describe the complete contract; this list does not
+claim that every target has transactional rollback.
+
+- **Plain-folder CLI:** a pull stages project bytes before changing the folder.
+  Immediately before each replacement or deletion it checks that the local
+  bytes still match the scan. Before changing an existing file it publishes a
+  recovery copy at `.librepaper-sync-recovery/<operation>/<path>`, then saves a
+  one-file intent in sync state. On the next `pull` or `push`, a matching
+  after-version completes that intent. If the file matches neither its saved
+  before nor after version, the path is marked uncertain. Uncertain paths
+  require comparison and cannot serve as an agreed baseline for deletion or
+  overwrite. Earlier completed files can remain changed if a later operation
+  fails; copies are evidence for recovery, not an automatic whole-folder
+  rollback. The desktop Git panel has no manual plain-folder sync flow.
+- **CLI and Git push replay:** the sender persists the complete request before
+  sending. Retry uses the saved request and operation key. The server stores a
+  bounded receipt for 24 hours, scoped to the actor and request key, and binds
+  it to the request digest. Within retention, an identical retry returns the
+  recorded outcome; a different payload cannot reuse the key. After retention,
+  inspect History and the target before starting a new request because the
+  first request may have committed before its response was lost.
+- **Dropbox baseline storage:** the browser stores each baseline in
+  `localStorage`, keyed by Dropbox account, project and folder. Entries keep
+  the canonical project hash, remote content hash, Dropbox file ID and remote
+  revision. The baseline is browser-local and is not stored in PostgreSQL.
+  Transfers re-read the reviewed revisions and update the baseline only as
+  writes are confirmed. A partial push reports progress and needs a fresh
+  comparison before retry.
+- **Git desktop status:** connection status reports `features: 3`. During an
+  open merge it also reports a top-level `merge_review_token`, calculated from
+  `HEAD`, `MERGE_HEAD` and the index entries. Abort and commit send that token;
+  the companion recomputes it while holding the connection lock and refuses a
+  stale action. Conflict resolution and staging change the token, so the UI
+  must read the latest status before abort or commit.
+
+#### Contract regression map
+
+| Safety rule | Regression coverage | Focused command |
+| --- | --- | --- |
+| Shared classification cases | `shared_sync_contract_matches_folder_reconciliation` in `crates/librepaper-sync/src/pull.rs`; “Dropbox planner follows the shared sync contract” in `web/tests/unit/dropbox-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/dropbox-plan.mjs` |
+| Excluded paths stay out of folder writes and agreement | `a_folder_pull_never_writes_or_records_an_excluded_path` and `a_folder_file_the_scan_skips_is_not_written_over_by_the_web` in `crates/librepaper-sync/src/pull.rs` | `cargo nextest run -p librepaper-sync` |
+| Merge actions reject changed index state and accept refreshed status tokens | `commit_requires_the_current_reviewed_merge_index` and `abort_requires_the_current_reviewed_merge_index` in companion connection tests | `cargo nextest run -p librepaper-companion` |
+| Replay receipt survives history trim and expired keys require new evidence | `a_replayed_dropbox_import_returns_both_labels_after_history_trim` and `a_source_change_does_not_admit_an_expired_operation_without_evidence` in `crates/librepaper-server/src/server/source_change_tests.rs` | `tools/dev/db test` |
+
+These tests describe behavior on the `dev` branch. They are not a claim that
+the current released desktop or website includes every change. Run the
+crate-specific checks and clippy commands from `AGENTS.md` when changing Rust
+implementation. Documentation changes alone require no checks.
+
 ### 7.1 Shape
 
 All four targets produce the same object. The panel reads nothing else about
@@ -816,59 +868,16 @@ A `429` or `503` waits for `Retry-After`, up to three times per file.
 
 ## 10. Server changes
 
-### 10.1 Sync history table
+### 10.1 Source change receipts
 
-Migration `0025_sync_baselines.sql`:
-
-```sql
--- What a Dropbox folder and a project held when they last agreed, one row per
--- project, account and folder. It holds fingerprints and never a credential
--- or a file's content.
-CREATE TABLE sync_baselines (
-    document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    provider text NOT NULL CHECK (provider IN ('dropbox')),
-    target_key text NOT NULL,
-    target_label text NOT NULL,
-    revision bigint NOT NULL DEFAULT 1 CHECK (revision >= 1),
-    entries jsonb NOT NULL DEFAULT '{}'::jsonb,
-    last_pull_at timestamptz,
-    last_push_at timestamptz,
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (document_id, account_id, provider, target_key)
-);
-```
-
-- `target_key` is the SHA-256 of the provider, the Dropbox account ID and the
-  folder ID. The Dropbox account ID itself is not stored.
-- `target_label` is the folder path, so another browser can show it.
-- Rows belong to one person. Coauthors who each use Dropbox have separate rows,
-  because each compares with their own folder.
-
-An earlier `sync_links` table was added in migration 0011 and dropped in 0015
-because a Git push needed no link row. This table has a different purpose. Git
-and folders keep their state on the computer, next to the files. Dropbox on the
-website has no such place that survives a change of browser.
-
-### 10.2 Routes
-
-| Route | Does |
-| --- | --- |
-| `GET /api/documents/{slug}/sync-baselines/dropbox` | The caller's rows, without `entries` |
-| `GET .../dropbox/{target_key}` | One row with `entries` and `revision` |
-| `PUT .../dropbox/{target_key}` | Applies `{revision, set, remove, label, pulled, pushed}` |
-| `DELETE .../dropbox/{target_key}` | Forgets it |
-
-- All of them need edit access and a signed-in account, and act only on the
-  caller's own rows. Cross-site requests are refused as elsewhere.
-- `PUT` changes named paths only. A stale `revision` answers 409 with the current
-  row. The browser reads both sides of the affected paths again before retrying.
-- Paths pass the project's path rules. The number of entries is limited to the
-  project's file limit, and an account may keep 8 folders per project. The oldest
-  is dropped.
-
-People editing through a link without an account have no row. Their history stays
-in the browser's local storage in the same shape.
+Migration `0025_source_change_outcomes.sql` permits `source_change` in the
+existing `operation_outcomes` table. It does not add Dropbox baseline rows.
+The receipt stores a bounded result for the source-change operation key and
+actor, with an expiry. The request digest binds retries to the original body.
+Sync operation receipts are retained for 24 hours. Dropbox baselines remain in
+browser `localStorage`, keyed by account, project and folder as described in
+§9.6. Their entries retain canonical and remote hashes plus Dropbox IDs and
+revisions.
 
 ### 10.3 Source changes
 
