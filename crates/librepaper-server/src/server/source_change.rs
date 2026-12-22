@@ -137,7 +137,13 @@ impl Server {
         };
         // Bind retries to the parsed payload, so old aliases such as
         // `rename_checked` and the current `rename` field replay identically.
-        let canonical = serde_json::to_vec(&(&change, &provider)).unwrap_or_default();
+        let canonical = serde_json::to_vec(&(
+            &change,
+            &provider,
+            &change.message,
+            &change.author,
+        ))
+        .unwrap_or_default();
         let operation_receipt = librepaper_engine::storage::postgres::OperationReceipt {
             document_id: room.document_id,
             actor: principal.clone(),
