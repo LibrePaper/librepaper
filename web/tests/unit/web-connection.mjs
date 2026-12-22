@@ -858,6 +858,52 @@ for (const [action, call, body, refusal] of [
   assert.match(clean.state.result, /nothing was left to send to the project/);
 }
 
+// A stale retry reports the refusal and needs a separate click for a newer send.
+{
+  let pendingId = "previous-send";
+  const { api, calls } = routes({
+    connectionStatus: () => pendingId ? { ...connected, pending_id: pendingId } : connected,
+    retryConnection: () => refused(409, { reason: "pending-stale", error: "The interrupted send changed." }),
+  });
+  const web = createWebConnection({ api, project });
+  await web.refresh();
+  assert.ok(web.state.interrupted);
+
+  pendingId = "next-send";
+  await web.retryTransfer();
+  assert.deepEqual(calls.filter(([name]) => name === "retryConnection"), [["retryConnection", project, "previous-send"]]);
+  assert.equal(web.state.problem, "The interrupted send changed.");
+  assert.ok(web.state.interrupted);
+
+  pendingId = "";
+  await web.retryTransfer();
+  assert.equal(web.state.interrupted, "");
+  await web.retryTransfer();
+  assert.deepEqual(calls.filter(([name]) => name === "retryConnection"), [
+    ["retryConnection", project, "previous-send"], ["retryConnection", project, "next-send"],
+  ]);
+}
+
+{
+  let status = /** @type {any} */ (refused(502, {}, "Cannot read Git status."));
+  const { api, calls } = routes({
+    connectionStatus: () => status,
+    toRepositoryConnection: refused(502, { pending: true, error: "The reply to the send was lost." }),
+    retryConnection: { status: connected, pushed: { files: 1 } },
+    checkConnection: checked,
+  });
+  const web = createWebConnection({ api, project });
+  await web.pushRepository();
+  assert.equal(web.state.interrupted, "The reply to the send was lost.");
+
+  status = { ...connected, pending_id: "recovered-send" };
+  await web.retryTransfer();
+  assert.equal(calls.filter(([name]) => name === "retryConnection").length, 0);
+  await web.retryTransfer();
+  assert.deepEqual(calls.filter(([name]) => name === "retryConnection"), [["retryConnection", project, "recovered-send"]]);
+  assert.equal(web.state.interrupted, "");
+}
+
 // A busy transfer keeps the previous summary visible until its own answer comes.
 {
   let web;

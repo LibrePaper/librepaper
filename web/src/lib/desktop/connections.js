@@ -15,6 +15,7 @@ export const LOGIN_PENDING = "sign in and approve the code, then retry";
 /// to-project, the file and branch routes, and the incoming and outgoing lists
 /// of the check.
 const PANEL_SINCE = "3.5.0";
+const PENDING_ID_SINCE = "3.7.0";
 
 const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 
@@ -188,6 +189,11 @@ export async function switchBranchConnection(project, branch) {
 export function panelSupported() {
   const shell = desktop();
   return !shell || sinceMet(rangeOf(shell), PANEL_SINCE);
+}
+
+/** Whether this desktop service exposes the identity of a pending Git send. */
+export function pendingIdSupported() {
+  return sinceMet(rangeOf(desktop()), PENDING_ID_SINCE);
 }
 
 /** Abandons the merge that stopped at conflicts. Answers the status.

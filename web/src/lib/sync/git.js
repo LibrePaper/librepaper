@@ -16,6 +16,15 @@ export function gitReviewRequired() {
   return Object.assign(new Error(m.gitsync_review_changed()), { status: 409, body: { reason: "review-required" } });
 }
 
+export function gitPendingId(/** @type {any} */ evidence) {
+  return typeof evidence?.pending_id === "string" ? evidence.pending_id : "";
+}
+
+export function isGitSendPending(/** @type {any} */ error) {
+  return Boolean(gitPendingId(error?.body)) || error?.body?.pending === true
+    || (error?.status === 409 && error.body?.reason === "pending");
+}
+
 /** @param {string} revision */
 const reviewToken = (revision) => revision === LEGACY_REVIEW ? "" : revision;
 
@@ -78,12 +87,22 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
   let lastCheck;
   let moves = gitMoves(null, false);
   let pending = /** @type {{operationId: string, pendingId: string} | null} */ (null);
+  let identifiedPending = false;
+
+  function pendingIdSupported() {
+    return identifiedPending || Boolean(api.pendingIdSupported?.());
+  }
+
+  function rememberPendingSupport(/** @type {any} */ evidence) {
+    if (gitPendingId(evidence) || evidence?.pending === true) identifiedPending = true;
+  }
 
   /** @param {string} [branch] */
   async function snapshot(branch = "") {
     const check = branch ? await api.checkConnection(project, branch) : await api.checkConnection(project);
     lastCheck = check;
     const status = /** @type {routes.ConnectionStatus | undefined} */ (check?.status);
+    rememberPendingSupport(status);
     moves = gitMoves(check, Boolean(status?.local));
     const revision = check?.review_token;
     const unavailable = status?.missing || status?.connected === false || status?.signed_in === false || Boolean(check?.origin && "error" in check.origin);
@@ -99,7 +118,7 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
       revision: revision || LEGACY_REVIEW,
       unavailable: unavailable || (!revision && status?.features === 3),
       moves,
-      pendingId: /** @type {{pending_id?: string} | undefined} */ (status)?.pending_id,
+      pendingId: gitPendingId(status) || undefined,
       ...(nativeDeletions ? { nativeDeletions } : {}),
     };
   }
@@ -130,8 +149,10 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
       }
       return await (token ? api.toRepositoryConnection(project, target, token, deletions) : api.toRepositoryConnection(project, target));
     } catch (error) {
-      if (error?.status === 409 && error.body?.reason === "pending") {
-        pending = { operationId: plan.operationId, pendingId: error.body.pending_id || GIT_PENDING_SEND };
+      if (isGitSendPending(error)) {
+        rememberPendingSupport(error.body);
+        const pendingId = gitPendingId(error.body) || (pendingIdSupported() ? "" : GIT_PENDING_SEND);
+        pending = pendingId ? { operationId: plan.operationId, pendingId } : null;
       }
       throw error;
     }
@@ -143,7 +164,12 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
       ? api.connectLocalRepository(project, address, { unlink })
       : api.connectRepository(project, address, { unlink }),
     disconnect: ({ unlink = false } = {}) => api.disconnectConnection(project, { unlink }),
-    status: () => api.connectionStatus(project),
+    status: async () => {
+      const status = await api.connectionStatus(project);
+      rememberPendingSupport(status);
+      return status;
+    },
+    pendingIdSupported,
     snapshot,
     get lastCheck() { return lastCheck; },
     read,
@@ -155,9 +181,15 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
         if (pending?.operationId !== operationId) throw gitReviewRequired();
         id = pending.pendingId;
       }
-      const result = await (id === GIT_PENDING_SEND ? api.retryConnection(project) : api.retryConnection(project, id));
-      pending = null;
-      return result;
+      if (id === GIT_PENDING_SEND && pendingIdSupported()) throw gitReviewRequired();
+      try {
+        const result = await (id === GIT_PENDING_SEND ? api.retryConnection(project) : api.retryConnection(project, id));
+        pending = null;
+        return result;
+      } catch (error) {
+        rememberPendingSupport(error?.body);
+        throw error;
+      }
     },
     readIgnore: () => api.readConnectionIgnore(project),
     saveIgnore: (/** @type {string} */ text, /** @type {string} */ revision) => api.saveConnectionIgnore(project, text, revision),
