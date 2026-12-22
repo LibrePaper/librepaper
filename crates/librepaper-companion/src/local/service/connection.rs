@@ -73,17 +73,17 @@ impl Busy {
 
     /// Claims `key` for one operation until the returned guard is dropped.
     pub(super) fn claim(&self, key: &str) -> Result<Hold<'_>, Failure> {
+        self.claim_with(key, "another git operation is running for this project")
+    }
+
+    pub(super) fn claim_with(&self, key: &str, message: &str) -> Result<Hold<'_>, Failure> {
         if self.keys().insert(key.to_owned()) {
             Ok(Hold {
                 busy: self,
                 key: key.to_owned(),
             })
         } else {
-            Err(refuse_because(
-                409,
-                "busy",
-                "another git operation is running for this project",
-            ))
+            Err(refuse_because(409, "busy", message))
         }
     }
 }
@@ -1345,7 +1345,7 @@ async fn browse_local(
 /// Opens the native folder chooser with `title`, at `start` when given, and
 /// answers the folder chosen, or None when the person cancels. Only one chooser
 /// is open at a time.
-async fn pick_folder(
+pub(super) async fn pick_folder(
     inner: &Inner,
     title: &str,
     start: Option<&Path>,
@@ -3270,7 +3270,11 @@ async fn save_conflict(
 }
 
 /// Replaces a worktree file atomically and preserves its mode when present.
-fn replace_worktree_file(repo: &Path, relative: &str, bytes: &[u8]) -> Result<(), Failure> {
+pub(super) fn replace_worktree_file(
+    repo: &Path,
+    relative: &str,
+    bytes: &[u8],
+) -> Result<(), Failure> {
     let path = repo.join(relative);
     let permissions = match std::fs::metadata(&path) {
         Ok(metadata) => Some(metadata.permissions()),
@@ -3298,8 +3302,22 @@ fn replace_worktree_file(repo: &Path, relative: &str, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
-const IGNORE_FILE: &str = ".librepaperignore";
-const MAX_IGNORE_BYTES: usize = 4 * 1024 * 1024;
+pub(super) const IGNORE_FILE: &str = ".librepaperignore";
+pub(super) const MAX_IGNORE_BYTES: usize = 4 * 1024 * 1024;
+
+fn oversized_ignore() -> Failure {
+    refuse(413, "The ignore file is too large.")
+}
+
+pub(super) fn validate_ignore_text(text: &str) -> Result<(), Failure> {
+    if text.len() > MAX_IGNORE_BYTES {
+        return Err(oversized_ignore());
+    }
+    if text.contains('\0') {
+        return Err(not_text());
+    }
+    Ok(())
+}
 
 #[derive(serde::Deserialize)]
 struct IgnoreSaveBody {
@@ -3341,26 +3359,33 @@ async fn ignore_revision(repo: &Path) -> Result<(String, String), Failure> {
     let branch = must(repo, Limit::Local, &["symbolic-ref", "--short", "HEAD"])
         .await?
         .text();
-    let (present, text) = match conflict_leaf(repo, IGNORE_FILE)? {
-        ConflictLeaf::Missing => (false, String::new()),
-        ConflictLeaf::Symlink(_) => return Err(not_text()),
+    let (present, text) = read_ignore_file(repo)?;
+    let identity = format!("{}\0{branch}\0{present}\0{text}", repo.display());
+    Ok((text, Digest::of(identity.as_bytes()).to_hex()))
+}
+
+pub(super) fn read_ignore_file(root: &Path) -> Result<(bool, String), Failure> {
+    match conflict_leaf(root, IGNORE_FILE)? {
+        ConflictLeaf::Missing => Ok((false, String::new())),
+        ConflictLeaf::Symlink(_) => Err(not_text()),
         ConflictLeaf::File(file) => {
             let metadata = std::fs::metadata(&file)
                 .map_err(|error| refuse(500, &format!("could not inspect the file: {error}")))?;
             if metadata.len() > MAX_IGNORE_BYTES as u64 {
-                return Err(refuse(413, "The ignore file is too large."));
+                return Err(oversized_ignore());
             }
-            let bytes = std::fs::read(file)
+            let mut bytes = Vec::new();
+            std::fs::File::open(file)
+                .and_then(|file| file.take(MAX_IGNORE_BYTES as u64 + 1).read_to_end(&mut bytes))
                 .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
-            let text = String::from_utf8(bytes).map_err(|_| not_text())?;
-            if text.contains('\0') {
-                return Err(not_text());
+            if bytes.len() > MAX_IGNORE_BYTES {
+                return Err(oversized_ignore());
             }
-            (true, text)
+            let text = String::from_utf8(bytes).map_err(|_| not_text())?;
+            validate_ignore_text(&text)?;
+            Ok((true, text))
         }
-    };
-    let identity = format!("{}\0{branch}\0{present}\0{text}", repo.display());
-    Ok((text, Digest::of(identity.as_bytes()).to_hex()))
+    }
 }
 
 async fn connection_ignore(
@@ -3384,12 +3409,7 @@ async fn connection_ignore(
                 "The file or branch changed. Reopen the ignore file and apply your edits again.",
             ));
         }
-        if new_text.len() > MAX_IGNORE_BYTES {
-            return Err(refuse(413, "The ignore file is too large."));
-        }
-        if new_text.contains('\0') {
-            return Err(not_text());
-        }
+        validate_ignore_text(new_text)?;
         if new_text != text {
             replace_worktree_file(&repo, IGNORE_FILE, new_text.as_bytes())?;
         }

@@ -61,6 +61,7 @@ pub(crate) fn normalized_server(raw: &str) -> Result<String, String> {
 mod activity;
 mod connection;
 mod connection_plan;
+mod folder_sync;
 mod git;
 mod jobs;
 mod run_dir;
@@ -868,6 +869,33 @@ async fn dispatch(
         }
         ["connections", "login", "complete"] if *method == Method::POST => {
             connection::handle_login_complete(inner, headers, origin, request).await
+        }
+        ["folders", "status"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Status).await
+        }
+        ["folders", "choose"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Choose).await
+        }
+        ["folders", "disconnect"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Disconnect).await
+        }
+        ["folders", "check"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Check).await
+        }
+        ["folders", "apply"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Apply).await
+        }
+        ["folders", "file"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::File).await
+        }
+        ["folders", "ignore", "read"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::IgnoreRead).await
+        }
+        ["folders", "ignore", "save"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::IgnoreSave).await
+        }
+        ["folders", "retry"] if *method == Method::POST => {
+            folder_sync::handle(inner, headers, origin, request, folder_sync::Route::Retry).await
         }
         ["jobs"] if *method == Method::POST => {
             jobs::handle_jobs_post(inner, headers, origin, request).await
