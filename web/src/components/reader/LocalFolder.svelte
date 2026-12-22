@@ -25,6 +25,9 @@
   let busy = $state(false);
   let progress = $state.raw(null);
   let error = $state("");
+  let errorPaths = $state.raw([]);
+  let disconnectSelection = $state.raw(null);
+  let unlink = $state(false);
   let confirmingDisconnect = $state(false);
   let refreshWhenSaved = $state(false);
   let now = $state(Date.now());
@@ -74,18 +77,27 @@
     now = Date.now();
   }
 
-  function showError(failure, fallback) {
+  function showError(failure, fallback, statusUpdated = false) {
+    errorPaths = [];
     const reason = failure?.body?.reason;
-    if (failure?.body?.pending || reason === "pending") {
+    if (!statusUpdated && (failure?.body?.pending || reason === "pending")) {
       status = { ...status, pending: true, pending_id: failure.body.pending_id };
       clearReview();
     }
     if (failure?.status === 401) {
       status = { ...status, signed_in: false };
       error = "";
-    } else if (reason === "review-stale" || reason === "changed") {
+    } else if (reason === "review-stale" || reason === "changed" || reason === "pending-stale") {
       clearReview();
       error = m.dropbox_stale();
+      errorPaths = failure.body.paths ?? [];
+    } else if (reason === "suggestion") {
+      error = m.localfolder_suggestion({ path: failure.body.path });
+    } else if (reason === "folder-conflicts") {
+      error = m.localfolder_conflicts();
+      errorPaths = failure.body.paths ?? [];
+    } else if (reason === "folder-recovery") {
+      error = m.localfolder_unlink_recovery();
     } else if (reason === "folder-empty") {
       error = m.localfolder_empty_target();
     } else if (reason === "missing") {
@@ -142,13 +154,25 @@
     }
   }
 
+  function confirmDisconnect() {
+    disconnectSelection = { root, project, token: status?.unlink_token };
+    unlink = false;
+    confirmingDisconnect = true;
+  }
+
   async function disconnect() {
-    if (busy || loading || recovery) return;
+    if (busy || loading || recovery || !disconnectSelection) return;
     confirmingDisconnect = false;
+    if (disconnectSelection.project !== project || disconnectSelection.root !== root
+        || disconnectSelection.token !== status?.unlink_token) {
+      error = m.dropbox_stale();
+      errorPaths = [];
+      return;
+    }
     busy = true;
     error = "";
     try {
-      status = await sync.disconnect();
+      status = await sync.disconnect(unlink ? disconnectSelection.token : undefined);
       clearReview();
     } catch (failure) {
       showError(failure, m.localfolder_disconnect_failed());
@@ -181,7 +205,10 @@
       }
       reviewedRevision = sourceRevision;
       snapshot = checked;
-      if (checked.rows.some((row) => row.kind === "blocked")) error = m.dropbox_blocked_files();
+      if (checked.rows.some((row) => row.kind === "blocked")) {
+        errorPaths = [];
+        error = m.dropbox_blocked_files();
+      }
     } catch (failure) {
       showError(failure, m.localfolder_preview_failed());
     } finally { loading = false; }
@@ -242,17 +269,13 @@
       clearReview();
       refreshWhenSaved = true;
     } catch (failure) {
-      if (failure?.body?.reason === "pending-stale") {
-        clearReview();
-        refreshWhenSaved = false;
-        try {
-          status = await sync.status();
-          error = m.dropbox_stale();
-        } catch (statusFailure) {
-          showError(statusFailure, m.localfolder_status_failed());
-        }
-      } else {
-        showError(failure, m.dropbox_failed());
+      clearReview();
+      refreshWhenSaved = false;
+      try {
+        status = await sync.status();
+        showError(failure, m.dropbox_failed(), true);
+      } catch (statusFailure) {
+        showError(statusFailure, m.localfolder_status_failed());
       }
     } finally {
       progress = null;
@@ -268,7 +291,7 @@
         <div class="folder-header">
           <Menu positioning={{ placement: "bottom-start", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }} onSelect={(item) => {
             if (item.value === "change") void choose();
-            else if (item.value === "disconnect") confirmingDisconnect = true;
+            else if (item.value === "disconnect") confirmDisconnect();
           }}>
             <Menu.Trigger class="folder-trigger" aria-label={m.dropbox_manage()} data-tip={root} disabled={busy || loading || recovery}>
               <Icon name="folder" size={16} />
@@ -291,7 +314,16 @@
         {#if pending}<p class="lp-text-warning" role="status">{m.readerb_edits_unsaved()}</p>
         {:else if stale}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
         {#if loading}<p class="panel-meta" role="status">{status ? m.dropbox_preview_loading() : m.common_loading()}</p>{/if}
-        {#if error}<p class="lp-text-error" role="alert">{error}</p>{/if}
+        {#if error}
+          <div class="lp-text-error" role="alert">
+            <p>{error}</p>
+            {#if errorPaths.length}
+              <ul class="list-disc pl-5">
+                {#each errorPaths as path}<li>{path}</li>{/each}
+              </ul>
+            {/if}
+          </div>
+        {/if}
         {#if !signedIn && connected}
           <p role="status">{m.web_connection_sign_in_again()}</p>
           <button type="button" class="btn btn-sm lp-control-brand" onclick={signIn} disabled={!connection || busy || loading}>{m.common_sign_in()}</button>
@@ -315,7 +347,14 @@
       {#if connected}<p class="panel-meta manual">{m.sync_manual()}</p>{/if}
       <Modal bind:open={confirmingDisconnect} title={m.localfolder_disconnect_title()}
         confirm={{ label: m.localfolder_disconnect(), tone: "error", onclick: disconnect }}>
-        <p>{root}</p>
+        <p>{disconnectSelection?.root}</p>
+        {#if disconnectSelection?.token}
+          <label class="flex items-start gap-2">
+            <input type="checkbox" class="checkbox" bind:checked={unlink} />
+            {m.localfolder_unlink()}
+          </label>
+          <p class="panel-meta">{m.localfolder_unlink_detail()}</p>
+        {/if}
       </Modal>
     </section>
   </Tabs.Content>

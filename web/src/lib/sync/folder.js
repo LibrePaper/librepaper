@@ -19,7 +19,7 @@ export function createFolderAdapter({ project, transport = desktopFolders, stora
     capabilities: () => ({ recover: true, cancel: false }),
     status: async () => remember(await transport.folderStatus(project)),
     connect: async () => remember(await transport.chooseFolder(project)),
-    disconnect: async () => remember(await transport.disconnectFolder(project)),
+    disconnect: async (unlinkToken) => remember(await transport.disconnectFolder(project, unlinkToken)),
     async snapshot() {
       const { review_token: revision, rows, empty_target: emptyTarget } = await transport.checkFolder(project);
       return { revision, rows, emptyTarget };

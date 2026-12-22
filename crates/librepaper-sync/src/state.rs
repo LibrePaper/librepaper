@@ -161,6 +161,11 @@ impl State {
         }
     }
 
+    /// Whether a plain-folder write still needs to be reconciled.
+    pub fn has_unfinished_folder_write(&self) -> bool {
+        self.folder_step.is_some()
+    }
+
     /// Binds legacy/unbound state to this directory or rejects a replacement.
     pub fn bind_directory(&mut self, dir: &Path) -> Result<(), Error> {
         let identity = directory_identity(dir)?;

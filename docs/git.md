@@ -29,8 +29,10 @@ the transfer.
 
 **History** shows activity. **Ignore** edits the folder's `.librepaperignore`.
 The desktop app and CLI share the folder's lock, sync state, file safety rules
-and recovery. Disconnecting forgets the desktop connection and leaves the
-folder and CLI link intact.
+and recovery. Disconnecting forgets the desktop connection and keeps the CLI
+link by default. Select **Also unlink this folder from the project** to discard
+the saved sync baseline and make the folder available to another project. Your
+files stay in place. Finish any interrupted sync before unlinking.
 
 ## The Git panel
 
