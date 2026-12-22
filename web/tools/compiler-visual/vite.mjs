@@ -1,55 +1,63 @@
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { oxideAssets } from "./oxide/assets.mjs";
-import { prepare, probes } from "./prepare.mjs";
 
-// Group worker assets under one digest so relative imports stay valid.
-const compilerFiles = new Map();
+// Stage each glue group under one digest so relative imports stay valid.
+const staged = new Map();
+const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+
 export const compilerAssets = {
   name: "librepaper-compiler-assets",
   apply: "build",
   async config() {
-    compilerFiles.clear();
-    const stage = (name, files, licenseFiles = []) => {
-      const notice = readFileSync(resolve(import.meta.dirname, `${name === "oxide" ? "oxide-" : name === "q2" ? "q2-" : ""}THIRD_PARTY_NOTICES.md`), "utf8");
-      const staged = [...files, ["/THIRD_PARTY_NOTICES.md", Buffer.from(notice)], ...licenseFiles.map(file => ["/LICENSES/" + file, readFileSync(resolve(import.meta.dirname, "LICENSES", file))])];
+    staged.clear();
+    // Import outside Vite's config bundle to keep paths relative to the helpers.
+    const helper = name => pathToFileURL(resolve(import.meta.dirname, name)).href;
+    const { readGlue, moduleDigest } = await import(helper("assets.mjs"));
+    const { q2ScriptAssets } = await import(helper("../q2/assets.mjs"));
+    const glue = readGlue();
+
+    // The digest covers the group's files, licences and module bytes.
+    const stage = (name, { files = {}, licenses = {} }, moduleSha = "") => {
+      const entries = [...Object.entries(files), ...Object.entries(licenses)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
       const hash = createHash("sha256");
-      for (const [path, bytes] of staged) hash.update(path).update(bytes);
-      const dir = "assets/" + name + "-" + hash.digest("hex").slice(0, 16);
-      for (const [path, bytes] of staged) compilerFiles.set(dir + path, bytes);
+      for (const [path, text] of entries) hash.update(path).update("\0").update(text).update("\0");
+      hash.update(moduleSha);
+      const dir = "assets/visual-" + name + "-" + hash.digest("hex").slice(0, 16);
+      for (const [path, text] of entries) staged.set(dir + "/" + path, Buffer.from(text));
       return "/" + dir;
     };
-    const { visual: visualRoot, oxide } = prepare(resolve(import.meta.dirname, "../.."));
-    const visual = stage("compiler-visual", probes.map(file => ["/" + file, readFileSync(resolve(visualRoot, file))]), ["README.md", "wasm-markdown-MIT.txt", "wasm-typst-MIT.txt", "wasm-bibliography-MIT.txt", "wasm-orgmode-MIT.txt", "typst/NOTICE", "typst/NOTICE.upstream"]);
-    // Import outside Vite's config bundle to keep paths relative to the helper.
-    const file = resolve(import.meta.dirname, "../q2/assets.mjs");
-    const { q2Assets, q2PackageNeedsBuild, q2Root } = await import(pathToFileURL(file).href);
-    const q2root = q2Root();
-    if (!process.env.Q2_ROOT && q2PackageNeedsBuild(q2root)) {
-      execFileSync("bash", [resolve(import.meta.dirname, "../q2/build.sh")], {
-        cwd: resolve(import.meta.dirname, "../.."),
-        stdio: "inherit",
-        env: { ...process.env, Q2_OUTPUT_ROOT: q2root },
-      });
+
+    stage("modules", { licenses: glue.modules.licenses });
+
+    // The Quarto worker and its bridge get their absolute imports rewritten.
+    const quartoFiles = {};
+    for (const [path, bytes] of await q2ScriptAssets()) {
+      let text = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
+      if (path.endsWith(".js")) {
+        text = text.replace(/(from ["'])\/pkg\//g, "$1./pkg/").replace(/(from ["'])\/src\//g, "$1../src/");
+      }
+      quartoFiles[path.slice(1)] = text;
     }
-    const files = await q2Assets();
-    for (const [path, bytes] of files) {
-      if (!path.endsWith(".js")) continue;
-      // Preserve the absolute keys in wasm-bindgen's import dictionary.
-      const source = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
-      files.set(path, source.replace(/(from ["'])\/pkg\//g, "$1./pkg/").replace(/(from ["'])\/src\//g, "$1../src/"));
+    const quarto = stage("quarto", { files: quartoFiles, licenses: glue.quarto.licenses }, moduleDigest("quarto").sha256);
+
+    const latexModule = moduleDigest("latex");
+    const latex = stage("latex", glue.latex, latexModule.sha256);
+    // The browser checks each size and digest before use.
+    const files = {};
+    for (const [name, text] of Object.entries(glue.latex.files)) {
+      const bytes = Buffer.from(text);
+      files[name] = { size: bytes.length, sha256: sha256(bytes), url: latex + "/" + name };
     }
-    const worker = stage("q2", files, ["README.md", "q2/LICENSE", "q2/CARGO-LOCK-SHA256.txt", "q2/MPL-2.0.txt", "q2/Viz.js.txt", "q2/Font-Awesome.txt", "q2/Mermaid.txt", "q2/Reveal.js.txt"]) + "/q2-preview-worker.js";
+    files["latexml.wasm"] = { ...latexModule, module: "visual-latex" };
+    const oxide = { root: latex, worker: "latexml-worker.js", files };
+
     return { define: {
-      "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify(visual),
-      "import.meta.env.LP_Q2_WORKER": JSON.stringify(worker),
-      "import.meta.env.LP_OXIDE": JSON.stringify(oxideAssets(oxide, stage)),
+      "import.meta.env.LP_Q2_WORKER": JSON.stringify(quarto + "/q2-preview-worker.js"),
+      "import.meta.env.LP_OXIDE": JSON.stringify(oxide),
     } };
   },
   buildStart() {
-    for (const [fileName, source] of compilerFiles) this.emitFile({ type: "asset", fileName, source });
+    for (const [fileName, source] of staged) this.emitFile({ type: "asset", fileName, source });
   },
 };

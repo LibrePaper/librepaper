@@ -4,8 +4,7 @@ import { formatOf } from "../formats.js";
 import { artifactKey, fetchShared, publishShared, readArtifact, renderCacheAvailable, writeArtifact } from "./artifacts.js";
 import { q2Page, q2VisualFormat } from "./q2.js";
 import { snapshot } from "./contract.js";
-
-const root = import.meta.env?.LP_COMPILER_VISUAL;
+import { visualModule } from "../visual-module.js";
 
 export function compilerEnabled(format) {
   return q2VisualFormat(format) || format === "org" || format === "markdown" || format === "typst" || format === "html" || format === "latex";
@@ -80,7 +79,7 @@ function request(input) {
     try {
       const { assets, cacheable } = batchCompilerAssets(input, input.route === "typst" ? sentAssetDigests : new Map());
       if (!cacheable) sentAssetDigests = new Map();
-      client.postMessage({ ...input, assets, id, root }, Object.values(assets).map(bytes => bytes.buffer));
+      client.postMessage({ ...input, assets, id, wasm: visualModule(input.route) }, Object.values(assets).map(bytes => bytes.buffer));
     } catch {
       pending.delete(id);
       clearTimeout(timer);
@@ -293,7 +292,9 @@ export async function compilerPage(tree, title = "", options = {}) {
       if (!configuration || !inScope()) return null;
       oxide = configuration.identity;
     }
-    const input = { root: route === "latex" ? import.meta.env?.LP_OXIDE?.root : root,
+    // The module address is the compiler's identity: a new release has a new
+    // address, so its pages are never read from an old cache entry.
+    const input = { compiler: route === "latex" ? import.meta.env?.LP_OXIDE?.root : visualModule(route),
       route, main, texts, title, digests, oxide };
     const page = await cachedDraft(input, async () => {
       if (route === "latex" && !inScope()) return null;

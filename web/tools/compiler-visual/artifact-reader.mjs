@@ -1,4 +1,4 @@
-// node tools/compiler-visual/artifact-reader.mjs [binary built with LP_COMPILER_VISUAL]
+// node tools/compiler-visual/artifact-reader.mjs [librepaper binary]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";

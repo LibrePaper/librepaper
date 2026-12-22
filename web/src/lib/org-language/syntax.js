@@ -11,6 +11,7 @@
 // Usable from the main thread and from Node. Never throws: a module that cannot
 // load is null, and a parse that traps gives an empty tree.
 import { NodeSet, NodeType, Tree } from "@lezer/common";
+import { visualModule } from "../visual-module.js";
 
 const MEMO = 16;
 
@@ -241,8 +242,7 @@ function build(exports) {
 export function loadOrgSyntax(source) {
   if (api) return Promise.resolve(api);
   if (loading) return loading;
-  const root = import.meta.env?.LP_COMPILER_VISUAL;
-  const where = source ?? (root ? root + "/org-probe.wasm" : globalThis.LIBREPAPER_MODULES?.org);
+  const where = source ?? (visualModule("org") || globalThis.LIBREPAPER_MODULES?.org);
   if (!where) return Promise.resolve(null);
   const attempt = (async () => {
     try {

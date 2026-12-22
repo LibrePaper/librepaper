@@ -56,9 +56,10 @@ function apply({ full, texts, assets, removed }) {
   ready = true;
 }
 
-async function render({ tree }) {
+async function render({ tree, wasm }) {
   if (!initialized) {
-    await init();
+    // The app passes the fetched module's address. Harnesses serve it beside the glue.
+    await (wasm ? init({ module_or_path: wasm }) : init());
     q2.init();
     initialized = true;
   }

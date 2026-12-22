@@ -1,17 +1,13 @@
 # LaTeXML compiler
 
-The [reader build](../README.md) uses the [WASM worker](../WASM-NOTES.md) in `web/wasm/oxide` or the absolute path in `LP_OXIDE_WASM`. The app runs the compiler in the browser and needs no native bridge.
+The [reader build](../README.md) uses the [WASM worker](../WASM-NOTES.md), fetched as `web/wasm/visual-latex.wasm`. The app runs the compiler in the browser and needs no native bridge. The worker is built in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual).
 
 ## Standalone native comparison
 
-From this directory, clone the fork containing the observer commit pinned by `oxide.ref`. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution.
+The native converter is built in the [wasm-visual](https://github.com/LibrePaper/wasm-visual) repository from the LaTeXML fork that carries the observer commit. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution. Set `converter` to the built executable, then run it on the demo in a scratch directory.
 
 ```sh
 scratch=$(mktemp -d)
-export OXIDE="$scratch/latexml-oxide"
-git clone --branch compiler-observers "$(sed -n 's/^repository=//p' oxide.ref)" "$OXIDE"
-export OXIDE_BUILD_ROOT="$scratch/build"
-converter=$(bash build.sh)
 mkdir "$scratch/run"
 cp demo.tex "$scratch/run/"
 (cd "$scratch/run" && "$converter" demo.tex)

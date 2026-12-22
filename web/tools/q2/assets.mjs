@@ -1,12 +1,6 @@
-import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-
-const visualPins = {
-  "wasm_quarto_hub_client.js": "74b04ade8f4d3e7d726b9bb35e630296ed4b08db0c93a57d879c44510e8662ad",
-  "wasm_quarto_hub_client_bg.wasm": "cea2f62f87594b4b467c2858d5fb66b929b83868343f8e823d111afca0df12a0",
-};
+import { join } from "node:path";
+import { modulePath, readGlue } from "../compiler-visual/assets.mjs";
 
 // The stock glue imports these module names even for a purely local render.
 const bridge = "/src/wasm-js-bridge/";
@@ -20,41 +14,6 @@ const cache = `
   export async function jsCacheDelete(ns, key) { stores.get(ns)?.delete(key); }
   export async function jsCacheClearNamespace(ns) { stores.delete(ns); }
 `;
-
-async function verified(path, digest) {
-  const bytes = await readFile(path);
-  if (createHash("sha256").update(bytes).digest("hex") !== digest) throw Error("Unexpected local asset " + path);
-  return bytes;
-}
-
-export function q2Root() {
-  return process.env.Q2_ROOT || resolve(import.meta.dirname, "../../wasm/q2");
-}
-
-export function q2PackageAvailable(root = q2Root()) {
-  return existsSync(join(root, "pkg", "wasm_quarto_hub_client.js")) &&
-    existsSync(join(root, "pkg", "wasm_quarto_hub_client_bg.wasm"));
-}
-
-function normalizedDigest(path) {
-  return createHash("sha256").update(readFileSync(path, "utf8").replaceAll("\r\n", "\n")).digest("hex");
-}
-
-export function conventionalManifest(root) {
-  try {
-    const manifest = JSON.parse(readFileSync(join(root, "q2-build-manifest.json"), "utf8"));
-    const source = readFileSync(join(import.meta.dirname, "source.sha256"), "utf8").trim();
-    const patch = normalizedDigest(join(import.meta.dirname, "q2-text-provenance.patch"));
-    const build = normalizedDigest(join(import.meta.dirname, "build.sh"));
-    return manifest.schema === 1 && manifest.source_sha256 === source &&
-      manifest.patch_sha256 === patch && manifest.build_sha256 === build &&
-      Object.keys(visualPins).every(name => /^[0-9a-f]{64}$/.test(manifest.outputs?.[name])) ? manifest : null;
-  } catch { return null; }
-}
-
-export function q2PackageNeedsBuild(root = q2Root()) {
-  return !q2PackageAvailable(root) || !conventionalManifest(root);
-}
 
 export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } = {}) {
   const styles = [];
@@ -75,20 +34,19 @@ export async function q2BridgeAssets({ cslDirectory = process.env.Q2_CSL_DIR } =
   ]);
 }
 
-// Serve the selected WASM package and its absolute JS imports on the worker origin.
-export async function q2Assets() {
-  const root = q2Root();
-  if (!q2PackageAvailable(root)) {
-    throw Error("Set Q2_ROOT to the directory containing the patched Q2 pkg folder.");
-  }
-  const explicit = Boolean(process.env.Q2_ROOT);
-  const manifest = !explicit ? conventionalManifest(root) : null;
-  if (!explicit && !manifest) throw Error("Q2 conventional package is missing or stale; rebuild it with tools/q2/build.sh.");
-  const pins = manifest?.outputs || visualPins;
+// The glue, the worker and the bridge, without the WASM module.
+export async function q2ScriptAssets() {
   const assets = await q2BridgeAssets();
-  for (const name of Object.keys(visualPins)) {
-    assets.set("/pkg/" + name, await verified(join(root, "pkg", name), pins[name]));
+  for (const [name, text] of Object.entries(readGlue().quarto.files)) {
+    assets.set("/pkg/" + name, Buffer.from(text));
   }
   assets.set("/q2-preview-worker.js", await readFile(join(import.meta.dirname, "q2-preview-worker.js")));
+  return assets;
+}
+
+// Serve the fetched Quarto module beside its glue.
+export async function q2Assets() {
+  const assets = await q2ScriptAssets();
+  assets.set("/pkg/wasm_quarto_hub_client_bg.wasm", await readFile(modulePath("quarto")));
   return assets;
 }

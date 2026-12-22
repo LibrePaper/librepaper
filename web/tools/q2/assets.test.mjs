@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { q2Assets, q2BridgeAssets, q2PackageNeedsBuild } from "./assets.mjs";
+import { q2BridgeAssets } from "./assets.mjs";
 
 test("staged CSL bytes are registered at exact canonical VFS aliases", async () => {
   const directory = await mkdtemp(join(tmpdir(), "q2-csl-"));
@@ -24,37 +24,6 @@ test("staged CSL bytes are registered at exact canonical VFS aliases", async () 
     addCslAliases(vfs, value => value);
     assert.deepEqual([...files], [["/https:/raw.githubusercontent.com/citation-style-language/styles/master/example.csl", style]]);
   } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("conventional packages require a current manifest", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "q2-mode-"));
-  try {
-    assert.equal(q2PackageNeedsBuild(directory), true);
-    await mkdir(join(directory, "pkg"));
-    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client.js"), "");
-    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client_bg.wasm"), "");
-    assert.equal(q2PackageNeedsBuild(directory), true);
-    await writeFile(join(directory, "q2-build-manifest.json"), JSON.stringify({ schema: 1, source_sha256: "bad", patch_sha256: "bad", build_sha256: "bad", outputs: {} }));
-    assert.equal(q2PackageNeedsBuild(directory), true);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("explicit prebuilt packages reject tampered bytes", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "q2-explicit-"));
-  const previous = process.env.Q2_ROOT;
-  try {
-    await mkdir(join(directory, "pkg"));
-    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client.js"), "tampered");
-    await writeFile(join(directory, "pkg", "wasm_quarto_hub_client_bg.wasm"), "tampered");
-    process.env.Q2_ROOT = directory;
-    await assert.rejects(q2Assets(), /Unexpected local asset/);
-  } finally {
-    if (previous === undefined) delete process.env.Q2_ROOT;
-    else process.env.Q2_ROOT = previous;
     await rm(directory, { recursive: true, force: true });
   }
 });

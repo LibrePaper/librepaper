@@ -2,10 +2,9 @@
 
 Markdown, Quarto, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write. Rebuild the reader and server after changing build inputs.
 
-- `LP_COMPILER_VISUAL` overrides the default `web/wasm/compiler-visual` directory for Markdown, citations, Org and Typst. HTML uses parse5.
-- `LP_OXIDE_WASM` overrides the default `web/wasm/oxide` directory for the [LaTeXML browser worker](WASM-NOTES.md).
-- Production builds always include the patched Q2 Visual worker. A clean build creates the conventional ignored `web/wasm/q2` package from the verified archive and patch; CI may provide the same directory as a downloaded artifact. Its manifest fingerprints source, patch, build script and generated outputs, and stale conventional packages are rebuilt.
-- `Q2_ROOT` supplies a prebuilt patched package, but production accepts it only when the JS glue and WASM match the pinned hashes. The patched Q2 worker powers Visual and Preview. See the [Q2 build and package notes](../q2/README.md).
+- The Visual compilers (Markdown, citations, Org, Typst, LaTeXML and Quarto) are built and released in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual). `assets.lock` pins one release. `node tools/assets/pins.mjs fetch` (from the repository root) puts the modules in `web/wasm/visual-*.wasm` and the JavaScript glue and licences in `web/glue/visual-glue.json`. The web build stages the glue for each group under a digest. HTML uses parse5 and needs no module.
+- Pages read each module's address from the page's module map (`LIBREPAPER_MODULES["visual-markdown"]` and so on). The compiler worker receives the address with each request. A new release has a new address, so cached pages are not reused.
+- The patched Q2 Visual worker is part of the app build and powers Visual and Preview. See the [Q2 notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
 ## How Visual locates editable source
@@ -14,35 +13,11 @@ Use the compiler’s mapping from rendered HTML to source whenever it identifies
 
 The helpers in `web/src/lib/compiler-visual/source/` plan source changes and check syntax where the mapping alone is insufficient. For example, a caption’s text range cannot establish which LaTeX figure owns the image. Formatting across several runs also needs the positions of the surrounding delimiters. When a compiler can supply those positions, expose them through its adapter and keep the decision to allow the edit in LibrePaper.
 
-## Build locally
+## Try a changed compiler
 
-Run from `web/` with the usual web dependencies and pinned assets installed. To prepare missing compilers on Linux, install Git, Bash, tar, GNU sed, Rustup and Docker, then run with network access.
+Build compilers in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual), following its README. For a harness run, copy its `visual-*.wasm` files into `web/wasm/` and its `visual-glue.json` into `web/glue/`, replacing the fetched files. The harnesses then use the changed compiler.
 
-```sh
-rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
-node tools/compiler-visual/prepare.mjs
-bun run build
-(cd .. && cargo build -p librepaper)
-```
-
-To reuse prebuilt assets, set both directory overrides to absolute paths before building. To rebuild individually, run `bash tools/compiler-visual/build.sh` for the four Rust modules or follow the [LaTeXML instructions](WASM-NOTES.md). The Rust build fetches the commits for `wasm-markdown` v0.6.0, `wasm-typst` v0.7.0, `wasm-orgmode` v0.2.6 and `wasm-bibliography` v0.2.3, patches temporary archives and uses each release profile with locked Cargo dependencies. Set `WASM_MARKDOWN`, `WASM_TYPST`, `WASM_ORG` and `WASM_BIBLIOGRAPHY` to local Git clones containing those commits to avoid fetching the archives. Use `LP_VISUAL_TARGET_DIR` with an absolute path to retain Cargo intermediates between builds.
-
-For an isolated tooling run, use a scratch directory outside the repository for the other compiler probes and LaTeXML build. Q2 must be supplied as a verified patched package through `Q2_ROOT`, or built into the conventional ignored `web/wasm/q2` directory by the production build. Arbitrary WASM copied into `web/wasm/q2` is rejected by package verification.
-
-```sh
-set -eu
-scratch=$(mktemp -d)
-export LP_COMPILER_VISUAL="$scratch/probes"
-bash tools/compiler-visual/build.sh
-
-bash tools/compiler-visual/oxide/wasm/build.sh "$scratch/oxide"
-export LP_OXIDE_WASM="$scratch/oxide/dist"
-export Q2_ROOT=/path/to/verified/patched-q2
-bun run build
-(cd .. && cargo build -p librepaper)
-```
-
-The normal production command is `bun run build`; it invokes `tools/q2/build.sh` when the conventional package is missing or stale. Prerequisites are Rustup, Git, Bash, GNU coreutils, tar, curl, Clang, LLVM's `llvm-ar`, and `wasm-bindgen-cli` 0.2.114. CI uses Node 24, installs the pinned bindgen CLI, builds Q2 once on Linux and uploads `web/wasm/q2` with the other compiler artifacts.
+A release and a pin move for the app: publish a new wasm-visual tag, change `assets.lock` to name it, run `node tools/assets/pins.mjs fetch`, and then run `bun run build`. Run `cargo build -p librepaper` from the repository root to embed that build.
 
 ## Exercise the routes
 
