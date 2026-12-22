@@ -315,8 +315,8 @@ async fn pull_repository(
     // Read the snapshot after discovery so a concurrently created named
     // version cannot be imported under an approval for an older file map.
     let snapshot = if let Some(revision) = revision {
-        let snapshot = client.head(&slug).await?;
-        if crate::preview::snapshot_revision(&snapshot)? != revision {
+        let (snapshot, found_revision) = client.head_with_revision(&slug).await?;
+        if found_revision != revision {
             return Err(Error::ReviewStale);
         }
         Some(snapshot)
@@ -366,7 +366,6 @@ async fn pull_repository(
     if !nothing_new {
         versions = fetch(
             client,
-            &git,
             store,
             &mut state,
             &found,
@@ -419,7 +418,6 @@ fn recheck_branch(git: &Git, state: &mut State) -> Result<(), Error> {
 /// fetched. Answers the commits it made.
 async fn fetch(
     client: &Client,
-    git: &Git,
     store: &dyn StateStore,
     state: &mut State,
     found: &Discovery,
@@ -427,6 +425,7 @@ async fn fetch(
     exclude: &[String],
     current: Option<Snapshot>,
 ) -> Result<Vec<VersionCommit>, Error> {
+    let git = Git::at(store.repository().ok_or(Error::BranchNeedsRepository)?);
     let slug = state.link.slug.clone();
     let host = state
         .link
@@ -434,7 +433,7 @@ async fn fetch(
         .host_str()
         .unwrap_or("librepaper.org")
         .to_string();
-    let local = scan(git.dir(), rules, Some(git), exclude)?;
+    let local = scan(git.dir(), rules, Some(&git), exclude)?;
     let mut known: BTreeSet<String> = state.files.keys().cloned().collect();
     known.extend(state.synced.iter().cloned());
     if let Some(fetched) = &state.fetched {
@@ -454,7 +453,7 @@ async fn fetch(
             .clone()
             .filter(|head| git.has_commit(head.as_str()))
     });
-    let mut chain = Chain::new(git, &host, before.clone(), known)?;
+    let mut chain = Chain::new(&git, &host, before.clone(), known)?;
 
     let mut commits = Vec::new();
     let mut taken: Vec<String> = Vec::new();

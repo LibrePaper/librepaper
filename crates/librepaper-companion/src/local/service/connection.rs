@@ -6765,7 +6765,11 @@ pub(in crate::local::service) mod tests {
         .await;
         assert_eq!((status, &refusal["reason"]), (409, &json!("review-required")), "{refusal}");
         let head = plain_git(&repo, &["rev-parse", "HEAD"]);
-        let review = review_connection(&fixture, &site).await;
+        std::fs::write(repo.join("untracked.tex"), "local only\n").unwrap();
+        let (status, compared) = reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{compared}");
+        assert_eq!(compared["first_sync"]["preview"]["local_only"], json!([]));
+        let review = compared["review_token"].as_str().unwrap();
         site.publish(&[("main.tex", "edited\n")]);
         let (status, refusal) = reviewed_call(
             &fixture, &site, "connections/first-sync",
@@ -6785,6 +6789,7 @@ pub(in crate::local::service) mod tests {
         assert_eq!(status, 200, "{synced}");
         assert_eq!(std::fs::read_to_string(repo.join("main.tex")).unwrap(), "edited\n");
         assert_eq!(site.posted(), 0);
+        assert_eq!(std::fs::read_to_string(repo.join("untracked.tex")).unwrap(), "local only\n");
     }
 
     #[tokio::test]
