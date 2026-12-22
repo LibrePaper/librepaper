@@ -3,9 +3,9 @@
 // refusal arrives.
 import assert from "node:assert/strict";
 import * as client from "../../src/lib/desktop/client.js";
-import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pushConnection, readConnectionIgnore, saveConnectionIgnore, readConflictConnection, readFileConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, switchBranchConnection, toProjectConnection, toRepositoryConnection, panelSupported } from "../../src/lib/desktop/connections.js";
+import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, readConnectionIgnore, saveConnectionIgnore, readConflictConnection, readFileConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, switchBranchConnection, toProjectConnection, toRepositoryConnection, panelSupported } from "../../src/lib/desktop/connections.js";
 
-globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.6.0", protocol: { oldest: 3, current: "3.6.0" } } };
+globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.7.0", protocol: { oldest: 3, current: "3.7.0" } } };
 client._testing.reset();
 
 function response(status, body) {
@@ -82,31 +82,11 @@ assert.deepEqual(last().body, { project });
 answer = () => response(200, { cancelled: true });
 assert.deepEqual(await chooseLocalRepository(project), { cancelled: true });
 
-// Pull sends the project alone and answers what it wrote, or the conflicts it stopped at.
-answer = () => response(200, { status: connected, pushed: { files: 3 } });
-assert.deepEqual(await pullConnection(project), { status: connected, pushed: { files: 3 } });
-assert.ok(last().url.endsWith("librepaper/local/connections/pull"));
-assert.deepEqual(last().body, { project });
-answer = () => response(200, { stopped: "conflicts", status: { ...connected, merging: { side: "repository", conflicts: ["a.tex"] } } });
-assert.equal((await pullConnection(project)).stopped, "conflicts");
-
-// A pull that changed files on the web is refused with the paths.
-answer = () => response(409, { reason: "changed", paths: ["intro.tex"] });
-await assert.rejects(pullConnection(project), (error) => error.status === 409 && error.body.reason === "changed" && error.body.paths[0] === "intro.tex");
-
-// Push sends the project alone, and a repository that moved ahead is refused as behind.
-answer = () => response(200, { status: connected, pushed: "pushed" });
-assert.deepEqual(await pushConnection(project), { status: connected, pushed: "pushed" });
-assert.ok(last().url.endsWith("librepaper/local/connections/push"));
-assert.deepEqual(last().body, { project });
-answer = () => response(409, { reason: "behind" });
-await assert.rejects(pushConnection(project), (error) => error.status === 409 && error.body.reason === "behind");
-
-// Resolving a file sends its path and the side to keep.
+// Resolving a file sends its path, the side to keep and the revision read.
 answer = () => response(200, connected);
-await resolveConnection(project, "a.tex", "repository");
+await resolveConnection(project, "a.tex", "incoming", "revision-1");
 assert.ok(last().url.endsWith("librepaper/local/connections/resolve"));
-assert.deepEqual(last().body, { project, path: "a.tex", keep: "repository" });
+assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming", revision: "revision-1" });
 
 // Disconnecting sends the project and answers the status.
 answer = () => response(200, { connected: false, signed_in: true });
@@ -129,9 +109,7 @@ answer = () => response(400, { error: "sign in and approve the code, then retry"
 await assert.rejects(loginConnectionComplete(project, "auth-1"), (error) => error.status === 400);
 
 
-// An interrupted send is settled by its own route with the saved operation ID.
-answer = () => response(409, { reason: "pending", error: "an earlier push was interrupted" });
-await assert.rejects(pullConnection(project), (error) => error.status === 409 && error.body.reason === "pending");
+// An interrupted send is settled by its own route with the pending ID.
 answer = () => response(200, { status: connected, pushed: { files: 2 } });
 assert.deepEqual(await retryConnection(project, "saved-operation"), { status: connected, pushed: { files: 2 } });
 assert.equal(last().method, "POST");
@@ -148,23 +126,23 @@ ends("check");
 assert.deepEqual(last().body, { project });
 
 answer = () => response(200, { status: connected, pushed: { files: 2 }, origin: null, steps: [] });
-await firstSyncConnection(project, "merge");
+await firstSyncConnection(project, "merge", "", "review-dev");
 ends("first-sync");
-assert.deepEqual(last().body, { project, keep: "merge" });
+assert.deepEqual(last().body, { project, keep: "merge", review_token: "review-dev" });
 await firstSyncConnection(project, "project", "dev", "review-dev");
 assert.deepEqual(last().body, { project, keep: "project", branch: "dev", review_token: "review-dev" });
 
 answer = () => response(200, { status: connected, merged: "fast-forward", merged_project: true, steps: [] });
-assert.equal((await toProjectConnection(project)).merged_project, true);
+assert.equal((await toProjectConnection(project, "", "review-one", [])).merged_project, true);
 ends("to-project");
-assert.deepEqual(last().body, { project, review_token: "", reviewed_deletions: [] });
+assert.deepEqual(last().body, { project, review_token: "review-one", reviewed_deletions: [] });
 await toProjectConnection(project, "Fix intro", "review-one", ["old.tex"]);
 assert.deepEqual(last().body, { project, message: "Fix intro", review_token: "review-one", reviewed_deletions: ["old.tex"] });
 
 answer = () => response(200, { status: connected, merged: "up-to-date", pushed: "pushed", target: "branch", compare_url: null, steps: [] });
-await toRepositoryConnection(project);
+await toRepositoryConnection(project, "branch", "review-two", []);
 ends("to-repository");
-assert.deepEqual(last().body, { project, target: "branch", review_token: "", reviewed_deletions: [] });
+assert.deepEqual(last().body, { project, target: "branch", review_token: "review-two", reviewed_deletions: [] });
 await toRepositoryConnection(project, "review", "review-two", ["old.tex"]);
 assert.deepEqual(last().body, { project, target: "review", review_token: "review-two", reviewed_deletions: ["old.tex"] });
 
@@ -189,7 +167,7 @@ assert.deepEqual(await commitConnection(project, "merge-two"), connected);
 ends("commit");
 assert.deepEqual(last().body, { project, review_token: "merge-two" });
 answer = () => response(409, { reason: "conflicts", paths: ["a.tex"], error: "conflicts left" });
-await assert.rejects(commitConnection(project), (error) => error.status === 409 && error.body.paths[0] === "a.tex");
+await assert.rejects(commitConnection(project, "merge-two"), (error) => error.status === 409 && error.body.paths[0] === "a.tex");
 
 answer = () => response(200, { entries: [{ action: "commit", ok: true, at: "2026-12-10T10:00:00Z", summary: {}, steps: [] }] });
 assert.equal((await activityConnection(project)).entries[0].action, "commit");
@@ -215,12 +193,8 @@ assert.deepEqual(await revealConnection(project), { ok: true });
 ends("reveal");
 assert.deepEqual(last().body, { project });
 
-// The new choices of resolve, and unlink on connect, connect local and disconnect, go in the body.
+// Unlink on connect, connect local and disconnect goes in the body.
 answer = () => response(200, connected);
-await resolveConnection(project, "a.tex", "incoming");
-assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming" });
-await resolveConnection(project, "a.tex", "incoming", "revision-1");
-assert.deepEqual(last().body, { project, path: "a.tex", keep: "incoming", revision: "revision-1" });
 await connectRepository(project, "https://github.com/you/paper.git", { unlink: true });
 assert.deepEqual(last().body, { project, url: "https://github.com/you/paper.git", unlink: true });
 await connectLocalRepository(project, "/home/me/paper", { unlink: true });
@@ -234,12 +208,18 @@ assert.deepEqual(last().body, { project });
 answer = () => response(409, { reason: "linked", linked_to: "https://app.example/docs/other", error: "linked" });
 await assert.rejects(connectRepository(project, "https://github.com/you/paper.git"), (error) => error.body.linked_to === "https://app.example/docs/other");
 
-// The panel's routes need a desktop app at 3.5.0; outside the app there is nothing to be older.
+// The panel's routes need a desktop app at 3.7.0; outside the app there is nothing to be older.
 {
   assert.equal(panelSupported(), true);
-  window.__LIBREPAPER_DESKTOP__ = { base: "lp-local://localhost/", version: "3.4.0", protocol: { oldest: 3, current: "3.4.0" } };
-  assert.equal(panelSupported(), false);
   window.__LIBREPAPER_DESKTOP__ = { base: "lp-local://localhost/", version: "3.5.0", protocol: { oldest: 3, current: "3.5.0" } };
+  assert.equal(panelSupported(), false);
+  // Status and connect stay reachable, so the panel can show the connection and say the app is outdated.
+  answer = () => response(200, connected);
+  assert.deepEqual(await connectionStatus(project), connected);
+  assert.deepEqual(await connectRepository(project, "https://github.com/you/paper.git"), connected);
+  await assert.rejects(checkConnection(project));
+  await assert.rejects(retryConnection(project, "saved-operation"));
+  window.__LIBREPAPER_DESKTOP__ = { base: "lp-local://localhost/", version: "3.7.0", protocol: { oldest: 3, current: "3.7.0" } };
   assert.equal(panelSupported(), true);
   delete window.__LIBREPAPER_DESKTOP__;
   assert.equal(panelSupported(), true);

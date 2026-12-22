@@ -47,7 +47,7 @@
   const originError = $derived(rawOrigin?.error ?? null);
   const origin = $derived(originError ? null : rawOrigin);
   const originMessage = $derived(originError ? String(originError.error || originError.message || originError.detail || m.common_desktop_app_failed()) : "");
-  const moves = $derived(check ? connection.review?.moves ?? gitMoves(check, local) : { known: false, incoming: [], outgoing: [] });
+  const moves = $derived(check ? gitMoves(check, local) : { known: false, incoming: [], outgoing: [] });
   let signInDismissed = $state(false);
   $effect(() => { void originError; signInDismissed = false; });
 
@@ -122,14 +122,10 @@
   }
 
   // What a refused transfer is called in the sentence about a pending suggestion.
-  const ACTION = {
-    "to-repository": m.gitweb_action_pull(), "to-project": m.gitweb_action_push(),
-    pull: m.gitweb_action_pull(), "pull-project": m.gitweb_action_pull(),
-    push: m.gitweb_action_push(), "push-project": m.gitweb_action_push(),
-  };
+  const ACTION = { pull: m.gitweb_action_pull(), push: m.gitweb_action_push() };
   // Incoming is a pull into the project; outgoing is a push to the repository.
   const suggestionOn = (side) => refusal?.reason === "suggestion"
-    && (side === "incoming" ? ["push", "push-project", "to-project"] : ["pull", "pull-project", "to-repository"]).includes(refusal.action);
+    && refusal.action === (side === "incoming" ? "push" : "pull");
 
   // Each section is shown when it has something, or when it needs saying: the
   // comparison is missing, the repository is dirty, origin cannot be reached, or

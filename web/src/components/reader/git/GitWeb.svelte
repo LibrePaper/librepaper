@@ -60,9 +60,8 @@
   const linked = $derived(Boolean(connection && link?.loaded && status?.connected));
   const identity = $derived(linked ? repositoryIdentity(status) : null);
   // The panel is for the app that speaks the Git panel's routes.
-  // The app is too old for this panel when its status is an older shape, or when
-  // the controller reports that the app does not support the panel.
-  const outdated = $derived(linked && (status?.features !== 3 || connection?.supported === false));
+  // The app is too old for this panel when the controller says it lacks the panel's routes.
+  const outdated = $derived(linked && connection?.supported === false);
   const firstSync = $derived(linked && status?.first_sync === true);
   const check = $derived(link?.check ?? null);
   const reviewChanged = $derived(["review-stale", "review-required"].includes(link?.refusal?.reason));
@@ -72,7 +71,7 @@
   const ready = $derived(Boolean(open && desktop && usable));
   // After the last file of a first sync's merge is committed the first sync is
   // finished by a second call, which is offered in place of the choices.
-  const finishFirst = $derived(firstSync && !merging && link?.last?.ok && ["merge", "resolve", "commit"].includes(link.last.action));
+  const finishFirst = $derived(firstSync && !merging && link?.last?.ok && link.last.action === "merge");
   // The one card that says what blocks the connection, in this order. A card
   // for a connection that cannot be used stands alone, with no sections below.
   const blocker = $derived.by(() => {
@@ -234,41 +233,16 @@
   // Never the fragment: a share link's key would pass through the system's link handler.
   const openLink = $derived(`librepaper://open?url=${encodeURIComponent(globalThis.location ? location.origin + location.pathname + location.search : "")}`);
 
-  // The latest transfer this session, in one sentence.
+  // The latest transfer this session, when it failed. A transfer that worked is
+  // in the History tab.
   const summary = $derived.by(() => {
     const last = link?.last;
-    if (!last) return null;
-    void now;
-    const when = since(new Date(last.at).toISOString());
-    if (!last.ok) {
-      const text = last.action === "to-repository" || last.action === "get" || last.action === "pull-project" ? m.gitweb_summary_get_failed()
-        : last.action === "to-project" || last.action === "send" || last.action === "push-project" ? m.gitweb_summary_send_failed()
-        : last.action === "sync-origin" ? m.gitweb_summary_sync_failed()
-        : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
-        : m.gitweb_summary_failed();
-      return { ok: false, text, detail: last.detail || "" };
-    }
-    let text;
-    if (last.action === "to-repository" || last.action === "get" || last.action === "pull-project") {
-      text = last.nothing ? m.gitweb_summary_get_nothing({ when })
-        : last.files ? m.gitweb_summary_get_files({ count: last.files, when })
-        : m.gitweb_summary_get_pulled({ when });
-    } else if (last.action === "to-project" || last.action === "send" || last.action === "push-project") {
-      if (last.nothing) text = m.gitweb_summary_send_nothing({ when });
-      else text = last.branch ? m.gitweb_summary_send({ branch: last.branch, when }) : m.gitweb_summary_send_plain({ when });
-    } else if (last.action === "sync-origin") {
-      text = m.gitweb_summary_sync({ when });
-    } else if (last.action === "first-sync") {
-      text = m.gitweb_summary_first_sync({ when });
-    } else if (last.action === "abort") {
-      text = m.gitweb_summary_abort({ when });
-    } else if (last.action === "retry") {
-      text = m.gitweb_summary_retry({ when });
-    } else {
-      // A settled merge says what to do next rather than when it happened.
-      text = m.web_connection_merged();
-    }
-    return { ok: true, text, detail: "" };
+    if (!last || last.ok) return null;
+    const text = last.action === "to-repository" ? m.gitweb_summary_get_failed()
+      : last.action === "to-project" ? m.gitweb_summary_send_failed()
+      : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
+      : m.gitweb_summary_failed();
+    return { text, detail: last.detail || "" };
   });
 
   async function connect(event) {
@@ -351,7 +325,7 @@
 <!-- What a transfer left behind, under the work area: a failure, and the problem
      with the connection. A transfer that worked is in the History tab. -->
 {#snippet notices()}
-  {#if summary && !summary.ok}
+  {#if summary}
     <div class="git-summary-block">
       <p class="panel-meta git-summary lp-text-error" role="status">
         <span class="git-mark">

@@ -21,8 +21,8 @@
 import * as routes from "../desktop/connections.js";
 import { LOGIN_PENDING } from "../desktop/connections.js";
 import { m } from "../paraglide/messages.js";
-import { createGitAdapter, GIT_PENDING_SEND, gitPendingId, gitReviewRequired, isGitSendPending, legacyGitReview } from "../sync/git.js";
-import { createSync } from "../sync/orchestrator.js";
+import { createGitAdapter } from "../sync/git.js";
+import { createSync, SyncError } from "../sync/orchestrator.js";
 
 // How often the second call is repeated while the desktop app has not yet seen
 // the approval, and how long to wait between.
@@ -35,7 +35,6 @@ const APPROVAL_POLL_MS = 3000;
 const APPROVAL_ATTEMPTS = 200;
 
 const INTERRUPTED = m.web_connection_interrupted_default();
-const MERGED = m.web_connection_merged();
 
 const realWait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const realOpen = (/** @type {string} */ url) => { globalThis.open?.(url, "_blank", "noopener"); };
@@ -48,8 +47,11 @@ const isPending = (/** @type {any} */ error) => error?.status === 400 && error?.
 
 const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.map(String) : []);
 
-/** The result of the most recent transfer in this session, for the panel's summary line. */
-/** @typedef {{ action: "get" | "send" | "retry" | "merge" | "to-repository" | "to-project" | "first-sync" | "abort", ok: boolean, files: number, nothing: boolean, branch: string, at: number, detail: string }} LastOperation */
+/// What a transfer is refused with when the review it was started from is gone.
+const reviewRequired = () => Object.assign(new Error(m.gitsync_review_changed()), { status: 409, body: { reason: "review-required" } });
+
+/** The most recent transfer or merge step in this session, for the panel's summary line. */
+/** @typedef {{ action: "to-repository" | "to-project" | "first-sync" | "abort" | "merge" | "retry", ok: boolean, at: number, detail: string }} LastOperation */
 
 /** @typedef {{ command: string, ok: boolean, detail?: string }} Step */
 
@@ -57,12 +59,11 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * Older entries keep their old action names: the log is read as it was written.
  * @typedef {{ action: "to-repository" | "to-project" | "pull-project" | "push-project" | "sync-origin" | "first-sync" | "abort" | "commit" | "connect", ok: boolean, at: string, summary: Record<string, any>, error?: string, steps: Step[] }} ActivityEntry */
 
-/** `check` is the last `connections/check` answer and `steps` the commands the last transfer ran, failed or not.
+/** `check` is the last `connections/check` answer and `checkedAt` when it arrived.
  * `linkedTo` is the other project a refused Connect found the repository linked to, and `compareUrl` the page that opens a pull request after a review push.
- * `stopped` is set when a transfer stopped at conflicts: when (`at`, a timestamp, new for each stop) and which paths conflicted. `resume` names
- * that transfer, which `commitMerge` runs again once the merge is committed; a first sync still pending is finished with "merge" instead.
- * `stopped` is cleared by a commit, `resume` by an abort or a commit; both by a new connection.
- * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, steps: Step[], linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "to-repository" | "to-project" | "branch" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", result: string | null, last: LastOperation | null, refusal: { reason: "changed" | "review-stale" | "review-required", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string, stopped: { at: number, paths: string[] } | null, resume: "to-repository" | "to-project" | "first-sync" | null }} WebConnectionState */
+ * `stopped` is set when a transfer stopped at conflicts: when (`at`, new for each stop) and which paths conflicted. A commit, an abort or a new connection clears it.
+ * `interrupted` says that a send to the project was posted and not confirmed; the status names it in `pending_id`.
+ * @typedef {{ loaded: boolean, status: any, check: any, checkedAt: number, linkedTo: string, compareUrl: string, activity: ActivityEntry[], busy: "" | "connect" | "connect-local" | "choose" | "check" | "to-repository" | "to-project" | "branch" | "first-sync" | "abort" | "commit" | "conflict" | "reveal" | "retry" | "resolve" | "login" | "disconnect", last: LastOperation | null, refusal: { reason: "changed" | "review-stale" | "review-required", paths: string[] } | { reason: "suggestion", path: string, action: "pull" | "push" } | { reason: "first-sync" } | { reason: "dirty", paths: string[] } | { reason: "review-moved" } | null, problem: string, signInHelp: { remote: string, detail: string } | null, interrupted: string, stopped: { at: number, paths: string[] } | null }} WebConnectionState */
 
 /** `flush` settles the editor's own edits on the server before a transfer reads
  * the project. `signedIn` is asked each time Sign in is pressed and each time a
@@ -72,26 +73,24 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * found under when the desktop app does not name it.
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
-  const adapter = createGitAdapter({ api, project, flush });
-  const sync = createSync(adapter);
+  const sync = createSync(createGitAdapter({ api, project, flush }));
+  // The review on screen, which a transfer is made from.
   let reviewed = /** @type {ReturnType<typeof sync.review> | null} */ (null);
   /** @type {WebConnectionState} */
-  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "", stopped: null, resume: null });
+  let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, linkedTo: "", compareUrl: "", activity: [], busy: "", last: null, refusal: null, problem: "", signInHelp: null, interrupted: "", stopped: null });
   let generation = 0;
   let closed = false;
   let checkProblem = false;
-  let pendingId = "";
   // The address last typed into Connect, which names the remote until the
   // status knows it.
   let address = "";
   // Repeats the last action, for Try again.
   let again = /** @type {(() => Promise<void>) | null} */ (null);
-  // Repeats the transfer that stopped at conflicts, with the same arguments,
-  // once the merge is committed. It is the closure behind `state.resume`.
-  let repeat = /** @type {(() => Promise<void>) | null} */ (null);
   // Whether the quiet sign-in was tried on this connection and has not yet
   // succeeded, so it is not tried again.
   let quietTried = false;
+
+  const supported = () => (api.panelSupported ? api.panelSupported() : true);
 
   const set = (/** @type {Partial<WebConnectionState>} */ patch) => {
     if (!closed) current = { ...current, ...patch };
@@ -102,14 +101,18 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     sync.invalidate();
   }
 
-  function recoverableSend(/** @type {any} */ status, authoritative = false) {
-    const id = gitPendingId(status);
-    if (id) {
-      if (!current.interrupted || pendingId !== id) set({ interrupted: INTERRUPTED });
-      pendingId = id;
-    } else if (status && (authoritative || adapter.pendingIdSupported())) {
-      pendingId = "";
-      if (current.interrupted) set({ interrupted: "" });
+  /// The one place a status is taken in. The status names an interrupted send
+  /// in `pending_id`; the notice keeps the message it shows, else says the default.
+  function takeStatus(/** @type {any} */ status, /** @type {Partial<WebConnectionState>} */ patch = {}) {
+    set({ ...patch, status, interrupted: status?.pending_id ? current.interrupted || INTERRUPTED : "" });
+  }
+
+  /// Reads the status again, for what is true now. A failure keeps what is shown.
+  async function readStatus() {
+    try {
+      takeStatus(await sync.status());
+    } catch {
+      // The status on screen stays until the next read.
     }
   }
 
@@ -126,8 +129,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         const targetChanged = previous && (previous.branch !== status?.branch || previous.path !== status?.path
           || previous.url !== status?.url || previous.clone_path !== status?.clone_path || Boolean(previous.merging) !== Boolean(status?.merging));
         if (targetChanged) invalidateCheck();
-        set(targetChanged ? { loaded: true, status, check: null, checkedAt: 0 } : { loaded: true, status });
-        recoverableSend(status, Boolean(targetChanged));
+        takeStatus(status, targetChanged ? { loaded: true, check: null, checkedAt: 0 } : { loaded: true });
       }
       // A signed-out desktop app is signed in again in the background, when
       // the page has a session. Nothing waits for it.
@@ -166,7 +168,6 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         await work();
       }
     } catch (error) {
-      keepSteps(error);
       let detail = "";
       if (error?.status === 401) {
         detail = m.web_connection_sign_in_again();
@@ -178,20 +179,14 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         detail = error?.message || m.common_desktop_app_failed();
         set({ problem: detail });
       }
-      if (action) set({ last: failure(action, detail) });
+      if (action) set({ last: outcome(action, false, detail) });
     } finally {
       set({ busy: "" });
     }
   }
 
-  /// The summary of a transfer that did not finish, on the branch the panel
-  /// knows.
-  const failure = (/** @type {LastOperation["action"]} */ action, /** @type {string} */ detail) => /** @type {LastOperation} */ ({ action, ok: false, files: 0, nothing: false, branch: current.status?.branch || "", at: Date.now(), detail });
-
-  /// A transfer that fails keeps the commands it ran, for the Commands section.
-  function keepSteps(/** @type {any} */ error) {
-    if (Array.isArray(error?.body?.steps)) set({ steps: error.body.steps });
-  }
+  /// The summary of a transfer or merge step, for the panel's line.
+  const outcome = (/** @type {LastOperation["action"]} */ action, /** @type {boolean} */ ok, detail = "") => /** @type {LastOperation} */ ({ action, ok, at: Date.now(), detail });
 
   /// A transfer that the repository's state refuses (a file the project
   /// changed, a suggestion still waiting, a first sync not done, uncommitted
@@ -200,39 +195,23 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   function refused(/** @type {any} */ error, /** @type {"pull" | "push"} */ action) {
     if (error?.status !== 409) return false;
     const reason = error.body?.reason;
-    if (reason === "changed" || isStaleReview(error)) set({ refusal: { reason, paths: paths(error.body.paths) } });
-    else if (reason === "dirty") set({ refusal: { reason, paths: paths(error.body.paths) } });
+    if (reason === "changed" || reason === "dirty" || isStaleReview(error)) set({ refusal: { reason, paths: paths(error.body.paths) } });
     else if (reason === "suggestion") set({ refusal: { reason, path: String(error.body.path ?? ""), action } });
     else if (reason === "first-sync" || reason === "review-moved") set({ refusal: { reason } });
     else return false;
-    keepSteps(error);
     return true;
   }
 
   /// A pull or a push that an interrupted send to the project stops. The
   /// project holds a request that was posted and not confirmed, and every
   /// transfer is refused until it is settled, so the panel offers to retry just
-  /// that. Returns whether the error was this one.
-  function interruptedSend(/** @type {any} */ error, retryId = "") {
-    if (!isGitSendPending(error)) return false;
-    pendingId = gitPendingId(error.body) || retryId;
-    set({ interrupted: String(error.body.error || error.message || INTERRUPTED) });
+  /// that. The pending id goes on the status. Returns whether the error was this one.
+  function interruptedSend(/** @type {any} */ error) {
+    const id = error?.body?.pending_id;
+    if (!id && error?.body?.reason !== "pending") return false;
+    set({ interrupted: String(error.body.error || error.message || INTERRUPTED), ...(id ? { status: { ...current.status, pending_id: id } } : {}) });
     return true;
   }
-
-  /// The status an answer carries. Every route answers with it, but a status
-  /// that is missing keeps the one the panel has.
-  const statusOf = (/** @type {any} */ answer) => answer?.status ?? current.status;
-
-  /// Names the repository branch an answer is about, when the status knows it.
-  const branchOf = (/** @type {any} */ answer) => statusOf(answer)?.branch || "";
-
-  /// How many files a send to the project carried.
-  const filesOf = (/** @type {any} */ answer) => Number(answer.pushed?.files) || 0;
-
-  /// The summary of a transfer that finished, from its answer.
-  const finished = (/** @type {LastOperation["action"]} */ action, /** @type {any} */ answer, /** @type {number} */ files, /** @type {boolean} */ nothing) =>
-    /** @type {LastOperation} */ ({ action, ok: true, files, nothing, branch: branchOf(answer), at: Date.now(), detail: "" });
 
   /// A Connect refused because the repository is linked to another project
   /// shows that project and offers to unlink. Returns whether the error was this.
@@ -243,14 +222,12 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   }
 
   /// What a new connection or a disconnect leaves behind: no summary, no
-  /// refusal, nothing fetched, no stopped transfer to resume.
+  /// refusal, nothing fetched.
   const fresh = (/** @type {any} */ status) => {
-    repeat = null;
     checkProblem = false;
-    pendingId = "";
     invalidateCheck();
-    set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], interrupted: "", stopped: null, resume: null });
-    recoverableSend(status);
+    set({ interrupted: "" });
+    takeStatus(status, { last: null, refusal: null, check: null, checkedAt: 0, linkedTo: "", compareUrl: "", activity: [], stopped: null });
   };
 
   /// Reads the activity log. It is not an action: it runs while another one is
@@ -275,52 +252,46 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     }
   };
 
-  /// Connects the project to a repository the desktop app clones. With
-  /// `unlink`, a link to another project is dropped first.
-  const connect = async (/** @type {string} */ url, { unlink = false } = {}) => {
-    address = url.trim();
-    await run("connect", logged(async () => {
+  /// Connects the project to a repository, `local` for a folder on this
+  /// computer. With `unlink`, a link to another project is dropped first. A
+  /// cancelled folder dialog answers the status as it was, so the panel stays
+  /// as it was.
+  async function connectTo(/** @type {"connect" | "connect-local"} */ name, /** @type {string} */ target, /** @type {{ local?: boolean, unlink: boolean }} */ options) {
+    address = target;
+    await run(name, logged(async () => {
       set({ linkedTo: "" });
       if (current.status?.signed_in === false) await quietSignIn();
       try {
-        fresh(await sync.connect(address, { unlink }));
+        fresh(await sync.connect(target, options));
       } catch (error) {
         if (!linkedElsewhere(error)) throw error;
       }
     }));
     await checkUsable();
-  };
+  }
+
+  /// Connects the project to a repository the desktop app clones. With
+  /// `unlink`, a link to another project is dropped first.
+  const connect = (/** @type {string} */ url, { unlink = false } = {}) => connectTo("connect", url.trim(), { unlink });
 
   /// Connects the project to a git repository on this computer, at the folder
   /// `choose` picked, or in the desktop app's own folder dialog when no path is
-  /// given. A cancelled dialog answers the status as it was, so the panel stays
-  /// as it was.
-  const connectLocal = async (/** @type {string} */ path = "", { unlink = false } = {}) => {
-    address = path;
-    await run("connect-local", logged(async () => {
-      set({ linkedTo: "" });
-      if (current.status?.signed_in === false) await quietSignIn();
-      try {
-        fresh(await sync.connect(path, { local: true, unlink }));
-      } catch (error) {
-        if (!linkedElsewhere(error)) throw error;
-      }
-    }));
-    await checkUsable();
-  };
+  /// given.
+  const connectLocal = (/** @type {string} */ path = "", { unlink = false } = {}) => connectTo("connect-local", path, { local: true, unlink });
 
   /// Reads the comparison once a connection that can be used is made. The
   /// panel's own check waits for the page's first read to arrive, and by then
   /// the connect is still busy, so that check would be a no-op and no comparison
   /// would ever be read for a new connection.
   async function checkUsable() {
+    if (!supported()) return;
     const status = current.status;
     if (status?.connected && status?.signed_in !== false && !current.problem && !current.linkedTo) await check();
   }
 
   /// Asks the desktop app's folder chooser for a repository folder and resolves
   /// to the path picked, or "" when the chooser was cancelled or failed. A
-  /// choice changes neither the status, the result nor the refusal.
+  /// choice changes neither the status nor the refusal.
   const choose = async () => {
     let chosen = "";
     await run("choose", async () => {
@@ -351,88 +322,60 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Reads the check and keeps the status it carries.
   async function loadCheck(/** @type {string} */ branch = "") {
     if (closed) return;
-    let answer;
     try {
       reviewed = await sync.refresh(branch);
-      answer = adapter.lastCheck;
     } catch (error) {
       invalidateCheck();
       checkProblem = true;
       set({ check: null, checkedAt: 0, problem: error?.message || m.common_desktop_app_failed() });
       throw error;
     }
+    const answer = reviewed.check;
     // When the comparison arrived, for Last checked: a tab that mounts later
     // must not stamp an older comparison as new.
-    const checkedAt = Date.now();
-    const patch = answer?.status
-      ? { check: answer, status: answer.status, checkedAt }
-      : { check: answer, checkedAt };
-    if (checkProblem) {
-      checkProblem = false;
-      set({ ...patch, problem: "" });
-    } else {
-      set(patch);
-    }
-    recoverableSend(answer?.status);
+    takeStatus(answer.status, { check: answer, checkedAt: Date.now(), ...(checkProblem ? { problem: "" } : {}) });
+    checkProblem = false;
   }
 
-  /// Runs one transfer. The ones that read the project settle the editor's own
-  /// edits first. The commands it ran are kept, and the check is read again
-  /// after it finishes. A conflict stop is an answer carrying the merge status:
-  /// it sets `stopped` with the conflicted paths, and keeps `resumeWith`, this
-  /// same transfer with the same arguments, to run once the merge is committed.
-  /// `say` turns the answer into the summary line and `last`.
-  function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {Parameters<typeof sync.plan>[1]} */ options, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say, /** @type {() => Promise<void>} */ resumeWith) {
+  /// Runs one transfer from the review on screen: Push to repository is
+  /// `toTarget` and Pull from repository `toProject`, as is a first sync. A
+  /// check that was read again since, or none, is refused as `review-required`.
+  /// The check is read again after the transfer finishes. A conflict stop is an
+  /// answer carrying the merge status, which the panel shows.
+  function transfer(/** @type {"to-repository" | "to-project" | "first-sync"} */ action, /** @type {"toProject" | "toTarget"} */ direction, /** @type {Parameters<typeof sync.plan>[1]} */ options) {
     const review = reviewed;
-    const check = current.check;
-    return run(name, logged(async () => {
-      set({ refusal: null, result: null, interrupted: "", steps: [], compareUrl: "" });
+    return run(action, logged(async () => {
+      set({ refusal: null, compareUrl: "" });
       let answer = /** @type {any} */ (null);
       try {
-        if (check !== current.check || (!review && current.status?.features === 3)) throw gitReviewRequired();
-        // Authentication can explicitly refuse the same transfer before any
-        // writes. The retry runs with the original reviewed branch and files.
-        sync.review(review ?? legacyGitReview());
-        const plan = sync.plan(side === "push" ? "toProject" : "toTarget", { ...options, native: true });
-        answer = await sync.apply(plan);
+        if (!review || review !== reviewed) throw reviewRequired();
+        // After a 401 and a quiet sign-in the same transfer runs again, and the
+        // review the person approved has to be the one it runs with.
+        sync.review(review);
+        answer = await sync.apply(sync.plan(direction, options));
       } catch (error) {
-        if (error?.stale || error?.code === "deletions") error = gitReviewRequired();
+        if (error instanceof SyncError || error?.stale) error = reviewRequired();
         const interrupted = interruptedSend(error);
-        if (refused(error, side) || interrupted) {
-          set({ last: null });
-          if (interrupted && !pendingId && adapter.pendingIdSupported()) {
-            try {
-              recoverableSend(await sync.status(), true);
-            } catch {
-              // Keep the notice while the operation identity is unavailable.
-            }
+        if (!interrupted && !refused(error, direction === "toProject" ? "push" : "pull")) throw error;
+        set({ last: null });
+        if (interrupted && !current.status?.pending_id) await readStatus();
+        if (current.refusal?.reason === "changed" || isStaleReview(error)) {
+          // What the project holds moved, so the cached check is stale and is
+          // cleared rather than shown.
+          set({ check: null });
+          try {
+            await loadCheck();
+          } catch {
+            // The next check shows it.
           }
-          if ((current.refusal?.reason === "changed" || isStaleReview(error))) {
-            // What the project holds moved, so the cached check is stale and is
-            // cleared rather than shown.
-            set({ check: null });
-            try {
-              await loadCheck();
-            } catch {
-              // The next check shows it.
-            }
-          }
-          return;
         }
-        throw error;
-      }
-      set({ steps: Array.isArray(answer.steps) ? answer.steps : [] });
-      if (answer.stopped) {
-        const stoppedStatus = statusOf(answer);
-        const canResume = !current.check?.review_token && stoppedStatus?.features !== 3;
-        repeat = canResume ? resumeWith : null;
-        set({ status: stoppedStatus, result: null, last: null,
-          stopped: { at: Date.now(), paths: paths(stoppedStatus?.merging?.conflicts) },
-          resume: canResume ? /** @type {WebConnectionState["resume"]} */ (name) : null });
         return;
       }
-      const { result, last } = say(answer);
-      set({ status: statusOf(answer), result, last, compareUrl: answer.compare_url ? String(answer.compare_url) : "" });
+      if (answer.stopped) {
+        takeStatus(answer.status, { last: null, stopped: { at: Date.now(), paths: paths(answer.status?.merging?.conflicts) } });
+        return;
+      }
+      takeStatus(answer.status, { last: outcome(action, true), compareUrl: answer.compare_url ? String(answer.compare_url) : "" });
       try {
         await loadCheck();
       } catch {
@@ -444,38 +387,22 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Push to repository: merges the project's versions into the branch and,
   /// for a remote, merges origin and pushes the branch to origin, or to the
   /// review branch with `target` "review". A stop at conflicts is settled one
-  /// file at a time, then resumed with the same target.
-  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch", /** @type {string[]} */ reviewedDeletions = []) => {
-    return transfer("to-repository", "to-repository", "pull", { target, reviewedDeletions }, (answer) => {
-    const pushed = answer.pushed === "pushed";
-    const moved = answer.merged === "merged" || answer.merged === "fast-forward";
-    const result = pushed ? (target === "review" ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed())
-      : answer.merged === "merged" ? m.web_connection_pulled_project_merged()
-      : answer.merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward()
-      : m.web_connection_repository_up_to_date();
-    return { result, last: finished("to-repository", answer, 0, !pushed && !moved) };
-    }, () => pushRepository(target));
-  };
+  /// file at a time.
+  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch", /** @type {string[]} */ reviewedDeletions = []) =>
+    transfer("to-repository", "toTarget", { target, reviewedDeletions });
 
   /// Pull from repository: sends the branch's changes to the project as one
   /// version, after merging origin for a remote. `message` names the version;
   /// without it the commit summary does.
-  const pullRepository = (/** @type {string} */ message = "", /** @type {string[]} */ reviewedDeletions = []) => {
-    return transfer("to-project", "to-project", "push", { message, reviewedDeletions }, (answer) => {
-    const files = Number(answer.pushed?.files) || 0;
-    return { result: files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing(), last: finished("to-project", answer, files, files === 0) };
-    }, () => pullRepository(message));
-  };
+  const pullRepository = (/** @type {string} */ message = "", /** @type {string[]} */ reviewedDeletions = []) =>
+    transfer("to-project", "toProject", { message, reviewedDeletions });
 
   /// Reads one file of a move for the file view. It is not an action: it runs
   /// while a check is busy and does not set busy. Resolves to the answer, or to
   /// `{ problem }` when the call failed.
   const readFile = async (/** @type {string} */ path, /** @type {"incoming" | "outgoing"} */ side, reviewToken = "") => {
     try {
-      // Older connections could open a file without a checked revision. The
-      // current Git panel supplies the signed review from the file list.
-      if (!reviewToken && !reviewed && current.status?.features !== 3) return await adapter.read(path, legacyGitReview().revision, side);
-      if (reviewToken && reviewToken !== reviewed?.revision) throw gitReviewRequired();
+      if (reviewToken && reviewToken !== reviewed?.revision) throw reviewRequired();
       return await sync.read(path, reviewToken || reviewed?.revision, side);
     } catch (error) {
       return { problem: isStaleReview(error) || error?.stale ? m.gitsync_review_changed() : error?.message || m.common_desktop_app_failed() };
@@ -486,9 +413,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// status comes from the answer; the check, the refusal and the compare link
   /// of the old branch are dropped.
   const switchBranch = (/** @type {string} */ branch) => run("branch", async () => {
-    const answer = await adapter.switchBranch(branch);
+    const answer = await api.switchBranchConnection(project, branch);
     invalidateCheck();
-    set({ status: statusOf(answer), check: null, refusal: null, compareUrl: "", result: m.web_connection_branch_switched({ branch }) });
+    takeStatus(answer.status, { check: null, refusal: null, compareUrl: "" });
     try {
       await loadCheck();
     } catch {
@@ -499,21 +426,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Does the first sync, keeping the repository's files, the project's, or
   /// merging line by line. After conflicts are settled it is called again with
   /// "merge" to finish.
-  const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => {
-    const nativeAlternative = reviewed?.nativeAlternatives ? keep : undefined;
-    return transfer("first-sync", "first-sync", "push", { firstSync: { keep, branch }, nativeAlternative }, (answer) => {
-    const files = Number(answer.pushed?.files) || 0;
-    return { result: files ? m.web_connection_first_sync_files({ count: files }) : m.web_connection_first_sync_done(), last: finished("first-sync", answer, files, files === 0) };
-    }, () => firstSync("merge"));
-  };
+  const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") =>
+    transfer("first-sync", "toProject", { firstSync: { keep, branch } });
 
-  /// Abandons the merge that stopped at conflicts, and the transfer it was
-  /// going to resume.
+  /// Abandons the merge that stopped at conflicts.
   const abortMerge = (reviewToken = current.status?.merge_review_token) => run("abort", logged(async () => {
-    repeat = null;
-    set({ refusal: null, result: null, stopped: null, resume: null });
-    const status = await adapter.abortMerge(reviewToken);
-    set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
+    set({ refusal: null });
+    takeStatus(await api.abortConnection(project, reviewToken), { last: outcome("abort", true), stopped: null });
     try {
       await loadCheck();
     } catch {
@@ -523,86 +442,53 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Commits the merge once every conflict is settled. The desktop app refuses
   /// while a conflict is left, and answers a hook or signing failure as it
-  /// came; the merge stays open then, so this can be pressed again. A commit
-  /// that worked then finishes what stopped: a first sync that is still
-  /// pending is finished with "merge", otherwise the kept transfer runs again.
-  /// Both run after the commit's own action is over, since `run` is not
-  /// re-entrant. A failed commit or a merge still open keeps the resume.
-  const commitMerge = async (reviewToken = current.status?.merge_review_token) => {
-    /** @type {any} */
-    let after = null;
-    await run("commit", logged(async () => {
-      set({ refusal: null, result: null });
-      const status = await adapter.commitMerge(reviewToken);
-      after = status;
-      set({ status, result: MERGED, last: finished("merge", { status }, 0, false), stopped: null });
-      try {
-        await loadCheck();
-      } catch {
-        // The merge is committed; the next check shows the rest.
-      }
-    }), "merge");
-    if (!after || after.merging || closed || after.features === 3 || current.check?.review_token) return;
-    const next = repeat;
-    repeat = null;
-    if (after.first_sync === true) {
-      set({ resume: null });
-      await firstSync("merge");
-    } else if (next) {
-      set({ resume: null });
-      await next();
+  /// came; the merge stays open then, so this can be pressed again. A first
+  /// sync that was stopped is finished by the panel with `firstSync("merge")`.
+  const commitMerge = (reviewToken = current.status?.merge_review_token) => run("commit", logged(async () => {
+    set({ refusal: null });
+    takeStatus(await api.commitConnection(project, reviewToken), { last: outcome("merge", true), stopped: null });
+    try {
+      await loadCheck();
+    } catch {
+      // The merge is committed; the next check shows the rest.
     }
-  };
+  }), "merge");
 
   /// Settles the interrupted send to the project and nothing else. It does not
   /// restart the pull or push that was stopped, because that one is refused
   /// until this settles. The person starts it again afterwards, and the line
   /// says so.
-  const retryTransfer = () => {
-    const id = pendingId;
-    return run("retry", async () => {
-      set({ refusal: null, result: null });
-      if (!id && adapter.pendingIdSupported()) {
-        recoverableSend(await sync.status(), true);
-        throw gitReviewRequired();
+  const retryTransfer = () => run("retry", async () => {
+    set({ refusal: null });
+    const id = current.status?.pending_id;
+    let answer = /** @type {any} */ (null);
+    try {
+      if (!id) throw reviewRequired();
+      answer = await sync.retry(id);
+    } catch (error) {
+      interruptedSend(error);
+      await readStatus();
+      if (id && refused(error, "push")) {
+        set({ last: null });
+        return;
       }
-      let answer = /** @type {any} */ (null);
-      try {
-        answer = await sync.retry(id || GIT_PENDING_SEND);
-      } catch (error) {
-        if (error?.status === 409 && error.body?.reason === "pending-stale") {
-          pendingId = "";
-          try { recoverableSend(await sync.status(), true); } catch { /* a fresh status can recover the identity */ }
-        } else {
-          interruptedSend(error, id);
-        }
-        if (refused(error, "push")) {
-          set({ last: null });
-          return;
-        }
-        throw error;
-      }
-      const files = filesOf(answer);
-      pendingId = "";
-      set({ status: statusOf(answer), interrupted: "", result: files ? m.web_connection_retry_files({ count: files }) : m.web_connection_retry_nothing(), last: finished("retry", answer, files, files === 0) });
-      try {
-        await loadCheck();
-      } catch {
-        // The interrupted send is settled and the failure belongs to the new check.
-      }
-    }, "retry");
-  };
-
-  /// The status after a file of a merge is settled. The merge is committed
-  /// by `commitMerge`, not here.
-  const settled = (/** @type {any} */ status) => set({ status, result: null });
+      throw error;
+    }
+    takeStatus(answer.status, { last: outcome("retry", true) });
+    try {
+      await loadCheck();
+    } catch {
+      // The interrupted send is settled and the failure belongs to the new check.
+    }
+  }, "retry");
 
   /// Keeps one side of the lines that conflict in a file during a merge:
-  /// `incoming` is the side being merged in, `current` is the branch.
+  /// `incoming` is the side being merged in, `current` is the branch. The merge
+  /// is committed by `commitMerge`, not here.
   const resolve = async (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep, /** @type {string} */ revision) => {
     let resolved = false;
     await run("resolve", async () => {
-      settled(await adapter.resolveConflict(path, keep, revision));
+      takeStatus(await api.resolveConnection(project, path, keep, revision));
       resolved = true;
     }, "merge");
     return resolved;
@@ -614,7 +500,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let answer = /** @type {any} */ (null);
     await run("conflict", async () => {
       try {
-        answer = await adapter.readConflict(path);
+        answer = await api.readConflictConnection(project, path);
       } catch (error) {
         const reason = error?.body?.reason;
         const revision = error?.body?.revision;
@@ -637,8 +523,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   const saveConflict = async (/** @type {string} */ path, /** @type {string} */ text, /** @type {string} */ revision) => {
     let saved = false;
     await run("conflict", async () => {
-      if (!revision) throw new Error(m.desktopmismatch_feature_outdated());
-      settled(await adapter.saveConflict(path, text, revision));
+      takeStatus(await api.saveConflictConnection(project, path, text, revision));
       saved = true;
     });
     return saved;
@@ -752,7 +637,6 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   return {
     get state() { return current; },
-    get review() { return reviewed; },
     refresh,
     connect,
     connectLocal,
@@ -766,7 +650,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     readFile,
     switchBranch,
     /** Whether the desktop app has the panel's routes; the panel is shown only then. */
-    get supported() { return api.panelSupported ? api.panelSupported() : true; },
+    get supported() { return supported(); },
     firstSync,
     abortMerge,
     commitMerge,
