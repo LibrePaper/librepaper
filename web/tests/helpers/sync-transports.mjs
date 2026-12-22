@@ -402,7 +402,7 @@ function dropboxTransport(t, state) {
 
   const kindOf = (path) => path.endsWith(".png") ? "asset" : "text";
   const assets = new Map();
-  const operations = new Set();
+  const operations = new Map();
   replaceGlobal(t, "fetch", async (url, init = {}) => {
     if (url === "/api/config") {
       return Response.json({ text_extensions: [".md"], asset_extensions: [".png"] });
@@ -431,8 +431,12 @@ function dropboxTransport(t, state) {
     assert.equal(typeof operation, "string");
     assert.equal(sync.provider, "dropbox");
     state.calls.push(operation);
-    if (operations.has(operation)) return Response.json({});
-    if (await state.waitForWrite()) return Response.json({ error: "interrupted" }, { status: 503 });
+    if (operations.has(operation)) {
+      assert.equal(init.body, operations.get(operation));
+      return Response.json({});
+    }
+    const interruption = await state.waitForWrite();
+    if (interruption === true) return Response.json({ error: "interrupted" }, { status: 503 });
     const current = (path) => state.file("project", path);
     const expectDigest = (path, hash) => assert.equal(current(path)?.digest ?? null, hash);
     for (const { path, file_hash } of change.dependencies) expectDigest(path, file_hash);
@@ -465,7 +469,8 @@ function dropboxTransport(t, state) {
       state.rename("project", from, to);
       state.writes.push({ side: "project", path: to, from });
     }
-    operations.add(operation);
+    operations.set(operation, init.body);
+    if (interruption === "afterCommit") return Response.json({ error: "response lost" }, { status: 503 });
     return Response.json({});
   });
 

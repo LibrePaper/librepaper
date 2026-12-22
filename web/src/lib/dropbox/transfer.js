@@ -1,5 +1,5 @@
 import { plan, resolve } from "./plan.js";
-import { projectFiles, applyChanges, canonicalText } from "./project.js";
+import { projectFiles, applyChanges, canonicalText, dispatchSourceChange } from "./project.js";
 import { checkPath } from "../paths.js";
 import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 import { contentHash } from "./api.js";
@@ -126,8 +126,22 @@ export async function differences(slug, client, folder, row, linkKey = "") {
   };
 }
 
-async function syncTask(slug, client, folder, rows, linkKey, state, versionName, signal) {
+/**
+ * @typedef {import("./project.js").SourceChangeAttempt & {
+ *   batch: {
+ *     paths: Map<string, { kind: string, hash: string } | null>,
+ *     baseline: Map<string, ReturnType<typeof sharedRecord> | undefined>,
+ *     imported: number,
+ *     deleted: number,
+ *   } | null
+ * }} ProjectChange
+ */
+
+async function syncTask(slug, client, folder, rows, linkKey, state, versionName, signal, projectChange) {
   signal?.throwIfAborted();
+  if (projectChange.refusal) throw projectChange.refusal;
+  const request = projectChange.request;
+  const recovery = request && projectChange.batch;
   const base = readBase(slug, client, folder);
   const { rows: current, ignored, ignoreRevision, emptyTarget, filteredBase } = await comparison(slug, client, folder, linkKey, base);
   signal?.throwIfAborted();
@@ -142,17 +156,29 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName,
   }
   const update = { ...base };
   const pendingWrites = [];
+  let matchesBefore = true;
+  let matchesAfter = true;
   for (const row of rows) {
     if (row.kind === "blocked" || row.action === "skip") continue;
     const currentRow = currentByPath.get(row.path);
     const nowLocal = currentRow?.local ?? null;
     const nowRemote = currentRow?.remote ?? null;
+    const unchanged = sameVersion(nowLocal, row.local) &&
+      nowLocal?.serverHash === row.local?.serverHash;
+    if (recovery?.paths.has(row.path)) {
+      const expected = recovery.paths.get(row.path);
+      matchesBefore &&= unchanged;
+      matchesAfter &&= expected == null ? nowLocal == null :
+        nowLocal?.kind === expected.kind && nowLocal.hash === expected.hash;
+    }
     if ((Object.hasOwn(row, "ignoreRevision") && row.ignoreRevision !== ignoreRevision) ||
-        currentRow?.kind === "blocked" || !sameVersion(nowLocal, row.local) || !sameVersion(nowRemote, row.remote)) {
+        currentRow?.kind === "blocked" || !(recovery?.paths.has(row.path) ? matchesBefore || matchesAfter : unchanged) ||
+        !sameVersion(nowRemote, row.remote)) {
       throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
     }
   }
   for (const row of rows) {
+    if (recovery?.paths.has(row.path)) continue;
     const action = row.action;
     const currentRow = currentByPath.get(row.path);
     const nowLocal = currentRow?.local ?? null;
@@ -221,6 +247,9 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName,
   }
   // Project changes are one checked source-change transaction. If it fails,
   // no baseline is advanced; successful Dropbox writes are discoverable on retry.
+  const postImage = new Map(selected.map((row) => [row.path, row.action === "import"
+    ? { kind: row.remote.kind, hash: row.remote.hash }
+    : null]));
   const removals = selected.filter((row) => row.action === "deleteLocal");
   for (const imported of selected.filter((row) => row.action === "import" && row.remote?.id)) {
     const candidates = removals.filter((removed) => {
@@ -239,19 +268,36 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName,
       delete update[removed.path];
     }
   }
-  if (selected.length) {
+  if (recovery) {
+    signal?.throwIfAborted();
+    await dispatchSourceChange(slug, request, linkKey, projectChange);
+    for (const [path, record] of recovery.baseline) {
+      if (record) update[path] = record;
+      else delete update[path];
+    }
+    output.imported = recovery.imported;
+    output.deleted = recovery.deleted;
+  } else if (selected.length) {
     state.failedPath = selected.length === 1 ? selected[0].path : null;
-    await applyChanges(slug, selected, linkKey, versionName, { accountId: client.accountId, folder, signal });
+    projectChange.batch = {
+      paths: postImage,
+      baseline: new Map(selected.map(({ path }) => [path, update[path]])),
+      imported: output.imported,
+      deleted: output.deleted,
+    };
+    await applyChanges(slug, selected, linkKey, versionName, { accountId: client.accountId, folder, signal, attempt: projectChange });
   }
   writeBase(slug, client, folder, update);
-  if (selected.length) state.complete(selected.map((row) => row.path));
+  projectChange.batch = null;
+  if (recovery) state.complete([...recovery.paths.keys()]);
+  else if (selected.length) state.complete(selected.map((row) => row.path));
   for (const write of pendingWrites) await write();
   return output;
 }
 
-/** @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string> }} [options] */
+/** @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string>, projectChange?: ProjectChange }} [options] */
 export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined, options = {}) {
-  const { signal, onProgress, completedPaths = new Set() } = options;
+  const { signal, onProgress, completedPaths = new Set(), projectChange = { request: null, refusal: null, batch: null } } = options;
   const remaining = rows.filter((row) => !completedPaths.has(row.path));
   const state = {
     failedPath: null,
@@ -262,7 +308,7 @@ export async function sync(slug, client, folder, rows, linkKey = "", versionName
     },
   };
   try {
-    return await syncTask(slug, client, folder, remaining, linkKey, state, versionName, signal);
+    return await syncTask(slug, client, folder, remaining, linkKey, state, versionName, signal, projectChange);
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
     const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {

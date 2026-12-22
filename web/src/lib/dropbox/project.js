@@ -53,8 +53,11 @@ export async function projectFiles(slug, key = "") {
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** @typedef {{ payload: string, storageKey: string }} SourceChangeRequest */
+/** @typedef {{ request: SourceChangeRequest | null, refusal: Error | null }} SourceChangeAttempt */
+
 /** Apply selected Dropbox imports and local deletions as one checked change.
- * @param {{ accountId?: string, folder?: string, signal?: AbortSignal }} [pendingContext]
+ * @param {{ accountId?: string, folder?: string, signal?: AbortSignal, attempt?: SourceChangeAttempt }} [pendingContext]
  */
 export async function applyChanges(slug, rows, key = "", versionName = undefined, pendingContext = {}) {
   const signal = pendingContext.signal;
@@ -137,17 +140,36 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     operation = `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`;
     localStorage.setItem(pendingKey, JSON.stringify({ operation, fingerprint }));
   }
-  const payload = JSON.stringify({ operation, change, sync });
+  const request = { payload: JSON.stringify({ operation, change, sync }), storageKey: pendingKey };
+  const { attempt } = pendingContext;
+  if (attempt) attempt.request = request;
+  await dispatchSourceChange(slug, request, key, attempt);
+}
+
+/**
+ * @param {string} slug
+ * @param {SourceChangeRequest} request
+ * @param {string} key
+ * @param {SourceChangeAttempt} [attempt]
+ */
+export async function dispatchSourceChange(slug, request, key, attempt) {
   const response = await fetch(endpoint(slug, "/source-change"), {
     method: "POST",
-    body: payload,
+    body: request.payload,
     headers: authHeaders(key, "application/json"),
   });
-  // A timeout or upstream failure can hide a committed change. Keep its
-  // operation ID so a retry receives the original receipt.
+  // Keep ambiguous outcomes pending so the same request can retrieve its receipt.
   if (REJECTED_CHANGE_STATUSES.has(response.status)) {
-    localStorage.removeItem(pendingKey);
+    localStorage.removeItem(request.storageKey);
+    if (attempt) attempt.request = null;
+    try {
+      await jsonResponse(response);
+    } catch (error) {
+      if (attempt) attempt.refusal = error;
+      throw error;
+    }
   }
   await jsonResponse(response);
-  localStorage.removeItem(pendingKey);
+  if (attempt) attempt.request = null;
+  localStorage.removeItem(request.storageKey);
 }
