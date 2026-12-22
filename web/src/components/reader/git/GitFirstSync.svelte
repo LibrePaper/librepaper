@@ -8,7 +8,7 @@
   // itself, and the choice shows again only if that run fails.
   import { untrack } from "svelte";
   import { m } from "../../../lib/paraglide/messages.js";
-  import GitList from "./GitList.svelte";
+  import SyncFileList from "../SyncFileList.svelte";
 
   let { connection, link, check = null, local = false, finish = false } = $props();
 
@@ -148,7 +148,7 @@
       {#each others as group (group.id)}
         <section class="git-group">
           {@render head(group.label)}
-          <GitList files={group.paths} limit={5} />
+          <SyncFileList files={group.paths} limit={5} />
         </section>
       {/each}
       {#if blocked.length}
@@ -164,7 +164,7 @@
       {#if equal}
         <section class="git-group">
           {@render head(equal.label)}
-          <GitList files={equal.paths} limit={5} />
+          <SyncFileList files={equal.paths} limit={5} />
         </section>
       {/if}
     </div>

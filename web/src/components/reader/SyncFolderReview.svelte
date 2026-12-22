@@ -1,5 +1,5 @@
 <script>
-  import Modal from "../Modal.svelte";
+  import SyncDeletions from "./SyncDeletions.svelte";
   import SyncFolderChanges from "./SyncFolderChanges.svelte";
   import SyncProgress from "./SyncProgress.svelte";
   import { selection } from "../../lib/sync/orchestrator.js";
@@ -69,12 +69,7 @@
 {#if confirming}
   {@const { rows: moving, deletions } = selected[confirming]}
   {@const pull = confirming === "toProject"}
-  <Modal open title={pull ? m.dropbox_delete_here({ count: deletions.length }) : labels.deleteThere({ count: deletions.length })}
-    onclose={() => confirming = ""}
-    confirm={{
-      label: pull ? m.sync_pull_count({ count: moving.length }) : labels.push({ count: moving.length }),
-      tone: "error", onclick: () => applyTransfer(confirming),
-    }}>
-    {#each deletions as path (path)}<p>{path}</p>{/each}
-  </Modal>
+  <SyncDeletions title={pull ? m.dropbox_delete_here({ count: deletions.length }) : labels.deleteThere({ count: deletions.length })}
+    label={pull ? m.sync_pull_count({ count: moving.length }) : labels.push({ count: moving.length })}
+    paths={deletions} onclose={() => confirming = ""} onconfirm={() => applyTransfer(confirming)} />
 {/if}
