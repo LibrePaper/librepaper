@@ -1,4 +1,4 @@
-// LP_COMPILER_VISUAL=/path/to/probes Q2_ROOT=/path/to/q2 node parity.mjs
+// node parity.mjs (uses the fetched modules in web/wasm and the Quarto package from web/glue)
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { build } from "vite";
 import { chromium } from "playwright-core";
 import { q2Assets } from "../q2/assets.mjs";
+import { modulePath } from "./assets.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const formats = (process.env.FORMATS || "markdown,html,typst,quarto").split(",");
@@ -18,7 +19,7 @@ const files = formats.includes("quarto") ? await q2Assets() : new Map();
 const bundle = await build({
   root, configFile: false, publicDir: false, logLevel: "warn",
   define: {
-    "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify("/probes"),
+    "globalThis.LIBREPAPER_MODULES": JSON.stringify(Object.fromEntries(["markdown", "typst", "citations"].map(name => ["visual-" + name, "/probes/visual-" + name + ".wasm"]))),
     "import.meta.env.LP_Q2_WORKER": JSON.stringify("/q2-preview-worker.js"),
     "import.meta.env.LP_OXIDE": '""',
   },
@@ -59,9 +60,8 @@ const server = createServer((request, response) => {
     return response.end("<!doctype html><body></body>");
   }
   response.setHeader("Content-Type", path.endsWith(".wasm") ? "application/wasm" : "text/javascript");
-  if (/^\/probes\/(markdown|typst|citations)-probe\.wasm$/.test(path)) {
-    if (!process.env.LP_COMPILER_VISUAL) return response.writeHead(404).end();
-    const file = createReadStream(resolve(process.env.LP_COMPILER_VISUAL, path.slice(8)));
+  if (/^\/probes\/visual-(markdown|typst|citations)\.wasm$/.test(path)) {
+    const file = createReadStream(modulePath(path.slice("/probes/visual-".length, -".wasm".length)));
     file.on("error", () => response.headersSent ? response.destroy() : response.writeHead(404).end());
     response.on("close", () => file.destroy());
     return file.pipe(response);

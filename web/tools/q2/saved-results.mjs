@@ -1,4 +1,4 @@
-// From web/ run Q2_ROOT=/path/containing/pkg node tools/q2/saved-results.mjs.
+// From web/ run node tools/q2/saved-results.mjs (the Quarto package comes from web/glue and web/wasm).
 // Uses the patched Q2 package to test Visual edits.
 // Requires Chromium, Quarto CLI, R with knitr, and Jupyter with matplotlib.
 import assert from "node:assert/strict";
@@ -12,19 +12,12 @@ import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { loroAlias } from "../../tests/helpers/loro.mjs";
 import { splitResults, tagCells } from "../../src/lib/quarto-results.js";
-import { q2BridgeAssets } from "./assets.mjs";
+import { q2Assets } from "./assets.mjs";
 
 const main = "paper.qmd";
 const chapter = "_chapter.qmd";
-const root = process.env.Q2_ROOT;
-assert.ok(root, "Set Q2_ROOT to the directory containing the Q2 pkg folder");
-const pkg = join(root, "pkg");
 const worker = "/q2-preview-worker.js";
-const assets = await q2BridgeAssets();
-assets.set(worker, await readFile(new URL("./q2-preview-worker.js", import.meta.url)));
-for (const name of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
-  assets.set("/pkg/" + name, await readFile(join(pkg, name)));
-}
+const assets = await q2Assets();
 
 const bundle = await build({
   root: resolve(import.meta.dirname, "../.."),

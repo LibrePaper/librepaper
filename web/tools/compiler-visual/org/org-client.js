@@ -28,7 +28,7 @@ async function engine(url) {
 // The direct WASMs are measuring instruments, separate from the app's worker.
 async function measure(source, files, edits, fixture) {
   const stock = await engine(window.LIBREPAPER_MODULES.org);
-  const observer = await engine(import.meta.env.LP_COMPILER_VISUAL + "/org-probe.wasm");
+  const observer = await engine(window.LIBREPAPER_MODULES["visual-org"]);
   const pane = surface(root, { source, format: "org", onEdit: () => false });
   const samples = { stock: [], observer: [], worker: [], validate: [], reconcile: [] };
   const initial = performance.memory?.usedJSHeapSize;

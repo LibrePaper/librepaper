@@ -3,14 +3,18 @@ import { captureRenderMaps } from "../render-tree.js";
 import { compilerEnabled } from "../compiler-visual/engine.js";
 import { q2Worker } from "../compiler-visual/q2.js";
 import { previewFormatOf } from "../formats.js";
+import { visualModule } from "../visual-module.js";
 
 // Isolate pages by compiler version both on first paint and on subsequent in-memory hits.
 export function previewScope(path) {
   const format = previewFormatOf(path);
   if (format === "quarto") return q2Worker ? q2Worker + "|" : "";
   if (!compilerEnabled(format)) return "";
-  const root = import.meta.env?.LP_COMPILER_VISUAL;
-  const identity = format === "latex" ? import.meta.env?.LP_OXIDE?.root : root;
+  // Same identity as the compiler input: markdown may use the citations module.
+  // HTML uses no module, so its scope is empty; only the first-paint key reads it.
+  const identity = format === "latex" ? import.meta.env?.LP_OXIDE?.root
+    : format === "markdown" ? visualModule("markdown") + "|" + visualModule("citations")
+    : visualModule(format);
   return identity ? identity + "|" : "";
 }
 

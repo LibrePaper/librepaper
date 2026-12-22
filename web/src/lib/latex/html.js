@@ -5,6 +5,7 @@ import { createEngine } from "./driver.js";
 import { fetchVerified, warmRelease } from "./resources.js";
 import { m } from "../paraglide/messages.js";
 import { stageEngine } from "./staging.js";
+import { visualModule } from "../visual-module.js";
 
 const DEADLINE_MS = 240_000;
 
@@ -28,7 +29,8 @@ function trackSteps(steps) {
 }
 
 /** @typedef {{url: string, sha256: string, size: number}} LatexAsset */
-/** @typedef {{root: string, worker: string, files: Record<string, LatexAsset>}} OxideAssets */
+/** @typedef {{size: number, sha256: string, url?: string, module?: string}} OxideAsset */
+/** @typedef {{root: string, worker: string, files: Record<string, OxideAsset>}} OxideAssets */
 /** @typedef {{worker: string, files?: string[]}} LatexEngineSpec */
 /** @typedef {{format: number, id: string, digest?: string, files: Record<string, LatexAsset>, bundles?: {index: string, sha256: string}, engines: {latexml?: LatexEngineSpec}}} LatexRelease */
 
@@ -150,10 +152,14 @@ export function createHtmlCompiler({
   deadline = DEADLINE_MS,
 } = {}) {
   // Only the build can supply this inventory. The document and mirror never
-  // choose the executable, and the authenticated release still owns TeX Live.
-  const localFiles = oxide && Object.fromEntries(Object.entries(oxide.files).map(([name, file]) => [
-    name, { ...file, url: new URL(file.url, globalThis.location.origin).href },
-  ]));
+  // choose the executable (the build pins its digest), and the authenticated
+  // release still owns TeX Live. The page's module map is set after this
+  // module loads, so a module's address is read when a compile starts.
+  const localInventory = () => oxide && Object.fromEntries(Object.entries(oxide.files).map(([name, file]) => {
+    const address = file.module ? visualModule(file.module) : file.url;
+    if (!address) throw new Error(`Missing Visual module ${file.module}`);
+    return [name, { ...file, url: new URL(address, globalThis.location.origin).href }];
+  }));
   let engine = null;
   let engineKey = null;
   // Settles when this compiler first starts an engine, so Visual's drawn
@@ -250,6 +256,7 @@ export function createHtmlCompiler({
   async function prepare(base, settings, current, captured, steps) {
     const resolved = captured || await configuration(base, settings);
     if (current !== epoch) throw superseded();
+    const localFiles = localInventory();
     const { releaseId, release } = resolved;
     base = resolved.base;
     const spec = oxide && localFiles
@@ -477,6 +484,7 @@ export function createHtmlCompiler({
     try {
       const resolved = await configuration(base, settings);
       const { release } = resolved;
+      const localFiles = localInventory();
       const inventory = oxide && localFiles ? {
         ...release,
         files: { ...release.files, ...localFiles },

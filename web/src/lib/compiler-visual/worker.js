@@ -14,7 +14,7 @@ function binaryString(bytes) {
   return value;
 }
 
-async function compile({ root, route, main, texts, title, assets, assetDigests = {}, includes }) {
+async function compile({ wasm: address, route, main, texts, title, assets, assetDigests = {}, includes }) {
   const files = Object.keys(texts);
   let batch = typstBatch;
   if (route === "typst") {
@@ -39,14 +39,16 @@ async function compile({ root, route, main, texts, title, assets, assetDigests =
   }
   let reply;
   try {
-    let wasm = modules.get(route);
+    // Routes that use no module (html) never get here. The address comes
+    // from the page's module map.
+    if (!address) return null;
+    let wasm = modules.get(address);
     if (!wasm) {
-      const url = root + "/" + route + "-probe.wasm";
-      const response = await fetch(url);
+      const response = await fetch(address);
       if (!response.ok) return null;
       const { instance } = await WebAssembly.instantiateStreaming(response, {});
-      wasm = validateExports(instance.exports, url);
-      modules.set(route, wasm);
+      wasm = validateExports(instance.exports, address);
+      modules.set(address, wasm);
     }
     if (route === "org") return compileOrg(wasm, main, texts, title, includes);
     const currentAssets = Object.create(null);
@@ -59,7 +61,7 @@ async function compile({ root, route, main, texts, title, assets, assetDigests =
     reply = JSON.parse(call(wasm, "provenance_probe", input).text);
   } catch (error) {
     // A trap may have left the retained source in a partial state.
-    modules.delete(route);
+    modules.delete(address);
     throw error;
   }
   if (reply.error || reply.declined || typeof reply.html !== "string") return null;

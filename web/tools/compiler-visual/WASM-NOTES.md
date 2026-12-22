@@ -2,28 +2,17 @@
 
 The compiler observer is based on `26fcd8480`, with a provenance ABI (`_provenance_ptr` / `_provenance_len`). Preamble snapshots reuse compiler state. Every body is still compiled in full. This does not establish incremental body rendering.
 
-## Build the browser worker
+## The browser worker
 
-Run from LibrePaper’s `web/` directory with Bash, Git, GNU sed, tar, Docker and network access. Use a fresh scratch directory outside the repository.
-
-```sh
-trial=$(mktemp -d)
-bash tools/compiler-visual/oxide/wasm/build.sh "$trial"
-export LP_OXIDE_WASM="$trial/dist"
-```
-
-This overrides the default [reader build](README.md) directory `web/wasm/oxide`. The app runs LaTeXML in a browser worker without a native bridge. A prebuilt instrumented directory can be reused by setting `LP_OXIDE_WASM=/absolute/path/to/dist`.
-
-The script stages the fork pinned in `oxide/oxide.ref`, wasm-latex at `551da9a80a43bb056a598a59a0bffd8828a0ffa0` and a copy of the local adapter. Set `OXIDE` and `WASM_LATEX` to local Git clones containing those commits to avoid fetching them. Pass `--stage-only` after the scratch directory to inspect the patched sources without Docker.
-
-The scratch wrapper uses its locked Cargo dependencies, Emscripten 6.0.9 and Rust 1.100.1 with opt-level 2, 16 codegen units and no LTO. It generates kernel dumps in the container and exports the provenance functions. The original measurements reused TeX Live 2023 dumps. The container resolves distribution packages and native dump generator dependencies at build time, so this recipe does not guarantee byte-identical binaries. The scratch output omits production release receipts.
+The worker is built and released in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual). The app fetches `visual-latex.wasm` and the worker glue at the pinned release. To try a changed build, copy its `visual-latex.wasm` into `web/wasm/` and its glue into `web/glue/` as described in the [compiler notes](README.md).
 
 ## Run the harnesses
 
-With the web dependencies installed and Chromium available, set `DIST` to the instrumented build output containing `latexml.js`, `latexml.wasm`, CSS and worker support scripts. Both harnesses load `$DIST/latexml-worker.js` by default.
+With the web dependencies installed and Chromium available, set `DIST` to an instrumented build output containing `latexml.js`, `latexml.wasm`, CSS and worker support scripts. Both harnesses load `$DIST/latexml-worker.js` by default.
 
 ```sh
-export DIST="$LP_OXIDE_WASM"
+trial=$(mktemp -d)
+export DIST=/absolute/path/to/dist
 EDITS=20 node tools/compiler-visual/wasm-typing.mjs > "$trial/typing.ndjson"
 FRESH=4 RUNS=20 MEMORY=1 OUT="$trial/bench.json" \
   node tools/compiler-visual/wasm-bench.mjs \
