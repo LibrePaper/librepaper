@@ -56,6 +56,6 @@ test('folder adapter refuses a desktop app older than the folder protocol', asyn
   shell('3.6.0');
   let requested = false;
   _testing.inject({ fetch: async () => { requested = true; return Response.json({}); } });
-  await assert.rejects(folderStatus(project), (error) => error.outcome === 'app_outdated');
+  await assert.rejects(folderStatus(project), (error) => error.name === 'DesktopFeatureOutdated');
   assert.equal(requested, false);
 });
