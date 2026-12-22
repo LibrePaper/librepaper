@@ -11,7 +11,7 @@ use std::path::Component;
 
 use super::connection::{
     claim_connection, merge_stopped, merging, must, open_connection, open_merge, pushed_refusal,
-    refuse_first_sync, refuse_uncommitted, require_connected, require_remote_allowed, status_of,
+    refuse_uncommitted, require_connected, require_remote_allowed, status_of,
     stopped, sync_branch, web_pull, Connection,
 };
 use super::git::{refuse_because, run, SYNC_MESSAGE};
@@ -123,7 +123,7 @@ pub(super) fn stale_review() -> Failure {
     failed(&Error::ReviewStale)
 }
 
-pub(super) fn require_wire_review(token: Option<&str>) -> Result<&str, Failure> {
+fn require_wire_review(token: Option<&str>) -> Result<&str, Failure> {
     token.ok_or_else(|| {
         refuse_because(
             409,
@@ -168,14 +168,27 @@ async fn reviewed_inputs(
     Ok((Review { branch, head, project_ref, project_revision, origin, deletions: None }, token))
 }
 
+pub(super) enum ReviewRequirement<'a> {
+    Required(Option<&'a str>),
+    #[cfg(test)]
+    Fixture,
+}
+
 pub(super) async fn require_review(
     inner: &Inner,
     connection: &Connection,
-    supplied: Option<&str>,
+    approval: ReviewRequirement<'_>,
     uses_origin: bool,
 ) -> Result<Option<Review>, Failure> {
-    let Some(supplied) = supplied else {
-        return Ok(None);
+    let supplied = match approval {
+        ReviewRequirement::Required(token) => {
+            load_state(inner, &connection.repo())?
+                .refuse_while_pending()
+                .map_err(|error| failed(&error))?;
+            require_wire_review(token)?
+        }
+        #[cfg(test)]
+        ReviewRequirement::Fixture => return Ok(None),
     };
     let revision = web_revision(inner, connection).await?;
     let (review, resolved) = reviewed_inputs(inner, connection, revision).await?;
@@ -779,7 +792,13 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     }
     let local = connection.local_root().is_some();
     let path = body.path.as_str();
-    let review = require_review(inner, &connection, body.review_token.as_deref(), !local).await?;
+    let review = match body.review_token.as_deref() {
+        Some(token) => require_review(
+            inner, &connection, ReviewRequirement::Required(Some(token)), !local,
+        )
+        .await?,
+        None => None,
+    };
     let head = review.as_ref().map_or(Some("HEAD"), |review| review.head.as_deref());
     let project = if let Some(review) = &review {
         review.project_ref.as_deref()
@@ -952,7 +971,7 @@ struct BranchBody {
 }
 
 /// Switches a remote connection to another branch of origin, so the next check
-/// compares that one. The first sync must be done.
+/// compares that one.
 pub(super) async fn handle_branch(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -988,7 +1007,6 @@ async fn change_branch(
         if open_merge(&connection, &repo).await? {
             return Err(merging(inner, &connection).await);
         }
-        refuse_first_sync(inner, &connection)?;
         super::connection::refuse_pending_disconnect(&repo, &inner.state_home).await?;
         refuse_uncommitted(&connection, &repo).await?;
         let url = require_remote_allowed(inner, &connection).await?;
@@ -1023,20 +1041,30 @@ pub(super) async fn handle_first_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) {
-        return answer(Err(error));
-    }
-    let result = first_sync(inner, origin, &body).await;
+    let result = first_sync_reviewed(
+        inner, origin, &body, ReviewRequirement::Required(body.review_token.as_deref()),
+    )
+    .await;
     if let Ok(connection) = open_connection(inner, origin, &body.project) {
         super::activity::record(&connection, "first-sync", &result);
     }
     answer(result)
 }
 
+#[cfg(test)]
 async fn first_sync(
     inner: &Inner,
     origin: Option<&str>,
     body: &FirstSyncBody,
+) -> Result<Value, Failure> {
+    first_sync_reviewed(inner, origin, body, ReviewRequirement::Fixture).await
+}
+
+async fn first_sync_reviewed(
+    inner: &Inner,
+    origin: Option<&str>,
+    body: &FirstSyncBody,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     with_steps(async {
         let connection = open_connection(inner, origin, &body.project)?;
@@ -1055,7 +1083,7 @@ async fn first_sync(
             return Err(merging(inner, &connection).await);
         }
         refuse_uncommitted(&connection, &repo).await?;
-        let review = require_review(inner, &connection, body.review_token.as_deref(), !local).await?;
+        let review = require_review(inner, &connection, approval, !local).await?;
         if let Some(review) = &review {
             if body.branch.as_deref().is_some_and(|branch| branch != review.branch) {
                 return Err(stale_review());

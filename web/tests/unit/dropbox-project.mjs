@@ -17,7 +17,7 @@ test("text imports keep unchanged text outside the checked patches", async () =>
   };
   try {
     const before = new TextEncoder().encode("Résumé\nKeep this paragraph.\nOld sentence.\nEnding\n");
-    const after = new TextEncoder().encode("Résumé\nKeep this paragraph.\nNew sentence.\nEnding\n");
+    const after = new TextEncoder().encode("Résumé\r\nKeep this paragraph.\r\nNew sentence.\r\nEnding\r\n");
     await applyChanges("sample", [{
       path: "paper.md",
       action: "import",
@@ -86,17 +86,23 @@ test("a lost source-change acknowledgement reuses only its matching operation ke
   storage();
   const originalFetch = globalThis.fetch;
   const calls = [];
-  let fail = true;
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url, options });
-    if (fail) { fail = false; throw new Error("connection lost"); }
-    return { ok: true, json: async () => ({}) };
+    if (calls.length === 1) throw new Error("connection lost");
+    if (calls.length === 2) return new Response(null, { status: 504 });
+    return Response.json({});
   };
   const rows = [{ path: "new.md", action: "import", local: null, remote: { kind: "text", bytes: new TextEncoder().encode("Body\n"), rev: "r1" } }];
+  const context = { accountId: "acct", folder: "/folder" };
   try {
-    await assert.rejects(applyChanges("sample", rows, "", undefined, { accountId: "acct", folder: "/folder" }), /connection lost/);
-    await applyChanges("sample", rows, "", undefined, { accountId: "acct", folder: "/folder" });
-    assert.equal(JSON.parse(calls[0].options.body).operation, JSON.parse(calls[1].options.body).operation);
+    await assert.rejects(applyChanges("sample", rows, "", undefined, context), /connection lost/);
+    await assert.rejects(applyChanges("sample", rows, "", undefined, context), { status: 504 });
+    await applyChanges("sample", rows, "", "Other version", context);
+    await applyChanges("sample", rows, "", undefined, context);
+    const operations = calls.map(({ options }) => JSON.parse(options.body).operation);
+    assert.equal(operations[0], operations[1]);
+    assert.notEqual(operations[0], operations[2]);
+    assert.equal(operations[0], operations[3]);
   } finally {
     globalThis.fetch = originalFetch;
   }

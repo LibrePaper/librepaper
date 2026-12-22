@@ -201,9 +201,9 @@ async function main() {
 
   // A delayed answer for another branch cannot replace the current editor.
   app.delayFile = true;
-  await click("the outgoing file", 'document.querySelector('button[aria-label="Show the changes to intro.md"]')');
+  await click("the outgoing file", `document.querySelector('button[aria-label="Show the changes to intro.md"]')`);
   await until("the delayed file request", () => Boolean(app.releaseFile));
-  await click("Switch branch", 'document.querySelector('button[aria-label="Switch branch…"]')');
+  await click("Switch branch", `document.querySelector('button[aria-label="Switch branch…"]')`);
   await page.evaluate(`(() => {
     const select = document.getElementById("git-switch-branch");
     select.value = "dev";
@@ -213,7 +213,7 @@ async function main() {
   await until("the old comparison to close", () => page.evaluate('!document.querySelector(".git-file-workspace")'));
   app.delayFile = false;
   app.releaseFile();
-  await until("the new branch comparison", () => page.evaluate('Boolean(document.querySelector(".git-file-row:not(:disabled)"))'));
+  await until("the new branch comparison", () => page.evaluate('Boolean(document.querySelector("button.git-file-row:not(:disabled)"))'));
   assert.equal(await page.evaluate('Boolean(document.querySelector(".git-file-workspace"))'), false);
 
   // A push that stops at conflicts opens the first conflicted file by itself,
@@ -229,7 +229,10 @@ async function main() {
 
   await until("Commit merge", () => page.evaluate(`(() => { const node = ${byWords("Commit merge")}; return Boolean(node) && !node.disabled; })()`));
   await click("Commit merge", byWords("Commit merge"));
-  await until("review of the merged result", () => page.evaluate(`Boolean(${byWords("Push 1 file to Git", 'document.getElementById("git-pane-sync")')})`));
+  await until("review of the merged result", () => page.evaluate(`(() => {
+    const push = ${byWords("Push 1 file to Git", 'document.getElementById("git-pane-sync")')};
+    return Boolean(push && !push.disabled);
+  })()`));
   assert.equal(called("POST connections/commit"), 1, "the merge was committed once");
   assert.equal(app.committedToken, "merge:");
   assert.equal(called("POST connections/to-repository"), 1, "committing leaves the transfer for review");

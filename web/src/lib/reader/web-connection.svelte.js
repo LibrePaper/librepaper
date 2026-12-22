@@ -99,7 +99,12 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     const request = ++generation;
     try {
       const status = await api.connectionStatus(project);
-      if (request === generation) set({ loaded: true, status });
+      if (request === generation) {
+        const previous = current.status;
+        const targetChanged = previous && (previous.branch !== status?.branch || previous.path !== status?.path
+          || previous.url !== status?.url || previous.clone_path !== status?.clone_path || Boolean(previous.merging) !== Boolean(status?.merging));
+        set(targetChanged ? { loaded: true, status, check: null, checkedAt: 0 } : { loaded: true, status });
+      }
       // A signed-out desktop app is signed in again in the background, when
       // the page has a session. Nothing waits for it.
       // It is not an action of the person's, so Try again keeps its target.

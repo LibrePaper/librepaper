@@ -194,7 +194,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
             ...(Number.isFinite(entry.size) ? { size: entry.size } : {}) };
         });
     },
-    async download(path, rev) {
+    async download(path, rev, id = null) {
       check();
       let response;
       try {
@@ -204,7 +204,9 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
         throw error;
       }
       const metadata = JSON.parse(response.headers.get('Dropbox-API-Result') ?? '{}');
-      if (!rev || metadata.rev !== rev) throw Object.assign(new Error('Dropbox file revision changed'), { status: 409, tag: 'stale', stale: true });
+      if (!rev || metadata.rev !== rev || (id != null && metadata.id !== id)) {
+        throw Object.assign(new Error('Dropbox file revision changed'), { status: 409, tag: 'stale', stale: true });
+      }
       return new Uint8Array(await response.arrayBuffer());
     },
     async upload(path, bytes, revOrNull) {

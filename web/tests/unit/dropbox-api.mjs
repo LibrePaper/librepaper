@@ -58,12 +58,13 @@ test('Dropbox client lists recursive relative paths and uses revisions for write
   assert.deepEqual(JSON.parse(calls[2].options.body), { path: '/Root/Sub/Doc.tex', parent_rev: 'r2' });
 });
 
-test('Dropbox client rejects stale download revisions and missing delete revisions', async (context) => {
+test('Dropbox client rejects stale download revisions and file IDs, and missing delete revisions', async (context) => {
   const originalFetch = globalThis.fetch;
   context.after(() => { globalThis.fetch = originalFetch; });
-  globalThis.fetch = async () => new Response('bytes', { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'newer' }) } });
+  globalThis.fetch = async () => new Response('bytes', { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'newer', id: 'id:new' }) } });
   const client = createDropboxClient('test-token', 'account', Date.now() + 60_000);
   await assert.rejects(client.download('/doc.tex', 'older'), /revision changed/);
+  await assert.rejects(client.download('/doc.tex', 'newer', 'id:original'), { status: 409, stale: true });
   await assert.rejects(client.remove('/doc.tex', null), /revision are required/);
 });
 

@@ -6,6 +6,11 @@ import { wordDiff } from "../word-diff.js";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const PENDING_PREFIX = "librepaper.dropbox.operation.";
+const REJECTED_CHANGE_STATUSES = new Set([400, 401, 403, 404, 409, 413, 422]);
+
+export function canonicalText(text) {
+  return text.replace(/\r\n?/g, "\n");
+}
 
 async function jsonResponse(response) {
   if (!response.ok) throw Object.assign(new Error(`LibrePaper request failed (${response.status})`), {
@@ -34,8 +39,8 @@ export async function projectFiles(slug, key = "") {
     if (entry.kind === "text") {
       // The project API exposes canonical LF text. Hash and diff the same bytes
       // that the server stores, regardless of Dropbox's original line endings.
-      const bytes = encoder.encode((texts[path] ?? "").replace(/\r\n?/g, "\n"));
       if (typeof texts[path] !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
+      const bytes = encoder.encode(canonicalText(texts[path]));
       files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: blockedPaths.has(path) });
     } else if (entry.kind === "asset") {
       const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(entry.digest)}`), { headers: authHeaders(key) });
@@ -73,7 +78,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
         putBinary.push({ path: row.path, hash: digest, expect: row.local.serverHash ?? row.local.hash });
       } else {
         const before = decoder.decode(row.local.bytes);
-        const after = decoder.decode(bytes).replace(/\r\n?/g, "\n");
+        const after = canonicalText(decoder.decode(bytes));
         dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
         for (const change of wordDiff(before, after)) {
           patches.push({
@@ -91,7 +96,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
       }));
       putBinary.push({ path: row.path, hash: digest, expect: null });
     } else {
-      create.push({ path: row.path, text: decoder.decode(bytes).replace(/\r\n?/g, "\n") });
+      create.push({ path: row.path, text: canonicalText(decoder.decode(bytes)) });
     }
   }
   for (const row of deletes) {
@@ -105,6 +110,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
   }
 
   const change = { dependencies, patches, create, rename: renameFiles, delete: deleteFiles, put_binary: putBinary };
+  if (![patches, create, renameFiles, deleteFiles, putBinary].some((operations) => operations.length)) return;
   const sync = { provider: "dropbox", message: versionName?.trim() || "Dropbox sync" };
   const selection = rows.map((row) => [row.path, row.action, row.local?.serverHash ?? row.local?.hash ?? null,
     row.remote?.id ?? null, row.remote?.rev ?? null]);
@@ -130,9 +136,10 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     body: payload,
     headers: authHeaders(key, "application/json"),
   });
-  if (!response.ok) {
+  // A timeout or upstream failure can hide a committed change. Keep its
+  // operation ID so a retry receives the original receipt.
+  if (REJECTED_CHANGE_STATUSES.has(response.status)) {
     localStorage.removeItem(pendingKey);
-    await jsonResponse(response);
   }
   await jsonResponse(response);
   localStorage.removeItem(pendingKey);

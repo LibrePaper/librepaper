@@ -1096,4 +1096,39 @@ const quietSignIn = {
   assert.equal(createWebConnection({ api: { ...api, panelSupported: () => true }, project }).supported, true);
 }
 
+{
+  let review = { ...checked, review_token: "review-one" };
+  const { api, calls } = routes({
+    checkConnection: () => review,
+    toProjectConnection: refused(409, { reason: "review-stale", paths: ["unreviewed.tex"] }),
+  });
+  const web = createWebConnection({ api, project, flush: async () => {
+    review = { ...checked, review_token: "review-two" };
+  } });
+  await web.check();
+  await web.pullRepository("Update chapter", ["deleted.tex"]);
+  assert.deepEqual(calls.find(([name]) => name === "toProjectConnection"),
+    ["toProjectConnection", project, "Update chapter", "review-one", ["deleted.tex"]]);
+  assert.equal(web.state.check.review_token, "review-two");
+  assert.deepEqual(web.state.refusal, { reason: "review-stale", paths: ["unreviewed.tex"] });
+  assert.equal(calls.filter(([name]) => name === "toProjectConnection").length, 1);
+}
+
+{
+  const status = { ...connected, features: 3 };
+  const { api, calls } = routes({
+    checkConnection: { ...checked, status, review_token: "review-one" },
+    toRepositoryConnection: { stopped: "conflicts", status: { ...merging, features: 3, merge_review_token: "merge-one" }, steps: [] },
+    commitConnection: status,
+  });
+  const web = createWebConnection({ api, project });
+  await web.check();
+  await web.pushRepository("review");
+  await web.commitMerge();
+  assert.deepEqual(calls.find(([name]) => name === "commitConnection"), ["commitConnection", project, "merge-one"]);
+  assert.equal(calls.filter(([name]) => name === "toRepositoryConnection").length, 1);
+  assert.equal(web.state.resume, null);
+  assert.equal(web.state.stopped, null);
+}
+
 console.log("web-connection: connect, check, two-party transfers, conflicts, stopped transfers resumed after a commit, refusals, interrupted sends, sign-in and disconnect");
