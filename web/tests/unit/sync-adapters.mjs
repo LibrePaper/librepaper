@@ -126,7 +126,7 @@ for (const definition of syncProviders) {
     });
 
     await t.test("conflict review keeps both versions until a deliberate resolution", async (t) => {
-      const { sync, plan, state, id, content, firstSync, whole } = await sandbox(t, definition);
+      const { sync, plan, state, id, content, firstSync } = await sandbox(t, definition);
       await firstSync();
       const local = state.put("project", "paper.md", "project edit\n");
       const remote = state.put("target", "paper.md", "target edit\n");
@@ -136,11 +136,8 @@ for (const definition of syncProviders) {
       assert.equal(diff.old, "project edit\n");
       assert.equal(diff.new, "target edit\n");
       const untouched = state.writes.length;
-      if (whole) {
-        assert.throws(() => sync.plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] }), { code: "selection" });
-      } else {
-        assert.ok(plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] }).rows.every(({ action }) => action === "skip"));
-      }
+      // Skipping the only change selects nothing, and a whole-transfer target takes no selection at all.
+      assert.throws(() => sync.plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] }), { code: "selection" });
       assert.equal(state.writes.length, untouched);
       assert.equal(content("project", "paper.md"), "project edit\n");
       assert.equal(content("target", "paper.md"), "target edit\n");
