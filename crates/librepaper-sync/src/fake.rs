@@ -53,7 +53,8 @@ struct Data {
     posted: Vec<Value>,
     /// Whether an asset reply announces more bytes than any client accepts.
     oversize_asset: bool,
-    before_project_reply: Option<Box<dyn FnOnce() + Send>>,
+    asset: Option<(String, Vec<u8>)>,
+    before_asset_reply: Option<Box<dyn FnOnce() + Send>>,
 }
 
 impl Default for Data {
@@ -68,7 +69,8 @@ impl Default for Data {
             script: VecDeque::new(),
             posted: Vec::new(),
             oversize_asset: false,
-            before_project_reply: None,
+            asset: None,
+            before_asset_reply: None,
         }
     }
 }
@@ -150,8 +152,10 @@ impl Fake {
         self.data.lock().unwrap().oversize_asset = oversize;
     }
 
-    pub(crate) fn before_project_reply(&self, edit: impl FnOnce() + Send + 'static) {
-        self.data.lock().unwrap().before_project_reply = Some(Box::new(edit));
+    pub(crate) fn asset_download(&self, path: &str, bytes: &[u8], edit: impl FnOnce() + Send + 'static) {
+        let mut data = self.data.lock().unwrap();
+        data.asset = Some((path.to_string(), bytes.to_vec()));
+        data.before_asset_reply = Some(Box::new(edit));
     }
 
     /// How many requests whose path ends with `suffix` came in.
@@ -301,10 +305,15 @@ fn reply(
         };
     }
     if path.ends_with("/project") {
-        if let Some(edit) = data.before_project_reply.take() {
-            edit();
+        let mut tree = tree(&data.current);
+        if let Some((path, bytes)) = &data.asset {
+            tree.files.insert(path.clone(), Entry {
+                kind: "asset".into(),
+                id: String::new(),
+                digest: Digest::of(bytes).to_hex(),
+                bytes: bytes.len() as u64,
+            });
         }
-        let tree = tree(&data.current);
         let head = HeadSnapshot {
             project_digest: tree.digest().to_hex(),
             tree,
@@ -362,6 +371,26 @@ async fn answer(mut stream: TcpStream, data: Arc<Mutex<Data>>) {
             })
         })
         .unwrap_or_default();
+    let asset = if target.contains("/assets/") {
+        let mut data = data.lock().unwrap();
+        let asset = data.asset.as_ref().map(|(_, bytes)| bytes.clone());
+        if asset.is_some() {
+            data.requests.push(target.clone());
+            if let Some(edit) = data.before_asset_reply.take() {
+                edit();
+            }
+        }
+        asset
+    } else {
+        None
+    };
+    if let Some(bytes) = asset {
+        let head = format!("HTTP/1.1 200 X\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", bytes.len());
+        let _ = stream.write_all(head.as_bytes()).await;
+        let _ = stream.write_all(&bytes).await;
+        let _ = stream.shutdown().await;
+        return;
+    }
     let answer = {
         let mut data = data.lock().unwrap();
         data.requests.push(target.clone());

@@ -211,12 +211,16 @@ pub(crate) fn excluded(path: &str, exclude: &[String]) -> bool {
 const IGNORE_FILE: &str = ".librepaperignore";
 pub(crate) const FOLDER_RECOVERY_DIR: &str = ".librepaper-sync-recovery";
 
-struct Exclusions {
+pub(crate) struct Exclusions {
     paths: Vec<String>,
     patterns: Gitignore,
 }
 
 impl Exclusions {
+    pub(crate) fn for_directory(dir: &Path, exclude: &[String]) -> Result<Self, Error> {
+        Self::new(exclude, &read_ignore(dir)?)
+    }
+
     fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
         // All callers supply project-relative paths, including paths absent
         // from the checkout and paths read from another commit.
@@ -235,7 +239,7 @@ impl Exclusions {
         })
     }
 
-    fn matches(&self, path: &str) -> bool {
+    pub(crate) fn matches(&self, path: &str) -> bool {
         path == FOLDER_RECOVERY_DIR
             || path.strip_prefix(FOLDER_RECOVERY_DIR).is_some_and(|rest| rest.starts_with('/'))
             || excluded(path, &self.paths)
@@ -268,7 +272,7 @@ pub(crate) fn scan(
     git: Option<&Git>,
     exclude: &[String],
 ) -> Result<Scan, Error> {
-    let exclusions = Exclusions::new(exclude, &read_ignore(dir)?)?;
+    let exclusions = Exclusions::for_directory(dir, exclude)?;
     let mut folder_ignores = BTreeMap::new();
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
