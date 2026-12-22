@@ -784,3 +784,1107 @@ fn review_token(
         rules.max_path,
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::fake::{files, Answer, Fake, Files};
+    use crate::git::testing::{commit_all, identify, repository};
+
+    const START: &str = "one\ntwo\nthree\nfour\nfive\n";
+    /// The coauthor's edit, the person's edit, and both together.
+    const GIT_EDIT: &str = "ONE\ntwo\nthree\nfour\nfive\n";
+    const WEB_EDIT: &str = "one\ntwo\nthree\nfour\nFIVE\n";
+    const BOTH: &str = "ONE\ntwo\nthree\nfour\nFIVE\n";
+
+    /// A project, a remote with one branch, the app's copy of that branch, and
+    /// the clone of a coauthor who works with plain git.
+    struct Fixture {
+        fake: Fake,
+        home: tempfile::TempDir,
+        copy: BranchCopy,
+        coauthor: Git,
+        _clone: tempfile::TempDir,
+    }
+
+    impl Fixture {
+        /// Both sides hold `shared` and have been compared once. Without any
+        /// file the branch does not exist yet. `None` when git is missing.
+        async fn new(shared: &[(&str, &str)]) -> Option<Fixture> {
+            let (clone, coauthor) = repository()?;
+            identify(&coauthor);
+            let home = tempfile::tempdir().unwrap();
+            let remote = home.path().join("remote.git");
+            fs::create_dir(&remote).unwrap();
+            let git = Git::at(&remote);
+            git.run(&["init", "--bare", "--quiet"], None, &[]).unwrap();
+            let url = remote.to_string_lossy().into_owned();
+            coauthor
+                .run(&["symbolic-ref", "HEAD", "refs/heads/main"], None, &[])
+                .unwrap();
+            coauthor
+                .run(&["remote", "add", "origin", &url], None, &[])
+                .unwrap();
+            let fake = Fake::start().await;
+            fake.apply_changes();
+            let copy = BranchCopy::open(&home.path().join("copy"));
+            copy.create(fake.link()).unwrap();
+            let fixture = Fixture {
+                fake,
+                home,
+                copy,
+                coauthor,
+                _clone: clone,
+            };
+            if !shared.is_empty() {
+                fixture.fake.set_current(files(shared));
+                fixture.edit_branch(shared);
+                assert!(fixture.review().await.rows.is_empty());
+            }
+            Some(fixture)
+        }
+
+        fn remote(&self) -> Git {
+            Git::bare(&self.home.path().join("remote.git"))
+        }
+
+        fn url(&self) -> String {
+            self.remote().dir().to_string_lossy().into_owned()
+        }
+
+        /// Brings the coauthor's clone up to the branch.
+        fn refresh(&self) {
+            self.coauthor
+                .run(&["fetch", "-q", "origin"], None, &[])
+                .unwrap();
+            if self.coauthor.rev("origin/main").is_some() {
+                self.coauthor
+                    .run(&["reset", "-q", "--hard", "origin/main"], None, &[])
+                    .unwrap();
+            }
+        }
+
+        fn write(&self, path: &str, body: &[u8]) {
+            let target = self.coauthor.dir().join(path);
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, body).unwrap();
+        }
+
+        /// Commits the coauthor's clone as it stands and pushes it.
+        fn share(&self) {
+            commit_all(&self.coauthor, "Coauthor");
+            self.coauthor
+                .run(&["push", "-q", "origin", "HEAD:refs/heads/main"], None, &[])
+                .unwrap();
+        }
+
+        /// The coauthor's edit of whole files, on top of the branch.
+        fn edit_branch(&self, edits: &[(&str, &str)]) {
+            self.refresh();
+            for (path, body) in edits {
+                self.write(path, body.as_bytes());
+            }
+            self.share();
+        }
+
+        fn drop_from_branch(&self, path: &str) {
+            self.refresh();
+            fs::remove_file(self.coauthor.dir().join(path)).unwrap();
+            self.share();
+        }
+
+        fn branch_bytes(&self, path: &str) -> Option<Vec<u8>> {
+            let spec = format!("main:{path}");
+            self.remote().read(&["cat-file", "blob", &spec]).ok()
+        }
+
+        fn branch(&self, path: &str) -> Option<String> {
+            String::from_utf8(self.branch_bytes(path)?).ok()
+        }
+
+        /// The mode, object and name of everything on the branch.
+        fn listing(&self) -> Vec<String> {
+            let out = self
+                .remote()
+                .read(&["ls-tree", "-r", "-z", "main"])
+                .unwrap();
+            out.split(|byte| *byte == 0)
+                .filter(|entry| !entry.is_empty())
+                .map(|entry| String::from_utf8_lossy(entry).into_owned())
+                .collect()
+        }
+
+        /// Edits project files without saving a version.
+        fn edit_project(&self, edits: &[(&str, &str)]) {
+            let mut current = self.fake.current();
+            current.extend(files(edits));
+            self.fake.set_current(current);
+        }
+
+        fn drop_from_project(&self, path: &str) {
+            let mut current = self.fake.current();
+            current.remove(path).unwrap();
+            self.fake.set_current(current);
+        }
+
+        /// Fetches the branch into the copy, as the desktop app does.
+        fn fetch(&self) -> Option<String> {
+            let git = self.copy.git();
+            let url = self.url();
+            let refs = "+refs/heads/*:refs/remotes/origin/*";
+            git.run(&["fetch", "-q", &url, refs], None, &[]).unwrap();
+            git.rev("refs/remotes/origin/main")
+        }
+
+        async fn review(&self) -> BranchComparison {
+            let tip = self.fetch();
+            review(&self.fake.client(), &self.copy, tip.as_deref())
+                .await
+                .unwrap()
+        }
+
+        async fn file(&self, comparison: &BranchComparison, path: &str) -> BranchFile {
+            let tip = self.fetch();
+            let token = &comparison.review_token;
+            file(&self.fake.client(), &self.copy, tip.as_deref(), path, token)
+                .await
+                .unwrap()
+        }
+
+        async fn pull(&self, options: &BranchOptions) -> Result<(), Error> {
+            let tip = self.fetch();
+            pull(&self.fake.client(), &self.copy, tip.as_deref(), options).await
+        }
+
+        async fn commit(&self, options: &BranchOptions) -> Result<BuiltCommit, Error> {
+            let tip = self.fetch();
+            commit(&self.fake.client(), &self.copy, tip.as_deref(), options).await
+        }
+
+        /// Pushes a built commit with plain git and says whether it landed.
+        fn send(&self, built: &BuiltCommit) -> bool {
+            let refs = format!("{}:refs/heads/main", built.oid);
+            self.copy
+                .git()
+                .succeeds(&["push", "-q", &self.url(), &refs])
+        }
+
+        async fn push(&self, options: &BranchOptions) -> BuiltCommit {
+            let built = self.commit(options).await.unwrap();
+            assert!(self.send(&built));
+            confirm(&self.copy, &built, true).unwrap();
+            built
+        }
+
+        fn state(&self) -> State {
+            self.copy.store().load().unwrap().unwrap()
+        }
+
+        /// Checks that nothing is left to transfer and both sides hold the
+        /// same project files.
+        async fn assert_equal(&self) {
+            let comparison = self.review().await;
+            assert!(comparison.rows.is_empty(), "{:?}", comparison.rows);
+            for (path, body) in self.fake.current() {
+                assert_eq!(self.branch(&path).as_ref(), Some(&body), "{path}");
+            }
+        }
+    }
+
+    fn kinds(comparison: &BranchComparison) -> Vec<(&str, FolderRowKind)> {
+        comparison
+            .rows
+            .iter()
+            .map(|row| (row.path.as_str(), row.kind))
+            .collect()
+    }
+
+    fn choose(comparison: &BranchComparison, paths: &[&str]) -> BranchOptions {
+        BranchOptions {
+            review_token: comparison.review_token.clone(),
+            paths: owned(paths),
+            message: "Reviewed transfer".into(),
+            ..BranchOptions::default()
+        }
+    }
+
+    fn owned(paths: &[&str]) -> Vec<String> {
+        paths.iter().map(|path| (*path).to_string()).collect()
+    }
+
+    #[tokio::test]
+    async fn edits_to_different_lines_reach_the_project_together() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Combined)]);
+        let shown = fixture.file(&comparison, "paper.tex").await;
+        assert_eq!(shown.old_text.as_deref(), Some(WEB_EDIT));
+        assert_eq!(shown.new_text.as_deref(), Some(GIT_EDIT));
+        assert_eq!(shown.merged_text.as_deref(), Some(BOTH));
+        assert_eq!(shown.conflicts, 0);
+
+        let tip = fixture.fetch();
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        assert_eq!(fixture.fake.current()["paper.tex"], BOTH);
+        assert_eq!(fixture.fetch(), tip, "a pull leaves the branch alone");
+
+        // The branch has not seen the person's edit, so it is offered next.
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Export)]);
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(BOTH));
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn edits_to_different_lines_reach_the_branch_in_one_commit() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+        let comparison = fixture.review().await;
+        let tip = fixture.fetch().unwrap();
+        let options = choose(&comparison, &["paper.tex"]);
+
+        // A commit that went to a branch of its own settles nothing.
+        let built = fixture.commit(&options).await.unwrap();
+        let before = fixture.state();
+        confirm(&fixture.copy, &built, false).unwrap();
+        assert_eq!(fixture.state(), before);
+
+        let built = fixture.push(&options).await;
+        assert_eq!(built.parent.as_ref(), Some(&tip));
+        let parents = fixture
+            .remote()
+            .line(&["rev-list", "--parents", "-n", "1", "main"])
+            .unwrap();
+        assert_eq!(parents, format!("{} {tip}", built.oid));
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(BOTH));
+        assert_eq!(fixture.fake.current()["paper.tex"], WEB_EDIT);
+
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Import)]);
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn overlapping_edits_wait_for_an_answer_while_other_files_move() {
+        let by_hand = "one\nboth\nthree\n";
+        for answer in ["git", "project", "by hand", "as the project has it"] {
+            let shared = [
+                ("here.tex", "here\n"),
+                ("paper.tex", "one\ntwo\nthree\n"),
+                ("there.tex", "there\n"),
+            ];
+            let Some(fixture) = Fixture::new(&shared).await else {
+                return;
+            };
+            fixture.edit_branch(&[
+                ("paper.tex", "one\ngit\nthree\n"),
+                ("there.tex", "there, edited\n"),
+            ]);
+            fixture.edit_project(&[
+                ("paper.tex", "one\nweb\nthree\n"),
+                ("here.tex", "here, edited\n"),
+            ]);
+
+            let comparison = fixture.review().await;
+            assert_eq!(
+                kinds(&comparison),
+                [
+                    ("here.tex", FolderRowKind::Export),
+                    ("paper.tex", FolderRowKind::Conflict),
+                    ("there.tex", FolderRowKind::Import),
+                ]
+            );
+            let mut options = choose(&comparison, &["there.tex"]);
+            assert!(matches!(
+                fixture.pull(&options).await,
+                Err(Error::FolderConflicts(_))
+            ));
+            options.leave = owned(&["paper.tex"]);
+            fixture.pull(&options).await.unwrap();
+            let comparison = fixture.review().await;
+            let mut options = choose(&comparison, &["here.tex"]);
+            options.leave = owned(&["paper.tex"]);
+            fixture.push(&options).await;
+
+            let comparison = fixture.review().await;
+            assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Conflict)]);
+            let shown = fixture.file(&comparison, "paper.tex").await;
+            assert_eq!(shown.conflicts, 1);
+            let marked = shown.merged_text.unwrap();
+            assert!(marked.contains("<<<<<<< LibrePaper\nweb\n"), "{marked}");
+            assert!(marked.contains("git\n>>>>>>> Git\n"), "{marked}");
+
+            let mut options = choose(&comparison, &["paper.tex"]);
+            let settled = match answer {
+                "git" => {
+                    fixture.pull(&options).await.unwrap();
+                    "one\ngit\nthree\n"
+                }
+                "project" => {
+                    fixture.push(&options).await;
+                    "one\nweb\nthree\n"
+                }
+                _ => {
+                    let text = if answer == "by hand" {
+                        by_hand
+                    } else {
+                        "one\nweb\nthree\n"
+                    };
+                    let mut resolve = |text: &str| {
+                        options.resolutions = files(&[("paper.tex", text)]);
+                        options.clone()
+                    };
+                    let unsettled = resolve(&marked);
+                    assert!(matches!(
+                        fixture.pull(&unsettled).await,
+                        Err(Error::Invalid(_))
+                    ));
+                    let resolved = resolve(text);
+                    fixture.pull(&resolved).await.unwrap();
+                    assert_eq!(fixture.fake.current()["paper.tex"], text);
+                    let comparison = fixture.review().await;
+                    assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Export)]);
+                    fixture.push(&choose(&comparison, &["paper.tex"])).await;
+                    text
+                }
+            };
+            assert_eq!(fixture.fake.current()["paper.tex"], settled, "{answer}");
+            assert_eq!(fixture.fake.current()["there.tex"], "there, edited\n");
+            fixture.assert_equal().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_branch_that_moves_after_the_review_stops_both_transfers() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+        let comparison = fixture.review().await;
+        let options = choose(&comparison, &["paper.tex"]);
+        let built = fixture.commit(&options).await.unwrap();
+
+        // The coauthor is faster. The remote itself refuses the commit.
+        let theirs = "ONE\ntwo\nTHREE\nfour\nfive\n";
+        fixture.edit_branch(&[("paper.tex", theirs)]);
+        assert!(!fixture.send(&built));
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(theirs));
+        assert!(matches!(
+            fixture.pull(&options).await,
+            Err(Error::ReviewStale)
+        ));
+        assert!(matches!(
+            fixture.commit(&options).await,
+            Err(Error::ReviewStale)
+        ));
+        assert!(fixture.fake.posted().is_empty());
+
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Combined)]);
+        // The project moving stops them too.
+        let options = choose(&comparison, &["paper.tex"]);
+        fixture.edit_project(&[("other.tex", "new\n")]);
+        assert!(matches!(
+            fixture.pull(&options).await,
+            Err(Error::ReviewStale)
+        ));
+        let comparison = fixture.review().await;
+        fixture
+            .push(&choose(&comparison, &["other.tex", "paper.tex"]))
+            .await;
+        let all = "ONE\ntwo\nTHREE\nfour\nFIVE\n";
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(all));
+        let comparison = fixture.review().await;
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn a_lost_answer_does_not_make_the_branch_look_newer() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+        let comparison = fixture.review().await;
+        fixture.fake.lose_answer();
+        assert!(fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .is_err());
+        assert_eq!(fixture.fake.current()["paper.tex"], BOTH);
+        let tip = fixture.fetch();
+        assert!(matches!(
+            review(&fixture.fake.client(), &fixture.copy, tip.as_deref()).await,
+            Err(Error::PendingPush)
+        ));
+
+        // The person goes on writing before the send is settled.
+        let later = "ONE\ntwo\nthree\nfour\nFIVE, later\n";
+        fixture.edit_project(&[("paper.tex", later)]);
+        let outcome = retry(&fixture.fake.client(), &fixture.copy)
+            .await
+            .unwrap();
+        assert!(matches!(outcome, Some(PushOutcome::Pushed { .. })));
+        assert_eq!(fixture.fake.current()["paper.tex"], later);
+
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Export)]);
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        assert_eq!(fixture.branch("paper.tex").as_deref(), Some(later));
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn a_push_that_was_never_confirmed_is_found_again() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT), ("new.tex", "new\n")]);
+        let comparison = fixture.review().await;
+        let options = choose(&comparison, &["new.tex", "paper.tex"]);
+        let built = fixture.commit(&options).await.unwrap();
+        assert!(fixture.send(&built));
+
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Import)]);
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        assert_eq!(fixture.fake.current()["paper.tex"], BOTH);
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn a_lost_base_text_withdraws_the_approval_of_a_combined_file() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", START)]).await else {
+            return;
+        };
+        fixture.edit_branch(&[("paper.tex", GIT_EDIT)]);
+        fixture.edit_project(&[("paper.tex", WEB_EDIT)]);
+        let comparison = fixture.review().await;
+        fs::remove_dir_all(fixture.copy.bases()).unwrap();
+        // Without the check the file would now count as decided for Git.
+        assert!(matches!(
+            fixture.pull(&choose(&comparison, &["paper.tex"])).await,
+            Err(Error::ReviewStale)
+        ));
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Conflict)]);
+        let shown = fixture.file(&comparison, "paper.tex").await;
+        assert_eq!(shown.merged_text, None);
+        assert_eq!(fixture.fake.current()["paper.tex"], WEB_EDIT);
+    }
+
+    #[tokio::test]
+    async fn a_first_connection_only_asks_about_files_that_differ() {
+        let Some(fixture) = Fixture::new(&[]).await else {
+            return;
+        };
+        fixture.edit_branch(&[
+            ("both.tex", "git\n"),
+            ("git.tex", "only in git\n"),
+            ("same.tex", "same\n"),
+        ]);
+        fixture.edit_project(&[
+            ("both.tex", "web\n"),
+            ("same.tex", "same\n"),
+            ("web.tex", "only on the web\n"),
+        ]);
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [
+                ("both.tex", FolderRowKind::Conflict),
+                ("git.tex", FolderRowKind::Import),
+                ("web.tex", FolderRowKind::Export),
+            ]
+        );
+        assert!(!comparison.empty_target);
+        let shown = fixture.file(&comparison, "both.tex").await;
+        assert_eq!(shown.merged_text, None);
+        let recorded = fixture.state().files;
+        assert_eq!(recorded.keys().collect::<Vec<_>>(), ["same.tex"]);
+
+        fixture
+            .pull(&choose(&comparison, &["both.tex", "git.tex"]))
+            .await
+            .unwrap();
+        let comparison = fixture.review().await;
+        fixture.push(&choose(&comparison, &["web.tex"])).await;
+        fixture.assert_equal().await;
+        assert_eq!(fixture.fake.current()["both.tex"], "git\n");
+    }
+
+    #[tokio::test]
+    async fn a_push_creates_a_branch_that_does_not_exist_yet() {
+        let Some(fixture) = Fixture::new(&[]).await else {
+            return;
+        };
+        fixture.edit_project(&[("paper.tex", "one\n")]);
+        assert_eq!(fixture.fetch(), None);
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Export)]);
+        let built = fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        assert_eq!(built.parent, None);
+        fixture.assert_equal().await;
+    }
+
+    #[tokio::test]
+    async fn deletions_are_confirmed_one_by_one_and_never_win_over_an_edit() {
+        let shared = [
+            ("edited-here.tex", "a\n"),
+            ("edited-there.tex", "b\n"),
+            ("gone-here.tex", "c\n"),
+            ("gone-there.tex", "d\n"),
+            ("kept.tex", "e\n"),
+        ];
+        let Some(fixture) = Fixture::new(&shared).await else {
+            return;
+        };
+        fixture.drop_from_branch("edited-here.tex");
+        fixture.drop_from_branch("gone-there.tex");
+        fixture.edit_branch(&[("edited-there.tex", "b, edited\n")]);
+        fixture.drop_from_project("edited-there.tex");
+        fixture.drop_from_project("gone-here.tex");
+        fixture.edit_project(&[("edited-here.tex", "a, edited\n")]);
+
+        let conflicts = owned(&["edited-here.tex", "edited-there.tex"]);
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [
+                ("edited-here.tex", FolderRowKind::Conflict),
+                ("edited-there.tex", FolderRowKind::Conflict),
+                ("gone-here.tex", FolderRowKind::DeletedLocal),
+                ("gone-there.tex", FolderRowKind::DeletedRemote),
+            ]
+        );
+        let mut options = choose(&comparison, &["gone-there.tex"]);
+        options.leave.clone_from(&conflicts);
+        assert!(matches!(
+            fixture.pull(&options).await,
+            Err(Error::UnreviewedDeletions(_))
+        ));
+        options.deletions = owned(&["gone-there.tex"]);
+        fixture.pull(&options).await.unwrap();
+        assert!(!fixture.fake.current().contains_key("gone-there.tex"));
+
+        let comparison = fixture.review().await;
+        let mut options = choose(&comparison, &["gone-here.tex"]);
+        options.leave.clone_from(&conflicts);
+        assert!(matches!(
+            fixture.commit(&options).await,
+            Err(Error::UnreviewedDeletions(_))
+        ));
+        options.deletions = owned(&["gone-here.tex"]);
+        fixture.push(&options).await;
+        assert_eq!(fixture.branch("gone-here.tex"), None);
+
+        // Each edit comes back to the side that had deleted its file.
+        let comparison = fixture.review().await;
+        let mut options = choose(&comparison, &["edited-here.tex"]);
+        options.leave = owned(&["edited-there.tex"]);
+        fixture.push(&options).await;
+        let comparison = fixture.review().await;
+        fixture
+            .pull(&choose(&comparison, &["edited-there.tex"]))
+            .await
+            .unwrap();
+        fixture.assert_equal().await;
+        assert_eq!(
+            fixture.fake.current(),
+            files(&[
+                ("edited-here.tex", "a, edited\n"),
+                ("edited-there.tex", "b, edited\n"),
+                ("kept.tex", "e\n"),
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn an_emptied_branch_cannot_delete_the_files_of_the_project() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", "one\n")]).await else {
+            return;
+        };
+        fixture.drop_from_branch("paper.tex");
+        let comparison = fixture.review().await;
+        assert!(comparison.empty_target);
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Conflict)]);
+        let mut options = choose(&comparison, &["paper.tex"]);
+        options.deletions = owned(&["paper.tex"]);
+        assert!(matches!(
+            fixture.pull(&options).await,
+            Err(Error::FolderEmpty)
+        ));
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        fixture.assert_equal().await;
+        assert_eq!(fixture.fake.current().len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_push_touches_nothing_but_the_chosen_files() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let shared = [("filter.lua", "return {}\n"), ("paper.tex", "one\ntwo\n")];
+        let Some(fixture) = Fixture::new(&shared).await else {
+            return;
+        };
+        fixture.refresh();
+        for (path, body) in [
+            ("README.md", "readme\n"),
+            (".github/workflows/build.yml", "on: push\n"),
+            ("LICENSE", "a file, not a directory\n"),
+            ("paper.tex", "one\r\ntwo\r\n"),
+            ("tools/run.sh", "#!/bin/sh\n"),
+            ("ignored/notes.tex", "the branch's own\n"),
+            ("private/notes.tex", "the branch's own\n"),
+            ("drafts/notes.tex", "the branch's own\n"),
+        ] {
+            fixture.write(path, body.as_bytes());
+        }
+        for path in ["tools/run.sh", "filter.lua"] {
+            let file = fixture.coauthor.dir().join(path);
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        fixture.share();
+        // The rules come after the files, so git goes on tracking those.
+        for (path, body) in [
+            (".gitignore", "ignored/\n"),
+            ("chapters/.gitignore", "*.txt\n"),
+            (".gitattributes", "private/** -librepaper\n"),
+            (".librepaperignore", "drafts/\n"),
+        ] {
+            fixture.write(path, body.as_bytes());
+        }
+        fixture.share();
+
+        fixture.edit_project(&[
+            ("LICENSE/terms.tex", "no room for this\n"),
+            ("chapters/log.txt", "ignored one level down\n"),
+            ("drafts/new.tex", "the project's own\n"),
+            ("filter.lua", "return { edited }\n"),
+            ("ignored/new.tex", "the project's own\n"),
+            ("ignored/notes.tex", "the project's own\n"),
+            ("new.tex", "new\n"),
+            ("paper.tex", "one\ntwo, edited\n"),
+            ("private/new.tex", "the project's own\n"),
+        ]);
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [
+                ("LICENSE/terms.tex", FolderRowKind::Blocked),
+                ("README.md", FolderRowKind::Import),
+                ("filter.lua", FolderRowKind::Export),
+                ("new.tex", FolderRowKind::Export),
+                ("paper.tex", FolderRowKind::Export),
+            ]
+        );
+
+        let before = fixture.listing();
+        let chosen = ["filter.lua", "new.tex", "paper.tex"];
+        fixture.push(&choose(&comparison, &chosen)).await;
+        let after = fixture.listing();
+        let others = |listing: &[String]| {
+            let mut others = listing.to_vec();
+            others.retain(|entry| {
+                let path = entry.split_once('\t').map_or("", |(_, path)| path);
+                !chosen.contains(&path)
+            });
+            others
+        };
+        assert_eq!(others(&after), others(&before));
+        assert_eq!(after.len(), before.len() + 1);
+        let script = after
+            .iter()
+            .find(|entry| entry.ends_with("\tfilter.lua"))
+            .unwrap();
+        assert!(script.starts_with("100755 "), "{script}");
+        assert_eq!(
+            fixture.branch("paper.tex").as_deref(),
+            Some("one\r\ntwo, edited\r\n")
+        );
+        let left = fixture.review().await;
+        assert_eq!(
+            kinds(&left),
+            [
+                ("LICENSE/terms.tex", FolderRowKind::Blocked),
+                ("README.md", FolderRowKind::Import),
+            ]
+        );
+    }
+
+    // macOS spells every name one way, so git there cannot commit the other.
+    #[cfg(not(target_os = "macos"))]
+    #[tokio::test]
+    async fn a_file_keeps_the_spelling_the_branch_gave_its_name() {
+        let Some(fixture) = Fixture::new(&[]).await else {
+            return;
+        };
+        let decomposed = "re\u{301}sume\u{301}.tex";
+        let composed = "r\u{e9}sum\u{e9}.tex";
+        fixture.edit_branch(&[(decomposed, "one\n")]);
+        fixture.edit_project(&[(composed, "one\n")]);
+        assert!(fixture.review().await.rows.is_empty());
+        fixture.edit_project(&[(composed, "two\n")]);
+        let comparison = fixture.review().await;
+        assert_eq!(kinds(&comparison), [(composed, FolderRowKind::Export)]);
+        fixture.push(&choose(&comparison, &[composed])).await;
+        assert_eq!(fixture.listing().len(), 1);
+        assert_eq!(fixture.branch(decomposed).as_deref(), Some("two\n"));
+        assert!(fixture.review().await.rows.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_asset_changed_on_both_sides_is_chosen_whole() {
+        let Some(fixture) = Fixture::new(&[]).await else {
+            return;
+        };
+        fixture.write("figure.png", b"from git");
+        fixture.share();
+        fixture
+            .fake
+            .asset_download("figure.png", b"from the web", || {});
+        let comparison = fixture.review().await;
+        assert_eq!(
+            kinds(&comparison),
+            [("figure.png", FolderRowKind::Conflict)]
+        );
+        let shown = fixture.file(&comparison, "figure.png").await;
+        assert!(shown.binary);
+        assert_eq!(shown.merged_text, None);
+        let mut by_hand = choose(&comparison, &["figure.png"]);
+        by_hand.resolutions = files(&[("figure.png", "text")]);
+        assert!(matches!(
+            fixture.pull(&by_hand).await,
+            Err(Error::Invalid(_))
+        ));
+        fixture.push(&choose(&comparison, &["figure.png"])).await;
+        assert_eq!(
+            fixture.branch_bytes("figure.png").as_deref(),
+            Some(b"from the web".as_slice())
+        );
+        assert!(fixture.review().await.rows.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_commit_credits_the_people_who_saved_since_the_last_push() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", "one\n")]).await else {
+            return;
+        };
+        let machine = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+        for (by, text) in [
+            ("Ann Lee", "two\n"),
+            ("system", "three\n"),
+            (machine, "four\n"),
+            ("Ben", "five\n"),
+            ("Ann Lee", "six\n"),
+        ] {
+            fixture.fake.save_as(by, files(&[("paper.tex", text)]));
+        }
+        let comparison = fixture.review().await;
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        let last = || {
+            fixture
+                .remote()
+                .line(&["log", "-1", "--format=%an <%ae>%n%s%n%(trailers)", "main"])
+                .unwrap()
+        };
+        assert_eq!(
+            last(),
+            "Ann Lee <Ann-Lee@127.0.0.1>\nReviewed transfer\n\
+             Co-authored-by: Ben <Ben@127.0.0.1>"
+        );
+
+        // They have had their credit. An edit in no saved version has nobody.
+        fixture.edit_project(&[("paper.tex", "seven\n")]);
+        let comparison = fixture.review().await;
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        assert_eq!(
+            last(),
+            "LibrePaper <LibrePaper@127.0.0.1>\nReviewed transfer"
+        );
+
+        // A pull is a version too, and its authors are in the branch already.
+        fixture.edit_branch(&[("paper.tex", "eight\n")]);
+        let comparison = fixture.review().await;
+        fixture
+            .pull(&choose(&comparison, &["paper.tex"]))
+            .await
+            .unwrap();
+        fixture
+            .fake
+            .save_as("Cat", files(&[("paper.tex", "nine\n")]));
+        let comparison = fixture.review().await;
+        fixture.push(&choose(&comparison, &["paper.tex"])).await;
+        assert_eq!(last(), "Cat <Cat@127.0.0.1>\nReviewed transfer");
+    }
+
+    #[tokio::test]
+    async fn a_copy_belongs_to_one_project() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", "one\n")]).await else {
+            return;
+        };
+        let state = fixture.state();
+        fixture.copy.create(fixture.fake.link()).unwrap();
+        assert_eq!(fixture.state(), state);
+        let other = Link::parse("https://app.librepaper.org/docs/other").unwrap();
+        assert!(matches!(
+            fixture.copy.create(other),
+            Err(Error::OtherProject { .. })
+        ));
+    }
+
+    // ------------------------------------------------------------ simulation
+
+    /// A tiny generator, so that a failure can be run again.
+    struct Dice(u64);
+
+    impl Dice {
+        fn below(&mut self, limit: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % limit as u64) as usize
+        }
+
+        fn once_in(&mut self, times: usize) -> bool {
+            self.below(times) == 0
+        }
+    }
+
+    /// Two people at work on the same files of lines no two of which are alike.
+    struct World {
+        fixture: Fixture,
+        dice: Dice,
+        /// The files on the branch.
+        branch: Files,
+        /// Every line that was written, less those an edit replaced or removed
+        /// and those a choice between two sides gave up.
+        alive: BTreeSet<String>,
+        written: usize,
+    }
+
+    impl World {
+        async fn new(seed: u64) -> Option<World> {
+            let mut world = World {
+                fixture: Fixture::new(&[]).await?,
+                dice: Dice(seed),
+                branch: Files::new(),
+                alive: BTreeSet::new(),
+                written: 0,
+            };
+            for path in ["a.tex", "b.tex", "chapters/c.tex", "notes.md"] {
+                let lines: Vec<String> = (0..12).map(|_| world.line()).collect();
+                world.branch.insert(path.into(), lines.join("\n") + "\n");
+            }
+            let shared: Vec<(&str, &str)> = world
+                .branch
+                .iter()
+                .map(|(path, body)| (path.as_str(), body.as_str()))
+                .collect();
+            world.fixture.edit_branch(&shared);
+            world.fixture.fake.set_current(world.branch.clone());
+            assert!(world.fixture.review().await.rows.is_empty());
+            Some(world)
+        }
+
+        fn line(&mut self) -> String {
+            self.written += 1;
+            let line = format!("line {}", self.written);
+            self.alive.insert(line.clone());
+            line
+        }
+
+        /// Inserts, removes or replaces one line of one file.
+        fn edit(&mut self, files: &mut Files) {
+            let at = self.dice.below(files.len());
+            let body = files.values_mut().nth(at).unwrap();
+            let mut lines: Vec<String> = body.lines().map(str::to_string).collect();
+            let at = self.dice.below(lines.len());
+            match self.dice.below(3) {
+                0 => lines.insert(at, self.line()),
+                1 if lines.len() > 3 => {
+                    self.alive.remove(&lines.remove(at));
+                }
+                _ => {
+                    self.alive.remove(&lines[at]);
+                    lines[at] = self.line();
+                }
+            }
+            *body = lines.join("\n") + "\n";
+        }
+
+        fn edit_project(&mut self) {
+            let mut files = self.fixture.fake.current();
+            self.edit(&mut files);
+            self.fixture.fake.set_current(files);
+        }
+
+        fn edit_branch(&mut self) {
+            let mut files = self.branch.clone();
+            self.edit(&mut files);
+            let edits: Vec<(&str, &str)> = files
+                .iter()
+                .map(|(path, body)| (path.as_str(), body.as_str()))
+                .collect();
+            self.fixture.edit_branch(&edits);
+            self.branch = files;
+        }
+
+        /// What to transfer: everything, or a part of it at random. A conflict
+        /// that goes along is decided for the side it comes from.
+        fn choices(
+            &mut self,
+            comparison: &BranchComparison,
+            direction: FolderDirection,
+            everything: bool,
+        ) -> BranchOptions {
+            let web = self.fixture.fake.current();
+            let mut options = choose(comparison, &[]);
+            for row in &comparison.rows {
+                let goes = match row.kind {
+                    FolderRowKind::Conflict | FolderRowKind::Combined => true,
+                    FolderRowKind::Import => direction == FolderDirection::ToProject,
+                    FolderRowKind::Export => direction == FolderDirection::ToTarget,
+                    _ => panic!("nobody deletes a file here: {row:?}"),
+                };
+                if !goes {
+                    continue;
+                }
+                if !everything && self.dice.once_in(3) {
+                    options.leave.push(row.path.clone());
+                    continue;
+                }
+                options.paths.push(row.path.clone());
+                if row.kind == FolderRowKind::Conflict {
+                    let (web, branch) = (&web[&row.path], &self.branch[&row.path]);
+                    let (kept, lost) = match direction {
+                        FolderDirection::ToProject => (branch, web),
+                        FolderDirection::ToTarget => (web, branch),
+                    };
+                    let kept: BTreeSet<&str> = kept.lines().collect();
+                    for line in lost.lines().filter(|line| !kept.contains(line)) {
+                        self.alive.remove(line);
+                    }
+                }
+            }
+            options
+        }
+
+        async fn pull(&mut self, everything: bool) {
+            let comparison = self.fixture.review().await;
+            let options = self.choices(&comparison, FolderDirection::ToProject, everything);
+            if options.paths.is_empty() {
+                return;
+            }
+            match self.dice.below(6) {
+                // The change lands and its answer is lost.
+                0 if !everything => self.fixture.fake.lose_answer(),
+                // The change itself is lost.
+                1 if !everything => {
+                    let answer = Answer::Reply(502, json!({"error": "nobody there"}));
+                    self.fixture.fake.script(vec![answer]);
+                }
+                _ => return self.fixture.pull(&options).await.unwrap(),
+            }
+            eprintln!("  without an answer");
+            assert!(self.fixture.pull(&options).await.is_err());
+            if self.dice.once_in(2) {
+                self.edit_project();
+            }
+            let client = self.fixture.fake.client();
+            let outcome = retry(&client, &self.fixture.copy).await.unwrap();
+            assert!(outcome.is_some());
+        }
+
+        async fn push(&mut self, everything: bool) {
+            let comparison = self.fixture.review().await;
+            let options = self.choices(&comparison, FolderDirection::ToTarget, everything);
+            if options.paths.is_empty() {
+                return;
+            }
+            let built = self.fixture.commit(&options).await.unwrap();
+            assert!(self.fixture.send(&built));
+            if everything || !self.dice.once_in(4) {
+                confirm(&self.fixture.copy, &built, true).unwrap();
+            } else {
+                eprintln!("  never confirmed");
+            }
+            for (path, body) in &mut self.branch {
+                *body = self.fixture.branch(path).unwrap();
+            }
+        }
+
+        fn check(&self) {
+            let web = self.fixture.fake.current();
+            let held: BTreeSet<&str> = web
+                .values()
+                .chain(self.branch.values())
+                .flat_map(|body| body.lines())
+                .collect();
+            let lost: Vec<&String> = self
+                .alive
+                .iter()
+                .filter(|line| !held.contains(line.as_str()))
+                .collect();
+            assert!(lost.is_empty(), "nobody gave up {lost:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn no_line_is_lost_however_edits_and_transfers_interleave() {
+        const SEED: u64 = 0x5eed_1e55_2026_1222;
+        const STEPS: usize = 300;
+        let Some(mut world) = World::new(SEED).await else {
+            return;
+        };
+        // The last line printed names the step that failed.
+        for step in 0..STEPS {
+            let action = world.dice.below(10);
+            eprintln!("seed {SEED:#x}, step {step}, action {action}");
+            match action {
+                0..=2 => world.edit_project(),
+                3..=5 => world.edit_branch(),
+                6 | 7 => world.pull(false).await,
+                _ => world.push(false).await,
+            }
+            world.check();
+        }
+        eprintln!("seed {SEED:#x}, the last pull and push");
+        world.pull(true).await;
+        world.check();
+        world.push(true).await;
+        world.check();
+        assert_eq!(world.fixture.fake.current(), world.branch);
+        world.fixture.assert_equal().await;
+    }
+}
