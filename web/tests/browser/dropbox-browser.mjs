@@ -78,8 +78,8 @@ try {
           const rules = window.remoteUploads.find(upload=>upload.arg.path===downloadPath);
           return new Response(new Uint8Array(rules.bytes), {headers:{'Dropbox-API-Result':JSON.stringify({rev:'new-rev'})}});
         }
-        const conflict = downloadPath.endsWith('conflict.md');
-        return new Response(new TextEncoder().encode('remote content'), {headers:{'Dropbox-API-Result':JSON.stringify({rev:conflict?'conflict-rev':'remote-rev'})}});
+        const file = window.nestedFiles.find(file=>file.path_display===downloadPath);
+        return new Response(new TextEncoder().encode('remote content'), {headers:{'Dropbox-API-Result':JSON.stringify({rev:file?.rev ?? 'remote-rev'})}});
       }
       if (path === '/api/config') return json({text_extensions:['.md'],asset_extensions:[]});
       if (path === '/api/documents/paper/project?unsuggested=1') { window.projectReads++; return json(window.localSnapshot); }
@@ -233,8 +233,18 @@ try {
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'local','All files selects LibrePaper');
   await q(`document.querySelector('.conflict-list input[value="remote"]').click()`);
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'remote','individual choice overrides bulk');
+  const readsBeforeUnchangedRefresh = await q('window.projectReads');
   await q('window.refreshButton().click()');
-  await until('refresh resets conflict decisions',()=>q('document.querySelector(".conflict-list input:checked")?.value==="skip"'));
+  await until('unchanged conflict preview refreshed',()=>q('window.projectReads>' + readsBeforeUnchangedRefresh + ' && !document.querySelector(".dropbox-loading")'));
+  assert.equal(await q('document.querySelector(".conflict-list input:checked").value'),'remote','refresh preserves a choice for the same versions');
+  const readsBeforeChangedRefresh = await q('window.projectReads');
+  await q(`(() => {
+    const conflict = window.nestedFiles.find(file=>file.path_display==='/Projects/Nested/conflict.md');
+    conflict.rev = 'updated-conflict-rev';
+    window.refreshButton().click();
+  })()`);
+  await until('changed conflict preview refreshed',()=>q('window.projectReads>' + readsBeforeChangedRefresh + ' && !document.querySelector(".dropbox-loading")'));
+  assert.equal(await q('document.querySelector(".conflict-list input:checked").value'),'skip','refresh resets a choice after the Dropbox revision changes');
   await tab.resize(320,650);
   assert.equal(await q('document.querySelector(".dropbox-sync").scrollWidth <= document.querySelector(".dropbox-sync").clientWidth'),true);
   await q('document.querySelector(".more-files").click()');
