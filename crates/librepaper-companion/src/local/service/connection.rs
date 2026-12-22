@@ -259,7 +259,7 @@ fn linked_elsewhere(
 
 /// Whether `root` is the top folder of a Git working tree. A bare repository,
 /// a subfolder of a working tree and a folder that is gone are not.
-async fn is_repository_top(root: &Path) -> Result<bool, Failure> {
+pub(super) async fn is_repository_top(root: &Path) -> Result<bool, Failure> {
     if !root.is_dir() {
         return Ok(false);
     }
@@ -584,7 +584,7 @@ pub(super) fn display_path(path: &Path) -> String {
 /// `path` without the extended-length prefix Windows puts on a canonical path,
 /// `\\?\C:\...` or `\\?\UNC\server\...`. Git and the sync crate are handed
 /// the plain form, which they read as a repository.
-fn plain_path(path: &Path) -> PathBuf {
+pub(super) fn plain_path(path: &Path) -> PathBuf {
     let text = path.display().to_string();
     if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
         PathBuf::from(format!(r"\\{share}"))
@@ -1192,7 +1192,7 @@ async fn clone_for(
 }
 
 /// What the folder chooser says on a local connection.
-const LOCAL_TITLE: &str = "Choose the git repository for this project";
+pub(super) const LOCAL_TITLE: &str = "Choose the git repository for this project";
 
 /// The title of the chooser that confirms a typed path. It opens at that path,
 /// so the person sees the folder they typed and confirms it or picks another.
@@ -1666,7 +1666,10 @@ pub(super) async fn refuse_uncommitted(
 /// The tracked files of `repo` with uncommitted changes. With `untracked`,
 /// files Git does not track and does not ignore count too: a URL connection's
 /// clone belongs to the app, and a push scans all of its working tree.
-async fn uncommitted_paths(repo: &Path, untracked: bool) -> Result<Vec<String>, Failure> {
+pub(super) async fn uncommitted_paths(
+    repo: &Path,
+    untracked: bool,
+) -> Result<Vec<String>, Failure> {
     let files = if untracked {
         "--untracked-files=normal"
     } else {

@@ -1,13 +1,16 @@
-//! Experiment: a project can sync with one branch of a remote Git repository
-//! as a set of files, the way it syncs with a folder. The engine is
-//! `librepaper_sync::branch`. This file owns the network: it fetches and
-//! pushes through the approved url, and asks the person before a remote is
-//! used the first time.
+//! Experiment: a project can sync with one branch of a Git repository as a
+//! set of files, the way it syncs with a folder. The repository is a remote
+//! or a folder on this computer. The engine is `librepaper_sync::branch`.
+//! This file owns the network: it fetches and pushes through the approved url
+//! or folder, and asks the person before a remote is used the first time.
 //!
 //! Nothing here belongs to the person. The record and the copies can be made
 //! again from the remote, except a send that is still pending.
 
-use super::connection::{allow_remote, pushed_refusal, remote_refused, ShellAsk};
+use super::connection::{
+    allow_remote, is_repository_top, pick_folder, plain_path, pushed_refusal, remote_refused,
+    uncommitted_paths, ShellAsk, LOCAL_TITLE,
+};
 use super::folder_sync::lock;
 use super::git::{
     declined, effective_url, live_branch_tip, refuse_because, remote_failure, run as git_run,
@@ -42,10 +45,19 @@ pub(super) enum Route {
     Retry,
 }
 
+/// Which repository to connect.
+enum Place {
+    Remote(String),
+    /// A folder the person picks in the system chooser. The page never names one.
+    Folder,
+    /// The one already connected, for another branch or a lost copy.
+    Current,
+}
+
 enum Action {
     Status,
     Connect {
-        url: String,
+        place: Place,
         branch: Option<String>,
         shell: ShellAsk,
     },
@@ -73,7 +85,10 @@ struct ProjectBody {
 #[derive(serde::Deserialize)]
 struct ConnectBody {
     project: String,
-    url: String,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    folder: bool,
     #[serde(default)]
     branch: Option<String>,
 }
@@ -117,10 +132,19 @@ fn parse_action(
     Ok(match route {
         Route::Connect => {
             let body = decode::<ConnectBody>(bytes)?;
-            let url = validate::validate_url(&body.url).map_err(|why| refuse(400, &why))?;
+            let place = match (body.url, body.folder) {
+                (Some(_), true) => {
+                    return Err(refuse(400, "Give a url or a folder, not both."));
+                }
+                (Some(url), false) => {
+                    Place::Remote(validate::validate_url(&url).map_err(|why| refuse(400, &why))?)
+                }
+                (None, true) => Place::Folder,
+                (None, false) => Place::Current,
+            };
             let branch = body.branch.filter(|name| !name.trim().is_empty());
             let shell = ShellAsk::from_headers(headers);
-            (body.project, Action::Connect { url, branch, shell })
+            (body.project, Action::Connect { place, branch, shell })
         }
         Route::Retry => {
             let body = decode::<RetryBody>(bytes)?;
@@ -209,8 +233,19 @@ pub(super) async fn handle(
 #[derive(serde::Deserialize, serde::Serialize)]
 struct Record {
     project: String,
+    /// A remote address, or with `local` the folder on this computer.
     url: String,
+    /// `url` is a folder on this computer.
+    #[serde(default)]
+    local: bool,
     branch: String,
+}
+
+impl Record {
+    /// The folder on this computer, when the record names one.
+    fn root(&self) -> Option<&Path> {
+        self.local.then(|| Path::new(self.url.as_str()))
+    }
 }
 
 struct Target {
@@ -302,17 +337,25 @@ impl Target {
             .as_ref()
             .and_then(|state| state.pending.as_ref())
             .map(|pending| pending.request_key.clone());
+        let shown = match record.root() {
+            Some(_) => record.url.clone(),
+            None => validate::display_url(&record.url),
+        };
         let mut status = json!({
             "connected": true,
             "pending": pending_id.is_some(),
             "signed_in": !token.is_empty(),
-            "url": validate::display_url(&record.url),
+            "url": shown,
             "branch": record.branch,
         });
         if let Some(pending_id) = pending_id {
             status["pending_id"] = json!(pending_id);
         }
-        if state.is_none() || !copy.git_dir().is_dir() {
+        if record.root().is_some() {
+            status["local"] = json!(true);
+        }
+        let gone = record.root().is_some_and(|root| !root.is_dir());
+        if state.is_none() || !copy.git_dir().is_dir() || gone {
             status["missing"] = json!(true);
         }
         Ok(status)
@@ -332,50 +375,127 @@ impl Target {
     async fn connect(
         &self,
         inner: &Inner,
-        url: &str,
+        place: &Place,
         branch: Option<&str>,
         shell: &ShellAsk,
     ) -> Result<Value, Failure> {
-        let previous = self.read()?;
         fs::create_dir_all(&inner.state_home)
             .map_err(|error| local_error("prepare the branch connection", &error))?;
+        let record = match place {
+            Place::Remote(url) => self.remote_record(inner, url, branch, shell).await?,
+            Place::Folder => match pick_folder(inner, LOCAL_TITLE, None).await? {
+                Some(chosen) => return self.connect_folder(inner, &chosen, branch).await,
+                None => return self.status(inner),
+            },
+            Place::Current => {
+                let known = self.read()?.ok_or_else(not_connected)?;
+                let branch = Some(branch.unwrap_or(known.branch.as_str()));
+                if known.root().is_some() {
+                    // No grant: the folder was allowed when it was connected.
+                    self.require_allowed(inner, &known)?;
+                    self.folder_record(inner, Path::new(&known.url), branch)
+                        .await?
+                } else {
+                    self.remote_record(inner, &known.url, branch, shell).await?
+                }
+            }
+        };
+        self.store(inner, &record)
+    }
+
+    /// The record for a remote the person named or the connected one.
+    async fn remote_record(
+        &self,
+        inner: &Inner,
+        url: &str,
+        branch: Option<&str>,
+        shell: &ShellAsk,
+    ) -> Result<Record, Failure> {
         if let Some(name) = branch {
             valid_branch(inner, name).await?;
         }
         let url = effective_url(&inner.state_home, url).await?;
         allow_remote(inner, &self.link, &url, shell).await?;
         let (default, branches) = remote_heads(inner, &url).await?;
-        let branch = match branch {
-            Some(name) if !branches.is_empty() && !branches.iter().any(|seen| seen == name) => {
-                return Err(refuse_because(
-                    409,
-                    "branch-missing",
-                    &format!("The remote has no branch named {name}."),
-                ));
-            }
-            Some(name) => name.to_owned(),
-            None => default
-                .or_else(|| branches.first().cloned())
-                .unwrap_or_else(|| "main".to_owned()),
-        };
-        let record = Record {
+        let branch = pick_branch(default, &branches, branch)?;
+        Ok(Record {
             project: self.link.project_url(),
             url,
+            local: false,
             branch,
+        })
+    }
+
+    /// Choosing a folder is the permission for it, so the grant is kept here.
+    /// It is kept before the record, as a remote's is.
+    async fn connect_folder(
+        &self,
+        inner: &Inner,
+        chosen: &Path,
+        branch: Option<&str>,
+    ) -> Result<Value, Failure> {
+        let record = self.folder_record(inner, chosen, branch).await?;
+        RemoteGrants::new(&inner.state_home)
+            .allow(&project_url(&self.link), &record.url)
+            .map_err(|error| refuse(500, &format!("could not keep the permission: {error}")))?;
+        self.store(inner, &record)
+    }
+
+    /// The record for a folder: the top of a Git repository, on the branch
+    /// named, or on the one checked out there.
+    async fn folder_record(
+        &self,
+        inner: &Inner,
+        chosen: &Path,
+        branch: Option<&str>,
+    ) -> Result<Record, Failure> {
+        let not_repository = || {
+            refuse_because(
+                400,
+                "not-repository",
+                "Choose the top folder of a Git repository.",
+            )
         };
+        let root = plain_path(&chosen.canonicalize().map_err(|_| not_repository())?);
+        if !is_repository_top(&root).await? {
+            return Err(not_repository());
+        }
+        let url = root.to_str().ok_or_else(not_repository)?.to_owned();
+        let branch = match branch {
+            Some(name) => {
+                valid_branch(inner, name).await?;
+                let (default, branches) = remote_heads(inner, &url).await?;
+                pick_branch(default, &branches, Some(name))?
+            }
+            // A new repository has no commit yet, so the branch is not on
+            // the remote and is not checked for.
+            None => checked_out(&root).await?.ok_or_else(detached)?,
+        };
+        Ok(Record {
+            project: self.link.project_url(),
+            url,
+            local: true,
+            branch,
+        })
+    }
+
+    /// Keeps the agreement: refuses while a send is pending for another remote
+    /// or branch, creates the copy, publishes the record, answers the status.
+    fn store(&self, inner: &Inner, record: &Record) -> Result<Value, Failure> {
+        let previous = self.read()?;
         if previous
             .as_ref()
             .is_some_and(|old| old.url != record.url || old.branch != record.branch)
         {
             self.refuse_pending(previous.as_ref())?;
         }
-        let dir = self.copy_dir(&record);
+        let dir = self.copy_dir(record);
         fs::create_dir_all(&dir).map_err(|error| local_error("make the branch copy", &error))?;
         let _lock = lock(&dir, &inner.state_home)?;
-        self.copy(&record)
+        self.copy(record)
             .create(self.link.clone())
             .map_err(|error| failed(&error))?;
-        let bytes = serde_json::to_vec(&record)
+        let bytes = serde_json::to_vec(record)
             .map_err(|error| local_error("encode the branch connection", &error))?;
         librepaper_base::private_files::publish(&self.path, &bytes, "branch connection")
             .map_err(|error| refuse(500, &error))?;
@@ -398,13 +518,16 @@ impl Target {
         runtime: &tokio::runtime::Handle,
         action: Action,
     ) -> Result<Value, Failure> {
-        if let Action::Connect { url, branch, shell } = &action {
-            return runtime.block_on(self.connect(inner, url, branch.as_deref(), shell));
+        if let Action::Connect { place, branch, shell } = &action {
+            return runtime.block_on(self.connect(inner, place, branch.as_deref(), shell));
         }
         if matches!(action, Action::Disconnect) {
             return self.disconnect(inner);
         }
         let record = self.read()?.ok_or_else(not_connected)?;
+        if record.root().is_some_and(|root| !root.is_dir()) {
+            return Err(missing());
+        }
         let copy = self.copy(&record);
         let dir = self.copy_dir(&record);
         if !dir.is_dir() {
@@ -437,8 +560,13 @@ impl Target {
                 let comparison = runtime
                     .block_on(branch::review(&client, &copy, tip.as_deref()))
                     .map_err(|error| failed(&error))?;
-                serde_json::to_value(comparison)
-                    .map_err(|error| local_error("encode the comparison", &error))
+                let mut value = serde_json::to_value(comparison)
+                    .map_err(|error| local_error("encode the comparison", &error))?;
+                let dirty = runtime.block_on(uncommitted(&record))?;
+                if !dirty.is_empty() {
+                    value["uncommitted"] = json!(dirty);
+                }
+                Ok(value)
             }
             Action::File { path, review_token } => {
                 waiting()?;
@@ -467,6 +595,7 @@ impl Target {
                     }
                     FolderDirection::ToTarget => {
                         self.require_allowed(inner, &record)?;
+                        runtime.block_on(ready_for_push(&record))?;
                         runtime.block_on(send(
                             &client,
                             &copy,
@@ -512,6 +641,77 @@ fn missing() -> Failure {
         "missing",
         "The local copy of the branch is gone. Connect again.",
     )
+}
+
+fn detached() -> Failure {
+    refuse_because(
+        409,
+        "detached",
+        "No branch is checked out in this repository. Check out a branch first.",
+    )
+}
+
+/// The branch the remote has, when the person named one: the default when
+/// none is named. A remote with no branch yet takes any name.
+fn pick_branch(
+    default: Option<String>,
+    branches: &[String],
+    named: Option<&str>,
+) -> Result<String, Failure> {
+    match named {
+        Some(name) if !branches.is_empty() && !branches.iter().any(|seen| seen == name) => {
+            Err(refuse_because(
+                409,
+                "branch-missing",
+                &format!("The remote has no branch named {name}."),
+            ))
+        }
+        Some(name) => Ok(name.to_owned()),
+        None => Ok(default
+            .or_else(|| branches.first().cloned())
+            .unwrap_or_else(|| "main".to_owned())),
+    }
+}
+
+/// The branch checked out in `root`, or None when HEAD is detached, as during
+/// a paused rebase.
+async fn checked_out(root: &Path) -> Result<Option<String>, Failure> {
+    let output = git_run(root, Limit::Local, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
+    match output.code {
+        0 => Ok(Some(output.text())),
+        1 => Ok(None),
+        _ => Err(declined(&output)),
+    }
+}
+
+/// The tracked files whose latest edits are in no commit, when the folder has
+/// the connected branch checked out. They are not part of the branch yet, and
+/// Git takes no push while there are any.
+async fn uncommitted(record: &Record) -> Result<Vec<String>, Failure> {
+    let Some(root) = record.root() else {
+        return Ok(Vec::new());
+    };
+    if checked_out(root).await?.as_deref() != Some(record.branch.as_str()) {
+        return Ok(Vec::new());
+    }
+    uncommitted_paths(root, false).await
+}
+
+/// Before a push to a folder: a branch is checked out there, and no edit
+/// would be left behind by it.
+async fn ready_for_push(record: &Record) -> Result<(), Failure> {
+    let Some(root) = record.root() else {
+        return Ok(());
+    };
+    if checked_out(root).await?.is_none() {
+        return Err(detached());
+    }
+    let paths = uncommitted(record).await?;
+    if paths.is_empty() {
+        Ok(())
+    } else {
+        Err(ConflictReply::Dirty { paths }.reply())
+    }
 }
 
 /// Git runs in the bare repository and is told so outright: a repository it
@@ -662,15 +862,19 @@ async fn send(
         "--force-with-lease={head}:{}",
         built.parent.as_deref().unwrap_or_default()
     );
-    let output = pinned(
-        copy,
-        &record.url,
-        &["push", &lease, "--", "@APPROVED_ORIGIN@", &refspec],
-        &["push", "origin", &lease, &refspec],
-    )
-    .await?;
+    // A folder with this branch checked out is updated too, and Git refuses
+    // when an edit would be lost. The setting is for this push only, so the
+    // folder's own config is left alone.
+    const UPDATE_WORKTREE: &str =
+        "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack";
+    let mut args = vec!["push", lease.as_str()];
+    if record.root().is_some() {
+        args.push(UPDATE_WORKTREE);
+    }
+    args.extend(["--", "@APPROVED_ORIGIN@", refspec.as_str()]);
+    let output = pinned(copy, &record.url, &args, &["push", "origin", &lease, &refspec]).await?;
     if !output.success() {
-        return Err(push_failure(&output));
+        return Err(push_failure(&output, record.root().is_some()));
     }
     let tracking = format!("refs/remotes/origin/{}", record.branch);
     let moved = bare(copy, &["update-ref", &tracking, &built.oid]).await?;
@@ -682,7 +886,7 @@ async fn send(
 
 /// Why the remote did not take the push. Someone else pushing first is for
 /// the person to check again; a hook or a protected branch has its own words.
-fn push_failure(output: &Output) -> Failure {
+fn push_failure(output: &Output, local: bool) -> Failure {
     let said = output.said();
     if remote::behind(&said) {
         return refuse_because(
@@ -691,7 +895,7 @@ fn push_failure(output: &Output) -> Failure {
             "The branch changed since it was checked. Check again.",
         );
     }
-    if remote::classify(&said).is_some() {
+    if !local && remote::classify(&said).is_some() {
         return remote_failure(output);
     }
     let text = words(output);
@@ -704,6 +908,9 @@ fn push_failure(output: &Output) -> Failure {
         .filter(|line| !line.is_empty())
         .collect();
     let why: String = lines.join(" ").chars().take(400).collect();
+    if local {
+        return refuse_because(409, "worktree-refused", &why);
+    }
     refuse_because(
         409,
         "push-refused",

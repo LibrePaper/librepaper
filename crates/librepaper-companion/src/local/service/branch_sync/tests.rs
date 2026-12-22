@@ -54,13 +54,29 @@ impl Fixture {
     /// Connects to `url`, as the route would after validating it.
     async fn connect_to(&self, url: &str, branch: Option<&str>) -> Result<Value, Failure> {
         let shell = ShellAsk::default();
+        let place = Place::Remote(url.to_owned());
         self.target()
-            .connect(&self.inner, url, branch, &shell)
+            .connect(&self.inner, &place, branch, &shell)
             .await
     }
 
     async fn connect(&self, branch: Option<&str>) -> Result<Value, Failure> {
         self.connect_to(text(&self.bare), branch).await
+    }
+
+    /// Connects the folder at `path`, as the chooser would after a pick.
+    async fn connect_folder(&self, path: &Path, branch: Option<&str>) -> Result<Value, Failure> {
+        self.target()
+            .connect_folder(&self.inner, path, branch)
+            .await
+    }
+
+    /// A clone of the remote in a folder whose name has a space, an apostrophe,
+    /// `=` and an accent.
+    fn local_clone(&self) -> PathBuf {
+        let name = "my paper=l'été";
+        plain_git(self.scratch.path(), &["clone", "-q", text(&self.bare), name]);
+        self.scratch.path().join(name)
     }
 
     fn seed(&self) -> PathBuf {
@@ -389,6 +405,272 @@ async fn an_empty_repository_gets_its_first_commit() {
         plain_git(&empty, &["ls-tree", "--name-only", "main"]),
         "main.tex\npaper.tex"
     );
+}
+
+/// The folder's commit, as the `main` the remote and the folder agree on.
+fn head_of(folder: &Path) -> String {
+    plain_git(folder, &["rev-parse", "HEAD"])
+}
+
+#[tokio::test]
+async fn a_folder_commits_reach_the_project_and_a_push_updates_its_checkout() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    let canonical = folder.canonicalize().unwrap();
+    let status = fixture.connect_folder(&folder, None).await.unwrap();
+    assert_eq!(status["local"], true);
+    assert_eq!(status["url"], text(&canonical));
+    assert_eq!(status["branch"], "main");
+
+    fs::write(folder.join("folder.tex"), "from the folder\n").unwrap();
+    plain_git(&folder, &["add", "-A"]);
+    plain_git(&folder, &["commit", "-m", "Folder"]);
+    let review = fixture.check().await;
+    assert_eq!(kind(&review, "folder.tex").as_deref(), Some("import"));
+    let (code, status) = fixture.apply(&review, &["folder.tex"], "toProject").await;
+    assert_eq!(code, 200, "{status}");
+    assert!(fixture.site.last_post().contains("folder.tex"));
+
+    let review = fixture.check().await;
+    let (code, status) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(code, 200, "{status}");
+    assert_eq!(
+        fs::read_to_string(folder.join("paper.tex")).unwrap(),
+        "project\n"
+    );
+    assert_eq!(plain_git(&folder, &["status", "--porcelain"]), "");
+    let config = std::process::Command::new("git")
+        .current_dir(&folder)
+        .args(["config", "--local", "--get-regexp", "receive"])
+        .output()
+        .unwrap();
+    assert!(config.stdout.is_empty());
+    let (_, status) = fixture.send("status", json!({})).await;
+    assert_eq!(status["local"], true);
+    assert_eq!(status["url"], text(&canonical));
+}
+
+#[tokio::test]
+async fn uncommitted_edits_block_a_push_but_not_a_pull() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    fixture.connect_folder(&folder, None).await.unwrap();
+    fs::write(folder.join("main.tex"), "edited here\n").unwrap();
+
+    let review = fixture.check().await;
+    assert_eq!(review["uncommitted"], json!(["main.tex"]));
+    assert_eq!(kind(&review, "main.tex"), None);
+    let before = head_of(&folder);
+    let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("dirty")),
+        "{refused}"
+    );
+    assert_eq!(refused["paths"], json!(["main.tex"]));
+    assert_eq!(head_of(&folder), before);
+    assert_eq!(
+        fs::read_to_string(folder.join("main.tex")).unwrap(),
+        "edited here\n"
+    );
+
+    // Another file, committed on its own, still comes into the project.
+    fs::write(folder.join("other.tex"), "folder\n").unwrap();
+    plain_git(&folder, &["add", "other.tex"]);
+    plain_git(&folder, &["commit", "-m", "Other"]);
+    let review = fixture.check().await;
+    assert_eq!(review["uncommitted"], json!(["main.tex"]));
+    let (code, status) = fixture.apply(&review, &["other.tex"], "toProject").await;
+    assert_eq!(code, 200, "{status}");
+    assert!(fixture.site.last_post().contains("other.tex"));
+
+    plain_git(&folder, &["add", "main.tex"]);
+    plain_git(&folder, &["commit", "-m", "Edit"]);
+    let review = fixture.check().await;
+    assert!(review.get("uncommitted").is_none(), "{review}");
+}
+
+#[tokio::test]
+async fn a_push_lands_on_the_connected_branch_while_another_is_checked_out() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    fixture.connect_folder(&folder, None).await.unwrap();
+    plain_git(&folder, &["checkout", "-b", "dev"]);
+    fs::write(folder.join("main.tex"), "edited\n").unwrap();
+
+    let review = fixture.check().await;
+    assert!(review.get("uncommitted").is_none(), "{review}");
+    let (code, status) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(code, 200, "{status}");
+    assert_eq!(plain_git(&folder, &["show", "main:paper.tex"]), "project");
+    assert_eq!(
+        plain_git(&folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "dev"
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("main.tex")).unwrap(),
+        "edited\n"
+    );
+}
+
+#[tokio::test]
+async fn an_untracked_file_in_the_way_refuses_the_push() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    fixture.connect_folder(&folder, None).await.unwrap();
+    fs::write(folder.join("paper.tex"), "mine\n").unwrap();
+    let before = head_of(&folder);
+    let review = fixture.check().await;
+
+    let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("worktree-refused")),
+        "{refused}"
+    );
+    assert!(!refused["error"].as_str().unwrap().is_empty());
+    assert_eq!(head_of(&folder), before);
+    assert_eq!(fs::read_to_string(folder.join("paper.tex")).unwrap(), "mine\n");
+}
+
+#[tokio::test]
+async fn a_commit_made_after_the_check_is_reported_as_changed() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    fixture.connect_folder(&folder, None).await.unwrap();
+    let review = fixture.check().await;
+
+    fs::write(folder.join("later.tex"), "later\n").unwrap();
+    plain_git(&folder, &["add", "-A"]);
+    plain_git(&folder, &["commit", "-m", "Later"]);
+    let later = head_of(&folder);
+    let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("changed")),
+        "{refused}"
+    );
+    assert_eq!(head_of(&folder), later);
+}
+
+#[tokio::test]
+async fn a_detached_folder_is_refused_until_it_has_a_branch() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.local_clone();
+    plain_git(&folder, &["checkout", "--detach"]);
+    let (code, refused) = fixture.connect_folder(&folder, None).await.unwrap_err();
+    assert_eq!((code, &refused["reason"]), (409, &json!("detached")));
+    assert!(!fixture.target().path.exists());
+
+    plain_git(&folder, &["checkout", "main"]);
+    fixture.connect_folder(&folder, None).await.unwrap();
+    plain_git(&folder, &["checkout", "--detach"]);
+    let review = fixture.check().await;
+    let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("detached")),
+        "{refused}"
+    );
+}
+
+#[tokio::test]
+async fn a_plain_folder_or_a_subfolder_is_not_a_repository_top() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n")]).await;
+    let plain = fixture.scratch.path().join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    let folder = fixture.local_clone();
+    let sub = folder.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    let sub = sub.canonicalize().unwrap();
+    let link = project_url(&fixture.target().link);
+
+    for path in [&plain, &sub] {
+        let (code, refused) = fixture.connect_folder(path, None).await.unwrap_err();
+        assert_eq!(
+            (code, &refused["reason"]),
+            (400, &json!("not-repository")),
+            "{refused}"
+        );
+        assert!(!RemoteGrants::new(&fixture.inner.state_home).allows(&link, text(path)));
+    }
+    assert!(!fixture.target().path.exists());
+}
+
+#[tokio::test]
+async fn a_new_repository_gets_its_first_commit_on_its_branch() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    let folder = fixture.scratch.path().join("new paper");
+    fs::create_dir_all(&folder).unwrap();
+    plain_git(&folder, &["init", "-b", "trunk"]);
+    let status = fixture.connect_folder(&folder, None).await.unwrap();
+    assert_eq!(status["branch"], "trunk");
+
+    let review = fixture.check().await;
+    let (code, status) = fixture
+        .apply(&review, &["main.tex", "paper.tex"], "toTarget")
+        .await;
+    assert_eq!(code, 200, "{status}");
+    assert_eq!(
+        plain_git(&folder, &["ls-tree", "--name-only", "HEAD"]),
+        "main.tex\npaper.tex"
+    );
+    assert_eq!(
+        fs::read_to_string(folder.join("paper.tex")).unwrap(),
+        "project\n"
+    );
+}
+
+#[tokio::test]
+async fn the_connect_route_names_the_folder_or_the_connected_one() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n")]).await;
+    let (code, body) = fixture.send("connect", json!({})).await;
+    assert_eq!((code, &body["reason"]), (409, &json!("not-connected")), "{body}");
+    let (code, body) = fixture
+        .send("connect", json!({"url": text(&fixture.bare), "folder": true}))
+        .await;
+    assert_eq!(code, 400, "{body}");
+
+    let folder = fixture.local_clone();
+    let canonical = folder.canonicalize().unwrap();
+    plain_git(&folder, &["branch", "dev"]);
+    fixture.connect_folder(&folder, None).await.unwrap();
+    let (code, status) = fixture.send("connect", json!({"branch": "dev"})).await;
+    assert_eq!(code, 200, "{status}");
+    assert_eq!(status["branch"], "dev");
+    assert_eq!(status["local"], true);
+
+    fs::remove_dir_all(&folder).unwrap();
+    let (_, status) = fixture.send("status", json!({})).await;
+    assert_eq!(status["missing"], true);
+    assert_eq!(status["url"], text(&canonical));
 }
 
 #[tokio::test]

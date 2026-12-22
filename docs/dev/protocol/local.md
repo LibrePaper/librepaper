@@ -26,7 +26,7 @@ ago. An older major stops being answered after that.
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 | `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
 | `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder; every Git transfer and file read needs the `review_token` of a check; `pending_id` in the status |
-| `3.8.0` | Unreleased | — | Experiment: `branch/...` routes to sync a branch of a remote repository as a set of files |
+| `3.8.0` | Unreleased | — | Experiment: `branch/...` routes to sync a branch of a remote repository or a folder on this computer as a set of files |
 
 ## Git connection routes (3.4.0)
 
@@ -141,18 +141,19 @@ transfer, or change of folder until the saved request settles.
 ### Branch routes (experiment)
 
 An experiment, not part of the stable protocol: a project syncs with one branch
-of a remote Git repository as a set of files, beside `connections/*`. All are
-authenticated POST routes whose body carries `project`.
+of a Git repository as a set of files, beside `connections/*`. The repository is a
+remote or a folder on this computer; the status of a folder has `local: true`. All
+are authenticated POST routes whose body carries `project`.
 
 | Route | Additional body fields | Reply |
 | --- | --- | --- |
-| `branch/status` | | `{connected, signed_in, pending}`, with `url` (no credentials), `branch`, `pending_id`, and `missing` when the local copy is gone |
-| `branch/connect` | `url`, optional `branch` | Status. Without `branch`, the remote's default branch, or `main` for an empty repository. May answer 403 `ask` like `connections/connect`. 409 `branch-missing` when the repository has branches but not this one. |
+| `branch/status` | | `{connected, signed_in, pending}`, with `url` (no credentials, or the folder's path), `branch`, `pending_id`, `local` for a folder, and `missing` when the local copy or the folder is gone |
+| `branch/connect` | `url` or `folder: true`, optional `branch` | Status. `url` connects a remote, as before; `folder: true` opens the folder chooser and choosing a folder is the permission. Without `branch`, a remote's default branch (or `main` for an empty repository), or a folder's checked out branch. Neither: the connected repository again, to switch branch or restore a lost copy (409 `not-connected` when there is none). A cancelled chooser answers the status. 400 when both are given, 400 `not-repository` for a folder that is not the top of a Git working tree, 409 `detached` when no branch is checked out. May answer 403 `ask` like `connections/connect`. 409 `branch-missing` when the repository has branches but not this one. |
 | `branch/branches` | | `{branches, default}` of the connected remote |
 | `branch/disconnect` | | Status. Refused with 409 `pending` while a send is pending. |
-| `branch/check` | | `{review_token, rows, empty_target}`, after fetching. A row `combined` is a file both sides changed in different places. |
+| `branch/check` | | `{review_token, rows, empty_target}`, after fetching. A row `combined` is a file both sides changed in different places. For a folder with the connected branch checked out, `uncommitted: [paths]` lists tracked files with edits in no commit; it is left out otherwise. |
 | `branch/file` | `path`, `review_token` | `{oldText, newText, mergedText, conflicts, binary, tooLarge}`, from the last check |
-| `branch/apply` | `review_token`, `paths`, `direction`, `reviewed_deletions`, `leave`, optional `message` | Status. A push answers 409 `changed` when someone else pushed since the check, and 409 `push-refused` with the remote's words when it refused. |
+| `branch/apply` | `review_token`, `paths`, `direction`, `reviewed_deletions`, `leave`, optional `message` | Status. A push answers 409 `changed` when someone else pushed since the check, and 409 `push-refused` with the remote's words when it refused. A push to a folder answers 409 `dirty` with `paths` when a tracked file has edits in no commit, 409 `detached` when no branch is checked out, and 409 `worktree-refused` with Git's words in `error` when Git would not update the folder. A pull is not affected by uncommitted edits. |
 | `branch/retry` | `pending_id` | Status after settling the identified push |
 
 ## Run directory (3.2.0)
