@@ -973,6 +973,28 @@ impl Command for SourceChangeCommand<'_> {
         evidence: &'a Evidence,
     ) -> futures_util::future::BoxFuture<'a, std::result::Result<Self::Output, CommandError>> {
         Box::pin(async move {
+            // Uploads can be pruned after the client saved its pending push.
+            // Check them again under the same document transaction that
+            // installs the source, so a stale digest can never enter the tree.
+            let digests = self
+                .change
+                .put_binary
+                .iter()
+                .filter_map(|file| hex::decode(&file.hash).ok())
+                .collect::<Vec<_>>();
+            if digests.len() != self.change.put_binary.len() {
+                return Err(CommandError::Conflict("invalid binary asset digest".into()));
+            }
+            if self
+                .catalog
+                .missing_assets_in_transaction(tx, self.document_id, &digests)
+                .await?
+                != 0
+            {
+                return Err(CommandError::Conflict(
+                    "one or more binary assets are no longer available; upload the reviewed bytes again".into(),
+                ));
+            }
             // A change with nothing in it produces no source, and then the
             // "after" identity is the one it started from.
             let after_digest = evidence
