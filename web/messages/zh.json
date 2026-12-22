@@ -4031,6 +4031,7 @@
   "syncprovider_version": "从 {target} pull",
   "syncprovider_connect_failed": "无法连接到同步目标。",
   "syncprovider_disconnect_failed": "无法断开与同步目标的连接。",
+  "syncprovider_status_failed": "无法读取同步目标的连接状态。",
   "syncprovider_preview_failed": "无法检查更改。",
   "syncprovider_history_unavailable": "此同步目标不提供历史记录。",
   "syncprovider_ignore_unavailable": "此同步目标不提供忽略规则。",

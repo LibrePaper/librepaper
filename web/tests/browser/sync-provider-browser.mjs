@@ -25,11 +25,17 @@ try {
 
     window.calls = [];
     function createAdapter({ project }) {
+      let pendingId = "interrupted-transfer";
       let done = false;
       let ignore = "draft/";
       let entries = [];
       return {
-        capabilities: () => ({ cancel: false }),
+        capabilities: () => ({ cancel: false, recover: true }),
+        status: async () => ({ connected: true, pending_id: pendingId }),
+        retry: (id) => {
+          window.calls.push(["retry", id]);
+          pendingId = "";
+        },
         connect: () => window.calls.push(["connect", project]),
         snapshot: () => ({
           revision: done ? "next" : "reviewed",
@@ -86,7 +92,12 @@ try {
   await until("registered sync target appears", () => tab.evaluate("Boolean(document.querySelector('.sync-provider option[value=test-target]'))"), 10000);
   const click = (label, scope = "document") => tab.evaluate(`[...${scope}.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)}).click()`);
   await tab.evaluate(`const select = document.querySelector('.sync-provider select'); select.value = 'test-target'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
-  await click("Connect");
+  await until("restored provider recovery", () => tab.evaluate("document.body.innerText.includes('Retry interrupted transfer')"), 5000);
+  assert.equal(await tab.evaluate("window.calls.some(([command]) => command === 'connect')"), false);
+  assert.equal(await tab.evaluate("document.body.innerText.includes('remove.md')"), false);
+  await click("Retry interrupted transfer");
+  assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'retry')"),
+    ["retry", "interrupted-transfer"]);
   await until("default provider review", () => tab.evaluate("document.body.innerText.includes('remove.md')"), 5000);
   await tab.evaluate("document.querySelector('button[aria-label*=remove]').click()");
   await until("default provider comparison", () => tab.evaluate("Boolean(window.diff)"), 5000);
