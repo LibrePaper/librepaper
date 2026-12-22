@@ -16,9 +16,10 @@ const progress = (events, phase) => {
 const text = (entry) => entry == null ? null : new TextDecoder().decode(entry.bytes);
 
 async function sandbox(t, definition) {
-  const { state, context, connectArgs, native, firstDirection, firstOptions, renameDeletions, retryId } = syncTransportFixtures[definition.id](t);
+  const { state, context, connectArgs, whole, firstDirection, firstOptions, renameDeletions, retryId } = syncTransportFixtures[definition.id](t);
   const sync = createProviderSync(definition, context);
-  const plan = (direction, options = {}) => sync.plan(direction, { native, ...options });
+  // A target that moves everything at once cannot take part of a comparison.
+  const plan = (direction, { rows, ...options } = {}) => sync.plan(direction, whole ? options : { ...options, rows });
   const id = (side, path) => state.file(side, path)?.id;
   const content = (side, path) => text(state.file(side, path));
   const apply = (direction, options, callbacks) => sync.apply(plan(direction, options), callbacks);
@@ -41,7 +42,7 @@ async function sandbox(t, definition) {
     assert.deepEqual(state.writes.map(({ side, path }) => [side, path]), [["target", "first.md"]]);
   }
 
-  return { sync, plan, apply, state, id, content, firstSync, context, renameDeletions, retryId };
+  return { sync, plan, apply, state, id, content, firstSync, context, renameDeletions, retryId, whole };
 }
 
 test("the shared contract has transport fixtures for exactly the registered adapters", () => {
@@ -125,7 +126,7 @@ for (const definition of syncProviders) {
     });
 
     await t.test("conflict review keeps both versions until a deliberate resolution", async (t) => {
-      const { sync, plan, state, id, content, firstSync } = await sandbox(t, definition);
+      const { sync, plan, state, id, content, firstSync, whole } = await sandbox(t, definition);
       await firstSync();
       const local = state.put("project", "paper.md", "project edit\n");
       const remote = state.put("target", "paper.md", "target edit\n");
@@ -135,13 +136,11 @@ for (const definition of syncProviders) {
       assert.equal(diff.old, "project edit\n");
       assert.equal(diff.new, "target edit\n");
       const untouched = state.writes.length;
-      let selection;
-      try {
-        selection = plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] });
-      } catch (error) {
-        assert.equal(error.code, "selection");
+      if (whole) {
+        assert.throws(() => sync.plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] }), { code: "selection" });
+      } else {
+        assert.ok(plan("toProject", { rows: [{ path: "paper.md", action: "skip" }] }).rows.every(({ action }) => action === "skip"));
       }
-      if (selection) assert.ok(selection.rows.every(({ action }) => action === "skip"));
       assert.equal(state.writes.length, untouched);
       assert.equal(content("project", "paper.md"), "project edit\n");
       assert.equal(content("target", "paper.md"), "target edit\n");
@@ -209,7 +208,7 @@ for (const definition of syncProviders) {
     });
 
     await t.test("versioned ignore rules exclude changes on both sides", async (t) => {
-      const { sync, plan, state, content, firstSync } = await sandbox(t, definition);
+      const { sync, plan, state, content, firstSync, whole } = await sandbox(t, definition);
       await firstSync();
       state.put("project", "cache/private.md", "private project cache");
       state.put("target", "cache/target.md", "private target cache");
@@ -224,7 +223,7 @@ for (const definition of syncProviders) {
       const reviewed = await sync.refresh();
       assert.equal((await sync.readIgnore()).text, "cache/\n");
       assert.ok(reviewed.rows.every(({ path }) => !path.startsWith("cache/")));
-      assert.throws(() => plan("toTarget", { rows: [{ path: "cache/private.md", action: "export" }] }), { code: "selection" });
+      if (!whole) assert.throws(() => plan("toTarget", { rows: [{ path: "cache/private.md", action: "export" }] }), { code: "selection" });
       assert.equal(content("project", "cache/private.md"), "private project cache");
       assert.equal(content("target", "cache/target.md"), "private target cache");
       assert.equal(content("target", "cache/private.md"), null);
@@ -297,7 +296,7 @@ for (const definition of syncProviders) {
       const application = sync.apply(approved);
       await Promise.race([gate.entered, application.then(() => assert.fail("transfer ended before cancellation"))]);
       try {
-        assert.equal(sync.cancel(), sync.capabilities().cancel !== false);
+        assert.equal(sync.cancel(), sync.capabilities.cancel);
         assert.equal(content("project", "paper.md"), "original\n");
       } finally {
         gate.release(false);
@@ -417,8 +416,7 @@ test("registering a new provider uses the existing picker and transfer workflow"
     id: "another-provider",
     name: "Another provider",
     createAdapter: ({ account }) => ({
-      capabilities: () => ({}),
-      snapshot: () => ({ revision: account, rows: [{ path: "notes.md", kind: "export", action: "export", local: { hash: "notes" }, remote: null }] }),
+      snapshot: () => ({ revision: account, rows: [{ path: "notes.md", kind: "export", local: { hash: "notes" }, remote: null }] }),
       apply: (plan) => { delivered = plan; },
     }),
   };

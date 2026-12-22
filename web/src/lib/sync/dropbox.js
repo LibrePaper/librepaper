@@ -12,7 +12,10 @@ const encoder = new TextEncoder();
  * @param {{ slug: string, linkKey?: string, folder?: string, client?: ReturnType<typeof import('../dropbox/api.js').createDropboxClient> }} context
  */
 export function createDropboxAdapter({ slug, linkKey = "", folder = "", client = null }) {
+  // The reviewed rows back read(); the retained operation lets a failed
+  // transfer resume without repeating what already finished.
   let reviewed = null;
+  /** @type {{ id: string, completedPaths: Set<string>, projectChange: object } | null} */
   let operation = null;
 
   function connectedClient() {
@@ -26,15 +29,17 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
 
   const history = createSyncHistory(() => cacheKey("history"));
 
-  async function transfer({ plan, completedPaths, projectChange }, { signal, onProgress }) {
+  async function transfer(plan, { signal, onProgress }) {
     const rows = [...plan.rows].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
-    const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, { signal, onProgress, completedPaths, projectChange });
+    const { completedPaths, projectChange } = operation;
+    const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, {
+      signal, onProgress, completedPaths, projectChange, ignoreRevision: plan.snapshot.ignoreRevision,
+    });
     operation = null;
     return result;
   }
 
   return {
-    capabilities: () => ({ connect: true, disconnect: true, pull: true, push: true, read: true, history: true, ignore: true, cancel: true, retry: true }),
     async connect(authorizedClient = null) {
       const next = authorizedClient ?? client ?? await authorize();
       if (next !== client) {
@@ -53,9 +58,8 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
     },
     async snapshot() {
       const scope = connectedClient();
-      const { rows, ignoreRevision } = await previewSnapshot(slug, scope, folder, linkKey);
-      const emptyTarget = rows.some((row) => row.emptyTarget);
-      const revision = await sha256Hex(encoder.encode(JSON.stringify({ slug, account: scope.accountId, folder, rows, ignoreRevision })));
+      const { rows, emptyTarget, ignoreRevision } = await previewSnapshot(slug, scope, folder, linkKey);
+      const revision = await sha256Hex(encoder.encode(JSON.stringify({ slug, account: scope.accountId, folder, rows, emptyTarget, ignoreRevision })));
       const reviewedRows = rows.map((row) => {
         const { local, remote } = row;
         if (row.kind !== "conflict" || !local?.hash || !remote?.hash || !remote.rev) return row;
@@ -71,18 +75,15 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
     async read(path, revision) {
       const row = reviewed?.revision === revision ? reviewed.rows.find((file) => file.path === path) : null;
       if (!row) throw Object.assign(new Error(`Reviewed file changed: ${path}`), { stale: true });
-      const result = await differences(slug, connectedClient(), folder, row, linkKey);
-      if ("local" in result) return { old: result.local, new: result.remote };
-      return result;
+      return differences(slug, connectedClient(), folder, row, linkKey);
     },
     apply(plan, options) {
-      const completedPaths = new Set();
-      operation = { plan, completedPaths, projectChange: { request: null, refusal: null, batch: null } };
-      return transfer(operation, options);
+      operation = { id: plan.operationId, completedPaths: new Set(), projectChange: { request: null, refusal: null, batch: null } };
+      return transfer(plan, options);
     },
     retry(operationId, options) {
-      if (operation?.plan.operationId !== operationId) throw new Error("Dropbox operation is unavailable");
-      return transfer(operation, options);
+      if (operation?.id !== operationId) throw new Error("Dropbox operation is unavailable");
+      return transfer(options.plan, options);
     },
     history: () => client ? history.list() : [],
     recordHistory: (plan) => history.record(plan, folder),

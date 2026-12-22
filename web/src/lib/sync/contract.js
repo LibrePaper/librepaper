@@ -1,34 +1,30 @@
 /**
  * @typedef {"toProject" | "toTarget"} SyncDirection
  * @typedef {"import" | "export" | "deleteLocal" | "deleteRemote" | "skip"} SyncAction
- * @typedef {{path?: string, hash?: string, kind?: string, blocked?: boolean, [key: string]: any}} SyncFile
+ * @typedef {"import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "same" | "blocked"} SyncKind
+ * @typedef {{path?: string, hash?: string, blocked?: boolean, [key: string]: any}} SyncFile
+ * The adapter reports `kind`; the orchestrator alone fills in `action` and
+ * `emptyTarget`. Adapters leave ignored files out.
  * @typedef {{
  *   path: string,
- *   kind: string,
- *   action?: SyncAction | string | null,
+ *   kind: SyncKind,
+ *   action?: SyncAction | null,
  *   local?: SyncFile | boolean | null,
  *   remote?: SyncFile | boolean | null,
- *   allowedActions?: readonly SyncAction[],
  *   emptyTarget?: boolean,
- *   ignored?: boolean,
  *   choiceRevision?: string,
  *   [key: string]: any,
  * }} SyncRow
  * @typedef {{path: string, action?: string | null}} SyncChoice
  * @typedef {ReadonlyMap<string, string | null> | readonly SyncChoice[]} SyncChoices
+ * `transfers` is for a target that moves everything in a direction at once or
+ * nothing (Git): it lists the rows of each direction.
  * @typedef {{
  *   revision: string,
  *   rows?: readonly SyncRow[],
- *   project?: readonly (SyncFile & {path: string})[],
- *   target?: readonly (SyncFile & {path: string})[],
- *   base?: Record<string, string | {hash: string}>,
- *   ignored?: Iterable<string> | ((path: string) => boolean),
  *   emptyTarget?: boolean,
  *   unavailable?: boolean,
- *   native?: boolean,
- *   nativeRows?: Partial<Record<SyncDirection, readonly SyncRow[]>>,
- *   nativeAlternatives?: Record<string, Partial<Record<SyncDirection, readonly SyncRow[]>>>,
- *   nativeDeletions?: Partial<Record<SyncDirection, readonly string[]>>,
+ *   transfers?: {toProject?: readonly SyncRow[], toTarget?: readonly SyncRow[]},
  *   [key: string]: any,
  * }} SyncSnapshot
  * @typedef {Readonly<SyncSnapshot & {rows: readonly Readonly<SyncRow>[]}>} SyncReview
@@ -36,7 +32,6 @@
  *   rows?: SyncChoices,
  *   reviewedDeletions?: Iterable<string>,
  *   message?: string,
- *   nativeAlternative?: string,
  *   [key: string]: any,
  * }} SyncPlanOptions
  * @typedef {Readonly<{
@@ -63,12 +58,15 @@
  *   plan?: SyncPlan,
  * }} SyncOperationContext
  * @typedef {{
- *   connect?: boolean, disconnect?: boolean, read?: boolean, history?: boolean,
- *   ignore?: boolean, retry?: boolean, cancel?: boolean, pull?: boolean, push?: boolean,
- *   recover?: boolean, [key: string]: any,
+ *   connect: boolean, disconnect: boolean, read: boolean, history: boolean,
+ *   ignore: boolean, retry: boolean, recover: boolean, cancel: boolean,
  * }} SyncCapabilities
+ * `recover: true` means the target remembers an interrupted transfer itself, so
+ * retry() takes the pending id its status reports, also after a reload.
+ * `cancel: false` means a dispatched transfer cannot be stopped (default true).
  * @typedef {{
- *   capabilities: () => SyncCapabilities,
+ *   recover?: boolean,
+ *   cancel?: boolean,
  *   connect?: (...args: any[]) => any,
  *   disconnect?: (...args: any[]) => any,
  *   status?: (...args: any[]) => any,
