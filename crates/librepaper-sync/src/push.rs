@@ -858,9 +858,7 @@ fn sync_changes(
             changes.deleted.retain(|path| !sparse.contains(path));
         }
     }
-    if git.is_none() && !changes.deleted.is_empty()
-        && !state.files.keys().any(|path| found.files.contains_key(path))
-    {
+    if git.is_none() && !changes.deleted.is_empty() && found.files.is_empty() {
         return Err(Error::Invalid(
             "none of the previously synced files remain in this folder; review the folder before deleting project files".into(),
         ));
