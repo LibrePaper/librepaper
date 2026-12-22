@@ -11,11 +11,10 @@ import { rangeOf, sinceMet } from "./negotiate.js";
 /// out has not been approved yet. Any other 400 means the sign-in expired.
 export const LOGIN_PENDING = "sign in and approve the code, then retry";
 
-/// The wire version of the Git panel's end-to-end routes: to-repository and
-/// to-project, the file and branch routes, and the incoming and outgoing lists
-/// of the check.
-const PANEL_SINCE = "3.5.0";
-const PENDING_ID_SINCE = "3.7.0";
+/// The wire version of the Git panel's routes: the check and its review token,
+/// to-repository and to-project, the file, branch, merge and ignore routes, and
+/// the pending id of an interrupted send. An older app is refused by `send`.
+const PANEL_SINCE = "3.7.0";
 
 const route = (step = "") => `connections${step ? `/${step}` : ""}`;
 
@@ -69,40 +68,20 @@ export async function chooseLocalRepository(project) {
   return response.json();
 }
 
-/** Takes in the repository's changes as named versions of the project. A
- * 409 with `reason: "pending"` means an earlier send to the project was
- * interrupted and `retryConnection` settles it first.
- * @param {string} project
- * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true } } | { stopped: "conflicts", status: object }>} */
-export async function pullConnection(project, reviewToken = "") {
-  const response = await send("POST", route("pull"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) } });
-  return response.json();
-}
-
-/** Sends the project's named versions to the repository.
- * @param {string} project
- * @returns {Promise<{ status: object, pushed: "pushed" | "up-to-date" } | { stopped: "conflicts", status: object }>} */
-export async function pushConnection(project, reviewToken = "") {
-  const response = await send("POST", route("push"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) } });
-  return response.json();
-}
-
-/** Settles the identified send to the project that was interrupted.
- * @param {string} project @param {string} [pendingId] Legacy clients can omit this ID.
+/** Settles the identified send to the project that was interrupted. A 409 with
+ * `reason: "pending"` on a transfer means one is waiting to be settled first.
+ * @param {string} project @param {string} pendingId
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true } }>} */
 export async function retryConnection(project, pendingId) {
-  const response = await send("POST", route("retry"), { jsonBody: { project, pending_id: pendingId } });
+  const response = await send("POST", route("retry"), { jsonBody: { project, pending_id: pendingId }, since: PANEL_SINCE });
   return response.json();
 }
 
 /** Keeps one side of the lines that conflict in a file during a merge.
- * `incoming` is the side being merged in and `current` is the branch; the
- * older `project` and `repository` keep their meaning.
- * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep @param {string} [revision] */
+ * `incoming` is the side being merged in and `current` is the branch.
+ * @param {string} project @param {string} path @param {"incoming" | "current"} keep @param {string} revision */
 export async function resolveConnection(project, path, keep, revision) {
-  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}) };
-  const needsPanel = keep === "incoming" || keep === "current" || Boolean(revision);
-  const response = await send("POST", route("resolve"), needsPanel ? { jsonBody, since: PANEL_SINCE } : { jsonBody });
+  const response = await send("POST", route("resolve"), { jsonBody: { project, path, keep, revision }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -137,10 +116,10 @@ export async function checkConnection(project, branch = "") {
  * line by line merge where both have a file. `branch` picks the branch of a
  * cloned repository. It stops at conflicts, and is called again with
  * `keep: "merge"` once they are resolved.
- * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} [branch]
+ * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} branch @param {string} reviewToken
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, origin: "pushed" | "up-to-date" | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function firstSyncConnection(project, keep, branch = "", reviewToken = "") {
-  const response = await send("POST", route("first-sync"), { jsonBody: { project, keep, ...(branch ? { branch } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+export async function firstSyncConnection(project, keep, branch, reviewToken) {
+  const response = await send("POST", route("first-sync"), { jsonBody: { project, keep, ...(branch ? { branch } : {}), review_token: reviewToken }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -148,10 +127,10 @@ export async function firstSyncConnection(project, keep, branch = "", reviewToke
  * version. For a remote the desktop app merges origin first, and merges the
  * project's versions when the project changed a file the version touches. A
  * local folder is refused instead, with the paths that changed.
- * @param {string} project @param {string} [message] the name of the version sent to the project
- * @param {string[]} [reviewedDeletions]
+ * @param {string} project @param {string} message the name of the version sent to the project; empty lets the commit summary name it
+ * @param {string} reviewToken @param {string[]} reviewedDeletions
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, merged_project: boolean, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toProjectConnection(project, message = "", reviewToken = "", reviewedDeletions = []) {
+export async function toProjectConnection(project, message, reviewToken, reviewedDeletions) {
   const response = await send("POST", route("to-project"), { jsonBody: { project, ...(message ? { message } : {}), review_token: reviewToken, reviewed_deletions: reviewedDeletions }, since: PANEL_SINCE });
   return response.json();
 }
@@ -159,19 +138,19 @@ export async function toProjectConnection(project, message = "", reviewToken = "
 /** Merges the project's versions into the branch and, for a remote, merges
  * origin and pushes: to the branch, or to a review branch. A review push
  * answers `compare_url` for the pull request.
- * @param {string} project @param {"branch" | "review"} [target]
- * @param {string[]} [reviewedDeletions]
+ * @param {string} project @param {"branch" | "review"} target
+ * @param {string} reviewToken @param {string[]} reviewedDeletions
  * @returns {Promise<{ status: object, merged: "fast-forward" | "merged" | "up-to-date", pushed: "pushed" | "up-to-date" | null, target: "branch" | "review", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toRepositoryConnection(project, target = "branch", reviewToken = "", reviewedDeletions = []) {
+export async function toRepositoryConnection(project, target, reviewToken, reviewedDeletions) {
   const response = await send("POST", route("to-repository"), { jsonBody: { project, target, review_token: reviewToken, reviewed_deletions: reviewedDeletions }, since: PANEL_SINCE });
   return response.json();
 }
 
 /** Reads one file of a move, as the project or the repository would change it.
- * @param {string} project @param {string} path @param {"incoming" | "outgoing"} side
+ * @param {string} project @param {string} path @param {"incoming" | "outgoing"} side @param {string} reviewToken
  * @returns {Promise<{ path: string, side: "incoming" | "outgoing", old: string | null, new: string | null, binary: boolean, too_large: boolean }>} */
-export async function readFileConnection(project, path, side, reviewToken = "") {
-  const response = await send("POST", route("file"), { jsonBody: { project, path, side, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+export async function readFileConnection(project, path, side, reviewToken) {
+  const response = await send("POST", route("file"), { jsonBody: { project, path, side, review_token: reviewToken }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -191,24 +170,19 @@ export function panelSupported() {
   return !shell || sinceMet(rangeOf(shell), PANEL_SINCE);
 }
 
-/** Whether this desktop service exposes the identity of a pending Git send. */
-export function pendingIdSupported() {
-  return sinceMet(rangeOf(desktop()), PENDING_ID_SINCE);
-}
-
 /** Abandons the merge that stopped at conflicts. Answers the status.
- * @param {string} project */
-export async function abortConnection(project, reviewToken = "") {
-  const response = await send("POST", route("abort"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+ * @param {string} project @param {string} reviewToken the status's `merge_review_token` */
+export async function abortConnection(project, reviewToken) {
+  const response = await send("POST", route("abort"), { jsonBody: { project, review_token: reviewToken }, since: PANEL_SINCE });
   return response.json();
 }
 
 /** Commits the merge once every conflict is settled. A merge with conflicts
  * left is refused with a 409 `conflicts` and its `paths`; a hook or signing
  * failure leaves the merge as it is. Answers the status.
- * @param {string} project */
-export async function commitConnection(project, reviewToken = "") {
-  const response = await send("POST", route("commit"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
+ * @param {string} project @param {string} reviewToken the status's `merge_review_token` */
+export async function commitConnection(project, reviewToken) {
+  const response = await send("POST", route("commit"), { jsonBody: { project, review_token: reviewToken }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -237,13 +211,11 @@ export async function saveConflictConnection(project, path, text, revision) {
   return response.json();
 }
 
-const IGNORE_SINCE = "3.6.0";
-
 /** Reads the linked repository's root .librepaperignore.
  * @param {string} project
  * @returns {Promise<{ text: string, revision: string }>} */
 export async function readConnectionIgnore(project) {
-  const response = await send("POST", route("ignore/read"), { jsonBody: { project }, since: IGNORE_SINCE });
+  const response = await send("POST", route("ignore/read"), { jsonBody: { project }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -251,7 +223,7 @@ export async function readConnectionIgnore(project) {
  * @param {string} project @param {string} text @param {string} revision
  * @returns {Promise<{ text: string, revision: string }>} */
 export async function saveConnectionIgnore(project, text, revision) {
-  const response = await send("POST", route("ignore/save"), { jsonBody: { project, text, revision }, since: IGNORE_SINCE });
+  const response = await send("POST", route("ignore/save"), { jsonBody: { project, text, revision }, since: PANEL_SINCE });
   return response.json();
 }
 

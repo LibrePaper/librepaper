@@ -96,7 +96,7 @@ const connectionApi = {
     return { status: structuredClone(scene().connection), steps: [], pushed: { files: 0 } };
   },
   readFileConnection: async (project, path, side, reviewToken) => { record("readFileConnection", path, side, reviewToken); return { old: "before", new: "after" }; },
-  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
+  switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return { status: structuredClone(scene().connection) }; },
   panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
   resolveConnection: async (project, path, keep, revision) => {
@@ -369,7 +369,7 @@ window.gitPanelCheck = async () => {
   const interrupted = "an earlier push was interrupted before its outcome was known; run \`librepaper push\` to settle it first";
   await mountWeb({
     connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check },
-    pullAnswer: { fail: { status: 409, body: { reason: "pending", error: interrupted } } },
+    pullAnswer: { fail: { status: 409, body: { reason: "pending", pending_id: "send-1", error: interrupted } } },
     retryAnswer: { status: connectedStatus, pushed: { files: 1 } },
     pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
   }, { desktop: true });
@@ -408,7 +408,7 @@ window.gitPanelCheck = async () => {
   let fileReview;
   const scheduleInterval = window.setInterval;
   window.setInterval = (callback, delay, ...args) => {
-    if (delay === 5 * 60_000) quietCheck = callback;
+    if (delay === 30_000) quietCheck = callback;
     return scheduleInterval.call(window, callback, delay, ...args);
   };
   try {
@@ -421,22 +421,28 @@ window.gitPanelCheck = async () => {
     window.setInterval = scheduleInterval;
   }
   check(typeof quietCheck === "function", "the Git panel schedules a background check");
+  // Each step of the half-minute timer runs as if the last check were six minutes older than the one before.
+  let later = 0;
+  const step = async () => {
+    later += 6 * 60_000;
+    const realNow = Date.now;
+    Date.now = () => realNow() + later;
+    try { quietCheck(); } finally { Date.now = realNow; }
+    await flush();
+  };
   await press("Show the changes to old.tex");
   const beforeReview = calls("checkConnection").length;
-  quietCheck();
-  await flush();
+  await step();
   check(fileReview?.valid() && calls("checkConnection").length === beforeReview, "the timer waits while the file diff is open");
   component.$set({ fileReviewOpen: false });
   await flush();
-  quietCheck();
-  await flush();
+  await step();
   check(calls("checkConnection").length === beforeReview + 1, "the timer checks again after the diff closes");
 
   await press("Pull");
   check(dialog()?.textContent.includes("old.tex") && calls("toProjectConnection").length === 0, "the exact deletion is listed before applying it");
   const beforeConfirmation = calls("checkConnection").length;
-  quietCheck();
-  await flush();
+  await step();
   check(dialog()?.textContent.includes("old.tex") && calls("checkConnection").length === beforeConfirmation, "the timer waits while the deletion confirmation is open");
   window.scene.checkAnswer = { ...deleteCheck, review_token: "review-new" };
   await connection.check();
@@ -528,7 +534,7 @@ window.gitPanelCheck = async () => {
   check(!panel().querySelector(".git-sync .git-branch"), "the sync view has no branch line of its own");
 
   // A file row is a button under its section; clicking it calls onfile with its path and side.
-  const fileRow = (path) => [...panel().querySelectorAll("button.git-file-row")].find((node) => node.textContent.includes(path)) ?? null;
+  const fileRow = (path) => [...panel().querySelectorAll("button.file-open")].find((node) => node.textContent.includes(path)) ?? null;
   check(fileRow("main.tex") && fileRow("main.tex").closest("section")?.getAttribute("aria-label") === "Changed in Git" && fileRow("intro.tex") && fileRow("intro.tex").closest("section")?.getAttribute("aria-label") === "Changed in LibrePaper", "each file row is a button under its section: " + text());
   fileRow("main.tex").click(); await flush();
   fileRow("intro.tex").click(); await flush();

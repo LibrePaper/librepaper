@@ -1246,13 +1246,9 @@
   "gitactions_dirty_refusal": "Committen Sie Ihre Änderungen zuerst. Diese Dateien haben nicht committete Änderungen:",
   "gitactions_first_sync_refusal": "Die erste Synchronisierung wurde noch nicht durchgeführt.",
   "gitactions_open_pull_request": "Pull Request öffnen",
-  "gitactions_pull": "In das Repository pushen",
   "gitactions_pull_busy": "Wird in das Repository gepusht…",
-  "gitactions_push": "Aus dem Repository pullen",
-  "gitactions_push_busy": "Wird aus dem Repository gepullt…",
   "gitactions_reason_dirty": "Committen Sie Ihre Änderungen zuerst.",
   "gitactions_review_moved": "Der Review-Branch {review} auf origin hat Commits, die diese Kopie nicht hat. Löschen Sie ihn auf origin oder führen Sie ihn zusammen und versuchen Sie es dann erneut.",
-  "gitactions_sync": "Mit origin synchronisieren",
   "gitactions_sync_choose": "Ziel für das Pushen wählen",
   "gitactions_target_branch": "Wird nach {branch} gepusht",
   "gitactions_target_review": "Wird in den Review-Branch {review} gepusht",
@@ -1595,14 +1591,11 @@
   "gitsync_pull_tip": "Von {repository} ({branch}) in dieses Projekt",
   "gitsync_push_tip": "Von diesem Projekt in {repository} ({branch})",
   "gitsync_push_review_tip": "Von diesem Projekt in den Review-Branch {review} von {repository}",
-  "gitsync_outgoing": "Ausgehende Änderungen",
   "gitsync_push": "Push",
-  "gitsync_incoming": "Eingehende Änderungen",
   "gitsync_checking_changes": "Änderungen werden geprüft…",
   "gitsync_check_needed": "Erneut prüfen, um zu sehen, was übertragen würde.",
   "gitsync_name_needed": "Geben Sie einen Versionsnamen ein, um diese Dateien zu senden.",
   "gitsync_nothing_to_move": "Keine eingehenden oder ausgehenden Änderungen.",
-  "gitsync_version_name": "Neuer Versionsname",
   "gitsync_versions_label": [
     {
       "declarations": [
@@ -1660,12 +1653,11 @@
   "gitweb_repository_label": "Repository",
   "gitweb_address_placeholder": "URL oder lokaler Pfad",
   "gitweb_disconnect": "Trennen",
-  "gitweb_disconnect_local_body": "LibrePaper trennt dieses Projekt nicht mehr von diesem Ordner. Der Ordner, sein Repository und das Projekt bleiben unverändert.",
-  "gitweb_disconnect_remote_body": "LibrePaper trennt dieses Projekt nicht mehr vom Repository und löscht die Kopie des Repositorys auf diesem Computer. Das Repository und das Projekt bleiben unverändert.",
+  "gitweb_disconnect_local_body": "LibrePaper trennt dieses Projekt von diesem Ordner. Der Ordner, sein Repository und das Projekt bleiben unverändert.",
+  "gitweb_disconnect_remote_body": "LibrePaper trennt dieses Projekt vom Repository und legt die Kopie des Repositorys auf diesem Computer in den Papierkorb. Was du noch nicht an das Repository gesendet hast, steht nur in dieser Kopie. Das Repository und das Projekt bleiben unverändert.",
   "gitweb_disconnect_repository": "Repository trennen…",
   "gitweb_disconnect_title": "Git-Repository trennen?",
   "gitweb_disconnect_unlink": "Verknüpfung auch aus dem Repository entfernen",
-  "gitweb_disconnecting": "Wird getrennt…",
   "gitweb_folder_gone": "Der Repository-Ordner existiert nicht mehr.",
   "gitweb_git_documentation": "Git-Dokumentation",
   "gitweb_interrupted_wait": "Pullen und Pushen warten, bis dies geklärt ist.",
@@ -1684,35 +1676,10 @@
   "gitweb_status_missing": "Ordner fehlt",
   "gitweb_status_sign_in": "Anmeldung erforderlich",
   "gitweb_suggestion_refusal": "Ein ausstehender Vorschlag in {path} verhindert {action}. Nehmen Sie ihn an oder lehnen Sie ihn ab und versuchen Sie es dann erneut.",
-  "gitweb_summary_abort": "Zusammenführung abgebrochen · {when}",
   "gitweb_summary_failed": "Die Übertragung ist fehlgeschlagen",
-  "gitweb_summary_first_sync": "Erste Synchronisierung abgeschlossen · {when}",
   "gitweb_summary_first_sync_failed": "Die erste Synchronisierung ist fehlgeschlagen",
   "gitweb_summary_get_failed": "Das Pushen in das Repository ist fehlgeschlagen",
-  "gitweb_summary_get_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei aus dem Projekt gepullt · {when}",
-        "countPlural=*": "{count} Dateien aus dem Projekt gepullt · {when}"
-      }
-    }
-  ],
-  "gitweb_summary_get_nothing": "Im Projekt nichts Neues · {when}",
-  "gitweb_summary_get_pulled": "In das Repository gepusht · {when}",
-  "gitweb_summary_retry": "Unterbrochene Übertragung abgeschlossen · {when}",
-  "gitweb_summary_send": "{branch} aus dem Repository gepullt · {when}",
   "gitweb_summary_send_failed": "Das Pullen aus dem Repository ist fehlgeschlagen",
-  "gitweb_summary_send_nothing": "Keine Branch-Änderungen zum Pullen · {when}",
-  "gitweb_summary_send_plain": "Aus dem Repository gepullt · {when}",
-  "gitweb_summary_sync": "Mit origin synchronisiert · {when}",
-  "gitweb_summary_sync_failed": "Die Synchronisierung mit origin ist fehlgeschlagen",
   "gitweb_switch_menu": "Branch wechseln…",
   "gitweb_switch_title": "Branch wechseln",
   "gitweb_switch_body": "Das Projekt wird danach mit dem gewählten Branch verglichen. Nichts wird gepullt oder gepusht, bis Sie es tun.",
@@ -3536,34 +3503,15 @@
   "wait_stage_loading_engine": "{engine}-Engine wird geladen",
   "wait_stage_packages": "LaTeX-Pakete werden abgerufen",
   "wait_stage_preparing": "Vorschau wird vorbereitet",
-  "web_connection_aborted": "Die Zusammenführung wurde abgebrochen. Der Branch ist so, wie er vorher war.",
-  "web_connection_branch_switched": "Jetzt auf Branch {branch}.",
   "web_connection_code_not_approved": "Der Code wurde nicht rechtzeitig bestätigt. Melden Sie sich erneut an, um einen neuen zu erhalten.",
   "web_connection_desktop_read_failed": "Die Desktop-App konnte die Verbindung nicht lesen.",
   "web_connection_first_sync_done": "Die erste Synchronisierung ist abgeschlossen. Projekt und Branch stimmen jetzt überein.",
-  "web_connection_first_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Die erste Synchronisierung ist abgeschlossen: {count} Datei wurde an das Projekt gesendet.",
-        "countPlural=*": "Die erste Synchronisierung ist abgeschlossen: {count} Dateien wurden an das Projekt gesendet."
-      }
-    }
-  ],
   "web_connection_interrupted_default": "Ein früheres Senden an das Projekt wurde unterbrochen, bevor das Ergebnis feststand.",
-  "web_connection_merged": "Die Zusammenführung ist committet.",
   "web_connection_origin_pushed": "Mit origin synchronisiert: Der Branch wurde gepusht.",
   "web_connection_origin_review_pushed": "Mit origin synchronisiert: Der Review-Branch wurde gepusht.",
   "web_connection_origin_up_to_date": "Mit origin synchronisiert: nichts Neues zum Pushen.",
   "web_connection_pulled_project_fast_forward": "In das Repository gepusht: Der Branch wurde per Fast-Forward auf die neueste Version des Projekts gebracht.",
   "web_connection_pulled_project_merged": "In das Repository gepusht: Die Versionen des Projekts wurden in den Branch zusammengeführt.",
-  "web_connection_pulled_project_up_to_date": "In das Repository gepusht: nichts Neues.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3581,22 +3529,6 @@
   ],
   "web_connection_pushed_project_nothing": "Das Projekt ist bereits auf dem Stand des Repositorys.",
   "web_connection_repository_up_to_date": "Das Repository ist auf dem neuesten Stand.",
-  "web_connection_retry_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Das unterbrochene Senden ist abgeschlossen: {count} Datei hat das Projekt erreicht. Pullen oder pushen Sie erneut, um fortzufahren.",
-        "countPlural=*": "Das unterbrochene Senden ist abgeschlossen: {count} Dateien haben das Projekt erreicht. Pullen oder pushen Sie erneut, um fortzufahren."
-      }
-    }
-  ],
-  "web_connection_retry_nothing": "Das unterbrochene Senden ist abgeschlossen: Es war nichts mehr an das Projekt zu senden. Pullen oder pushen Sie erneut, um fortzufahren.",
   "web_connection_sign_in_again": "Melden Sie sich an, um fortzufahren.",
   "web_git_history_unreadable": "Der Verlauf konnte nicht gelesen werden.",
   "widgets_click_edit_caption_source": "Klicken, um den Quelltext der Beschriftung zu bearbeiten",
@@ -3770,9 +3702,6 @@
     }
   ],
   "gitconflicts_commit": "Zusammenführung committen",
-  "gitconflicts_commit_first_sync": "Zusammenführung committen und erste Synchronisierung abschließen",
-  "gitconflicts_commit_push": "Zusammenführung committen und In das Repository pushen",
-  "gitconflicts_commit_pull": "Zusammenführung committen und Aus dem Repository pullen",
   "gitconflicts_committing": "Wird committet…",
   "gitconflicts_settled_both": "Alle Dateien sind gelöst.",
   "gitconflicts_settled_other": "Alle Konflikte sind gelöst. Committen Sie die Zusammenführung, um sie abzuschließen.",
@@ -3886,23 +3815,16 @@
   "dropbox_folder_failed": "Dropbox-Ordner konnten nicht geladen werden.",
   "dropbox_connect_failed": "Verbindung zu Dropbox nicht möglich.",
   "dropbox_disconnect": "Dropbox trennen",
-  "dropbox_last_sync": "Zuletzt synchronisiert: {time}",
-  "dropbox_never_synced": "Noch nicht synchronisiert",
   "dropbox_preview_loading": "Dateien werden geprüft…",
   "dropbox_preview_empty": "Alles ist auf dem neuesten Stand.",
-  "dropbox_view_diff": "Textänderungen anzeigen",
   "dropbox_diff_local": "Lokale Version",
   "dropbox_diff_remote": "Dropbox-Version",
   "dropbox_delete_choice": "Datei auf {side} gelöscht",
   "dropbox_busy": "Synchronisierung läuft…",
-  "dropbox_sync_failed": "Die Synchronisierung wurde angehalten. Sieh dir die Dateivorschau erneut an, bevor du eine weitere Synchronisierung anwendest.",
-  "dropbox_close_diff": "Vergleich schließen",
-  "dropbox_preview_failed": "Das Projekt konnte nicht mit Dropbox verglichen werden.",
   "dropbox_diff_failed": "Dieser Textvergleich konnte nicht geladen werden.",
   "dropbox_blocked_files": "Einige Dateien müssen bearbeitet werden, bevor sie synchronisiert werden können.",
   "dropbox_blocked_label": "Blockierte Datei",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen.",
   "dropbox_folder_scope_error": "Aktiviere {scope} in den Einstellungen deiner Dropbox-App und trenne dann die Verbindung und verbinde dich erneut.",
   "dropbox_check": "Änderungen prüfen",
   "dropbox_intro": "Synchronisiere deine Projektdateien mit einem Dropbox-Ordner.",
@@ -3912,21 +3834,6 @@
   "dropbox_reconnect": "Dropbox erneut verbinden",
   "dropbox_missing": "Verknüpfter Ordner nicht verfügbar.",
   "dropbox_stale": "Dateien wurden geändert. Prüfe vor der Synchronisierung auf Änderungen.",
-  "dropbox_partial": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei vor dem Stopp synchronisiert",
-        "countPlural=*": "{count} Dateien vor dem Stopp synchronisiert"
-      }
-    }
-  ],
   "dropbox_delete_here": [
     {
       "declarations": [
@@ -3971,9 +3878,6 @@
   "localfolder_version": "Aus lokalem Ordner geholt",
   "localfolder_diff": "Version im lokalen Ordner",
   "localfolder_empty_target": "Der lokale Ordner ist leer. Prüfen Sie, ob es der richtige Ordner ist.",
-  "localfolder_status_failed": "Die Verbindung zum lokalen Ordner konnte nicht gelesen werden.",
-  "localfolder_choose_failed": "Der lokale Ordner konnte nicht ausgewählt werden.",
-  "localfolder_preview_failed": "Das Projekt konnte nicht mit dem lokalen Ordner verglichen werden.",
   "localfolder_disconnect": "Ordner trennen",
   "localfolder_disconnect_title": "Ordner trennen?",
   "localfolder_unlink": "Auch die Verknüpfung dieses Ordners mit dem Projekt entfernen",
@@ -3981,7 +3885,6 @@
   "localfolder_unlink_recovery": "Schließen Sie die unterbrochene Synchronisierung ab, bevor Sie die Verknüpfung entfernen.",
   "localfolder_suggestion": "Ein offener Vorschlag in {path} hat die Übertragung blockiert. Nehmen Sie ihn an oder lehnen Sie ihn ab und prüfen Sie die Änderungen erneut.",
   "localfolder_conflicts": "Prüfen und lösen Sie die Konflikte in diesen Dateien vor der Übertragung.",
-  "localfolder_disconnect_failed": "Der lokale Ordner konnte nicht getrennt werden.",
   "localfolder_repository": "Dieser Ordner enthält ein Git-Repository. Wählen Sie zur Synchronisierung Git aus.",
   "localfolder_already_linked": "Dieser Ordner ist bereits mit einem anderen Projekt verknüpft.",
   "localfolder_choose_project_folder": "Wählen Sie einen Ordner für dieses Projekt, etwa einen Unterordner Ihres persönlichen Ordners.",
@@ -4019,50 +3922,13 @@
       }
     }
   ],
-  "syncfolderchanges_target_changed": "Geändert in {target}",
-  "syncfolderchanges_target_push": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Push: {count} Datei zu {target}",
-        "countPlural=*": "Push: {count} Dateien zu {target}"
-      }
-    }
-  ],
-  "syncfolderreview_target_delete": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei aus {target} löschen?",
-        "countPlural=*": "{count} Dateien aus {target} löschen?"
-      }
-    }
-  ],
   "syncprogress_files": "Dateien werden synchronisiert… {completed} von {total}",
   "syncprogress_cancelled": "Synchronisierung abgebrochen.",
-  "syncprovider_version": "Pull aus {target}",
-  "syncprovider_connect_failed": "Verbindung zum Synchronisierungsziel fehlgeschlagen.",
-  "syncprovider_disconnect_failed": "Das Synchronisierungsziel konnte nicht getrennt werden.",
-  "syncprovider_permission_denied": "Du hast keine Berechtigung, auf das Synchronisierungsziel zuzugreifen.",
-  "syncprovider_status_failed": "Die Verbindung zum Synchronisierungsziel konnte nicht abgefragt werden.",
+  "syncprovider_connect_failed": "Verbindung fehlgeschlagen.",
+  "syncprovider_disconnect_failed": "Die Verbindung konnte nicht getrennt werden.",
+  "syncprovider_permission_denied": "Du hast keinen Zugriff auf diese Dateien.",
+  "syncprovider_status_failed": "Der Verbindungsstatus konnte nicht abgefragt werden.",
   "syncprovider_preview_failed": "Änderungen konnten nicht geprüft werden.",
-  "syncprovider_history_unavailable": "Für dieses Synchronisierungsziel ist kein Verlauf verfügbar.",
-  "syncprovider_ignore_unavailable": "Für dieses Synchronisierungsziel sind keine Ignorierregeln verfügbar.",
-  "syncprovider_unavailable": "Das Synchronisierungsziel ist nicht verfügbar.",
   "syncprogress_failed_path": "Die Synchronisierung wurde bei {path} angehalten.",
   "sync_conflicts": "Dateikonflikte",
   "sync_keep": "Behalten:",
@@ -4121,7 +3987,6 @@
     }
   ],
   "syncignore_tab": "Ignorieren",
-  "syncignore_heading": "Ausschlussregeln",
   "syncignore_description": "Bearbeite .librepaperignore im Stammverzeichnis des Sync-Ziels. Die Regeln verwenden die gitignore-Syntax.",
   "syncignore_docs": "Syntax und Beispiele",
   "syncignore_file": ".librepaperignore",
@@ -4130,6 +3995,5 @@
   "syncignore_loading": "Ausschlussregeln werden geladen…",
   "syncignore_load_failed": "Die Ausschlussregeln konnten nicht geladen werden. Versuche es erneut.",
   "syncignore_save_failed": "Die Ausschlussregeln konnten nicht gespeichert werden. Sie wurden möglicherweise an anderer Stelle geändert. Lade sie neu und versuche es erneut.",
-  "syncignore_target_changed": "Das Sync-Ziel wurde geändert, während ungespeicherte Änderungen vorlagen. Lade die Regeln neu, bevor du das neue Ziel bearbeitest.",
   "syncignore_connect": "Verbinde ein Sync-Ziel, um dessen Ausschlussregeln zu bearbeiten."
 }

@@ -1,6 +1,6 @@
-import { canSelect, choiceMap, choose, inDirection, isDeletion, plan as compare, select } from "./plan.js";
+import { choose, DEFAULT_ACTIONS, isDeletion, select } from "./plan.js";
 
-export { choose, resolve, select, selection } from "./plan.js";
+export { resolve, selection } from "./plan.js";
 
 /** @typedef {import("./contract.js").SyncAdapter} SyncAdapter */
 /** @typedef {import("./contract.js").SyncDirection} SyncDirection */
@@ -14,11 +14,6 @@ export { choose, resolve, select, selection } from "./plan.js";
 /** @typedef {import("./contract.js").SyncProgress} SyncProgress */
 
 const REVIEW_TTL = 15 * 60 * 1000;
-const OPERATION_PREFIX = "sync:";
-const DEFAULT_ACTIONS = new Map([
-  ["import", "import"], ["export", "export"], ["deletedLocal", "deleteRemote"],
-  ["deletedRemote", "deleteLocal"], ["conflict", "skip"],
-]);
 let nextOperation = 0;
 
 /**
@@ -54,88 +49,51 @@ function immutable(value) {
   return value;
 }
 
-/** @param {SyncSnapshot} snapshot @returns {SyncReview} */
+/**
+ * Normalizing a review again gives the same review, so a caller can hand one it
+ * already holds back to review().
+ * @param {SyncSnapshot} snapshot
+ * @returns {SyncReview}
+ */
 function normalize(snapshot) {
   if (typeof snapshot?.revision !== "string" || !snapshot.revision) {
     throw new SyncError("stale", "The sync comparison has no revision");
   }
-  const {
-    project, target, base, ignored, caseInsensitive, rows: reviewedRows, nativeRows, nativeAlternatives, ...metadata
-  } = snapshot;
-  const ignoredPaths = typeof ignored === "function" ? null : new Set(ignored);
-  const isIgnored = typeof ignored === "function" ? ignored : (path) => ignoredPaths.has(path);
-  const visibleTarget = target?.filter(({ path }) => !isIgnored(path));
-  const visibleBase = Object.fromEntries(Object.entries(base ?? {}).filter(([path]) => !isIgnored(path)));
-  const unavailable = snapshot.unavailable || (!reviewedRows && !snapshot.native && (!project || !target));
-  const candidates = reviewedRows ?? (unavailable ? [] : compare(
-    project?.filter(({ path }) => !isIgnored(path)), visibleTarget, visibleBase, { caseInsensitive },
-  ));
-  const noUsableTargetFiles = visibleTarget?.length === 0
-    || (visibleTarget && !reviewedRows && !unavailable
-      && !candidates.some((row) => row.remote && row.kind !== "blocked"));
-  const emptyTarget = snapshot.emptyTarget ?? (!!noUsableTargetFiles && Object.keys(visibleBase).length > 0);
+  const { rows = [], transfers, emptyTarget = false, unavailable = false, ...details } = snapshot;
 
-  /** @param {readonly SyncRow[]} entries */
-  function normalizeRows(entries) {
+  /** @param {readonly SyncRow[]} entries @param {boolean} [emptied] @returns {SyncRow[]} */
+  function normalizeRows(entries, emptied = false) {
     const paths = new Set();
-    return entries.filter(({ path, ignored: skip }) => !skip && !isIgnored(path)).map((row) => {
+    return entries.filter((row) => row.kind !== "same").map((row) => {
+      if (!Object.hasOwn(DEFAULT_ACTIONS, row.kind)) throw new SyncError("selection", `Unknown sync kind for ${row.path}`);
       if (typeof row.path !== "string" || !row.path || paths.has(row.path)) {
         throw new SyncError("selection", "The sync comparison has an invalid or duplicate path");
       }
       paths.add(row.path);
-      const empty = row.emptyTarget === true
-        || (emptyTarget && !row.remote && (row.kind === "conflict" || row.kind === "deletedRemote"));
-      if (row.kind === "blocked") return { ...row, action: null, emptyTarget: empty };
-      if (row.kind === "same") return { ...row, action: "skip", emptyTarget: empty };
-      if (empty) return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
-      return { ...row, action: row.action ?? DEFAULT_ACTIONS.get(row.kind) ?? null, emptyTarget: false };
+      // An empty target proves nothing about what the other side deleted.
+      if (emptied && !row.remote && (row.kind === "conflict" || row.kind === "deletedRemote")) {
+        return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
+      }
+      return { ...row, action: DEFAULT_ACTIONS[row.kind], emptyTarget: false };
     });
   }
 
-  /** @param {SyncSnapshot["nativeRows"]} directions */
-  function normalizeDirections(directions) {
-    return Object.fromEntries(Object.entries(directions).map(([direction, rows]) => [direction, normalizeRows(rows)]));
-  }
-
   return immutable({
-    ...metadata,
-    emptyTarget,
-    unavailable,
-    rows: normalizeRows(candidates),
-    ...(nativeRows ? { nativeRows: normalizeDirections(nativeRows) } : {}),
-    ...(nativeAlternatives ? {
-      nativeAlternatives: Object.fromEntries(Object.entries(nativeAlternatives)
-        .map(([key, directions]) => [key, normalizeDirections(directions)])),
+    ...details,
+    emptyTarget: Boolean(emptyTarget),
+    unavailable: Boolean(unavailable),
+    rows: normalizeRows(rows, Boolean(emptyTarget)),
+    // These rows move together, so a deletion among them stays one for plan() to refuse.
+    ...(transfers ? {
+      transfers: Object.fromEntries(Object.entries(transfers).map(([direction, list]) => [direction, normalizeRows(list)])),
     } : {}),
   });
 }
 
-/**
- * A review revision can pin the entire comparison. Adapters with per-file
- * evidence can also carry a choice across changes elsewhere in the comparison.
- * @param {SyncReview} snapshot
- * @param {SyncRow} row
- */
-function conflictVersion(snapshot, row) {
-  if (snapshot.native || snapshot.unavailable || row.kind !== "conflict" || !row.local || !row.remote) return null;
-  if (row.choiceRevision) return JSON.stringify(["files", row.choiceRevision]);
-  return JSON.stringify(["review", snapshot.revision]);
-}
-
-/** @param {Iterable<string>} paths */
-function uniquePaths(paths) {
-  if (typeof paths === "string") throw new SyncError("deletions", "Review each deletion path");
-  const list = [...paths];
-  if (list.some((path) => typeof path !== "string" || !path) || new Set(list).size !== list.length) {
-    throw new SyncError("deletions", "Review each deletion path once");
-  }
-  return list.sort();
-}
-
 /** @param {readonly string[]} required @param {Iterable<string>} confirmed */
 function confirmDeletions(required, confirmed) {
-  const expected = uniquePaths(required);
-  const reviewed = uniquePaths(confirmed);
+  const expected = [...required].sort();
+  const reviewed = [...confirmed].sort();
   if (expected.length !== reviewed.length || expected.some((path, index) => path !== reviewed[index])) {
     throw new SyncError("deletions", "The selected deletion paths require confirmation");
   }
@@ -151,36 +109,22 @@ function confirmDeletions(required, confirmed) {
  * @param {{now?: () => number, reviewTTL?: number}} [configuration]
  */
 export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } = {}) {
+  const recover = adapter.recover === true;
+  const cancellable = adapter.cancel !== false;
   /** @type {SyncReview | null} */
   let current = null;
-  /** @type {Map<string, string | null>} */
+  /** @type {Map<string, {action: import("./contract.js").SyncAction, evidence?: string}>} */
   let choices = new Map();
-  /** @type {Map<string, string>} */
-  let versions = new Map();
   let generation = 0;
   let changing = false;
   /** @type {AbortController | null} */
   let active = null;
   /** @type {WeakSet<SyncPlan>} */
   const issued = new WeakSet();
-  /** @type {Map<string, SyncPlan>} */
-  const failures = new Map();
-
-  function capabilities() {
-    return {
-      connect: typeof adapter.connect === "function",
-      disconnect: typeof adapter.disconnect === "function",
-      read: typeof adapter.read === "function",
-      history: typeof adapter.history === "function",
-      ignore: typeof adapter.readIgnore === "function" && typeof adapter.saveIgnore === "function",
-      retry: typeof adapter.retry === "function",
-      cancel: true,
-      pull: true,
-      push: true,
-      recover: false,
-      ...adapter.capabilities?.(),
-    };
-  }
+  // Only the latest failed plan can be retried. A target that recovers on its
+  // own needs no copy of the plan.
+  /** @type {SyncPlan | null} */
+  let failure = null;
 
   function invalidate() {
     current = null;
@@ -189,10 +133,6 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
 
   function ready() {
     if (active || changing) throw new SyncError("busy", "A sync operation is in progress");
-  }
-
-  function requireCapability(available) {
-    if (!available) throw new SyncError("unsupported", "This sync target does not support the operation");
   }
 
   /** @param {SyncReview} review */
@@ -209,20 +149,18 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const fresh = normalize(snapshot);
     const expiresAt = Math.min(now() + reviewTTL, fresh.expiresAt ?? Infinity);
     current = Object.freeze({ ...fresh, expiresAt });
-    /** @type {Map<string, string | null>} */
+    // A deletion choice never survives, and an import or export only while the
+    // same two files are still in conflict: the row's own revision says so.
+    /** @type {typeof choices} */
     const retained = new Map();
-    /** @type {Map<string, string>} */
-    const freshVersions = new Map();
     for (const row of current.rows) {
-      const version = conflictVersion(current, row);
-      if (!version) continue;
-      freshVersions.set(row.path, version);
-      const action = choices.get(row.path);
-      if (version === versions.get(row.path) && (action === "import" || action === "export") && canSelect(row, action)) {
-        retained.set(row.path, action);
+      const choice = choices.get(row.path);
+      if (choice && row.kind === "conflict" && row.local && row.remote
+          && (choice.action === "import" || choice.action === "export")
+          && row.choiceRevision && choice.evidence === row.choiceRevision) {
+        retained.set(row.path, choice);
       }
     }
-    versions = freshVersions;
     choices = retained;
     return current;
   }
@@ -243,24 +181,26 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
 
   /** @param {SyncReview | null} snapshot */
   function conflictChoices(snapshot) {
-    return snapshot && snapshot === current ? new Map(choices) : new Map();
+    return snapshot && snapshot === current
+      ? new Map([...choices].map(([path, { action }]) => [path, action]))
+      : new Map();
   }
 
   /** @param {SyncReview | null} snapshot @param {string} side @param {string} [path] */
   function chooseConflict(snapshot, side, path) {
-    if (!snapshot || snapshot !== current || now() >= snapshot.expiresAt || snapshot.unavailable) {
-      return new Map();
+    if (!snapshot || snapshot !== current || now() >= snapshot.expiresAt) return new Map();
+    const picked = choose(snapshot.rows, conflictChoices(snapshot), side, path);
+    for (const row of snapshot.rows) {
+      const action = picked.get(row.path);
+      if (action) choices.set(row.path, { action, evidence: row.choiceRevision });
     }
-    choices = choose(snapshot.rows.filter((row) => row.kind === "conflict"), choices, side, path);
-    return new Map(choices);
+    return conflictChoices(snapshot);
   }
 
   /** @param {string} path @param {string} [revision] @param {...any} args */
   async function read(path, revision = current?.revision, ...args) {
-    requireCapability(capabilities().read);
     const snapshot = requireCurrent(current);
-    if (revision !== snapshot.revision) throw stale();
-    if (!snapshot.native && !snapshot.rows.some((row) => row.path === path)) throw stale();
+    if (revision !== snapshot.revision || !snapshot.rows.some((row) => row.path === path)) throw stale();
     try {
       const result = await adapter.read(path, revision, ...args);
       requireCurrent(snapshot);
@@ -272,64 +212,30 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   }
 
   /** @param {SyncDirection | string} direction @param {SyncPlanOptions} options */
-  function plan(direction, { rows, reviewedDeletions = [], message = "", ...options } = {}) {
+  function plan(direction, { reviewedDeletions = [], message = "", ...options } = {}) {
     ready();
     const snapshot = requireCurrent(current);
     if (direction !== "toProject" && direction !== "toTarget") {
       throw new SyncError("selection", "Choose a sync direction");
     }
-    requireCapability(direction === "toProject" ? capabilities().pull : capabilities().push);
-    let nativeRows = snapshot.native && snapshot.nativeRows?.[direction];
-    if (options.nativeAlternative !== undefined) {
-      const alternatives = snapshot.nativeAlternatives ?? {};
-      const key = options.nativeAlternative;
-      if (!snapshot.native || !Object.hasOwn(alternatives, key) || !alternatives[key][direction]) {
-        throw new SyncError("selection", "Choose a reviewed sync operation");
-      }
-      nativeRows = alternatives[key][direction];
+    /** @type {readonly SyncRow[]} */
+    let selected;
+    if (snapshot.transfers) {
+      if (!snapshot.transfers[direction]) throw new SyncError("selection", "This sync target has nothing to move that way");
+      selected = snapshot.transfers[direction];
+    } else {
+      selected = select(snapshot.rows, direction, conflictChoices(snapshot));
+      if (!selected.length) throw new SyncError("selection", "Choose files to sync");
     }
-    const allRows = nativeRows
-      ? nativeRows.filter((row) => canSelect(row, row.action) && row.action !== "skip")
-      : select(snapshot.rows, direction);
-    let selected = allRows;
-
-    if (rows !== undefined) {
-      const approved = choiceMap(rows);
-      if (Array.isArray(rows) && rows.length !== approved.size) {
-        throw new SyncError("selection", "A sync path was selected more than once");
-      }
-      const known = new Map((nativeRows || snapshot.rows).map((row) => [row.path, row]));
-      selected = [];
-      for (const [path, action] of approved) {
-        const row = known.get(path);
-        if (!canSelect(row, action) || (action !== "skip" && !nativeRows && !inDirection(direction, action))) {
-          throw new SyncError("selection", `Invalid sync action for ${path}`);
-        }
-        if (action !== "skip") selected.push({ ...row, action });
-      }
-      if (snapshot.native && (selected.length !== allRows.length
-          || allRows.some((row) => approved.get(row.path) !== row.action))) {
-        throw new SyncError("selection", "This sync target requires the full reviewed operation");
-      }
-    }
-
-    if (!selected.length && !snapshot.native) {
-      throw new SyncError("selection", "Choose files to sync");
-    }
-    const removed = selected.filter((row) => isDeletion(row.action)).map((row) => row.path);
-    const nativeDeletions = snapshot.native && options.nativeAlternative === undefined
-      ? snapshot.nativeDeletions?.[direction] : undefined;
-    if (nativeRows && nativeDeletions) confirmDeletions(removed, nativeDeletions);
-    if (snapshot.emptyTarget && direction === "toProject" && (nativeDeletions?.length || selected.some((row) => row.action === "deleteLocal"))) {
+    if (snapshot.emptyTarget && selected.some((row) => row.action === "deleteLocal")) {
       throw new SyncError("unavailable", "Review the empty sync target before deleting project files");
     }
-    const deletions = confirmDeletions(nativeDeletions ?? removed, reviewedDeletions);
-    if (removed.some((path) => !deletions.includes(path))) {
-      throw new SyncError("deletions", "The selected deletion paths do not match the provider review");
-    }
+    const deletions = confirmDeletions(
+      selected.filter((row) => isDeletion(row.action)).map((row) => row.path), reviewedDeletions,
+    );
     /** @type {SyncPlan} */
     const prepared = Object.freeze({
-      operationId: OPERATION_PREFIX + ++nextOperation,
+      operationId: `sync:${++nextOperation}`,
       revision: snapshot.revision,
       direction,
       message: message.trim(),
@@ -352,11 +258,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const controller = new AbortController();
     active = controller;
     invalidate();
-    if (prepared && !prepared.snapshot.native) {
-      for (const { path } of prepared.rows) choices.delete(path);
-    } else {
-      choices.clear();
-    }
+    for (const { path } of prepared?.rows ?? []) choices.delete(path);
     /** @type {SyncProgress} */
     let progress = {
       operationId, completed: 0, total: prepared?.rows.length ?? 0,
@@ -378,7 +280,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
       report();
       controller.signal.throwIfAborted();
       const output = await (retrying ? adapter.retry(operationId, context) : adapter.apply(prepared, context));
-      failures.delete(operationId);
+      failure = null;
       if (output?.stopped) {
         report({ phase: "stopped", failedPath: null });
         return output;
@@ -389,7 +291,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
       report({ phase: "complete", completed: progress.total, failedPath: null });
       return output;
     } catch (error) {
-      if (prepared && capabilities().retry) failures.set(operationId, prepared);
+      if (prepared && !recover) failure = prepared;
       report({
         phase: error?.name === "AbortError" ? "cancelled" : "failed",
         completed: error?.completed ?? progress.completed,
@@ -407,54 +309,45 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     if (!issued.has(prepared)) throw stale();
     requireCurrent(prepared.snapshot);
     issued.delete(prepared);
+    failure = null;
     return run(prepared.operationId, prepared, false, options);
   }
 
   /** @param {string} operationId @param {SyncOperationOptions} [options] */
   async function retry(operationId, options) {
     ready();
-    const { retry, recover } = capabilities();
-    requireCapability(retry);
-    const failed = failures.get(operationId);
-    if (failed) {
-      if (now() >= failed.snapshot.expiresAt) {
-        failures.delete(operationId);
-        throw stale();
-      }
-    } else if (!recover || typeof operationId !== "string" || !operationId || operationId.startsWith(OPERATION_PREFIX)) {
-      throw stale();
+    if (recover) {
+      if (typeof operationId !== "string" || !operationId) throw stale();
+      return run(operationId, undefined, true, options);
     }
+    const failed = failure?.operationId === operationId ? failure : null;
+    if (!failed || now() >= failed.snapshot.expiresAt) throw stale();
     return run(operationId, failed, true, options);
   }
 
   function cancel() {
-    if (!active || active.signal.aborted || !capabilities().cancel) return false;
+    if (!active || active.signal.aborted || !cancellable) return false;
     active.abort();
     return true;
   }
 
-  async function change(available, action) {
-    requireCapability(available);
+  async function change(action) {
     ready();
     changing = true;
     invalidate();
-    failures.clear();
+    failure = null;
     choices.clear();
-    versions.clear();
     try { return await action(); }
     finally { changing = false; }
   }
 
   return {
-    capabilities, refresh, review, invalidate, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
-    status: (...args) => adapter.status?.(...args),
-    connect: (...args) => change(capabilities().connect, () => adapter.connect(...args)),
-    disconnect: (...args) => change(capabilities().disconnect, () => adapter.disconnect(...args)),
-    history: (...args) => capabilities().history ? adapter.history(...args) : [],
-    readIgnore: (...args) => {
-      requireCapability(capabilities().ignore);
-      return adapter.readIgnore(...args);
-    },
-    saveIgnore: (text, revision, ...args) => change(capabilities().ignore, () => adapter.saveIgnore(text, revision, ...args)),
+    recover, cancellable, refresh, review, invalidate, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
+    status: () => adapter.status(),
+    connect: (...args) => change(() => adapter.connect(...args)),
+    disconnect: (...args) => change(() => adapter.disconnect(...args)),
+    history: (...args) => adapter.history(...args),
+    readIgnore: (...args) => adapter.readIgnore(...args),
+    saveIgnore: (text, revision, ...args) => change(() => adapter.saveIgnore(text, revision, ...args)),
   };
 }

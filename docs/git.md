@@ -96,9 +96,9 @@ At the bottom of the Sync tab is the repository footer. It offers these actions:
 
 A remote syncs the branch you chose in the first sync. A local folder syncs the branch checked out there, and it must stay checked out. For a remote with multiple branches, click the branch beside the repository name to change which branch the project is compared with. Nothing is pulled or pushed until you do it.
 
-**Disconnect repository…** asks first. For a remote, it deletes LibrePaper's copy of the repository on this computer. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
+**Disconnect repository…** asks first. For a remote, it moves LibrePaper's copy of the repository on this computer to the Trash. For a local folder, the folder is left alone, and you can tick **Also remove the link from the repository** to delete the `refs/librepaper/` references too. The repository and the project stay as they are either way. Each computer connects on its own.
 
-Before deleting a managed clone, LibrePaper checks the approved remote for unpublished commits and tags. It keeps the clone if the remote is unreachable, if any work is unpublished, or if the clone has local changes, ignored files or an open merge. Git can hide edits on paths marked `assume-unchanged` or `skip-worktree`. LibrePaper also keeps the clone when it finds an `assume-unchanged` path or a `skip-worktree` file still on disk. Removing a local folder's link is refused while a send is pending.
+Work that you have not pushed, such as a merge you resolved or edits you made in the copy itself, is only in that copy. To get it back, restore the folder with the repository's name from the Trash. Disconnecting a remote, or removing a local folder's link, is refused while a send to the project is pending.
 
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 

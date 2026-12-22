@@ -24,22 +24,26 @@ import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modul
 import { _testing } from ${JSON.stringify(join(root, "web/src/lib/desktop/client.js"))};
 window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.7.0" } };
 window.calls = [];
-window.mock = { connected: false, root: null, pending: false, signed_in: true,
+window.mock = { connected: false, root: null, pending_id: null, missing: false,
   rows: [], review_token: "review-1", empty_target: false };
+const status = () => {
+  const { connected, root, pending_id, missing } = window.mock;
+  return { connected, root, pending: Boolean(pending_id), signed_in: true, ...(pending_id && { pending_id }), ...(missing && { missing }) };
+};
 _testing.inject({ fetch: async (input, init = {}) => {
   const step = new URL(input).pathname.split("/folders/")[1];
   const body = JSON.parse(init.body || "{}");
   window.calls.push({ step, body });
   let result;
-  if (step === "status") result = { connected: window.mock.connected, root: window.mock.root, pending: window.mock.pending, signed_in: true };
-  else if (step === "choose") { window.mock.connected = true; window.mock.root = "/home/you/paper"; result = { connected: true, root: window.mock.root, pending: false, signed_in: true }; }
+  if (step === "status") result = status();
+  else if (step === "choose") { Object.assign(window.mock, { connected: true, root: "/home/you/paper", missing: false }); result = status(); }
   else if (step === "check") result = { review_token: window.mock.review_token, rows: structuredClone(window.mock.rows), empty_target: window.mock.empty_target };
   else if (step === "file") result = { oldText: "before", newText: "after" };
   else if (step === "ignore/read") result = { text: "build/", revision: "ignore-r1" };
   else if (step === "ignore/save") result = { text: body.text, revision: "ignore-r2" };
-  else if (step === "apply") result = { connected: true, root: window.mock.root, pending: false, signed_in: true };
-  else if (step === "disconnect") { window.mock.connected = false; window.mock.root = null; result = { connected: false, root: null, pending: false, signed_in: true }; }
-  else result = { connected: true, root: window.mock.root, pending: false, signed_in: true };
+  else if (step === "disconnect") { window.mock.connected = false; window.mock.root = null; result = status(); }
+  else if (step === "retry") { window.mock.pending_id = null; result = status(); }
+  else result = status();
   return Response.json(result);
 } });
 window.component = createClassComponent({ component: Git, target: document.body, props: {
@@ -72,7 +76,7 @@ try {
 
   const click = async (label) => tab.evaluate(`(() => { const node = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)} || item.getAttribute('aria-label') === ${JSON.stringify(label)}); if (!node) throw new Error('missing button: ' + ${JSON.stringify(label)}); node.click(); })()`);
   await tab.evaluate(`document.querySelector('.sync-provider select').value = 'folder'; document.querySelector('.sync-provider select').dispatchEvent(new Event('change', { bubbles: true }));`);
-  await until("desktop folder provider selected", () => tab.evaluate("Boolean(document.querySelector('.folder-panel'))"), 5000);
+  await until("desktop folder provider selected", () => tab.evaluate("[...document.querySelectorAll('.sync-target button')].some((item) => item.textContent.trim() === 'Choose folder' && !item.disabled)"), 5000);
   await tab.evaluate(`window.mock.rows = [
     { path: 'incoming.md', kind: 'import', local: false, remote: true },
     { path: 'outgoing.md', kind: 'export', local: true, remote: false },
@@ -109,11 +113,17 @@ try {
   assert.ok(pulled.leave.includes("conflict.md"));
 
   // A selected deletion asks first; confirming applies with the reviewed token.
-  const push = await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push')) || {}).textContent`);
-  assert.ok(push?.includes("Push"), "the outgoing folder transfer is present");
+  const pushReady = () => tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Push') && !item.disabled)");
+  const checks = () => tab.evaluate("window.calls.filter((call) => call.step === 'check').length");
+  await until("outgoing folder transfer present after the pull", pushReady, 5000);
+  // The pulled files reach the editor after the transfer answered. The panel
+  // compares again by itself, so the person is not asked to.
+  const checked = await checks();
+  await tab.evaluate("window.component.$set({ revision: 'r1-pulled' })");
+  await until("comparison made for the pulled files", async () => await checks() === checked + 1 && await pushReady(), 5000);
   await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push'))).click()`);
-  await until("deletion confirmation shown", () => tab.evaluate("Boolean(document.querySelector('[role=dialog]'))"), 3000);
-  await tab.evaluate(`([...document.querySelectorAll('[role=dialog] button')].find((item) => item.textContent.includes('Push'))).click()`);
+  await until("deletion confirmation shown", () => tab.evaluate("document.querySelector('[role=dialog][data-state=open]')?.textContent.includes('gone.md') ?? false"), 3000);
+  await tab.evaluate(`([...document.querySelectorAll('[role=dialog][data-state=open] button')].find((item) => item.textContent.includes('Push'))).click()`);
   await until("reviewed folder transfer applied", () => tab.evaluate("window.calls.filter((call) => call.step === 'apply').length === 2"), 5000);
   const applied = await tab.evaluate("window.calls.filter((call) => call.step === 'apply')[1].body");
   assert.equal(applied.review_token, "review-2");
@@ -121,9 +131,13 @@ try {
   assert.ok(applied.reviewed_deletions.includes("gone.md"));
   assert.ok(applied.leave.includes("conflict.md"));
 
-  // A pending review becomes stale when the project revision advances.
+  // A review becomes stale when the project revision advances.
   await tab.evaluate(`window.mock.rows = [{ path: 'next.md', kind: 'export', local: true, remote: false }]; window.mock.review_token = 'review-3';`);
-  await tab.evaluate("document.querySelector('.folder-header button[aria-label=\"Check for changes\"]').click()");
+  const refresh = async () => {
+    await until("folder panel idle", () => tab.evaluate("document.querySelector('.sync-target-menu button[aria-label=\"Check for changes\"]')?.disabled === false"), 5000);
+    await tab.evaluate("document.querySelector('.sync-target-menu button[aria-label=\"Check for changes\"]').click()");
+  };
+  await refresh();
   await until("new folder review loaded", () => tab.evaluate("document.body.innerText.includes('next.md')"), 5000);
   await tab.evaluate("window.component.$set({ revision: 'r2' })");
   await until("stale review shown", () => tab.evaluate("document.body.innerText.includes('changed') || document.body.innerText.includes('review')"), 3000);
@@ -137,6 +151,30 @@ try {
   await click("Save");
   await until("folder ignore saved", () => tab.evaluate("window.calls.some((call) => call.step === 'ignore/save')"), 5000);
   assert.equal(await tab.evaluate("window.calls.find((call) => call.step === 'ignore/save').body.revision"), "ignore-r1");
+
+  // An interrupted send stands in the way until it is settled under its own id.
+  await tab.evaluate("document.getElementById('git-tab-sync').click()");
+  await tab.evaluate("window.mock.pending_id = 'pending-7'");
+  await refresh();
+  const panelText = (part) => tab.evaluate(`document.querySelector('.sync-target').textContent.includes(${JSON.stringify(part)})`);
+  await until("interrupted folder sync shown", () => panelText("An interrupted sync needs to finish"), 5000);
+  assert.equal(await panelText("next.md"), false, "a pending sync hides the comparison");
+  await until("folder recovery offered", () => tab.evaluate("[...document.querySelectorAll('.sync-target button')].some((item) => item.textContent.trim() === 'Retry' && !item.disabled)"), 5000);
+  await click("Retry");
+  await until("folder compared again after the recovery", () => panelText("next.md"), 5000);
+  assert.deepEqual(await tab.evaluate("window.calls.filter((call) => call.step === 'retry').map((call) => call.body.pending_id)"), ["pending-7"]);
+  assert.equal(await panelText("An interrupted sync"), false);
+
+  // A folder that is gone can be replaced.
+  await tab.evaluate("window.mock.missing = true");
+  await refresh();
+  await until("missing folder shown", () => panelText("Linked folder unavailable."), 5000);
+  assert.equal(await panelText("next.md"), false, "a missing folder hides the comparison");
+  const choices = await tab.evaluate("window.calls.filter((call) => call.step === 'choose').length");
+  await until("folder change offered", () => tab.evaluate("[...document.querySelectorAll('.sync-target button')].some((item) => item.textContent.trim() === 'Change folder' && !item.disabled)"), 5000);
+  await click("Change folder");
+  await until("replacement folder compared", () => panelText("next.md"), 5000);
+  assert.equal(await tab.evaluate("window.calls.filter((call) => call.step === 'choose').length"), choices + 1);
 } finally {
   await tab?.close();
   server?.close();

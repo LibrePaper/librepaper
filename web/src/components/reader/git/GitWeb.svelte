@@ -60,9 +60,8 @@
   const linked = $derived(Boolean(connection && link?.loaded && status?.connected));
   const identity = $derived(linked ? repositoryIdentity(status) : null);
   // The panel is for the app that speaks the Git panel's routes.
-  // The app is too old for this panel when its status is an older shape, or when
-  // the controller reports that the app does not support the panel.
-  const outdated = $derived(linked && (status?.features !== 3 || connection?.supported === false));
+  // The app is too old for this panel when the controller says it lacks the panel's routes.
+  const outdated = $derived(linked && connection?.supported === false);
   const firstSync = $derived(linked && status?.first_sync === true);
   const check = $derived(link?.check ?? null);
   const reviewChanged = $derived(["review-stale", "review-required"].includes(link?.refusal?.reason));
@@ -72,7 +71,7 @@
   const ready = $derived(Boolean(open && desktop && usable));
   // After the last file of a first sync's merge is committed the first sync is
   // finished by a second call, which is offered in place of the choices.
-  const finishFirst = $derived(firstSync && !merging && link?.last?.ok && ["merge", "resolve", "commit"].includes(link.last.action));
+  const finishFirst = $derived(firstSync && !merging && link?.last?.ok && link.last.action === "merge");
   // The one card that says what blocks the connection, in this order. A card
   // for a connection that cannot be used stands alone, with no sections below.
   const blocker = $derived.by(() => {
@@ -103,36 +102,41 @@
   // form's actions until the person unlinks, cancels, or picks another one.
   let linkedDismissed = $state(false);
   const linkedShown = $derived(Boolean(link?.linkedTo) && !linkedDismissed && Boolean(attempt));
-  // Relative times ("just now") are read again every half minute while the panel is open.
+  // Relative times ("just now") are read again with each step of the timer below.
   let now = $state(Date.now());
   // The sync target and the version name are kept here, so a transfer does not
   // reset them. versionEdited says the person typed the name.
   let target = $state("branch");
   let versionName = $state("");
   let versionEdited = $state(false);
-  let pendingTransfer = $state.raw(null);
+  let confirming = $state("");
   const ignoreIdentity = $derived(JSON.stringify(["git", slug, status?.path, status?.url, status?.branch]));
 
+  // The repository is checked again, with nothing applied, when the last check
+  // is this old.
+  const QUIET_AFTER = 5 * 60_000;
+  // Nothing is moving, merging or open for review, so a check may run unasked.
+  const idle = $derived(usable && !merging && !busy && !confirming && !fileReviewOpen);
+
+  // One timer every half minute while the panel is open, and a page that is
+  // hidden skips its step. The website reads the project's last push; the
+  // desktop app reads the connection, and checks the repository when the last
+  // check or attempt is old, so incoming changes appear without a click.
   $effect(() => {
-    if (!open) return;
+    if (!open || (desktop && !connection)) return;
     const project = slug;
     const options = { key: linkKey };
-    untrack(() => { void web.refresh(project, options); });
-    const timer = setInterval(() => {
+    const refresh = () => (desktop ? connection.refresh() : web.refresh(project, options));
+    untrack(() => { void refresh(); });
+    let attempted = 0;
+    const timer = setInterval(async () => {
       now = Date.now();
-      if (document.visibilityState !== "hidden") void web.refresh(project, options);
-    }, 30_000);
-    return () => clearInterval(timer);
-  });
-
-  // The connection is read when the panel opens and then again every half
-  // minute while it stays open and the window is showing, because the repository
-  // and the project change under it.
-  $effect(() => {
-    if (!open || !desktop || !connection) return;
-    untrack(() => { void connection.refresh(); });
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") void connection.refresh();
+      if (document.visibilityState === "hidden") return;
+      await refresh();
+      if (desktop && idle && now - Math.max(link.checkedAt, attempted) > QUIET_AFTER) {
+        attempted = now;
+        void connection.check("", { quiet: true });
+      }
     }, 30_000);
     return () => clearInterval(timer);
   });
@@ -142,33 +146,6 @@
   $effect(() => {
     if (!ready) return;
     untrack(() => { void connection.check(); });
-  });
-
-  // While the panel is open and the connection can be used, the repository is
-  // checked every five minutes, so incoming changes appear without a click. A
-  // check only reads and never applies anything. It waits while a transfer,
-  // merge, or review is open. Returning after five minutes away also checks.
-  $effect(() => {
-    if (!open || !usable || merging) return;
-    const every = 5 * 60_000;
-    let hiddenAt = 0;
-    const checkQuietly = () => {
-      if (!link?.busy && !pendingTransfer && !fileReviewOpen) void connection.check("", { quiet: true });
-    };
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") checkQuietly();
-    }, every);
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
-      const away = hiddenAt ? Date.now() - hiddenAt : 0;
-      hiddenAt = 0;
-      if (away > every) checkQuietly();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
   });
 
   // The activity log is read when the connection can be used and is past the
@@ -234,41 +211,16 @@
   // Never the fragment: a share link's key would pass through the system's link handler.
   const openLink = $derived(`librepaper://open?url=${encodeURIComponent(globalThis.location ? location.origin + location.pathname + location.search : "")}`);
 
-  // The latest transfer this session, in one sentence.
+  // The latest transfer this session, when it failed. A transfer that worked is
+  // in the History tab.
   const summary = $derived.by(() => {
     const last = link?.last;
-    if (!last) return null;
-    void now;
-    const when = since(new Date(last.at).toISOString());
-    if (!last.ok) {
-      const text = last.action === "to-repository" || last.action === "get" || last.action === "pull-project" ? m.gitweb_summary_get_failed()
-        : last.action === "to-project" || last.action === "send" || last.action === "push-project" ? m.gitweb_summary_send_failed()
-        : last.action === "sync-origin" ? m.gitweb_summary_sync_failed()
-        : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
-        : m.gitweb_summary_failed();
-      return { ok: false, text, detail: last.detail || "" };
-    }
-    let text;
-    if (last.action === "to-repository" || last.action === "get" || last.action === "pull-project") {
-      text = last.nothing ? m.gitweb_summary_get_nothing({ when })
-        : last.files ? m.gitweb_summary_get_files({ count: last.files, when })
-        : m.gitweb_summary_get_pulled({ when });
-    } else if (last.action === "to-project" || last.action === "send" || last.action === "push-project") {
-      if (last.nothing) text = m.gitweb_summary_send_nothing({ when });
-      else text = last.branch ? m.gitweb_summary_send({ branch: last.branch, when }) : m.gitweb_summary_send_plain({ when });
-    } else if (last.action === "sync-origin") {
-      text = m.gitweb_summary_sync({ when });
-    } else if (last.action === "first-sync") {
-      text = m.gitweb_summary_first_sync({ when });
-    } else if (last.action === "abort") {
-      text = m.gitweb_summary_abort({ when });
-    } else if (last.action === "retry") {
-      text = m.gitweb_summary_retry({ when });
-    } else {
-      // A settled merge says what to do next rather than when it happened.
-      text = m.web_connection_merged();
-    }
-    return { ok: true, text, detail: "" };
+    if (!last || last.ok) return null;
+    const text = last.action === "to-repository" ? m.gitweb_summary_get_failed()
+      : last.action === "to-project" ? m.gitweb_summary_send_failed()
+      : last.action === "first-sync" ? m.gitweb_summary_first_sync_failed()
+      : m.gitweb_summary_failed();
+    return { text, detail: last.detail || "" };
   });
 
   async function connect(event) {
@@ -351,7 +303,7 @@
 <!-- What a transfer left behind, under the work area: a failure, and the problem
      with the connection. A transfer that worked is in the History tab. -->
 {#snippet notices()}
-  {#if summary && !summary.ok}
+  {#if summary}
     <div class="git-summary-block">
       <p class="panel-meta git-summary lp-text-error" role="status">
         <span class="git-mark">
@@ -512,7 +464,7 @@
       <GitFirstSync {connection} {link} {check} {local} finish={finishFirst} />
     {:else}
       <GitSync {connection} {link} {status} {check} {local} {now} {onfile}
-               bind:target bind:versionName bind:versionEdited bind:pendingTransfer />
+               bind:target bind:versionName bind:versionEdited bind:confirming />
     {/if}
     {@render notices()}
     {#if reviewChanged}

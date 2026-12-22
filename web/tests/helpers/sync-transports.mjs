@@ -482,13 +482,13 @@ export const syncTransportFixtures = {
     const state = scene(t);
     return {
       state, context: { project, api: gitTransport(state) },
-      connectArgs: [folder, { local: true }], native: true,
+      connectArgs: [folder, { local: true }], whole: true,
       firstDirection: "toProject",
-      firstOptions: { nativeAlternative: "merge", firstSync: { keep: "merge", branch: "main" } },
+      firstOptions: { firstSync: { keep: "merge", branch: "main" } },
       renameDeletions: [],
-      retryId: (failure, plan) => {
+      retryId: (failure) => {
         assert.equal(failure.body?.pending_id, gitPendingId);
-        return plan.operationId;
+        return failure.body.pending_id;
       },
     };
   },
@@ -508,8 +508,8 @@ export const syncTransportFixtures = {
   dropbox(t) {
     const state = scene(t);
     return {
-      state, context: { slug: "paper", folder, client: dropboxTransport(t, state) },
-      connectArgs: [], firstDirection: "toTarget", firstOptions: {},
+      state, context: { slug: "paper" },
+      connectArgs: [{ client: dropboxTransport(t, state), folder }], firstDirection: "toTarget", firstOptions: {},
       renameDeletions: ["old.md"], retryId: (_failure, plan) => plan.operationId,
     };
   },

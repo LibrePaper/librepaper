@@ -35,15 +35,16 @@ pub use client::Client;
 pub use error::Error;
 pub use files::{FileRecord, Kind};
 pub use folder::{
-    apply_folder, compare_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison,
-    FolderDiff, FolderDirection, FolderRow, FolderRowKind,
+    apply_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison, FolderDiff,
+    FolderDirection, FolderRow, FolderRowKind,
 };
 pub use git::check_merge_ignored;
 pub use link::Link;
 pub use lock::{lock_folder, lock_repository, SyncLock};
 pub use preview::{preview, preview_with_revision, project_revision, Preview};
 pub use pull::{
-    merge_reviewed, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome, VersionCommit,
+    merge_reviewed, move_to_trash, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome,
+    VersionCommit,
 };
 pub use push::{
     changes_here, commit_summary, plan, publish, push, push_reviewed, retry_pending, web_changed,

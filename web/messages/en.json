@@ -32,9 +32,7 @@
   "accountsettings_type_before": "Type",
   "dropbox_title": "Dropbox",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_preview_failed": "Could not compare the project with Dropbox.",
   "dropbox_diff_failed": "Could not load this text comparison.",
-  "dropbox_diff_binary": "This file does not contain text to compare.",
   "dropbox_blocked_files": "Some files need attention before they can be synced.",
   "dropbox_blocked_label": "Blocked file",
   "dropbox_connect": "Connect Dropbox",
@@ -46,17 +44,12 @@
   "dropbox_folder_failed": "Could not load Dropbox folders.",
   "dropbox_connect_failed": "Could not connect to Dropbox.",
   "dropbox_disconnect": "Disconnect Dropbox",
-  "dropbox_last_sync": "Last synced {time}",
-  "dropbox_never_synced": "Not synced yet",
   "dropbox_preview_loading": "Checking files…",
   "dropbox_preview_empty": "Everything is up to date.",
-  "dropbox_view_diff": "View text changes",
   "dropbox_diff_local": "LibrePaper version",
   "dropbox_diff_remote": "Dropbox version",
   "dropbox_delete_choice": "File deleted on {side}",
   "dropbox_busy": "Syncing…",
-  "dropbox_sync_failed": "Sync stopped. Preview the files again before applying another sync.",
-  "dropbox_close_diff": "Close comparison",
   "agent_access_label": "Access",
   "agent_adapter_download": "Starting it downloads its adapter.",
   "agent_adapter_install": "To install it for good, run",
@@ -1273,13 +1266,9 @@
   "gitactions_dirty_refusal": "Commit your changes first. These files have uncommitted changes:",
   "gitactions_first_sync_refusal": "The first sync has not been done yet.",
   "gitactions_open_pull_request": "Open pull request",
-  "gitactions_pull": "Push to repository",
   "gitactions_pull_busy": "Pushing to repository…",
-  "gitactions_push": "Pull from repository",
-  "gitactions_push_busy": "Pulling from repository…",
   "gitactions_reason_dirty": "Commit your changes first.",
   "gitactions_review_moved": "The review branch {review} on origin has commits this copy does not have. Delete it on origin or merge it, then try again.",
-  "gitactions_sync": "Sync with origin",
   "gitactions_sync_choose": "Choose where to push",
   "gitactions_target_branch": "Pushes to {branch}",
   "gitactions_target_review": "Pushes to the review branch {review}",
@@ -1622,14 +1611,11 @@
   "gitsync_pull_tip": "From {repository} ({branch}) into this project",
   "gitsync_push_tip": "From this project into {repository} ({branch})",
   "gitsync_push_review_tip": "From this project into the review branch {review} of {repository}",
-  "gitsync_outgoing": "Outgoing changes",
   "gitsync_push": "Push",
-  "gitsync_incoming": "Incoming changes",
   "gitsync_checking_changes": "Checking for changes…",
   "gitsync_check_needed": "Check again to see what would move.",
   "gitsync_name_needed": "Enter a version name to pull these files.",
   "gitsync_nothing_to_move": "No incoming or outgoing changes.",
-  "gitsync_version_name": "New version name",
   "gitsync_versions_label": [
     {
       "declarations": [
@@ -1688,11 +1674,10 @@
   "gitweb_address_placeholder": "URL or local path",
   "gitweb_disconnect": "Disconnect",
   "gitweb_disconnect_local_body": "LibrePaper will stop connecting this project to this folder. The folder, its repository and the project stay as they are.",
-  "gitweb_disconnect_remote_body": "LibrePaper will stop connecting this project to the repository and delete its copy of the repository on this computer. The repository and the project stay as they are.",
+  "gitweb_disconnect_remote_body": "LibrePaper will stop connecting this project to the repository and move its copy of the repository on this computer to the Trash. Anything you have not pushed is only in that copy. The repository and the project stay as they are.",
   "gitweb_disconnect_repository": "Disconnect repository…",
   "gitweb_disconnect_title": "Disconnect Git repository?",
   "gitweb_disconnect_unlink": "Also remove the link from the repository",
-  "gitweb_disconnecting": "Disconnecting…",
   "gitweb_folder_gone": "The repository folder is gone.",
   "gitweb_git_documentation": "Git documentation",
   "gitweb_interrupted_wait": "Pulling and pushing wait until it is settled.",
@@ -1711,35 +1696,10 @@
   "gitweb_status_missing": "Folder missing",
   "gitweb_status_sign_in": "Sign-in needed",
   "gitweb_suggestion_refusal": "A pending suggestion in {path} stops {action}. Accept or reject it, then try again.",
-  "gitweb_summary_abort": "Merge aborted · {when}",
   "gitweb_summary_failed": "The transfer failed",
-  "gitweb_summary_first_sync": "First sync done · {when}",
   "gitweb_summary_first_sync_failed": "The first sync failed",
   "gitweb_summary_get_failed": "Pushing to the repository failed",
-  "gitweb_summary_get_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Pulled {count} file from the project · {when}",
-        "countPlural=*": "Pulled {count} files from the project · {when}"
-      }
-    }
-  ],
-  "gitweb_summary_get_nothing": "Nothing new in the project · {when}",
-  "gitweb_summary_get_pulled": "Pushed to the repository · {when}",
-  "gitweb_summary_retry": "Finished the interrupted transfer · {when}",
-  "gitweb_summary_send": "Pulled {branch} from the repository · {when}",
   "gitweb_summary_send_failed": "Pulling from the repository failed",
-  "gitweb_summary_send_nothing": "No branch changes to pull · {when}",
-  "gitweb_summary_send_plain": "Pulled from the repository · {when}",
-  "gitweb_summary_sync": "Synced with origin · {when}",
-  "gitweb_summary_sync_failed": "Syncing with origin failed",
   "gitweb_switch_menu": "Switch branch…",
   "gitweb_switch_title": "Switch branch",
   "gitweb_switch_body": "The project is then compared with the branch you pick. Nothing is pulled or pushed until you do it.",
@@ -3563,34 +3523,15 @@
   "wait_stage_loading_engine": "Loading the {engine} engine",
   "wait_stage_packages": "Fetching LaTeX packages",
   "wait_stage_preparing": "Preparing the preview",
-  "web_connection_aborted": "The merge was aborted. The branch is as it was before.",
-  "web_connection_branch_switched": "Now on {branch}.",
   "web_connection_code_not_approved": "The code was not approved in time. Sign in again to get a new one.",
   "web_connection_desktop_read_failed": "The desktop app could not read the connection.",
   "web_connection_first_sync_done": "The first sync is done. The project and the branch now agree.",
-  "web_connection_first_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "The first sync is done: {count} file was sent to the project.",
-        "countPlural=*": "The first sync is done: {count} files were sent to the project."
-      }
-    }
-  ],
   "web_connection_interrupted_default": "An earlier send to the project was interrupted before its outcome was known.",
-  "web_connection_merged": "The merge is committed.",
   "web_connection_origin_pushed": "Synced with origin: the branch was pushed.",
   "web_connection_origin_review_pushed": "Synced with origin: the review branch was pushed.",
   "web_connection_origin_up_to_date": "Synced with origin: nothing new to push.",
   "web_connection_pulled_project_fast_forward": "Pushed to repository: the branch moved forward to the project's latest version.",
   "web_connection_pulled_project_merged": "Pushed to repository: the project's versions were merged into the branch.",
-  "web_connection_pulled_project_up_to_date": "Pushed to repository: nothing new.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3608,22 +3549,6 @@
   ],
   "web_connection_pushed_project_nothing": "The project is already up to date with the repository.",
   "web_connection_repository_up_to_date": "The repository is up to date.",
-  "web_connection_retry_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "The interrupted send finished: {count} file reached the project. Pull or push again to continue.",
-        "countPlural=*": "The interrupted send finished: {count} files reached the project. Pull or push again to continue."
-      }
-    }
-  ],
-  "web_connection_retry_nothing": "The interrupted send finished: nothing was left to send to the project. Pull or push again to continue.",
   "web_connection_sign_in_again": "Sign in to continue.",
   "web_git_history_unreadable": "The history could not be read.",
   "widgets_click_edit_caption_source": "Click to edit caption source",
@@ -3797,9 +3722,6 @@
     }
   ],
   "gitconflicts_commit": "Commit merge",
-  "gitconflicts_commit_first_sync": "Commit merge and finish the first sync",
-  "gitconflicts_commit_push": "Commit merge and push",
-  "gitconflicts_commit_pull": "Commit merge and pull",
   "gitconflicts_committing": "Committing…",
   "gitconflicts_settled_both": "Every file is settled.",
   "gitconflicts_settled_other": "All conflicts are resolved. Commit the merge to finish it.",
@@ -3912,21 +3834,6 @@
   "dropbox_reconnect": "Reconnect Dropbox",
   "dropbox_missing": "Linked folder unavailable.",
   "dropbox_stale": "Files changed. Check for changes before syncing.",
-  "dropbox_partial": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} file synced before stopping",
-        "countPlural=*": "{count} files synced before stopping"
-      }
-    }
-  ],
   "dropbox_delete_here": [
     {
       "declarations": [
@@ -3971,9 +3878,6 @@
   "localfolder_version": "Pulled from local folder",
   "localfolder_diff": "Local folder version",
   "localfolder_empty_target": "The local folder is empty. Check that it is the right folder.",
-  "localfolder_status_failed": "Could not read the local folder connection.",
-  "localfolder_choose_failed": "Could not choose a local folder.",
-  "localfolder_preview_failed": "Could not compare the project with the local folder.",
   "localfolder_disconnect": "Disconnect folder",
   "localfolder_disconnect_title": "Disconnect folder?",
   "localfolder_unlink": "Also unlink this folder from the project",
@@ -3981,7 +3885,6 @@
   "localfolder_unlink_recovery": "Finish the interrupted folder sync before unlinking.",
   "localfolder_suggestion": "A pending suggestion in {path} blocked the transfer. Accept or reject it, then review the changes again.",
   "localfolder_conflicts": "Review and resolve the conflicts in these files before transferring them.",
-  "localfolder_disconnect_failed": "Could not disconnect the local folder.",
   "localfolder_repository": "This folder contains a Git repository. Select Git to sync it.",
   "localfolder_already_linked": "This folder is already linked to another project.",
   "localfolder_choose_project_folder": "Choose a folder for this project, such as a subfolder of your home folder.",
@@ -4019,50 +3922,13 @@
       }
     }
   ],
-  "syncfolderchanges_target_changed": "Changed in {target}",
-  "syncfolderchanges_target_push": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Push {count} file to {target}",
-        "countPlural=*": "Push {count} files to {target}"
-      }
-    }
-  ],
-  "syncfolderreview_target_delete": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Delete {count} file from {target}?",
-        "countPlural=*": "Delete {count} files from {target}?"
-      }
-    }
-  ],
   "syncprogress_files": "Syncing files… {completed} of {total}",
   "syncprogress_cancelled": "Sync cancelled.",
-  "syncprovider_version": "Pulled from {target}",
-  "syncprovider_connect_failed": "Could not connect to the sync target.",
-  "syncprovider_disconnect_failed": "Could not disconnect the sync target.",
-  "syncprovider_permission_denied": "You do not have permission to access the sync target.",
-  "syncprovider_status_failed": "Could not read the sync target connection.",
+  "syncprovider_connect_failed": "Could not connect.",
+  "syncprovider_disconnect_failed": "Could not disconnect.",
+  "syncprovider_permission_denied": "You do not have access to these files.",
+  "syncprovider_status_failed": "Could not read the connection.",
   "syncprovider_preview_failed": "Could not check for changes.",
-  "syncprovider_history_unavailable": "History is unavailable for this sync target.",
-  "syncprovider_ignore_unavailable": "Ignore rules are unavailable for this sync target.",
-  "syncprovider_unavailable": "The sync target is unavailable.",
   "syncprogress_failed_path": "Sync stopped at {path}.",
   "sync_conflicts": "File conflicts",
   "sync_keep": "Keep:",
@@ -4121,7 +3987,6 @@
     }
   ],
   "syncignore_tab": "Ignore",
-  "syncignore_heading": "Ignore rules",
   "syncignore_description": "Edit .librepaperignore at the sync target root. The rules use gitignore syntax.",
   "syncignore_docs": "Syntax and examples",
   "syncignore_file": ".librepaperignore",
@@ -4130,6 +3995,5 @@
   "syncignore_loading": "Loading ignore rules…",
   "syncignore_load_failed": "Could not load the ignore rules. Try again.",
   "syncignore_save_failed": "Could not save the ignore rules. They may have changed elsewhere. Reload before trying again.",
-  "syncignore_target_changed": "The sync target changed while you had unsaved edits. Reload before editing the new target.",
   "syncignore_connect": "Connect a sync target to edit its ignore rules."
 }

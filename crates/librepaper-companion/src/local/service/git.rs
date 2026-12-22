@@ -94,24 +94,6 @@ pub(super) async fn fetch_origin_pinned(root: &Path, url: &str) -> Result<Output
     run_pinned(root, Limit::Transport, url, &args, &["fetch", "origin"]).await
 }
 
-/// Fetches the exact live branch object without sharing FETCH_HEAD, so the
-/// caller can merge its verified object rather than a stale tracking ref.
-pub(super) async fn fetch_branch_head(
-    root: &Path,
-    url: &str,
-    source_ref: &str,
-) -> Result<String, Failure> {
-    let Some(oid) = live_branch_tip(root, url, source_ref).await? else {
-        return Err(refuse_because(
-            409,
-            "upstream-deleted",
-            "The origin branch this repository follows was deleted. Choose a new upstream before pulling.",
-        ));
-    };
-    fetch_object(root, url, source_ref, &oid).await?;
-    Ok(oid)
-}
-
 async fn fetch_object(root: &Path, url: &str, source_ref: &str, oid: &str) -> Result<(), Failure> {
     let output = run_pinned(
         root,
@@ -817,9 +799,9 @@ fn dirty_paths(status: &Status) -> Vec<String> {
 
 /* ----------------------------------------------------------------- pull */
 
-/// Merges the upstream fetched and verified by `pull_remote_on_branch`. The project's
-/// tracked files must be committed first, and a merge in progress must be
-/// finished. `--no-overwrite-ignore` protects ignored files from being replaced.
+/// Merges an upstream commit the caller verified. The project's tracked files
+/// must be committed first, and a merge in progress must be finished.
+/// `--no-overwrite-ignore` protects ignored files from being replaced.
 pub(super) async fn run_pull(
     root: &Path,
     expected_branch: &str,

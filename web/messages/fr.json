@@ -1246,13 +1246,9 @@
   "gitactions_dirty_refusal": "Créez d’abord un commit de vos modifications. Ces fichiers ont des modifications qui ne font pas encore partie d’un commit :",
   "gitactions_first_sync_refusal": "La première synchronisation n’a pas encore été faite.",
   "gitactions_open_pull_request": "Ouvrir une demande d’extraction",
-  "gitactions_pull": "Envoyer au dépôt",
   "gitactions_pull_busy": "Envoi vers le dépôt…",
-  "gitactions_push": "Obtenir du dépôt",
-  "gitactions_push_busy": "Obtention depuis le dépôt…",
   "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
   "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
-  "gitactions_sync": "Synchroniser avec origin",
   "gitactions_sync_choose": "Choisir où envoyer",
   "gitactions_target_branch": "Envoie vers {branch}",
   "gitactions_target_review": "Envoie vers la branche de revue {review}",
@@ -1595,14 +1591,11 @@
   "gitsync_pull_tip": "Depuis {repository} ({branch}) vers ce projet",
   "gitsync_push_tip": "De ce projet vers {repository} ({branch})",
   "gitsync_push_review_tip": "De ce projet vers la branche de revue {review} de {repository}",
-  "gitsync_outgoing": "Modifications sortantes",
   "gitsync_push": "Envoyer",
-  "gitsync_incoming": "Modifications entrantes",
   "gitsync_checking_changes": "Vérification des modifications…",
   "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
   "gitsync_name_needed": "Saisissez un nom de version pour envoyer ces fichiers.",
   "gitsync_nothing_to_move": "Aucune modification entrante ni sortante.",
-  "gitsync_version_name": "Nouveau nom de version",
   "gitsync_versions_label": [
     {
       "declarations": [
@@ -1661,11 +1654,10 @@
   "gitweb_address_placeholder": "URL ou chemin local",
   "gitweb_disconnect": "Déconnecter",
   "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
-  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et supprimera sa copie du dépôt sur cet ordinateur. Le dépôt et le projet restent tels qu’ils sont.",
+  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et mettra à la corbeille sa copie du dépôt sur cet ordinateur. Ce que vous n’avez pas envoyé au dépôt ne se trouve que dans cette copie. Le dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_repository": "Déconnecter le dépôt…",
   "gitweb_disconnect_title": "Déconnecter le dépôt Git?",
   "gitweb_disconnect_unlink": "Supprimer aussi le lien du dépôt",
-  "gitweb_disconnecting": "Déconnexion…",
   "gitweb_folder_gone": "Le dossier du dépôt a disparu.",
   "gitweb_git_documentation": "Documentation de Git",
   "gitweb_interrupted_wait": "L’obtention et l’envoi attendent que tout soit réglé.",
@@ -1684,35 +1676,10 @@
   "gitweb_status_missing": "Dossier introuvable",
   "gitweb_status_sign_in": "Connexion requise",
   "gitweb_suggestion_refusal": "Une suggestion en attente dans {path} bloque {action}. Acceptez-la ou refusez-la, puis réessayez.",
-  "gitweb_summary_abort": "Fusion annulée · {when}",
   "gitweb_summary_failed": "Le transfert a échoué",
-  "gitweb_summary_first_sync": "Première synchronisation terminée · {when}",
   "gitweb_summary_first_sync_failed": "La première synchronisation a échoué",
   "gitweb_summary_get_failed": "L’envoi vers le dépôt a échoué",
-  "gitweb_summary_get_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier obtenu du projet · {when}",
-        "countPlural=*": "{count} fichiers obtenus du projet · {when}"
-      }
-    }
-  ],
-  "gitweb_summary_get_nothing": "Rien de nouveau dans le projet · {when}",
-  "gitweb_summary_get_pulled": "Envoyé au dépôt · {when}",
-  "gitweb_summary_retry": "Transfert interrompu terminé · {when}",
-  "gitweb_summary_send": "Branche {branch} obtenue depuis le dépôt · {when}",
   "gitweb_summary_send_failed": "L’obtention depuis le dépôt a échoué",
-  "gitweb_summary_send_nothing": "Aucune modification de la branche à obtenir · {when}",
-  "gitweb_summary_send_plain": "Obtenu depuis le dépôt · {when}",
-  "gitweb_summary_sync": "Synchronisé avec origin · {when}",
-  "gitweb_summary_sync_failed": "La synchronisation avec origin a échoué",
   "gitweb_switch_menu": "Changer de branche…",
   "gitweb_switch_title": "Changer de branche",
   "gitweb_switch_body": "Le projet est ensuite comparé à la branche choisie. Rien n’est obtenu ni envoyé tant que vous ne le faites pas.",
@@ -3536,34 +3503,15 @@
   "wait_stage_loading_engine": "Chargement du moteur {engine}",
   "wait_stage_packages": "Récupération des paquets LaTeX",
   "wait_stage_preparing": "Préparation de l’aperçu",
-  "web_connection_aborted": "La fusion a été annulée. La branche est revenue à son état précédent.",
-  "web_connection_branch_switched": "Vous êtes maintenant sur la branche {branch}.",
   "web_connection_code_not_approved": "Le code n’a pas été approuvé à temps. Connectez-vous de nouveau pour en obtenir un nouveau.",
   "web_connection_desktop_read_failed": "L’application de bureau n’a pas pu lire la connexion.",
   "web_connection_first_sync_done": "La première synchronisation est terminée. Le projet et la branche concordent désormais.",
-  "web_connection_first_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "La première synchronisation est terminée : {count} fichier a été envoyé au projet.",
-        "countPlural=*": "La première synchronisation est terminée : {count} fichiers ont été envoyés au projet."
-      }
-    }
-  ],
   "web_connection_interrupted_default": "Un envoi précédent au projet a été interrompu avant que son résultat soit connu.",
-  "web_connection_merged": "Le commit de fusion a été créé.",
   "web_connection_origin_pushed": "Synchronisé avec origin : la branche a été envoyée.",
   "web_connection_origin_review_pushed": "Synchronisé avec origin : la branche de revue a été envoyée.",
   "web_connection_origin_up_to_date": "Synchronisé avec origin : rien de nouveau à envoyer.",
   "web_connection_pulled_project_fast_forward": "Envoi au dépôt : la branche a avancé jusqu’à la dernière version du projet.",
   "web_connection_pulled_project_merged": "Envoi au dépôt : les versions du projet ont été fusionnées dans la branche.",
-  "web_connection_pulled_project_up_to_date": "Envoi au dépôt : rien de nouveau.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3581,22 +3529,6 @@
   ],
   "web_connection_pushed_project_nothing": "Le projet est déjà à jour par rapport au dépôt.",
   "web_connection_repository_up_to_date": "Le dépôt est à jour.",
-  "web_connection_retry_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "L’envoi interrompu est terminé : {count} fichier a atteint le projet. Obtenez ou envoyez de nouveau pour continuer.",
-        "countPlural=*": "L’envoi interrompu est terminé : {count} fichiers ont atteint le projet. Obtenez ou envoyez de nouveau pour continuer."
-      }
-    }
-  ],
-  "web_connection_retry_nothing": "L’envoi interrompu est terminé : il ne restait rien à envoyer au projet. Obtenez ou envoyez de nouveau pour continuer.",
   "web_connection_sign_in_again": "Connectez-vous pour continuer.",
   "web_git_history_unreadable": "L’historique n’a pas pu être lu.",
   "widgets_click_edit_caption_source": "Cliquez pour modifier la source de la légende",
@@ -3770,9 +3702,6 @@
     }
   ],
   "gitconflicts_commit": "Créer le commit de fusion",
-  "gitconflicts_commit_first_sync": "Créer le commit de fusion et terminer la première synchronisation",
-  "gitconflicts_commit_push": "Créer le commit de fusion et envoyer au dépôt",
-  "gitconflicts_commit_pull": "Créer le commit de fusion et obtenir du dépôt",
   "gitconflicts_committing": "Création du commit…",
   "gitconflicts_settled_both": "Tous les fichiers sont réglés.",
   "gitconflicts_settled_other": "Tous les conflits sont résolus. Créez le commit de fusion pour terminer.",
@@ -3886,23 +3815,16 @@
   "dropbox_folder_failed": "Impossible de charger les dossiers Dropbox.",
   "dropbox_connect_failed": "Impossible de se connecter à Dropbox.",
   "dropbox_disconnect": "Déconnecter Dropbox",
-  "dropbox_last_sync": "Dernière synchronisation : {time}",
-  "dropbox_never_synced": "Pas encore synchronisé",
   "dropbox_preview_loading": "Vérification des fichiers…",
   "dropbox_preview_empty": "Tout est à jour.",
-  "dropbox_view_diff": "Afficher les changements de texte",
   "dropbox_diff_local": "Version locale",
   "dropbox_diff_remote": "Version Dropbox",
   "dropbox_delete_choice": "Fichier supprimé sur {side}",
   "dropbox_busy": "Synchronisation…",
-  "dropbox_sync_failed": "La synchronisation s’est arrêtée. Prévisualisez de nouveau les fichiers avant de relancer une synchronisation.",
-  "dropbox_close_diff": "Fermer la comparaison",
-  "dropbox_preview_failed": "Impossible de comparer le projet avec Dropbox.",
   "dropbox_diff_failed": "Impossible de charger cette comparaison de texte.",
   "dropbox_blocked_files": "Certains fichiers doivent être traités avant de pouvoir être synchronisés.",
   "dropbox_blocked_label": "Fichier bloqué",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer.",
   "dropbox_folder_scope_error": "Activez {scope} dans les paramètres de votre application Dropbox, puis déconnectez-vous et reconnectez-vous.",
   "dropbox_check": "Vérifier les changements",
   "dropbox_intro": "Synchronisez les fichiers de votre projet avec un dossier Dropbox.",
@@ -3912,21 +3834,6 @@
   "dropbox_reconnect": "Reconnecter Dropbox",
   "dropbox_missing": "Dossier associé indisponible.",
   "dropbox_stale": "Les fichiers ont changé. Vérifiez les changements avant de synchroniser.",
-  "dropbox_partial": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier synchronisé avant l’arrêt",
-        "countPlural=*": "{count} fichiers synchronisés avant l’arrêt"
-      }
-    }
-  ],
   "dropbox_delete_here": [
     {
       "declarations": [
@@ -3971,9 +3878,6 @@
   "localfolder_version": "Récupéré du dossier local",
   "localfolder_diff": "Version du dossier local",
   "localfolder_empty_target": "Le dossier local est vide. Vérifiez qu’il s’agit du bon dossier.",
-  "localfolder_status_failed": "La connexion au dossier local n’a pas pu être lue.",
-  "localfolder_choose_failed": "Le dossier local n’a pas pu être choisi.",
-  "localfolder_preview_failed": "Le projet n’a pas pu être comparé au dossier local.",
   "localfolder_disconnect": "Déconnecter le dossier",
   "localfolder_disconnect_title": "Déconnecter le dossier?",
   "localfolder_unlink": "Supprimer aussi le lien entre ce dossier et le projet",
@@ -3981,7 +3885,6 @@
   "localfolder_unlink_recovery": "Terminez la synchronisation interrompue avant de supprimer le lien.",
   "localfolder_suggestion": "Une suggestion en attente dans {path} a bloqué le transfert. Acceptez-la ou rejetez-la, puis réexaminez les modifications.",
   "localfolder_conflicts": "Examinez et résolvez les conflits dans ces fichiers avant de les transférer.",
-  "localfolder_disconnect_failed": "Le dossier local n’a pas pu être déconnecté.",
   "localfolder_repository": "Ce dossier contient un dépôt Git. Sélectionnez Git pour le synchroniser.",
   "localfolder_already_linked": "Ce dossier est déjà lié à un autre projet.",
   "localfolder_choose_project_folder": "Choisissez un dossier pour ce projet, par exemple un sous-dossier de votre dossier personnel.",
@@ -4019,50 +3922,13 @@
       }
     }
   ],
-  "syncfolderchanges_target_changed": "Modifié dans {target}",
-  "syncfolderchanges_target_push": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Envoyer {count} fichier vers {target}",
-        "countPlural=*": "Envoyer {count} fichiers vers {target}"
-      }
-    }
-  ],
-  "syncfolderreview_target_delete": [
-    {
-      "declarations": [
-        "input count",
-        "input target",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Supprimer {count} fichier de {target}?",
-        "countPlural=*": "Supprimer {count} fichiers de {target}?"
-      }
-    }
-  ],
   "syncprogress_files": "Synchronisation des fichiers… {completed} sur {total}",
   "syncprogress_cancelled": "Synchronisation annulée.",
-  "syncprovider_version": "Récupéré depuis {target}",
-  "syncprovider_connect_failed": "Impossible de se connecter à la cible de synchronisation.",
-  "syncprovider_disconnect_failed": "Impossible de déconnecter la cible de synchronisation.",
-  "syncprovider_permission_denied": "Vous n’avez pas l’autorisation d’accéder à la cible de synchronisation.",
-  "syncprovider_status_failed": "Impossible de lire l’état de la connexion à la cible de synchronisation.",
+  "syncprovider_connect_failed": "Connexion impossible.",
+  "syncprovider_disconnect_failed": "Déconnexion impossible.",
+  "syncprovider_permission_denied": "Vous n’avez pas accès à ces fichiers.",
+  "syncprovider_status_failed": "Impossible de lire l’état de la connexion.",
   "syncprovider_preview_failed": "Impossible de vérifier les modifications.",
-  "syncprovider_history_unavailable": "L’historique est indisponible pour cette cible de synchronisation.",
-  "syncprovider_ignore_unavailable": "Les règles d’exclusion sont indisponibles pour cette cible de synchronisation.",
-  "syncprovider_unavailable": "La cible de synchronisation est indisponible.",
   "syncprogress_failed_path": "La synchronisation s’est arrêtée sur {path}.",
   "sync_conflicts": "Conflits de fichiers",
   "sync_keep": "Garder :",
@@ -4121,7 +3987,6 @@
     }
   ],
   "syncignore_tab": "Ignorer",
-  "syncignore_heading": "Règles d’exclusion",
   "syncignore_description": "Modifiez .librepaperignore à la racine de la cible de synchronisation. Les règles utilisent la syntaxe de gitignore.",
   "syncignore_docs": "Syntaxe et exemples",
   "syncignore_file": ".librepaperignore",
@@ -4130,6 +3995,5 @@
   "syncignore_loading": "Chargement des règles d’exclusion…",
   "syncignore_load_failed": "Impossible de charger les règles d’exclusion. Réessayez.",
   "syncignore_save_failed": "Impossible d’enregistrer les règles d’exclusion. Elles ont peut-être été modifiées ailleurs. Rechargez-les avant de réessayer.",
-  "syncignore_target_changed": "La cible de synchronisation a changé alors que vos modifications n’étaient pas enregistrées. Rechargez les règles avant de modifier la nouvelle cible.",
   "syncignore_connect": "Connectez une cible de synchronisation pour modifier ses règles d’exclusion."
 }

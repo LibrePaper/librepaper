@@ -45,8 +45,7 @@ dropdown, sees what differs, and moves changes one way at a time:
   **Skip**. Git merges still require explicit resolution.
 
 The product design names four targets. The implementation groups the two Git
-targets under one adapter and registry entry, alongside Dropbox and Local
-folder. See section 8.3 for current availability and defaults. Transfers are
+targets under one adapter and one entry, alongside Dropbox and Local folder. See section 8.3 for current availability and defaults. Transfers are
 manual.
 
 ## 2. Decisions
@@ -82,8 +81,8 @@ manual.
 - A person who has never used Git can bring in a file from Dropbox and settle a
   conflict without documentation.
 - Learning one target teaches the others.
-- A new target fits the existing panel and shared workflow through an adapter
-  and registration. Every adapter must pass every shared contract case.
+- The three adapters share one engine, and each passes every shared contract
+  case.
 - No transfer silently overwrites or deletes work on either side.
 - Authors can publish project edits on a new branch without first merging
   upstream changes, then reconcile in Git and pull the merged result.
@@ -96,8 +95,8 @@ manual.
   replaces that request.
 - Merging lines for Dropbox and folders. A conflict there is settled by whole
   file.
-- Native adapters for additional providers in this rollout. Google Drive and
-  WebDAV are future examples. A folder kept by OneDrive, Google Drive, iCloud,
+- More sync targets. The code is written for Git, folders and Dropbox, not for
+  targets that might come. A folder kept by OneDrive, Google Drive, iCloud,
   Nextcloud or Syncthing can use Folder on this computer.
 - Server-held provider credentials.
 - Changing the `librepaper pull` and `librepaper push` commands, except that they
@@ -132,7 +131,7 @@ command depends on them.
 
 | Piece | Where | State |
 | --- | --- | --- |
-| Shared Sync panel | `web/src/components/reader/Git.svelte`, `git/*` | Sync, History and Ignore tabs, registry-driven target selection and reviewed transfers |
+| Shared Sync panel | `web/src/components/reader/Git.svelte`, `git/*` | Sync, History and Ignore tabs, target selection and reviewed transfers |
 | Git controller | `web/src/lib/reader/web-connection.svelte.js` | Check, transfers, conflicts, sign-in, retry |
 | Last push received | `web/src/lib/reader/web-git.svelte.js` | Works on the website, including for the GitHub Action |
 | Conflict editor | `git/GitConflictWorkspace.svelte` | Line-level, for merges Git has stopped |
@@ -172,8 +171,8 @@ command depends on them.
 
 ### 6.2 Choosing a target
 
-The following picker describes the original design. Current registration and
-selection behavior is in section 8.3. The proposed website picker is:
+The following picker describes the original design. Current selection
+behavior is in section 8.3. The proposed website picker is:
 
 ```
 Sync with
@@ -502,9 +501,8 @@ claim that every target has transactional rollback.
 
 | Safety rule | Regression coverage | Focused command |
 | --- | --- | --- |
-| Registered adapters obey the common contract | `web/tests/unit/sync-adapters.mjs` | `cd web && node --experimental-transform-types --test tests/unit/sync-adapters.mjs` |
-| A fourth adapter uses the common panel | `web/tests/browser/sync-provider-browser.mjs` | `cd web && node tests/browser/sync-provider-browser.mjs` |
-| Shared classification cases | `shared_sync_contract_matches_folder_reconciliation` in `crates/librepaper-sync/src/pull.rs`; “Dropbox planner follows the shared sync contract” in `web/tests/unit/dropbox-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/dropbox-plan.mjs` |
+| The adapters obey the common contract | `web/tests/unit/sync-adapters.mjs` | `cd web && node --experimental-transform-types --test tests/unit/sync-adapters.mjs` |
+| Shared classification cases | `shared_sync_contract_matches_folder_reconciliation` in `crates/librepaper-sync/src/pull.rs`; “Dropbox planner follows the shared sync contract” in `web/tests/unit/sync-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/sync-plan.mjs` |
 | Excluded paths stay out of folder writes and agreement | `a_folder_pull_never_writes_or_records_an_excluded_path` and `a_folder_file_the_scan_skips_is_not_written_over_by_the_web` in `crates/librepaper-sync/src/pull.rs` | `cargo nextest run -p librepaper-sync` |
 | Changed Git tips and unconfirmed deletions stop the transfer | `a_reviewed_origin_transfer_refuses_a_new_tip_and_accepts_the_compared_tip` and `a_local_project_deletion_requires_confirmation_before_merging` | `cargo nextest run -p librepaper-companion` |
 | Dropbox restores, empty targets, CRLF and stable-ID moves | `web/tests/unit/dropbox-transfer.mjs` | `cd web && node --experimental-transform-types --test tests/unit/dropbox-transfer.mjs` |
@@ -654,16 +652,20 @@ articles/*.pdf
 ### 8.1 Adapter boundary
 
 The browser contract lives in `web/src/lib/sync/contract.js`. Each
-`SyncAdapter` provides `capabilities()`, `snapshot()` and
-`apply(plan, operation)`. A snapshot has a revision and can supply project and
-target inventories with their baseline, reviewed rows, or native transfer
-previews. Git and desktop folder operations may delegate native work to the
-companion. Native previews carry the rows and deletion evidence for the
-reviewed operation. Git's branch, commit and merge operations stay with its
-existing connection implementation.
+`SyncAdapter` provides `snapshot()` and `apply(plan, operation)`. A snapshot has
+a revision and one row per path. The adapter says what happened to each path
+(`kind`) and which sides hold it. The orchestrator decides what follows from
+that. An adapter that holds both file lists and a baseline gets its rows from
+`compare()` in `plan.js`, as Dropbox does. A target that moves everything in a
+direction at once, like Git, lists the rows of each direction in `transfers`,
+and a plan then takes all of them. Git's branch, commit and merge operations
+stay with its existing connection implementation.
 
-Adapters may expose connection and status, revision-bound file reads, history,
-retry and revision-bound ignore editing. The adapter owns the target's
+Every adapter also has connection and status, revision-bound file reads,
+history, retry and revision-bound ignore editing. Two flags say how it
+behaves: `recover` for a target that remembers an interrupted transfer itself
+and retries it by its `pending_id`, and `cancel: false` for one whose transfer
+cannot be stopped. The adapter owns the target's
 transport, authentication, identity, version preconditions and recovery. It
 checks provider preconditions where reads and writes actually happen, including
 on retry. Cancellation uses the operation's abort signal and waits for any
@@ -672,10 +674,13 @@ dispatched write to settle.
 ### 8.2 Shared orchestration
 
 `createSync(adapter)` in `web/src/lib/sync/orchestrator.js` normalizes a
-snapshot into a current review. It discards superseded refreshes, rejects
-expired or unavailable reviews, and uses `plan.js` for shared classification
-and conflict selection. `plan(direction, options)` binds the chosen rows,
-direction, revision and exact reviewed deletions. The orchestrator only accepts
+snapshot into a current review that holds only the paths that differ. It
+discards superseded refreshes, rejects expired or unavailable reviews, gives
+each row its default action, and turns what an empty target seems to have
+deleted into conflicts. `plan.js` holds the shared classification and conflict
+selection, and the orchestrator keeps the person's conflict choices.
+`plan(direction, options)` binds the rows those choices move, the direction, the
+revision and the exact reviewed deletions. The orchestrator only accepts
 plans it issued for the current review. It consumes the plan on apply and
 invalidates the review when a transfer starts.
 
@@ -685,46 +690,29 @@ history through the adapter. The surrounding UI supplies any editor flush and
 refreshes the comparison after a transfer. The adapter enforces the reviewed
 preconditions at the target even if its state changes after planning.
 
-### 8.3 Panel and registration
+### 8.3 Panel
 
-`web/src/components/reader/Git.svelte` hosts the Sync panel. The definitions
-in `web/src/lib/sync/providers.js` provide each target's ID, name and adapter
-factory. They can specify when a target is available or preferred. The three
-registered adapters cover four target kinds. Git covers a server repository
-and a local repository under the single Git entry. Local folder appears in
-desktop contexts. Dropbox appears when the client build includes a Dropbox
-key. On the website the picker initially prefers Dropbox when available. On
-desktop it initially selects Git. Selection lives in the panel instance and
-the selector appears when more than one entry is available.
-`sync-provider-ui.js` associates the existing adapters with their connection
-and provider-specific controls. An entry with no custom UI uses
-`SyncProvider.svelte` and the shared review, diff, deletion confirmation,
-progress, history and ignore controls. Capabilities determine which controls
-are available. The common panel does not switch on provider names to run
-transfers.
+`web/src/components/reader/Git.svelte` hosts the Sync panel: the tabs and the
+picker over the three targets in `sync-targets.js`. Git covers a server
+repository and a local repository under one entry. Local folder appears in the
+desktop app. Dropbox appears when the client build includes a Dropbox key. The
+website starts on Dropbox when it is there, the desktop app on Git. The picker
+appears when there is more than one target.
 
-To add a target, implement the adapter, register its definition in
-`providers.js`, and add a transport fixture to the shared contract suite.
-Use localized messages for production labels. A target with provider-specific
-onboarding can supply its own setup controls through the registration.
+Dropbox and Local folder share `SyncFiles.svelte`: status, comparison, diffs,
+progress, retry, history and ignore rules. `sync-targets.js` gives each its
+`connection` component for onboarding and the menu, `explain()` to read its
+failures, and its labels. Git has its own component, because it moves commits
+rather than files a person picks: branches, a first sync, merges and review
+branches. The lists of changed files, the dialog that confirms deletions, the
+Pull button, the history list and the ignore editor are the same for all three.
 
-**Acceptance criterion.** A fourth adapter works by adding an adapter and
-registration, without modifying the common panel, planner, or orchestrator.
-It passes every case in `web/tests/unit/sync-adapters.mjs`.
-Add its fixture in `web/tests/helpers/sync-transports.mjs`. The unit suite
-matches fixture IDs against the registry and creates each adapter through
-`createProviderSync(definition, context)`. Run it from the repository root
-with `cd web && node --experimental-transform-types --test tests/unit/sync-adapters.mjs`.
-
-The browser
-fixture `web/tests/browser/sync-provider-browser.mjs` adds a fourth adapter for an in-memory
-target through the panel's `providers` input. It exercises connection,
-comparison, revision-bound file reads, confirmed deletion, history and ignore
-editing using the default controls. Run it with Chromium available:
+`web/tests/unit/sync-adapters.mjs` runs every contract case against the three
+adapters over the transports in `web/tests/helpers/sync-transports.mjs`:
 
 ```sh
 cd web
-node tests/browser/sync-provider-browser.mjs
+node --experimental-transform-types --test tests/unit/sync-adapters.mjs
 ```
 
 ## 9. Dropbox
@@ -1072,7 +1060,9 @@ replacement, trash for deletions and no traversal through symbolic links.
 ## 13. Desktop protocol
 
 Version `3.6.0` introduces reviewed Git transfers. Version `3.7.0` introduces
-the native folder routes. Gate each call on the version that introduced it.
+the native folder routes. Gate each call on the version that introduced it,
+except the Git panel, which needs `3.7.0` as a whole: no earlier app can review a
+transfer.
 Older pages retain the existing routes.
 
 | Route | Purpose |
@@ -1286,7 +1276,7 @@ No sync phase depends on the upload dialog.
 
 ### Phase 2: the Sync panel with Git
 
-The adapter contract, orchestrator, registry, shared sections and Git adapter.
+The adapter contract, orchestrator, shared sections and Git adapter.
 The rail entry becomes Sync. Show the remote branch selector and the read-only
 local branch name. Add Git ignore rules and the 3.6.0 protocol changes. Default Pull and Push pin the reviewed commit. Confirm deletions,
 including after merge. Push to another branch performs a fresh comparison and
@@ -1310,11 +1300,7 @@ in favour of this work.
 **Done when** the scenarios in [19.3](#193-dropbox-scenarios) pass and a person
 can delete a file in one browser and see it as a deletion in another.
 
-### Phase 5: adapter acceptance and cleanup
-
-Keep the browser fixture for a fourth adapter and run the shared contract suite for
-each registered adapter. Treat an adapter that needs new provider branches in
-the common workflow, or fails a contract case, as incomplete.
+### Phase 5: cleanup
 
 Remove replaced Git components and unused messages. Rewrite `docs/git.md`, add
 `docs/sync.md`, and explain the opposite direction words of the command line in
@@ -1327,9 +1313,8 @@ independently of Dropbox.
 
 ### 19.1 Unit
 
-- **Adapter acceptance.** Run the shared adapter suite for each provider and the
-  browser fixture for a fourth adapter in section 8.3 when changing the extension
-  boundary. Provider-specific transport and recovery checks still apply.
+- **Adapters.** The shared adapter suite in section 8.3, for each of the three.
+  Transport and recovery checks of their own still apply.
 - **Classification.** Every row of the table in 7.3, as one table-driven test.
 - **Shared fixture.** The same cases as JSON, read by the JavaScript classifier
   and by the Rust folder comparison, so the two cannot drift apart.

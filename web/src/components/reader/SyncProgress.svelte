@@ -4,7 +4,9 @@
 
   let { progress = null, onCancel = null, onRetry = null } = $props();
   const running = $derived(progress?.phase === "applying" || progress?.phase === "retrying");
-  const stopped = $derived(progress?.phase === "failed" || progress?.phase === "cancelled");
+  const cancelled = $derived(progress?.phase === "cancelled");
+  // A failure that names no file and cannot be retried has nothing to add to the panel's error.
+  const stopped = $derived(cancelled || (progress?.phase === "failed" && Boolean(progress.failedPath || onRetry)));
   const number = (value) => value.toLocaleString(locale());
 </script>
 
@@ -19,7 +21,7 @@
   </div>
 {:else if stopped}
   <div class="sync-progress">
-    {#if progress.phase === "cancelled"}
+    {#if cancelled}
       <p class="panel-meta" role="status">{m.syncprogress_cancelled()}</p>
     {:else if progress.failedPath}
       <p class="panel-meta lp-text-error" role="status">{m.syncprogress_failed_path({ path: progress.failedPath })}</p>
