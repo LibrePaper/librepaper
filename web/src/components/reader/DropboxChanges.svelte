@@ -13,17 +13,19 @@
   const incoming = $derived(rows.filter((row) => row.action === "import" || row.action === "deleteLocal"));
   const outgoing = $derived(rows.filter((row) => row.action === "export" || row.action === "deleteRemote"));
   const blocked = $derived(rows.filter((row) => row.kind === "blocked"));
-  const bulkSide = (side) => conflicts.length > 0 && conflicts.every((row) => row.action === resolve(row, side));
+  const allowed = (row, side) => side !== "remote" || !row.emptyTarget;
+  const eligible = (side) => conflicts.filter((row) => allowed(row, side));
+  const bulkSide = (side) => eligible(side).length > 0 && eligible(side).every((row) => row.action === resolve(row, side));
   const pullLabel = $derived(m.sync_pull_count({ count: incoming.length }));
   const pushLabel = $derived(m.sync_push_dropbox({ count: outgoing.length }));
   const incomingFiles = $derived(incoming.filter(row => row.kind !== "conflict"));
   const outgoingFiles = $derived(outgoing.filter(row => row.kind !== "conflict"));
 
   function setAll(side) {
-    for (const row of conflicts) row.action = side === "skip" ? "skip" : resolve(row, side);
+    for (const row of eligible(side)) row.action = resolve(row, side);
   }
   function setOne(row, side) {
-    row.action = resolve(row, side);
+    if (allowed(row, side)) row.action = resolve(row, side);
   }
   function sideLabel(row, side) {
     if (side === "skip") return m.common_skip();
@@ -54,7 +56,7 @@
     <section class="conflicts" aria-label={m.sync_conflicts()}>
       <header class="conflict-heading"><h3>{m.sync_conflicts()}</h3></header>
       <div class="conflict-labels"><strong>{m.sync_keep()}</strong><span>{m.dropbox_local_side()}</span><span>{m.dropbox_title()}</span><span>{m.common_skip()}</span></div>
-      <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each ["local", "remote", "skip"] as side (side)}<label class="radio-cell"><input type="radio" name="dropbox-conflict-all" value={side} checked={bulkSide(side)} disabled={disabled} onchange={() => setAll(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? m.dropbox_title() : m.common_skip()}</span></label>{/each}</div>
+      <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each ["local", "remote", "skip"] as side (side)}<label class="radio-cell"><input type="radio" name="dropbox-conflict-all" value={side} checked={bulkSide(side)} disabled={disabled || !eligible(side).length} onchange={() => setAll(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? m.dropbox_title() : m.common_skip()}</span></label>{/each}</div>
       <ul class="conflict-list">
         {#each expanded.conflicts ? conflicts : conflicts.slice(0, limit) as row (row.path)}
           <li class:failed={failedPath === row.path}>
@@ -62,7 +64,7 @@
               <span>{row.path}</span><Icon name="diff" size={14} />
             </button>
             {#each ["local", "remote", "skip"] as side (side)}
-              <label class="radio-cell"><input type="radio" name={`dropbox-conflict-file-${row.path}`} value={side} checked={row.action === (side === "skip" ? "skip" : resolve(row, side))} disabled={disabled} onchange={() => setOne(row, side)} /><span class="sr-only">{sideLabel(row, side)}: {row.path}</span></label>
+              <label class="radio-cell"><input type="radio" name={`dropbox-conflict-file-${row.path}`} value={side} checked={row.action === (side === "skip" ? "skip" : resolve(row, side))} disabled={disabled || !allowed(row, side)} onchange={() => setOne(row, side)} /><span class="sr-only">{sideLabel(row, side)}: {row.path}</span></label>
             {/each}
             {#if !row.local || !row.remote}
               <span class="deleted-side">{m.dropbox_delete_choice({ side: row.local ? m.dropbox_title() : m.dropbox_local_side() })}</span>

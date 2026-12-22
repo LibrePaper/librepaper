@@ -307,6 +307,17 @@ try {
   await until('ignored file disappears from comparison',()=>q('Boolean(document.querySelector(".dropbox-empty")) && !document.querySelector(".dropbox-loading")'));
   assert.equal(await q('window.localSnapshot.texts["scratch.md"]'),'draft');
   assert.equal(await q('window.projectChanges.length'),writesBeforeDelete);
+  await q(`(() => {
+    window.beforeEmpty = { files: window.nestedFiles, texts: {...window.localSnapshot.texts} };
+    window.nestedFiles = [];
+    for (const path of Object.keys(window.localSnapshot.texts)) window.localSnapshot.texts[path] += " edited";
+    window.refreshButton().click();
+  })()`);
+  await until('empty Dropbox target blocks remote choices',()=>q('document.querySelector(".dropbox-stale-message[role=alert]") && document.querySelector(".conflict-bulk input[value=remote]")?.disabled'));
+  assert.equal(await q('[...document.querySelectorAll(".conflict-list input[value=remote]")].every(input=>input.disabled)'),true);
+  assert.equal(await q('document.querySelector(".conflict-bulk input[value=local]").disabled'),false,'keeping project copies can repopulate the target');
+  assert.equal(await q('window.projectChanges.length'),writesBeforeDelete,'empty-target preview does not delete files');
+  await q('window.nestedFiles=window.beforeEmpty.files; window.localSnapshot.texts=window.beforeEmpty.texts');
   await q('window.folderMissing=true');
   await q('window.refreshButton().click()');
   await until('missing folder recovery',()=>q('[...document.querySelectorAll(".dropbox-panel button")].some(item=>item.textContent.trim()==="Change folder")'));

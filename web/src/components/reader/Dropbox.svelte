@@ -163,6 +163,7 @@
       }
       emptyTarget = fresh.some((row) => "emptyTarget" in row && row.emptyTarget);
       rows = fresh.filter((row) => row.kind !== "same").map((row) => {
+        if ("emptyTarget" in row && row.emptyTarget) return { ...row, kind: "conflict", action: "skip" };
         if (row.kind === "conflict") return { ...row, action: "skip" };
         if (row.kind === "deletedLocal") return { ...row, action: "deleteRemote" };
         if (row.kind === "deletedRemote") return { ...row, action: "deleteLocal" };
