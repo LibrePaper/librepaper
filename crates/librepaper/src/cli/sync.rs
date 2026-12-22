@@ -5,7 +5,7 @@
 use super::*;
 
 use librepaper_sync::{
-    commit_summary, lock_repository, preview, publish, pull as pull_files, push as push_files,
+    commit_summary, lock_folder, lock_repository, preview, publish, pull as pull_files, push as push_files,
     store_for, Client, Link, MergeOutcome, Preview, PullOptions, PullOutcome, PushOptions,
     PushOutcome, State, StateStore, SyncLock,
 };
@@ -90,8 +90,12 @@ struct Workspace {
 
 fn open(dir: &Path) -> Result<Workspace, String> {
     let dir = std::fs::canonicalize(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    let lock = lock_repository(&dir).map_err(|error| error.to_string())?;
-    let store = store_for(&dir, &state_home());
+    let state_home = state_home();
+    let lock = match lock_repository(&dir).map_err(|error| error.to_string())? {
+        Some(lock) => Some(lock),
+        None => Some(lock_folder(&dir, &state_home).map_err(|error| error.to_string())?),
+    };
+    let store = store_for(&dir, &state_home);
     let state = store.load().map_err(|error| error.to_string())?;
     Ok(Workspace {
         dir,
@@ -455,6 +459,19 @@ mod tests {
         assert!(matches!(second, Err(librepaper_sync::Error::SyncBusy)));
         drop(first);
         assert!(lock_repository(dir.path()).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_plain_folder_sync_lock_refuses_a_second_cli_writer() {
+        let dir = tempfile::tempdir().unwrap();
+        let state_home = tempfile::tempdir().unwrap();
+        let first = lock_folder(dir.path(), state_home.path()).unwrap();
+        assert!(matches!(
+            lock_folder(dir.path(), state_home.path()),
+            Err(librepaper_sync::Error::SyncBusy)
+        ));
+        drop(first);
+        assert!(lock_folder(dir.path(), state_home.path()).is_ok());
     }
 
     #[test]

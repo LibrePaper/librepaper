@@ -5,6 +5,7 @@
 use std::fs::File;
 use std::path::Path;
 use std::process::Command;
+use librepaper_base::digest::Digest;
 
 use crate::error::Error;
 use crate::state::GitRefStore;
@@ -61,6 +62,25 @@ pub fn lock_repository(dir: &Path) -> Result<Option<SyncLock>, Error> {
         .map_err(|error| Error::io(&lock_path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(Some(SyncLock { _file: file })),
+        Err(std::fs::TryLockError::WouldBlock) => Err(Error::SyncBusy),
+        Err(std::fs::TryLockError::Error(error)) => Err(Error::io(&lock_path, error)),
+    }
+}
+
+/// Locks sync operations for a plain folder. The lock lives beside the
+/// per-folder state key, so concurrent CLI processes serialize state loading,
+/// file changes, and the final state save as one operation.
+pub fn lock_folder(dir: &Path, state_home: &Path) -> Result<SyncLock, Error> {
+    let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
+    let key = Digest::of(canonical.to_string_lossy().as_bytes()).to_hex();
+    let lock_path = state_home.join("librepaper").join("sync").join(format!("{key}.lock"));
+    if let Some(parent) = lock_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| Error::io(parent, error))?;
+    }
+    let file = File::options().create(true).truncate(false).write(true).open(&lock_path)
+        .map_err(|error| Error::io(&lock_path, error))?;
+    match file.try_lock() {
+        Ok(()) => Ok(SyncLock { _file: file }),
         Err(std::fs::TryLockError::WouldBlock) => Err(Error::SyncBusy),
         Err(std::fs::TryLockError::Error(error)) => Err(Error::io(&lock_path, error)),
     }
