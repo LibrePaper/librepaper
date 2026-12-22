@@ -4052,6 +4052,7 @@
   "syncprovider_version": "Pulled from {target}",
   "syncprovider_connect_failed": "Could not connect to the sync target.",
   "syncprovider_disconnect_failed": "Could not disconnect the sync target.",
+  "syncprovider_permission_denied": "You do not have permission to access the sync target.",
   "syncprovider_status_failed": "Could not read the sync target connection.",
   "syncprovider_preview_failed": "Could not check for changes.",
   "syncprovider_history_unavailable": "History is unavailable for this sync target.",

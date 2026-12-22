@@ -25,18 +25,23 @@ try {
 
     window.calls = [];
     function createAdapter({ project }) {
+      let connected = true;
       let pendingId = "interrupted-transfer";
       let done = false;
       let ignore = "draft/";
       let entries = [];
       return {
         capabilities: () => ({ cancel: false, recover: true }),
-        status: async () => ({ connected: true, pending_id: pendingId }),
+        status: async () => ({ connected, pending_id: pendingId }),
         retry: (id) => {
           window.calls.push(["retry", id]);
           pendingId = "";
         },
-        connect: () => window.calls.push(["connect", project]),
+        connect: () => {
+          window.calls.push(["connect", project]);
+          connected = true;
+        },
+        disconnect: () => { connected = false; },
         snapshot: () => ({
           revision: done ? "next" : "reviewed",
           rows: done ? [] : [
@@ -99,6 +104,11 @@ try {
   assert.deepEqual(await tab.evaluate("window.calls.find(([command]) => command === 'retry')"),
     ["retry", "interrupted-transfer"]);
   await until("default provider review", () => tab.evaluate("document.body.innerText.includes('remove.md')"), 5000);
+  await click("Disconnect");
+  await until("default provider setup", () => tab.evaluate("[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Connect' && !button.disabled)"), 5000);
+  await click("Connect");
+  await until("default provider review after reconnect", () => tab.evaluate("document.body.innerText.includes('remove.md')"), 5000);
+  assert.equal(await tab.evaluate("window.calls.some(([command]) => command === 'connect')"), true);
   await tab.evaluate("document.querySelector('button[aria-label*=remove]').click()");
   await until("default provider comparison", () => tab.evaluate("Boolean(window.diff)"), 5000);
   assert.deepEqual(await tab.evaluate("window.diff"), { old: null, new: "Remote text." });

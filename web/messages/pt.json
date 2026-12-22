@@ -4052,6 +4052,7 @@
   "syncprovider_version": "Pull de {target}",
   "syncprovider_connect_failed": "Não foi possível conectar ao destino da sincronização.",
   "syncprovider_disconnect_failed": "Não foi possível desconectar o destino da sincronização.",
+  "syncprovider_permission_denied": "Você não tem permissão para acessar o destino da sincronização.",
   "syncprovider_status_failed": "Não foi possível consultar a conexão com o destino da sincronização.",
   "syncprovider_preview_failed": "Não foi possível verificar as alterações.",
   "syncprovider_history_unavailable": "O histórico não está disponível para este destino de sincronização.",

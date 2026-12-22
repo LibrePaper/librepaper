@@ -15,9 +15,10 @@
   const capabilities = sync.capabilities();
   let connected = $state(!capabilities.connect);
   let statusReady = $state(false);
-  let statusFailed = $state(false);
+  let statusError = $state("");
   let targetUnavailable = $state(false);
   let pendingId = $state("");
+  let stalePendingId = $state("");
   let loading = $state(false);
   let transferring = $state(false);
   let snapshot = $state.raw(null);
@@ -28,8 +29,8 @@
   let versionName = $state(untrack(() => m.syncprovider_version({ target: labels.name() })));
 
   const stale = $derived(snapshot && (reviewedRevision !== revision || pending));
-  const disabled = $derived(!statusReady || busy || pending || targetUnavailable || Boolean(stale));
   const busy = $derived(loading || transferring);
+  const disabled = $derived(!statusReady || busy || pending || targetUnavailable || Boolean(stale));
   const hasChanges = $derived(snapshot?.rows.some((row) => row.kind !== "same"));
   const reviewDisabled = $derived(disabled || Boolean(pendingId || snapshot?.unavailable));
   const Controls = $derived(definition.controls);
@@ -47,6 +48,20 @@
     if (active && tab === "history" && statusReady && connected && capabilities.history) untrack(() => void loadHistory());
   });
 
+  /** @param {any} failure */
+  function staleFailure(failure) {
+    return failure?.stale === true || failure?.code === "stale"
+      || ["review-stale", "pending-stale", "changed"].includes(failure?.body?.reason);
+  }
+
+  /** @param {any} failure @param {string} fallback */
+  function failureMessage(failure, fallback) {
+    if (staleFailure(failure)) return m.dropbox_stale();
+    if (failure?.status === 401) return m.web_connection_sign_in_again();
+    if (failure?.status === 403) return m.syncprovider_permission_denied();
+    return fallback;
+  }
+
   async function readStatus() {
     try {
       const status = await sync.status();
@@ -59,10 +74,10 @@
         history = [];
         progress = null;
       }
-      statusFailed = false;
+      statusError = "";
       return true;
-    } catch {
-      statusFailed = true;
+    } catch (failure) {
+      statusError = failureMessage(failure, m.syncprovider_status_failed());
       return false;
     }
   }
@@ -92,8 +107,8 @@
       await sync.connect(...args);
       connected = true;
       statusReady = await readStatus();
-    } catch {
-      error = m.syncprovider_connect_failed();
+    } catch (failure) {
+      error = failureMessage(failure, m.syncprovider_connect_failed());
     } finally {
       loading = false;
     }
@@ -111,8 +126,8 @@
       snapshot = null;
       history = [];
       progress = null;
-    } catch {
-      error = m.syncprovider_disconnect_failed();
+    } catch (failure) {
+      error = failureMessage(failure, m.syncprovider_disconnect_failed());
     } finally {
       loading = false;
     }
@@ -128,8 +143,8 @@
     try {
       snapshot = await sync.refresh();
       reviewedRevision = sourceRevision;
-    } catch {
-      error = m.syncprovider_preview_failed();
+    } catch (failure) {
+      error = failureMessage(failure, m.syncprovider_preview_failed());
     } finally {
       loading = false;
     }
@@ -147,8 +162,8 @@
       async read() {
         try {
           return await sync.read(row.path, reviewed.revision);
-        } catch {
-          return { problem: m.dropbox_diff_failed() };
+        } catch (failure) {
+          return { problem: failureMessage(failure, m.dropbox_diff_failed()) };
         }
       },
     });
@@ -165,8 +180,12 @@
     error = "";
     try {
       await operation();
-    } catch {
-      if (progress?.phase !== "cancelled") error = m.dropbox_failed();
+    } catch (failure) {
+      if (progress?.phase !== "cancelled") error = failureMessage(failure, m.dropbox_failed());
+      if (staleFailure(failure)) {
+        progress = null;
+        if (recovering) stalePendingId = pendingId;
+      }
     } finally {
       if (capabilities.recover) statusReady = await readStatus();
       transferring = false;
@@ -178,8 +197,8 @@
 {#if active}
   <Tabs.Content value="sync">
     <section class="provider-body" aria-label={labels.name()}>
-      {#if statusFailed}
-        <p class="lp-text-error" role="alert">{m.syncprovider_status_failed()}</p>
+      {#if statusError}
+        <p class="lp-text-error" role="alert">{statusError}</p>
         <button type="button" class="btn btn-sm" disabled={busy} onclick={restoreStatus}>{m.common_retry()}</button>
       {:else if statusReady && !connected}
         {#if Setup}
@@ -203,7 +222,7 @@
       {#if statusReady && connected}
         {#if targetUnavailable || snapshot?.unavailable}<p class="lp-text-error" role="alert">{m.syncprovider_unavailable()}</p>
         {:else if snapshot && !hasChanges && !stale}<p>{m.dropbox_preview_empty()}</p>{/if}
-        {#if pendingId}
+        {#if pendingId && pendingId !== stalePendingId}
           <button type="button" class="btn btn-sm lp-control-brand" disabled={disabled}
             onclick={() => transfer(() => sync.retry(pendingId, { onProgress: report }), true)}>{m.gitweb_retry_transfer()}</button>
         {/if}
