@@ -203,10 +203,9 @@ impl From<&AgentError> for Refusal {
             AgentError::Conflict(why) => {
                 Self::not_written(Kind::Conflict(Reason::Conflict), why.clone())
             }
-            AgentError::SyncExpired => Self::not_written(
-                Kind::Conflict(Reason::SyncExpired),
-                error.to_string(),
-            ),
+            AgentError::SyncExpired => {
+                Self::not_written(Kind::Conflict(Reason::SyncExpired), error.to_string())
+            }
             AgentError::Changed(_) => Self::not_written(
                 Kind::Conflict(Reason::Changed),
                 "files changed since the change was planned",

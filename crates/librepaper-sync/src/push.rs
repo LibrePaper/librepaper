@@ -260,7 +260,8 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
             Some("sync-expired") => return Ok(Sent::SyncExpired),
             Some("conflict") | None => {
                 let error = refusal(status, &reply);
-                if matches!(&error, Error::Http { detail, .. } if detail == LEGACY_EXPIRED_SYNC_KEY) {
+                if matches!(&error, Error::Http { detail, .. } if detail == LEGACY_EXPIRED_SYNC_KEY)
+                {
                     return Ok(Sent::SyncExpired);
                 }
                 return Err(error);
