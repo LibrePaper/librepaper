@@ -1,20 +1,20 @@
-import { plan, resolve } from "./plan.js";
-import { projectSnapshot, projectTextFile, applyChanges, canonicalText, dispatchSourceChange } from "./project.js";
+import { compare } from "../sync/plan.js";
+import { projectSnapshot, projectTextFile, downloadAsset, prepareSourceChange, canonicalText, dispatchSourceChange } from "./project.js";
 import { checkPath } from "../paths.js";
 import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 import { contentHash } from "./api.js";
 
 const PREFIX = "librepaper.dropbox.base.";
-const TRANSFER_ACTIONS = new Set(["export", "import", "deleteLocal", "deleteRemote"]);
 const DIFF_SIZE_LIMIT = 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
-const keyFor = (slug, client, folder) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
-function readBase(slug, client, folder) {
-  try { return JSON.parse(localStorage.getItem(keyFor(slug, client, folder)) || "{}"); }
+const keyFor = ({ slug, client, folder }) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
+function readBase(target) {
+  try { return JSON.parse(localStorage.getItem(keyFor(target)) || "{}"); }
   catch (error) { throw new Error(`Dropbox sync baseline is unreadable: ${error.message}`); }
 }
-function writeBase(slug, client, folder, base) { localStorage.setItem(keyFor(slug, client, folder), JSON.stringify(base)); }
+function writeBase(target, base) { localStorage.setItem(keyFor(target), JSON.stringify(base)); }
+const stale = (message, failedPath = undefined) => Object.assign(new Error(message), { stale: true, failedPath });
 const fullPath = (folder, path) => `${folder.replace(/\/$/, "")}/${path}`;
 const rawHash = (file) => file.rawHash ?? file.hash;
 
@@ -56,7 +56,10 @@ async function listDropboxFiles(client, folder) {
   return { files: files.filter((file) => !ignored(file.path)), ignored, ignoreRevision: revision };
 }
 
-async function comparison(slug, client, folder, linkKey, base) {
+const foldedPath = (path) => path.normalize("NFC").toLowerCase();
+
+/** Read both sides and compare them with the baseline, minus ignored paths. */
+async function readCurrent({ slug, client, folder, linkKey }, base) {
   const [{ files: local, blockedPaths }, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
     projectSnapshot(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : null),
   ]);
@@ -74,241 +77,237 @@ async function comparison(slug, client, folder, linkKey, base) {
   const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
   // Keep unsupported entries in the comparison so they still protect
   // collisions and shared history. Hide only unrelated remote-only entries.
-  const foldedPathCounts = new Map();
+  const foldedCounts = new Map();
   for (const path of new Set([...localKinds.keys(), ...remoteFiles.map((file) => file.path)])) {
-    const key = path.normalize("NFC").toLowerCase();
-    foldedPathCounts.set(key, (foldedPathCounts.get(key) ?? 0) + 1);
+    const key = foldedPath(path);
+    foldedCounts.set(key, (foldedCounts.get(key) ?? 0) + 1);
   }
-  const rows = plan(localFiles, remoteFiles, filteredBase).filter((row) =>
+  const rows = compare(localFiles, remoteFiles, filteredBase).filter((row) =>
     !configResponse || row.local || row.remote?.kind !== "blocked" ||
-    foldedPathCounts.get(row.path.normalize("NFC").toLowerCase()) > 1 ||
+    foldedCounts.get(foldedPath(row.path)) > 1 ||
     blockedPaths.has(row.path) || Object.hasOwn(filteredBase, row.path));
-  const emptyTarget = !rows.some((row) => row.remote && row.kind !== "blocked");
-  return { rows, filteredBase, ignored, ignoreRevision, emptyTarget };
+  const emptyTarget = Object.keys(filteredBase).length > 0 && !rows.some((row) => row.remote && row.kind !== "blocked");
+  return { rows, filteredBase, ignoreRevision, emptyTarget };
 }
 
+/** The same bytes under a new revision or file id mean the file was deleted and
+ * recreated or restored, so the baseline no longer describes its history. */
+const historyChanged = (row, record) => !!row.remote && record?.remoteHash === rawHash(row.remote) &&
+  ((record.remoteRev && record.remoteRev !== row.remote.rev) || (record.remoteId && record.remoteId !== row.remote.id));
+
+function withoutBytes(file) {
+  if (!file) return null;
+  const { bytes, ...rest } = file;
+  return { ...rest, size: bytes?.byteLength ?? file.size };
+}
+
+/**
+ * Compare the project with Dropbox for review. `emptyTarget` is set when a
+ * non-empty baseline meets a Dropbox folder with nothing usable in it.
+ * @param {string} slug
+ * @param {ReturnType<typeof import("./api.js").createDropboxClient>} client
+ * @param {string} folder
+ * @param {string} [linkKey]
+ */
 export async function previewSnapshot(slug, client, folder, linkKey = "") {
-  const base = readBase(slug, client, folder);
-  const current = await comparison(slug, client, folder, linkKey, base);
-  const { emptyTarget, filteredBase, ignoreRevision } = current;
-  const rows = current.rows.map((row) => {
-    const { bytes, ...localFile } = row.local ?? {};
-    const local = row.local ? { ...localFile, size: bytes.byteLength } : null;
-    const compared = { ...row, local };
-    const reviewed = { ...compared, ignoreRevision, emptyTarget: false, remoteHistoryChanged: false };
+  const target = { slug, client, folder, linkKey };
+  const base = readBase(target);
+  const { rows: compared, filteredBase, emptyTarget, ignoreRevision } = await readCurrent(target, base);
+  const rows = compared.map((row) => {
     const record = filteredBase[row.path];
-    if (row.kind === "same" && local && row.remote) {
-      base[row.path] = sharedReviewedRecord(compared, record);
-    }
-    if (!local && !row.remote) delete base[row.path];
-    if (row.kind === "blocked" || row.kind === "same") return reviewed;
-    if (emptyTarget && local && Object.hasOwn(filteredBase, row.path)) {
-      return { ...reviewed, action: null, emptyTarget: true };
-    }
-    if (row.remote && record?.remoteHash === rawHash(row.remote) &&
-        ((record.remoteRev && record.remoteRev !== row.remote.rev) || (record.remoteId && record.remoteId !== row.remote.id))) {
-      return { ...reviewed, kind: "conflict", action: null, remoteHistoryChanged: true };
-    }
-    return reviewed;
+    if (row.kind === "same" && row.local && row.remote) base[row.path] = sharedReviewedRecord(row, record);
+    if (!row.local && !row.remote) delete base[row.path];
+    const reviewed = { ...row, local: withoutBytes(row.local) };
+    if (row.kind === "blocked" || row.kind === "same" || !historyChanged(row, record)) return reviewed;
+    return { ...reviewed, kind: "conflict" };
   });
-  writeBase(slug, client, folder, base);
-  return { rows, ignoreRevision };
+  writeBase(target, base);
+  return { rows, emptyTarget, ignoreRevision };
 }
 
-export async function preview(slug, client, folder, linkKey = "") {
-  return (await previewSnapshot(slug, client, folder, linkKey)).rows;
-}
-
+/**
+ * The project text (`old`) and the Dropbox text (`new`) of one reviewed row.
+ * @returns {Promise<{ old: string | null, new: string | null } | { binary: true } | { too_large: true }>}
+ */
 export async function differences(slug, client, folder, row, linkKey = "") {
   if (row.local?.kind === "asset" || row.remote?.kind === "asset") return { binary: true };
   if ((row.local?.size ?? row.local?.bytes?.byteLength ?? 0) > DIFF_SIZE_LIMIT || (row.remote?.size ?? 0) > DIFF_SIZE_LIMIT) return { too_large: true };
   const local = await projectTextFile(slug, linkKey, row.path);
-  if (local?.kind !== row.local?.kind || local?.blocked || !sameVersion(local, row.local)) throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true });
+  if (local?.kind !== row.local?.kind || local?.blocked || !sameVersion(local, row.local)) throw stale(`Reviewed file changed: ${row.path}`);
   let remote = null;
   if (row.remote) {
     const bytes = await client.download(fullPath(folder, row.path), row.remote.rev, row.remote.id);
     if (bytes.byteLength > DIFF_SIZE_LIMIT) return { too_large: true };
     remote = canonicalText(decoder.decode(bytes));
   }
-  return {
-    local: local && "bytes" in local ? decoder.decode(local.bytes) : null,
-    remote,
-  };
+  return { old: local && "bytes" in local ? decoder.decode(local.bytes) : null, new: remote };
 }
 
 /**
- * @typedef {import("./project.js").SourceChangeAttempt & {
- *   batch: {
- *     paths: Map<string, { kind: string, hash: string } | null>,
- *     baseline: Map<string, ReturnType<typeof sharedRecord> | undefined>,
- *     imported: number,
- *     deleted: number,
- *   } | null
- * }} ProjectChange
+ * What the project change must leave behind, and the baseline records to save
+ * once it is confirmed. Kept with the request so a resend can finish the job.
+ * @typedef {{
+ *   paths: Map<string, { kind: string, hash: string } | null>,
+ *   baseline: Map<string, ReturnType<typeof sharedRecord> | undefined>,
+ * }} Batch
+ * @typedef {{ request: (import("./project.js").SourceChangeRequest & Batch) | null, refusal: Error | null }} ProjectChange
  */
 
-async function syncTask(slug, client, folder, rows, linkKey, state, versionName, signal, projectChange) {
+const sameLocal = (current, reviewed) => sameVersion(current, reviewed) && current?.serverHash === reviewed?.serverHash;
+
+/** Refuse unless every file is still as reviewed. A pending project change may
+ * have landed already, so its paths may instead hold exactly the expected result. */
+function verifyRows(rows, now, pending) {
+  let before = true;
+  let after = true;
+  for (const row of rows) {
+    const current = now.get(row.path);
+    const local = current?.local ?? null;
+    let localOk = sameLocal(local, row.local);
+    const expected = pending?.paths.get(row.path);
+    if (pending?.paths.has(row.path)) {
+      before &&= localOk;
+      after &&= expected == null ? local == null : local?.kind === expected.kind && local.hash === expected.hash;
+      localOk = before || after;
+    }
+    if (current?.kind === "blocked" || !localOk || !sameVersion(current?.remote ?? null, row.remote)) {
+      throw stale(`Reviewed file changed: ${row.path}`, row.path);
+    }
+  }
+}
+
+/** Download a reviewed import and return the project row and baseline record. */
+async function downloadImport(target, row, current, state, signal) {
+  signal?.throwIfAborted();
+  state.failedPath = row.path;
+  const { local, remote } = current;
+  const raw = await target.client.download(fullPath(target.folder, row.path), remote.rev, remote.id);
+  const text = remote.kind === "text";
+  const bytes = text ? encoder.encode(canonicalText(decoder.decode(raw))) : raw;
+  const hash = await contentHash(bytes);
+  state.failedPath = null;
+  return {
+    row: { ...row, local, remote: { ...remote, hash, bytes } },
+    record: sharedRecord(hash, remote, text ? lineEndingOf(raw) : undefined),
+  };
+}
+
+/** Turn a deletion plus an import of the same file id and bytes into a project rename. */
+function pairRenames(imports, removals, base) {
+  const paired = new Set();
+  const changes = imports.map((imported) => {
+    if (imported.local || imported.remote.kind !== "text" || !imported.remote.id) return imported;
+    const candidates = removals.filter((removed) => removed.local?.kind === "text" &&
+      base[removed.path]?.remoteId === imported.remote.id && removed.local.hash === imported.remote.hash);
+    if (candidates.length !== 1) return imported;
+    paired.add(candidates[0].path);
+    return { ...imported, action: "renameProject", from: candidates[0].path, local: candidates[0].local };
+  });
+  return [...changes, ...removals.filter((removed) => !paired.has(removed.path))];
+}
+
+/** Download the imports, check them and send the one source change. Returns what
+ * it left behind, to save in the baseline. A change that no longer applies is
+ * refused by the server and nothing is saved. */
+async function stageProject(target, rows, now, base, state, projectChange, message, signal) {
+  const downloaded = [];
+  for (const row of rows.filter((candidate) => candidate.action === "import")) {
+    downloaded.push(await downloadImport(target, row, now.get(row.path), state, signal));
+  }
+  const removals = rows.filter((row) => row.action === "deleteLocal").map((row) => ({ ...row, local: now.get(row.path).local }));
+  const changes = pairRenames(downloaded.map(({ row }) => row), removals, base);
+  const batch = {
+    paths: new Map([
+      ...downloaded.map(({ row }) => [row.path, { kind: row.remote.kind, hash: row.remote.hash }]),
+      ...removals.map((row) => [row.path, null]),
+    ]),
+    baseline: new Map([...downloaded.map(({ row, record }) => [row.path, record]), ...removals.map((row) => [row.path, undefined])]),
+  };
+  state.failedPath = batch.paths.size === 1 ? [...batch.paths.keys()][0] : null;
+  const payload = await prepareSourceChange(target.slug, changes, target.linkKey, message, signal);
+  if (payload) {
+    projectChange.request = { payload, ...batch };
+    await dispatchSourceChange(target.slug, projectChange.request, target.linkKey, projectChange);
+  }
+  return batch;
+}
+
+/** Upload one project file, keeping the line endings the Dropbox file uses. */
+async function upload(target, row, current, record, signal) {
+  const { client, folder } = target;
+  const { local, remote } = current;
+  const path = fullPath(folder, row.path);
+  let bytes = local.bytes ?? await downloadAsset(target.slug, target.linkKey, local.serverHash);
+  let lineEnding;
+  if (local.kind === "text") {
+    lineEnding = rememberedLineEnding(record, remote);
+    if (lineEnding === undefined) lineEnding = remote ? lineEndingOf(await client.download(path, remote.rev, remote.id)) : "\n";
+    if (lineEnding !== "\n") bytes = encoder.encode(decoder.decode(bytes).replaceAll("\n", lineEnding));
+  }
+  signal?.throwIfAborted();
+  const uploaded = await client.upload(path, bytes, remote?.rev ?? null);
+  return sharedRecord(local.hash, { ...uploaded, id: uploaded.id ?? remote?.id }, lineEnding);
+}
+
+/** Write to Dropbox one file at a time, uploads first, saving the baseline after each. */
+async function writeDropbox(target, rows, now, base, update, state, signal) {
+  const writes = [...rows.filter((row) => row.action === "export"), ...rows.filter((row) => row.action === "deleteRemote")];
+  for (const row of writes) {
+    signal?.throwIfAborted();
+    state.failedPath = row.path;
+    const current = now.get(row.path);
+    if (row.action === "export") {
+      update[row.path] = await upload(target, row, current, base[row.path], signal);
+    } else {
+      await target.client.remove(fullPath(target.folder, row.path), current.remote.rev);
+      delete update[row.path];
+    }
+    writeBase(target, update);
+    state.complete([row.path]);
+  }
+}
+
+async function transfer(target, rows, message, options, state) {
+  const { signal, projectChange, ignoreRevision } = options;
   signal?.throwIfAborted();
   if (projectChange.refusal) throw projectChange.refusal;
-  const request = projectChange.request;
-  const recovery = request && projectChange.batch;
-  const base = readBase(slug, client, folder);
-  const { rows: current, ignored, ignoreRevision, emptyTarget, filteredBase } = await comparison(slug, client, folder, linkKey, base);
+  const base = readBase(target);
+  const current = await readCurrent(target, base);
   signal?.throwIfAborted();
-  for (const row of rows) {
-    if (ignored(row.path)) throw Object.assign(new Error(`Ignored file: ${row.path}`), { stale: true, failedPath: row.path });
+  if (current.ignoreRevision !== ignoreRevision) throw stale("Dropbox ignore rules changed");
+  if (current.emptyTarget && rows.some((row) => row.action === "deleteLocal")) {
+    throw stale("Dropbox target is empty; review is required before deleting project files");
   }
-  const currentByPath = new Map(current.map((row) => [row.path, row]));
-  const selected = [];
-  const output = { imported: 0, exported: 0, skipped: 0, deleted: 0 };
-  if (emptyTarget && Object.keys(filteredBase).length > 0 && rows.some((row) => row.action === "deleteLocal")) {
-    throw Object.assign(new Error("Dropbox target is empty; review is required before deleting project files"), { stale: true });
-  }
+  const now = new Map(current.rows.map((row) => [row.path, row]));
+  const pending = projectChange.request;
+  verifyRows(rows, now, pending);
+
   const update = { ...base };
-  const pendingWrites = [];
-  let matchesBefore = true;
-  let matchesAfter = true;
-  for (const row of rows) {
-    if (row.kind === "blocked" || row.action === "skip") continue;
-    const currentRow = currentByPath.get(row.path);
-    const nowLocal = currentRow?.local ?? null;
-    const nowRemote = currentRow?.remote ?? null;
-    const unchanged = sameVersion(nowLocal, row.local) &&
-      nowLocal?.serverHash === row.local?.serverHash;
-    if (recovery?.paths.has(row.path)) {
-      const expected = recovery.paths.get(row.path);
-      matchesBefore &&= unchanged;
-      matchesAfter &&= expected == null ? nowLocal == null :
-        nowLocal?.kind === expected.kind && nowLocal.hash === expected.hash;
-    }
-    if ((Object.hasOwn(row, "ignoreRevision") && row.ignoreRevision !== ignoreRevision) ||
-        currentRow?.kind === "blocked" || !(recovery?.paths.has(row.path) ? matchesBefore || matchesAfter : unchanged) ||
-        !sameVersion(nowRemote, row.remote)) {
-      throw Object.assign(new Error(`Reviewed file changed: ${row.path}`), { stale: true, failedPath: row.path });
-    }
-  }
-  for (const row of rows) {
-    if (recovery?.paths.has(row.path)) continue;
-    const action = row.action;
-    const currentRow = currentByPath.get(row.path);
-    const nowLocal = currentRow?.local ?? null;
-    const nowRemote = currentRow?.remote ?? null;
-    if (action === "skip" || row.kind === "blocked") {
-      output.skipped++;
-      if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash &&
-          currentRow?.kind !== "blocked" && sameVersion(nowLocal, row.local) && sameVersion(nowRemote, row.remote)) {
-        update[row.path] = sharedReviewedRecord(row, base[row.path]);
-      }
-      continue;
-    }
-    if (!TRANSFER_ACTIONS.has(action)) throw new Error(`Choose an action for ${row.path}`);
-    if (action === "import") {
-      if (nowRemote) {
-        signal?.throwIfAborted();
-        state.failedPath = row.path;
-        const raw = await client.download(fullPath(folder, row.path), nowRemote.rev, nowRemote.id);
-        const kind = nowLocal?.kind ?? row.remote.kind;
-        const lineEnding = kind === "text" ? lineEndingOf(raw) : undefined;
-        const bytes = kind === "text" ? encoder.encode(canonicalText(decoder.decode(raw))) : raw;
-        const canonicalHash = await contentHash(bytes);
-        selected.push({ ...row, action: "import", local: nowLocal, remote: { ...nowRemote, hash: canonicalHash, kind, bytes } });
-        update[row.path] = sharedRecord(canonicalHash, nowRemote, lineEnding);
-        output.imported++;
-        state.failedPath = null;
-      } else if (nowLocal) {
-        throw new Error(`Remote file is missing: ${row.path}`);
-      }
-    } else if (action === "export") {
-      if (nowLocal) {
-        pendingWrites.push(async () => {
-          signal?.throwIfAborted();
-          state.failedPath = row.path;
-          const path = fullPath(folder, row.path);
-          let bytes = nowLocal.bytes;
-          let lineEnding;
-          if (nowLocal.kind === "text") {
-            lineEnding = rememberedLineEnding(base[row.path], nowRemote);
-            if (lineEnding === undefined) {
-              lineEnding = nowRemote ? lineEndingOf(await client.download(path, nowRemote.rev, nowRemote.id)) : "\n";
-            }
-            if (lineEnding !== "\n") bytes = encoder.encode(decoder.decode(bytes).replaceAll("\n", lineEnding));
-          }
-          signal?.throwIfAborted();
-          const uploaded = await client.upload(path, bytes, nowRemote?.rev ?? null);
-          update[row.path] = sharedRecord(nowLocal.hash, { ...uploaded, id: uploaded.id ?? nowRemote?.id }, lineEnding);
-          writeBase(slug, client, folder, update);
-          output.exported++;
-          state.complete([row.path]);
-        });
-      } else if (nowRemote) {
-        throw new Error(`Local file is missing: ${row.path}`);
-      }
-    } else if (action === "deleteLocal") {
-      selected.push({ ...row, action, local: nowLocal }); delete update[row.path]; output.deleted++;
-    } else if (action === "deleteRemote") {
-      if (nowRemote) pendingWrites.push(async () => {
-        signal?.throwIfAborted();
-        state.failedPath = row.path;
-        await client.remove(fullPath(folder, row.path), nowRemote.rev);
-        delete update[row.path]; writeBase(slug, client, folder, update); output.deleted++;
-        state.complete([row.path]);
-      });
-    }
-  }
-  // Project changes are one checked source-change transaction. If it fails,
-  // no baseline is advanced; successful Dropbox writes are discoverable on retry.
-  const postImage = new Map(selected.map((row) => [row.path, row.action === "import"
-    ? { kind: row.remote.kind, hash: row.remote.hash }
-    : null]));
-  const removals = selected.filter((row) => row.action === "deleteLocal");
-  for (const imported of selected.filter((row) => row.action === "import" && row.remote?.id)) {
-    const candidates = removals.filter((removed) => {
-      const record = base[removed.path];
-      const id = record && typeof record === "object" ? record.remoteId : null;
-      return removed.path !== imported.path && imported.local == null && removed.local?.kind === "text" &&
-        imported.remote.kind === "text" && id === imported.remote.id && removed.local?.hash === imported.remote.hash;
-    });
-    if (candidates.length === 1) {
-      const removed = candidates[0];
-      imported.action = "renameProject";
-      imported.from = removed.path;
-      imported.local = removed.local;
-      removed.action = "pairedRename";
-      output.deleted--;
-      delete update[removed.path];
-    }
-  }
-  if (recovery) {
+  const projectRows = rows.filter((row) => row.action === "import" || row.action === "deleteLocal");
+  if (pending || projectRows.length) {
     signal?.throwIfAborted();
-    await dispatchSourceChange(slug, request, linkKey, projectChange);
-    for (const [path, record] of recovery.baseline) {
+    // A pending request is resent unchanged; the server answers from its receipt.
+    let batch = pending;
+    if (pending) await dispatchSourceChange(target.slug, pending, target.linkKey, projectChange);
+    else batch = await stageProject(target, projectRows, now, base, state, projectChange, message, signal);
+    for (const [path, record] of batch.baseline) {
       if (record) update[path] = record;
       else delete update[path];
     }
-    output.imported = recovery.imported;
-    output.deleted = recovery.deleted;
-  } else if (selected.length) {
-    state.failedPath = selected.length === 1 ? selected[0].path : null;
-    projectChange.batch = {
-      paths: postImage,
-      baseline: new Map(selected.map(({ path }) => [path, update[path]])),
-      imported: output.imported,
-      deleted: output.deleted,
-    };
-    await applyChanges(slug, selected, linkKey, versionName, { accountId: client.accountId, folder, signal, attempt: projectChange });
+    writeBase(target, update);
+    state.complete([...batch.paths.keys()]);
   }
-  writeBase(slug, client, folder, update);
-  projectChange.batch = null;
-  if (recovery) state.complete([...recovery.paths.keys()]);
-  else if (selected.length) state.complete(selected.map((row) => row.path));
-  for (const write of pendingWrites) await write();
-  return output;
+  await writeDropbox(target, rows, now, base, update, state, signal);
 }
 
-/** @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string>, projectChange?: ProjectChange }} [options] */
-export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined, options = {}) {
-  const { signal, onProgress, completedPaths = new Set(), projectChange = { request: null, refusal: null, batch: null } } = options;
-  const remaining = rows.filter((row) => !completedPaths.has(row.path));
+/**
+ * Apply the approved rows, each with an action of import, export, deleteLocal or
+ * deleteRemote. Imports and local deletions go to the project as one checked
+ * change; Dropbox is then written one file at a time.
+ * @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string>, projectChange?: ProjectChange, ignoreRevision?: string | null }} [options]
+ */
+export async function sync(slug, client, folder, rows, linkKey = "", message = undefined, options = {}) {
+  const { onProgress, completedPaths = new Set(), projectChange = { request: null, refusal: null } } = options;
   const state = {
     failedPath: null,
     complete(paths) {
@@ -317,19 +316,17 @@ export async function sync(slug, client, folder, rows, linkKey = "", versionName
       onProgress?.({ completed: completedPaths.size, total: rows.length });
     },
   };
+  const remaining = rows.filter((row) => !completedPaths.has(row.path));
   try {
-    return await syncTask(slug, client, folder, remaining, linkKey, state, versionName, signal, projectChange);
+    return await transfer({ slug, client, folder, linkKey }, remaining, message, { ...options, projectChange }, state);
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
-    const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {
+    throw Object.assign(error instanceof Error ? error : new Error(String(error)), {
       completed: completedPaths.size,
       stale: details?.stale ?? false,
       ...(Number.isInteger(details?.status) ? { status: details.status } : {}),
       ...(typeof details?.tag === "string" ? { tag: details.tag } : {}),
       ...(state.failedPath && details?.failedPath === undefined ? { failedPath: state.failedPath } : {}),
     });
-    throw failure;
   }
 }
-
-export { resolve };
