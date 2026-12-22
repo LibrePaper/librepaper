@@ -37,6 +37,12 @@ pub enum Error {
     /// A web push was sent and its outcome is not known yet.
     #[error("an earlier push was interrupted before its outcome was known; run `librepaper push` to settle it first")]
     PendingPush,
+    /// The working inputs no longer match the reviewed comparison.
+    #[error("The connection changed after comparison. Compare again before syncing.")]
+    ReviewStale,
+    /// A reviewed transfer would delete paths outside the confirmation.
+    #[error("The files to delete changed after comparison. Compare again before syncing.")]
+    UnreviewedDeletions(Vec<String>),
     /// The interrupted push was sent under another sign-in.
     #[error("the interrupted push was sent under a different sign-in; sign in as the same account and run `librepaper push` again")]
     PendingActor,

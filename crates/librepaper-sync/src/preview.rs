@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use librepaper_base::digest::Digest;
 use serde::Serialize;
 use librepaper_base::digest::Digest;
 
@@ -48,9 +49,7 @@ pub async fn preview(
     Ok(plan(dir, &web, &here, &rules))
 }
 
-/// Previews a folder and returns a stable fingerprint of the exact filtered
-/// project file map used to make the preview. Callers bind approval to this
-/// value and reject it if a later read produces another fingerprint.
+/// Compares the folder and returns the identity of the project files used.
 pub async fn preview_with_revision(
     client: &Client,
     dir: &Path,
@@ -59,12 +58,21 @@ pub async fn preview_with_revision(
 ) -> Result<(Preview, String), Error> {
     let rules = client.rules().await?;
     let web = client.head(&link.slug).await?;
-    let revision = serde_json::to_vec(&web.files)
-        .map(|bytes| Digest::of(&bytes).to_hex())
-        .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))?;
+    let revision = snapshot_revision(&web)?;
     let git = Git::toplevel(dir);
     let here = scan(dir, &rules, git.as_ref(), exclude)?;
     Ok((plan(dir, &web, &here, &rules), revision))
+}
+
+/// The current project file identity, as used by a reviewed preview.
+pub async fn project_revision(client: &Client, link: &Link) -> Result<String, Error> {
+    snapshot_revision(&client.head(&link.slug).await?)
+}
+
+pub(crate) fn snapshot_revision(snapshot: &Snapshot) -> Result<String, Error> {
+    serde_json::to_vec(&snapshot.files)
+        .map(|bytes| Digest::of(&bytes).to_hex())
+        .map_err(|error| Error::Invalid(format!("could not fingerprint project files: {error}")))
 }
 
 /// Sorts the paths of the two sides. A project path the rules refuse is

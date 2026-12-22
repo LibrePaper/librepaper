@@ -25,6 +25,7 @@ use super::git::{
     conflicted_paths, declined, merge_in_progress, refuse_because, remote_failure, run, run_pull,
     SYNC_MESSAGE,
 };
+use super::connection_plan::{require_review, require_wire_review, Review};
 use super::steps;
 use super::sync::{
     answer, begin_login, client_for, failed, finish_login, parse_link, project_url, refuse,
@@ -1556,6 +1557,101 @@ pub(super) async fn web_pull(
     outcome.map_err(|error| failed(&error))
 }
 
+/// Merges only the project commit whose effects were compared.
+pub(super) async fn web_merge_reviewed(
+    inner: &Inner,
+    connection: &Connection,
+    project_tip: Option<&str>,
+) -> Result<PullOutcome, Failure> {
+    let (root, state_home) = (connection.repo(), inner.state_home.clone());
+    let project_tip = project_tip.map(str::to_owned);
+    let outcome = tokio::task::spawn_blocking(move || {
+        let store = store_for(&root, &state_home);
+        librepaper_sync::merge_reviewed(store.as_ref(), project_tip.as_deref())
+    })
+    .await
+    .map_err(|_| refuse(500, "the pull stopped"))?;
+    note_web_pull(&outcome);
+    outcome.map_err(|error| failed(&error))
+}
+
+async fn web_pull_compared(
+    inner: &Inner,
+    connection: &Connection,
+    review: Option<&Review>,
+) -> Result<PullOutcome, Failure> {
+    if let Some(review) = review {
+        web_merge_reviewed(inner, connection, review.project_ref.as_deref()).await
+    } else {
+        web_pull(inner, connection).await
+    }
+}
+
+async fn merge_compared_origin(
+    inner: &Inner,
+    connection: &Connection,
+    branch: &str,
+    review: Option<&Review>,
+) -> Result<Value, Failure> {
+    if let Some(review) = review {
+        if let Some(tip) = review.origin.as_ref().and_then(|origin| origin.tip.as_deref()) {
+            return run_pull(&connection.repo(), branch, tip).await;
+        }
+        Ok(json!({"status": protocol::PullOutcome::UpToDate, "conflicts": []}))
+    } else {
+        pull_remote_on_branch(inner, connection, branch).await
+    }
+}
+
+async fn push_compared_origin(
+    inner: &Inner,
+    connection: &Connection,
+    branch: &str,
+    review: Option<&Review>,
+) -> Result<Value, Failure> {
+    let url = require_remote_allowed(inner, connection).await?;
+    let root = connection.repo();
+    let source = super::git::head_id(&root).await?;
+    require_compared_deletions(&root, review, source.as_deref()).await?;
+    super::git::run_push_reviewed(
+        &root, branch, &url, review.and_then(|review| review.origin.as_ref()), source.as_deref(),
+    )
+    .await
+}
+
+async fn require_compared_deletions(
+    repo: &Path,
+    review: Option<&Review>,
+    source: Option<&str>,
+) -> Result<(), Failure> {
+    let (Some(review), Some(source)) = (review, source) else {
+        return Ok(());
+    };
+    let (Some(deletions), Some(tip)) = (
+        review.deletions.as_ref(),
+        review.origin.as_ref().and_then(|origin| origin.tip.as_deref()),
+    ) else {
+        return Ok(());
+    };
+    let removed = must(
+        repo,
+        Limit::Local,
+        &["diff", "--name-only", "--diff-filter=D", "--find-renames", "-z", tip, source],
+    )
+    .await?;
+    let removed = String::from_utf8_lossy(&removed.stdout);
+    let unexpected: Vec<String> = removed
+        .split('\0')
+        .filter(|path| !path.is_empty() && !deletions.iter().any(|expected| expected == path))
+        .map(str::to_owned)
+        .collect();
+    if unexpected.is_empty() {
+        Ok(())
+    } else {
+        Err(failed(&Error::UnreviewedDeletions(unexpected)))
+    }
+}
+
 /// Adds what a web pull did to the steps log, as pseudo commands: the sync
 /// crate runs its own Git out of reach of `run`.
 fn note_web_pull(outcome: &Result<PullOutcome, Error>) {
@@ -1661,22 +1757,19 @@ pub(super) fn merge_stopped(outcome: &PullOutcome) -> Result<bool, Failure> {
     }
 }
 
-/// The project's named versions sent from the clone as one version. The
-/// message and author are those of the clone's latest commit, as the command
-/// line makes them.
+#[cfg(test)]
 pub(super) async fn web_push(
     inner: &Inner,
     connection: &Connection,
 ) -> Result<PushOutcome, Failure> {
-    web_push_named(inner, connection, None).await
+    web_push_reviewed(inner, connection, None, None).await
 }
 
-/// `web_push` with the name of the version, instead of the summary of the
-/// clone's latest commit, when `message` is not blank.
-pub(super) async fn web_push_named(
+pub(super) async fn web_push_reviewed(
     inner: &Inner,
     connection: &Connection,
     message: Option<&str>,
+    review: Option<&Review>,
 ) -> Result<PushOutcome, Failure> {
     let named = message
         .map(str::trim)
@@ -1688,7 +1781,13 @@ pub(super) async fn web_push_named(
     let local = connection.local_root().is_some();
     // A person's own repository sends the files of its HEAD commit, so a file
     // git does not track, or an edit saved since the commit, is never read.
-    let from_commit = local.then(|| "HEAD".to_owned());
+    let from_commit = if review.is_some() {
+        super::git::head_id(&root).await?
+    } else {
+        local.then(|| "HEAD".to_owned())
+    };
+    let revision = review.map(|review| review.project_revision.clone());
+    let deletions = review.and_then(|review| review.deletions.clone());
     let sent = tokio::task::spawn_blocking(move || -> Result<(PushOutcome, String), Error> {
         let store = store_for(&root, &state_home);
         let state = store.load()?.ok_or(Error::NotLinked)?;
@@ -1704,7 +1803,12 @@ pub(super) async fn web_push_named(
             branch: sync_branch(&root, local)?,
             from_commit,
         };
-        let outcome = handle.block_on(push(&client, &root, store.as_ref(), &options))?;
+        let outcome = match revision {
+            Some(revision) => handle.block_on(librepaper_sync::push_reviewed(
+                &client, &root, store.as_ref(), &options, &revision, deletions.as_deref(),
+            )),
+            None => handle.block_on(push(&client, &root, store.as_ref(), &options)),
+        }?;
         Ok((outcome, label))
     })
     .await
@@ -1786,12 +1890,6 @@ struct ProjectOnly {
     review_token: Option<String>,
 }
 
-fn require_wire_review(token: Option<&str>) -> Result<(), Failure> {
-    if token.is_some() { Ok(()) } else {
-        Err(refuse_because(409, "review-required", "Compare this connection again before syncing."))
-    }
-}
-
 #[derive(serde::Deserialize)]
 struct MergeActionBody {
     project: String,
@@ -1814,10 +1912,14 @@ pub(super) async fn handle_pull(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
-    answer(pull_from_repository_reviewed(inner, origin, &body.project, body.review_token.as_deref()).await)
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
+    answer(pull_from_repository_reviewed(inner, origin, &body.project, review_token).await)
 }
 
+#[cfg(test)]
 async fn pull_from_repository(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     pull_from_repository_reviewed(inner, origin, project, None).await
 }
@@ -1831,32 +1933,31 @@ async fn pull_from_repository_reviewed(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
     refuse_uncommitted(&connection, &repo).await?;
+    let compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
     let mut transfer_branch = None;
     if connection.local_root().is_none() {
         require_remote_allowed(inner, &connection).await?;
         let branch = super::git::branch_name(&repo).await?;
-        let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
+        let fetched = merge_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
-        super::connection_plan::require_review_token(&repo, review_token).await?;
         transfer_branch = Some(branch);
     }
     if let Some(branch) = &transfer_branch {
         super::git::require_same_branch(&repo, branch).await?;
     }
-    if merge_stopped(&web_pull(inner, &connection).await?)? {
+    if merge_stopped(&web_pull_compared(inner, &connection, compared.as_ref()).await?)? {
         return stopped(inner, &connection).await;
     }
     if let Some(branch) = &transfer_branch {
         super::git::require_same_branch(&repo, branch).await?;
     }
-    let outcome = web_push(inner, &connection).await?;
+    let outcome = web_push_reviewed(inner, &connection, None, compared.as_ref()).await?;
     if let Some(refusal) = pushed_refusal(&outcome) {
         return Err(refusal);
     }
@@ -1883,10 +1984,14 @@ pub(super) async fn handle_push(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
-    answer(push_to_repository_reviewed(inner, origin, &body.project, body.review_token.as_deref()).await)
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
+    answer(push_to_repository_reviewed(inner, origin, &body.project, review_token).await)
 }
 
+#[cfg(test)]
 async fn push_to_repository(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     push_to_repository_reviewed(inner, origin, project, None).await
 }
@@ -1900,11 +2005,11 @@ async fn push_to_repository_reviewed(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
     refuse_uncommitted(&connection, &repo).await?;
+    let compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
     let branch = if connection.local_root().is_none() {
         let branch = super::git::branch_name(&repo).await?;
         require_remote_allowed(inner, &connection).await?;
@@ -1912,7 +2017,7 @@ async fn push_to_repository_reviewed(
     } else {
         None
     };
-    let pulled = web_pull(inner, &connection).await?;
+    let pulled = web_pull_compared(inner, &connection, compared.as_ref()).await?;
     if merge_stopped(&pulled)? {
         return stopped(inner, &connection).await;
     }
@@ -1922,14 +2027,12 @@ async fn push_to_repository_reviewed(
             "pulled": !matches!(pulled, PullOutcome::UpToDate),
         }));
     };
-    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
+    let fetched = merge_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     super::git::require_same_branch(&repo, &branch).await?;
-    let url = require_remote_allowed(inner, &connection).await?;
-    let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
+    let pushed = push_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed["status"].clone(),
@@ -2072,19 +2175,23 @@ pub(super) async fn handle_project_pull(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "pull-project",
-            pull_from_project_reviewed(inner, origin, &body.project, body.review_token.as_deref()),
+            pull_from_project_reviewed(inner, origin, &body.project, review_token),
         )
         .await,
     )
 }
 
+#[cfg(test)]
 async fn pull_from_project(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     pull_from_project_reviewed(inner, origin, project, None).await
 }
@@ -2098,9 +2205,9 @@ async fn pull_from_project_reviewed(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let outcome = web_pull(inner, &connection).await?;
+    let compared = require_review(inner, &connection, review_token, false).await?;
+    let outcome = web_pull_compared(inner, &connection, compared.as_ref()).await?;
     if merge_stopped(&outcome)? {
         return stopped(inner, &connection).await;
     }
@@ -2115,6 +2222,8 @@ struct PushBody {
     review_token: Option<String>,
     #[serde(default)]
     message: Option<String>,
+    #[serde(default)]
+    reviewed_deletions: Vec<String>,
 }
 
 /// Sends the branch to the project as one version and nothing else.
@@ -2128,19 +2237,23 @@ pub(super) async fn handle_project_push(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "push-project",
-            push_to_project_reviewed(inner, origin, &body.project, body.message.as_deref(), body.review_token.as_deref()),
+            push_to_project_reviewed(inner, origin, &body.project, body.message.as_deref(), review_token),
         )
         .await,
     )
 }
 
+#[cfg(test)]
 async fn push_to_project(inner: &Inner, origin: Option<&str>, project: &str, message: Option<&str>) -> Result<Value, Failure> {
     push_to_project_reviewed(inner, origin, project, message, None).await
 }
@@ -2155,9 +2268,9 @@ async fn push_to_project_reviewed(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let outcome = web_push_named(inner, &connection, message).await?;
+    let compared = require_review(inner, &connection, review_token, false).await?;
+    let outcome = web_push_reviewed(inner, &connection, message, compared.as_ref()).await?;
     if let Some(refusal) = pushed_refusal(&outcome) {
         return Err(refusal);
     }
@@ -2175,6 +2288,8 @@ struct SyncBody {
     review_token: Option<String>,
     #[serde(default)]
     target: Option<String>,
+    #[serde(default)]
+    reviewed_deletions: Vec<String>,
 }
 
 /// Takes the origin's commits into the branch, then sends the branch to the
@@ -2189,21 +2304,20 @@ pub(super) async fn handle_origin_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "sync-origin",
-            sync_with_origin_reviewed(inner, origin, &body.project, body.target.as_deref(), body.review_token.as_deref()),
+            sync_with_origin_reviewed(inner, origin, &body.project, body.target.as_deref(), review_token),
         )
         .await,
     )
-}
-
-async fn sync_with_origin(inner: &Inner, origin: Option<&str>, project: &str, target: Option<&str>) -> Result<Value, Failure> {
-    sync_with_origin_reviewed(inner, origin, project, target, None).await
 }
 
 async fn sync_with_origin_reviewed(
@@ -2217,7 +2331,6 @@ async fn sync_with_origin_reviewed(
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     if connection.local_root().is_some() {
         return Err(local_refusal(
             "A repository of your own has no origin to sync with here. Use git.",
@@ -2228,16 +2341,15 @@ async fn sync_with_origin_reviewed(
     }
     refuse_first_sync(inner, &connection)?;
     refuse_uncommitted(&connection, &repo).await?;
+    let compared = require_review(inner, &connection, review_token, true).await?;
     require_remote_allowed(inner, &connection).await?;
     let branch = super::git::branch_name(&repo).await?;
-    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
+    let fetched = merge_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     if !review {
-        let url = require_remote_allowed(inner, &connection).await?;
-        let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
+        let pushed = push_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
         return Ok(json!({
             "status": status_of(inner, &connection).await?,
             "pushed": pushed["status"].clone(),
@@ -2245,7 +2357,7 @@ async fn sync_with_origin_reviewed(
             "target": "branch",
         }));
     }
-    let (pushed, compare) = push_review(inner, &connection, &repo, &branch).await?;
+    let (pushed, compare) = push_review(inner, &connection, &repo, &branch, compared.as_ref()).await?;
     Ok(json!({
         "status": status_of(inner, &connection).await?,
         "pushed": pushed,
@@ -2272,12 +2384,14 @@ async fn push_review(
     connection: &Connection,
     repo: &Path,
     expected_branch: &str,
+    review: Option<&Review>,
 ) -> Result<(&'static str, Option<String>), Failure> {
     let base = checked_out(repo).await?;
     let head = review_branch(&connection.link);
     let source = must(repo, Limit::Local, &["rev-parse", "--verify", "HEAD"])
         .await?
         .text();
+    require_compared_deletions(repo, review, Some(&source)).await?;
     let refspec = format!("{source}:refs/heads/{head}");
     let url = require_remote_allowed(inner, connection).await?;
     super::git::require_same_branch(repo, expected_branch).await?;
@@ -2343,21 +2457,28 @@ pub(super) async fn handle_to_repository(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "to-repository",
-            to_repository_reviewed(inner, origin, &body.project, body.target.as_deref(), body.review_token.as_deref()),
+            to_repository_reviewed(
+                inner, origin, &body.project, body.target.as_deref(),
+                review_token, &body.reviewed_deletions,
+            ),
         )
         .await,
     )
 }
 
+#[cfg(test)]
 async fn to_repository(inner: &Inner, origin: Option<&str>, project: &str, target: Option<&str>) -> Result<Value, Failure> {
-    to_repository_reviewed(inner, origin, project, target, None).await
+    to_repository_reviewed(inner, origin, project, target, None, &[]).await
 }
 
 async fn to_repository_reviewed(
@@ -2366,6 +2487,7 @@ async fn to_repository_reviewed(
     project: &str,
     target: Option<&str>,
     review_token: Option<&str>,
+    reviewed_deletions: &[String],
 ) -> Result<Value, Failure> {
     let review = parse_target(target)?;
     let connection = open_connection(inner, origin, project)?;
@@ -2376,8 +2498,11 @@ async fn to_repository_reviewed(
     }
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     refuse_uncommitted(&connection, &repo).await?;
+    let mut compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    if let Some(review) = &mut compared {
+        review.deletions = Some(reviewed_deletions.to_vec());
+    }
     let branch = if connection.local_root().is_none() {
         let branch = super::git::branch_name(&repo).await?;
         require_remote_allowed(inner, &connection).await?;
@@ -2385,7 +2510,7 @@ async fn to_repository_reviewed(
     } else {
         None
     };
-    let pulled = web_pull(inner, &connection).await?;
+    let pulled = web_pull_compared(inner, &connection, compared.as_ref()).await?;
     if merge_stopped(&pulled)? {
         return stopped(inner, &connection).await;
     }
@@ -2399,17 +2524,16 @@ async fn to_repository_reviewed(
             "compare_url": Value::Null,
         }));
     };
-    let fetched = pull_remote_on_branch(inner, &connection, &branch).await?;
+    let fetched = merge_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
     if fetched["status"] == "conflicts" {
         return stopped(inner, &connection).await;
     }
     super::git::require_same_branch(&repo, &branch).await?;
     let (pushed, compare_url) = if review {
-        let (pushed, compare) = push_review(inner, &connection, &repo, &branch).await?;
+        let (pushed, compare) = push_review(inner, &connection, &repo, &branch, compared.as_ref()).await?;
         (json!(pushed), json!(compare))
     } else {
-        let url = require_remote_allowed(inner, &connection).await?;
-        let pushed = super::git::run_push_for_branch(&repo, &branch, &url).await?;
+        let pushed = push_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
         (pushed["status"].clone(), Value::Null)
     };
     Ok(json!({
@@ -2435,21 +2559,28 @@ pub(super) async fn handle_to_project(
         Ok(body) => body,
         Err(response) => return response,
     };
-    if let Err(error) = require_wire_review(body.review_token.as_deref()) { return answer(Err(error)); }
+    let review_token = match require_wire_review(body.review_token.as_deref()) {
+        Ok(token) => Some(token),
+        Err(error) => return answer(Err(error)),
+    };
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "to-project",
-            to_project_reviewed(inner, origin, &body.project, body.message.as_deref(), body.review_token.as_deref()),
+            to_project_reviewed(
+                inner, origin, &body.project, body.message.as_deref(),
+                review_token, &body.reviewed_deletions,
+            ),
         )
         .await,
     )
 }
 
+#[cfg(test)]
 async fn to_project(inner: &Inner, origin: Option<&str>, project: &str, message: Option<&str>) -> Result<Value, Failure> {
-    to_project_reviewed(inner, origin, project, message, None).await
+    to_project_reviewed(inner, origin, project, message, None, &[]).await
 }
 
 async fn to_project_reviewed(
@@ -2458,28 +2589,31 @@ async fn to_project_reviewed(
     project: &str,
     message: Option<&str>,
     review_token: Option<&str>,
+    reviewed_deletions: &[String],
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
-    super::connection_plan::require_review_token(&repo, review_token).await?;
     refuse_uncommitted(&connection, &repo).await?;
+    let mut compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    if let Some(review) = &mut compared {
+        review.deletions = Some(reviewed_deletions.to_vec());
+    }
     let is_remote = connection.local_root().is_none();
     let transfer_branch = super::git::branch_name(&repo).await?;
     if is_remote {
         require_remote_allowed(inner, &connection).await?;
-        let fetched = pull_remote_on_branch(inner, &connection, &transfer_branch).await?;
+        let fetched = merge_compared_origin(inner, &connection, &transfer_branch, compared.as_ref()).await?;
         if fetched["status"] == "conflicts" {
             return stopped(inner, &connection).await;
         }
-        super::connection_plan::require_review_token(&repo, review_token).await?;
     }
     super::git::require_same_branch(&repo, &transfer_branch).await?;
-    let mut outcome = web_push_named(inner, &connection, message).await?;
+    let mut outcome = web_push_reviewed(inner, &connection, message, compared.as_ref()).await?;
     let mut merged_project = false;
     if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
         super::git::require_same_branch(&repo, &transfer_branch).await?;
-        let pulled = web_pull(inner, &connection).await?;
+        let pulled = web_pull_compared(inner, &connection, compared.as_ref()).await?;
         if merge_stopped(&pulled)? {
             return stopped(inner, &connection).await;
         }
@@ -2491,7 +2625,7 @@ async fn to_project_reviewed(
             }
         );
         super::git::require_same_branch(&repo, &transfer_branch).await?;
-        outcome = web_push_named(inner, &connection, message).await?;
+        outcome = web_push_reviewed(inner, &connection, message, compared.as_ref()).await?;
     }
     if let Some(refusal) = pushed_refusal(&outcome) {
         return Err(refusal);
