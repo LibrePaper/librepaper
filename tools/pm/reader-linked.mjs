@@ -6,7 +6,12 @@ export function linkedSource(format) {
   const body = labels.map((text, i) => i === 14 && format === "markdown"
     ? `\n\n## Middle navigation marker\n\n${text}`
     : `\n\n${text}`).join("");
-  if (format === "markdown" || format === "quarto") return `# Linked navigation${body}\n`;
+  if (format === "markdown") {
+    // Leave enough room to align the heading without hitting the end of the editor.
+    const tail = Array.from({ length: 20 }, (_, i) => `\n\nLinked navigation extension ${i + 1} adds room beyond the middle heading.`).join("");
+    return `# Linked navigation${body}${tail}\n`;
+  }
+  if (format === "quarto") return `# Linked navigation${body}\n`;
   if (format === "typst") return `= Linked navigation${body}\n`;
   if (format === "latex") return `\\documentclass{article}\n\\begin{document}\n\\section{Linked navigation}${body}\n\\end{document}\n`;
   throw new Error(`Unsupported linked navigation format: ${format}`);
@@ -43,21 +48,22 @@ export async function checkLinkedWheel(page, format) {
     });
     const editorMarker = page.locator(".pm-paper .ProseMirror h2").filter({hasText: "Middle navigation marker"});
     await editorMarker.waitFor({state: "visible"});
-    const delta = await source.evaluate((el) => {
+    const targetTop = 16;
+    const delta = await source.evaluate((el, top) => {
       const heading = el.querySelector(".pm-paper .ProseMirror h2");
-      return heading.getBoundingClientRect().top - el.getBoundingClientRect().top - 40;
-    });
+      return heading.getBoundingClientRect().top - el.getBoundingClientRect().top - top;
+    }, targetTop);
     await source.hover();
     await page.mouse.wheel(0, delta);
-    await Promise.all([editorMarker, marker].map(locator => locator.evaluate(async el => {
+    await Promise.all([editorMarker, marker].map(locator => locator.evaluate(async (el, target) => {
       const started = performance.now();
       const pane = el.closest(".pm-app-scroll");
       const top = () => el.getBoundingClientRect().top - (pane?.getBoundingClientRect().top ?? 0);
-      while (Math.abs(top() - 40) > 65) {
+      while (Math.abs(top() - target) > 65) {
         if (performance.now() - started > 4000) throw new Error("Linked heading did not settle near the pane top");
         await new Promise(resolve => requestAnimationFrame(resolve));
       }
-    })));
+    }, targetTop)));
     const editorTop = await editorMarker.evaluate(el => el.getBoundingClientRect().top - el.closest(".pm-app-scroll").getBoundingClientRect().top);
     const previewTop = await marker.evaluate(el => el.getBoundingClientRect().top);
     assert.ok(Math.abs(editorTop - previewTop) < 80, `${format}: linked wheel aligns middle heading despite preview offset`);

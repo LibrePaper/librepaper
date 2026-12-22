@@ -9,15 +9,21 @@ are in the next release.
 
 ### Changed
 
-- Compiler-backed Visual and Preview paths now cover Markdown, Typst, Org,
-  authored HTML, LaTeX and the patched Q2 Quarto worker, with source-range
-  validation before an edit is written.
+- Before upgrading from v0.0.105, reconnect while online so pending suggester
+  edits can sync. The new version cannot recover pending suggestions from that
+  version's offline cache.
+- Visual and Preview now render Markdown, Typst, Org, authored HTML, LaTeX and
+  Quarto through their document engines. A collapsed preamble control opens
+  document settings for editing, and Quarto code chunks can be edited from
+  Visual alongside their saved results.
+- Quarto opens in Source mode with a warning when it cannot safely open in
+  Visual. Individual elements can remain read-only when their source is
+  uncertain. Where supported, code execution continues to use the local
+  Quarto CLI.
 - Visual keeps the last rendered page visible during compilation errors.
   Repeated previews can reuse verified images and skip disabled server caches.
-- Offline project persistence keeps ordinary edits and suggester edits in
-  separate role-scoped stores. Caches from v0.0.105 are not eligible for
-  suggester recovery after upgrade. Reconnect before upgrading to send pending suggestions.
-  ZIP downloads preserve server-saved source only.
+- Offline project persistence keeps ordinary edits and suggester edits
+  separate. ZIP downloads preserve server-saved source only.
 
 ## v0.0.105 (2026-12-18)
 

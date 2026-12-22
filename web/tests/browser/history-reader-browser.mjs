@@ -411,7 +411,10 @@ try {
   // The authors tab keeps its rows when another panel is visited and returned to.
   const authorsRows = `!!document.querySelector('.hx-authors button.hx-author')`;
   await tab.evaluate(`document.querySelector('.sidebar-activity [aria-label="History"]').click()`);
-  await tab.evaluate(`[...document.querySelectorAll('#sidebar-panel-history [role="tab"]')].find((node) => node.getClientRects().length > 0 && node.textContent.trim() === 'Authors')?.click()`);
+  const authorsTab = `[...document.querySelectorAll('#sidebar-panel-history [role="tab"]')]
+    .find((node) => node.getClientRects().length > 0 && node.textContent.trim() === 'Authors')`;
+  await until('history tabs mounted after reload', () => tab.evaluate(`Boolean(${authorsTab})`), 10000);
+  await tab.evaluate(`${authorsTab}.click()`);
   await until('the authors tab lists a row', () => tab.evaluate(authorsRows), 10000);
   await tab.evaluate(`document.querySelector('.sidebar-activity [aria-label="Files"]').click()`);
   await tab.evaluate(`document.querySelector('.sidebar-activity [aria-label="History"]').click()`);
