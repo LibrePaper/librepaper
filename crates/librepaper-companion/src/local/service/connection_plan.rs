@@ -740,9 +740,17 @@ async fn origin_changes(repo: &Path, url: &str) -> Result<Value, Failure> {
     let reverse_compare_range = format!("{live_oid}...HEAD");
     let (incoming, incoming_total) = commits(repo, &incoming_range).await?;
     let (outgoing, outgoing_total) = commits(repo, &outgoing_range).await?;
+    // The project may send a Git rename as a delete and a create. Expose
+    // the source path so the deletion can be reviewed before the transfer.
     let incoming_files = name_status_of(
         repo,
-        &["diff", "--name-status", "-z", compare_range.as_str()],
+        &[
+            "diff",
+            "--name-status",
+            "--no-renames",
+            "-z",
+            compare_range.as_str(),
+        ],
     )
     .await?;
     let outgoing_files = name_status_of(

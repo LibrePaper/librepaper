@@ -7349,6 +7349,55 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
+    async fn an_incoming_origin_rename_exposes_its_source_for_deletion_review() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let bare = bare_remote(fixture.scratch.path());
+        let original = "First unchanged line\nSecond unchanged line\nThird unchanged line\nOld\n";
+        seed_main(fixture.scratch.path(), &bare, original);
+        let site = Site::start(&[("main.tex", original)]).await;
+        let connection = synced_remote(&fixture, &site, &bare).await;
+
+        let elsewhere = fixture.scratch.path().join("reseed");
+        plain_git(&elsewhere, &["mv", "main.tex", "renamed.tex"]);
+        std::fs::write(
+            elsewhere.join("renamed.tex"),
+            original.replace("Old", "New"),
+        )
+        .unwrap();
+        plain_git(&elsewhere, &["add", "renamed.tex"]);
+        plain_git(&elsewhere, &["commit", "-m", "Rename and edit"]);
+        plain_git(&elsewhere, &["push", "origin", "main"]);
+
+        let (status, compared) =
+            reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{compared}");
+        assert_eq!(
+            compared["origin"]["incoming_files"],
+            json!([
+                {"path": "main.tex", "change": "deleted"},
+                {"path": "renamed.tex", "change": "added"},
+            ]),
+            "{compared}"
+        );
+
+        let review = compared["review_token"].as_str().unwrap();
+        let (status, sent) = reviewed_call(
+            &fixture,
+            &site,
+            "connections/to-project",
+            json!({"review_token": review, "reviewed_deletions": ["main.tex"]}),
+        )
+        .await;
+        assert_eq!(status, 200, "{sent}");
+        assert_eq!(site.posted(), 1);
+        assert!(connection.repo().join("renamed.tex").exists());
+        assert!(!connection.repo().join("main.tex").exists());
+    }
+
+    #[tokio::test]
     async fn to_repository_sends_a_new_project_version_to_the_remote_branch() {
         if !git_ready().await {
             return;
