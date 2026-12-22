@@ -159,17 +159,18 @@ export async function dispatchSourceChange(slug, request, key, attempt) {
     headers: authHeaders(key, "application/json"),
   });
   // Keep ambiguous outcomes pending so the same request can retrieve its receipt.
-  if (REJECTED_CHANGE_STATUSES.has(response.status)) {
-    localStorage.removeItem(request.storageKey);
-    if (attempt) attempt.request = null;
-    try {
-      await jsonResponse(response);
-    } catch (error) {
-      if (attempt) attempt.refusal = error;
-      throw error;
+  try {
+    await jsonResponse(response);
+  } catch (error) {
+    if (REJECTED_CHANGE_STATUSES.has(response.status)) {
+      if (attempt) {
+        attempt.request = null;
+        attempt.refusal = error instanceof Error ? error : new Error(String(error));
+      }
+      localStorage.removeItem(request.storageKey);
     }
+    throw error;
   }
-  await jsonResponse(response);
   if (attempt) attempt.request = null;
   localStorage.removeItem(request.storageKey);
 }
