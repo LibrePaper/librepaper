@@ -747,8 +747,8 @@ impl Review {
                 .iter()
                 .any(|row| row.path == *path && row.kind == FolderRowKind::Conflict);
             let branch = self.here.files.get(path);
-            let texts = self.web.texts.contains_key(path)
-                && branch.is_some_and(|file| file.text.is_some());
+            let texts =
+                self.web.texts.contains_key(path) && branch.is_some_and(|file| file.text.is_some());
             if !conflict || !texts || !paths.contains(path) {
                 return Err(Error::Invalid(format!(
                     "{path} is not a conflict that can be settled by hand"
@@ -1246,9 +1246,7 @@ mod tests {
         // The person goes on writing before the send is settled.
         let later = "ONE\ntwo\nthree\nfour\nFIVE, later\n";
         fixture.edit_project(&[("paper.tex", later)]);
-        let outcome = retry(&fixture.fake.client(), &fixture.copy)
-            .await
-            .unwrap();
+        let outcome = retry(&fixture.fake.client(), &fixture.copy).await.unwrap();
         assert!(matches!(outcome, Some(PushOutcome::Pushed { .. })));
         assert_eq!(fixture.fake.current()["paper.tex"], later);
 
