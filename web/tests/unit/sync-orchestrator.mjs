@@ -246,12 +246,10 @@ test("a target with no transfer in a direction refuses a plan that way", () => {
   assert.throws(() => sync.plan("toTarget"), { code: "selection" });
 });
 
-test("an empty target turns a listed deletion into a skipped conflict", () => {
+test("an empty target refuses a transfer that would delete project files", () => {
   const sync = createSync(adapter());
   sync.review({ revision: "empty", emptyTarget: true, rows: [removed("remove.tex")], transfers: { toProject: [removed("remove.tex")] } });
-  const plan = sync.plan("toProject");
-  assert.deepEqual(plan.rows.map(({ kind, action }) => [kind, action]), [["conflict", "skip"]]);
-  assert.deepEqual(plan.deletions, []);
+  assert.throws(() => sync.plan("toProject", { reviewedDeletions: ["remove.tex"] }), { code: "unavailable" });
 });
 
 test("folder choices survive an identical refresh without reviving a deletion choice", async () => {

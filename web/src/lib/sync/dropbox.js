@@ -30,13 +30,11 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
   const history = createSyncHistory(() => cacheKey("history"));
 
   async function transfer(plan, { signal, onProgress }) {
-    const rows = [...plan.rows].sort((a, b) => Number(a.action === "deleteRemote") - Number(b.action === "deleteRemote"));
     const { completedPaths, projectChange } = operation;
-    const result = await sync(slug, connectedClient(), folder, rows, linkKey, plan.message, {
+    await sync(slug, connectedClient(), folder, plan.rows, linkKey, plan.message, {
       signal, onProgress, completedPaths, projectChange, ignoreRevision: plan.snapshot.ignoreRevision,
     });
     operation = null;
-    return result;
   }
 
   return {
@@ -78,7 +76,7 @@ export function createDropboxAdapter({ slug, linkKey = "", folder = "", client =
       return differences(slug, connectedClient(), folder, row, linkKey);
     },
     apply(plan, options) {
-      operation = { id: plan.operationId, completedPaths: new Set(), projectChange: { request: null, refusal: null, batch: null } };
+      operation = { id: plan.operationId, completedPaths: new Set(), projectChange: { request: null, refusal: null } };
       return transfer(plan, options);
     },
     retry(operationId, options) {

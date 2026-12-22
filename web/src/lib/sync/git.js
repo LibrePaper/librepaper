@@ -52,7 +52,8 @@ export function createGitAdapter({ project, api = routes, flush = async () => {}
   async function snapshot(branch = "") {
     const check = await api.checkConnection(project, branch);
     const status = /** @type {any} */ (check?.status) ?? {};
-    // An open merge answers without a review token, and so does an origin that failed.
+    // An open merge answers without a review token, and an origin that did not
+    // answer leaves half of the comparison unknown.
     const unavailable = !check?.review_token || Boolean(status.missing) || status.signed_in === false
       || Boolean(check.origin && "error" in check.origin);
     const preview = check?.first_sync?.preview;

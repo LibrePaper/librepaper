@@ -61,8 +61,8 @@ function normalize(snapshot) {
   }
   const { rows = [], transfers, emptyTarget = false, unavailable = false, ...details } = snapshot;
 
-  /** @param {readonly SyncRow[]} entries */
-  function normalizeRows(entries) {
+  /** @param {readonly SyncRow[]} entries @param {boolean} [emptied] */
+  function normalizeRows(entries, emptied = false) {
     const paths = new Set();
     return entries.filter((row) => row.kind !== "same").map((row) => {
       if (!Object.hasOwn(DEFAULT_ACTIONS, row.kind)) throw new SyncError("selection", `Unknown sync kind for ${row.path}`);
@@ -71,7 +71,7 @@ function normalize(snapshot) {
       }
       paths.add(row.path);
       // An empty target proves nothing about what the other side deleted.
-      if (emptyTarget && !row.remote && (row.kind === "conflict" || row.kind === "deletedRemote")) {
+      if (emptied && !row.remote && (row.kind === "conflict" || row.kind === "deletedRemote")) {
         return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
       }
       return { ...row, action: DEFAULT_ACTIONS[row.kind], emptyTarget: false };
@@ -82,7 +82,8 @@ function normalize(snapshot) {
     ...details,
     emptyTarget: Boolean(emptyTarget),
     unavailable: Boolean(unavailable),
-    rows: normalizeRows(rows),
+    rows: normalizeRows(rows, Boolean(emptyTarget)),
+    // These rows move together, so a deletion among them stays one for plan() to refuse.
     ...(transfers ? {
       transfers: Object.fromEntries(Object.entries(transfers).map(([direction, list]) => [direction, normalizeRows(list)])),
     } : {}),
@@ -225,9 +226,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const picked = choose(snapshot.rows, conflictChoices(snapshot), side, path);
     for (const row of snapshot.rows) {
       const action = picked.get(row.path);
-      if (action && action !== choices.get(row.path)?.action) {
-        choices.set(row.path, { action, evidence: evidence(snapshot, row) });
-      }
+      if (action) choices.set(row.path, { action, evidence: evidence(snapshot, row) });
     }
     return conflictChoices(snapshot);
   }
