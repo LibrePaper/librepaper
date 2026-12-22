@@ -41,6 +41,55 @@ async function sha256Text(value) {
   return b64url(await digest(new TextEncoder().encode(value)));
 }
 
+async function clientFromCode(code, verifier, redirectUri) {
+  const tokenBody = new URLSearchParams({ code, grant_type: 'authorization_code', client_id: APP_KEY, code_verifier: verifier });
+  if (redirectUri) tokenBody.set('redirect_uri', redirectUri);
+  const tokenResponse = await fetch('https://api.dropboxapi.com/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: tokenBody,
+  });
+  if (!tokenResponse.ok) throw new Error(`Dropbox token exchange failed (${tokenResponse.status})`);
+  const tokenData = await tokenResponse.json();
+  if (!tokenData.access_token || !Number.isFinite(tokenData.expires_in)) throw new Error('Dropbox returned an invalid access token');
+  const token = tokenData.access_token;
+  const expiresAt = Date.now() + tokenData.expires_in * 1000;
+  const accountResponse = await request(`${API}/users/get_current_account`, token);
+  const account = await accountResponse.json();
+  if (!account.account_id) throw new Error('Dropbox returned an invalid account');
+  const client = createDropboxClient(token, account.account_id, expiresAt, tokenData.scope);
+  client.displayName = account.email || account.name?.display_name || account.name?.given_name || null;
+  return client;
+}
+
+/** Starts Dropbox PKCE authorization for a desktop shell that collects the
+ * redirect code itself. The verifier never leaves this closure. */
+export async function beginDesktopConnect() {
+  if (!configured) throw new Error('Dropbox is not configured');
+  const verifier = randomToken();
+  const challenge = await sha256Text(verifier);
+  const authorization = new URL('https://www.dropbox.com/oauth2/authorize');
+  authorization.search = new URLSearchParams({
+    client_id: APP_KEY,
+    response_type: 'code',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    token_access_type: 'online',
+  }).toString();
+  const expiresAt = Date.now() + 5 * 60 * 1000;
+  let used = false;
+  return {
+    url: authorization.href,
+    async finish(code) {
+      if (used) throw new Error('Dropbox authorization has already been finished');
+      used = true;
+      if (Date.now() >= expiresAt) throw new Error('Dropbox authorization timed out');
+      if (typeof code !== 'string' || !code.trim()) throw new Error('A Dropbox authorization code is required');
+      return clientFromCode(code.trim(), verifier);
+    },
+  };
+}
+
 function callbackUrl() {
   return new URL(CALLBACK_PATH, location.origin).href;
 }
@@ -126,22 +175,7 @@ export async function connect() {
   }).toString();
   popup.location.assign(authorization);
   const code = await result;
-  const tokenResponse = await fetch('https://api.dropboxapi.com/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ code, grant_type: 'authorization_code', client_id: APP_KEY, redirect_uri: callbackUrl(), code_verifier: verifier }),
-  });
-  if (!tokenResponse.ok) throw new Error(`Dropbox token exchange failed (${tokenResponse.status})`);
-  const tokenData = await tokenResponse.json();
-  if (!tokenData.access_token || !Number.isFinite(tokenData.expires_in)) throw new Error('Dropbox returned an invalid access token');
-  const token = tokenData.access_token;
-  const expiresAt = Date.now() + tokenData.expires_in * 1000;
-  const accountResponse = await request(`${API}/users/get_current_account`, token);
-  const account = await accountResponse.json();
-  if (!account.account_id) throw new Error('Dropbox returned an invalid account');
-  const client = createDropboxClient(token, account.account_id, expiresAt, tokenData.scope);
-  client.displayName = account.email || account.name?.display_name || account.name?.given_name || null;
-  return client;
+  return clientFromCode(code, verifier, callbackUrl());
 }
 
 export function createDropboxClient(token, accountId, expiresAt, scope = null) {

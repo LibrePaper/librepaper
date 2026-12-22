@@ -2,10 +2,51 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { contentHash, configured, createDropboxClient } from '../../src/lib/dropbox/api.js';
+import { beginDesktopConnect, contentHash, configured, createDropboxClient } from '../../src/lib/dropbox/api.js';
 
 test('Dropbox API remains unconfigured without an app key', () => {
   assert.equal(configured, false);
+});
+
+test('desktop Dropbox authorization uses PKCE and exchanges one trimmed code without a redirect URI', async (context) => {
+  if (!configured) {
+    await assert.rejects(beginDesktopConnect(), /not configured/);
+    return;
+  }
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith('/oauth2/token')) return Response.json({ access_token: 'access', expires_in: 3600 });
+    return Response.json({ account_id: 'account', email: 'reader@example.test' });
+  };
+  const pending = await beginDesktopConnect();
+  const authorize = new URL(pending.url);
+  assert.equal(authorize.origin, 'https://www.dropbox.com');
+  assert.equal(authorize.searchParams.get('response_type'), 'code');
+  assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
+  assert.ok(authorize.searchParams.get('code_challenge'));
+  assert.equal(authorize.searchParams.has('redirect_uri'), false);
+  assert.equal(authorize.searchParams.has('state'), false);
+  const client = await pending.finish('  auth-code  ');
+  assert.equal(client.accountId, 'account');
+  const tokenBody = new URLSearchParams(calls[0].options.body);
+  assert.equal(tokenBody.get('code'), 'auth-code');
+  assert.ok(tokenBody.get('code_verifier'));
+  assert.equal(tokenBody.has('redirect_uri'), false);
+  assert.equal(calls[1].url.endsWith('/users/get_current_account'), true);
+  await assert.rejects(pending.finish('again'), /already been finished/);
+});
+
+test('desktop Dropbox authorization validates empty codes and cannot be reused', async () => {
+  if (!configured) {
+    await assert.rejects(beginDesktopConnect(), /not configured/);
+    return;
+  }
+  const pending = await beginDesktopConnect();
+  await assert.rejects(pending.finish('  '), /code is required/);
+  await assert.rejects(pending.finish('valid'), /already been finished/);
 });
 
 test('contentHash follows Dropbox block hash encoding', async () => {
