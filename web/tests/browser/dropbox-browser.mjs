@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { loroAlias } from "../helpers/loro.mjs";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
@@ -19,8 +20,9 @@ try {
   writeFileSync(entry, `
     import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
     import Sync from ${JSON.stringify(join(root, "web/src/components/reader/Git.svelte"))};
+    import SyncFileWorkspace from ${JSON.stringify(join(root, "web/src/components/reader/git/GitFileWorkspace.svelte"))};
     import { contentHash } from ${JSON.stringify(join(root, "web/src/lib/dropbox/api.js"))};
-    import { mount } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
+    import { mount, unmount } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
     window.testErrors = [];
     addEventListener('error', event => window.testErrors.push(event.message));
     addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
@@ -92,12 +94,21 @@ try {
       }}};
       return popup;
     };
-    mount(Sync, {target:document.body, props:{slug:'paper'}});
+    const source = document.getElementById('reader-source');
+    let workspace = null;
+    function closeFile() {
+      if (workspace) void unmount(workspace);
+      workspace = null;
+    }
+    window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', onfile(file) {
+      closeFile();
+      workspace = mount(SyncFileWorkspace, {target:source, props:{file, onclose:closeFile}});
+    }}});
   `);
-  await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
+  await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),resolve:{alias:loroAlias},plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
   server=createServer((req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
-    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}.git-panel{height:100vh}</style><link rel="stylesheet" href="/check.css"></head><body><script type="module" src="/check.js"></script></body></html>');return;}
+    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}main{display:grid;grid-template-columns:20rem minmax(0,1fr);height:100vh}#sidebar,#reader-source{min-width:0;min-height:0}.git-panel{height:100%}@media(max-width:767px){main{display:block}#sidebar{height:100%}#reader-source:has(.git-file-workspace){position:absolute;inset:0;background:var(--color-background)}}</style><link rel="stylesheet" href="/check.css"></head><body><main><aside id="sidebar"></aside><section id="reader-source"></section></main><script type="module" src="/check.js"></script></body></html>');return;}
     try {res.setHeader('content-type',path.endsWith('.css')?'text/css; charset=utf-8':'text/javascript');res.end(readFileSync(join(out,path.slice(1))));}
     catch {res.statusCode=404;res.end();}
   });
@@ -195,13 +206,21 @@ try {
   await q('window.refreshButton().click()');
   await until('original conflicts',()=>q('document.querySelectorAll(".conflict-list li").length===1'));
   await q('document.querySelector(".conflict-file").click()');
-  await until('highlighted differences', () => q('Boolean(document.querySelector("del") && document.querySelector("ins"))'));
-  await clickText('Close comparison');
+  await until('Dropbox difference in the main workspace', () => q('document.querySelectorAll("#reader-source .cm-content").length===2'));
+  assert.equal(await q('document.querySelector("#reader-source").getBoundingClientRect().width>720'),true,'comparison fills the main area beside the sidebar');
+  assert.equal(await q('document.querySelector("#reader-source .merge-editor").textContent.includes("remote content")'),true);
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'skip','opening a diff preserves Skip');
+  assert.equal(await q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'),false,'the comparison is in the main workspace');
+  await tab.resize(950,750);
+  await until('narrow comparison in unified mode', () => q('document.querySelectorAll("#reader-source .cm-content").length===1'));
+  await tab.resize(1100,850);
+  await clickText('Close');
   await q(`document.querySelector('.conflict-bulk input[value="local"]').click()`);
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'local','All files selects LibrePaper');
   await q(`document.querySelector('.conflict-list input[value="remote"]').click()`);
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'remote','individual choice overrides bulk');
-  await q(`document.querySelector('.conflict-bulk input[value="skip"]').click()`);
+  await q('window.refreshButton().click()');
+  await until('refresh resets conflict decisions',()=>q('document.querySelector(".conflict-list input:checked")?.value==="skip"'));
   await tab.resize(320,650);
   assert.equal(await q('document.querySelector(".dropbox-sync").scrollWidth <= document.querySelector(".dropbox-sync").clientWidth'),true);
   await q('document.querySelector(".more-files").click()');

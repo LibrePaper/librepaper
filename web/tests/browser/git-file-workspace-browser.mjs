@@ -38,7 +38,15 @@ window.mountFile = async (answer, side) => {
   component?.$destroy();
   window.scene = { ...window.scene, answer, closed: 0 };
   component = createClassComponent({ component: GitFileWorkspace, target: document.getElementById("panel"), props: {
-    connection, path: "paper.tex", side, onclose: () => { window.scene.closed += 1; },
+    file: {
+      path: "paper.tex",
+      says: side === "incoming" ? "paper.tex: what the project would receive" : "paper.tex: what the repository would receive",
+      oldLabel: side === "incoming" ? "The project's version" : "The repository's version",
+      newLabel: side === "incoming" ? "The repository's version" : "The project's version",
+      valid: () => true,
+      read: () => connection.readFile("paper.tex", side),
+    },
+    onclose: () => { window.scene.closed += 1; },
   } });
   await tick();
 };
@@ -67,6 +75,17 @@ window.gitFileCheck = async () => {
   check(shown("The repository's version") && shown("The project's version"), "outgoing labels: " + view().innerText);
   check(editorText().includes("old line") && editorText().includes("new line"), "both texts in the editor: " + editorText());
   check(window.scene.calls.at(-1)[1] === "outgoing", "readFile asked for the side");
+
+  // Multiple separated changes can be inspected without leaving the file.
+  const unchanged = Array.from({ length: 16 }, (_, index) => "Shared content " + index).join("\\n");
+  await mount({ old: "first old\\n" + unchanged + "\\nlast old", new: "first new\\n" + unchanged + "\\nlast new" });
+  const previous = view().querySelector('button[aria-label="Previous change"]');
+  const next = view().querySelector('button[aria-label="Next change"]');
+  check(previous.disabled && !next.disabled && shown("Change 1 of 2"), "navigation starts at the first change");
+  next.click(); await flush();
+  check(next.disabled && !previous.disabled && shown("Change 2 of 2"), "next selects the last change");
+  previous.click(); await flush();
+  check(previous.disabled && shown("Change 1 of 2"), "previous returns to the first change");
 
   // An incoming file is named the other way round.
   await mount({ path: "paper.tex", side: "incoming", old: "a\\n", new: "b\\n", binary: false, too_large: false }, "incoming");

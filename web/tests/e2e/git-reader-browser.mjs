@@ -1,7 +1,7 @@
 // Real-server acceptance for the Git panel's part of the reader: the rail
 // badge from the background check, a file's changes in the editor area, a push
 // that stops at conflicts and opens them one after the other, and the commit
-// that finishes the push.
+// followed by a separate review of the resulting changes.
 //
 // The desktop app is a stand-in: a small HTTP server that answers the
 // `connections` routes as the local service does. The page is the real one,
@@ -26,11 +26,12 @@ if (!deployment || deployment.unavailable) {
 // ---------------------------------------------------- the stand-in desktop app
 
 const conflict = "Intro\n<<<<<<< HEAD\nthe repository's line\n=======\nthe project's line\n>>>>>>> refs/librepaper/main\nEnd\n";
-const app = { merging: null, pushed: false, calls: [], savedConflictRevisions: [], resolvedConflictRevisions: [] };
-const status = () => ({ connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: app.merging, first_sync: false });
+const app = { branch: "main", merging: null, pushed: false, calls: [], savedConflictRevisions: [], resolvedConflictRevisions: [] };
+const status = () => ({ connected: true, features: 3, signed_in: true, url: "https://github.com/you/paper.git", branch: app.branch, merging: app.merging, merge_review_token: app.merging ? "merge:" + app.merging.conflicts.join(",") : null, first_sync: false });
 const quiet = { upstream: true, incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [], outgoing_files: [] };
+const reviewToken = () => "review:" + app.branch + ":" + String(app.pushed);
 const check = () => ({
-  status: status(), first_sync: null, branches: ["main", "dev"], origin: quiet,
+  review_token: reviewToken(), status: status(), first_sync: null, branches: ["main", "dev"], origin: quiet,
   project: app.pushed ? { versions: [], versions_total: 0, files: [] }
     : { versions: [{ commit: "c1c1c1c1", short: "c1c1c1c", subject: "Reword intro", author: "Bob", when: new Date().toISOString() }], versions_total: 1, files: [{ path: "intro.md", change: "modified" }] },
   branch: app.pushed ? { files: [], message: "", author: "" } : { files: [{ path: "notes.md", change: "added" }], message: "Add notes", author: "Ann" },
@@ -48,9 +49,18 @@ const answers = {
     return app.rules;
   },
   "POST connections/activity": () => ({ entries: [] }),
-  "POST connections/file": (body) => ({ path: body.path, side: body.side, old: "an old line\n", new: "a new line\n", binary: false, too_large: false }),
+  "POST connections/file": async (body) => {
+    app.fileReview = body.review_token;
+    if (app.delayFile) await new Promise(resolve => { app.releaseFile = resolve; });
+    return { path: body.path, side: body.side, old: "an old line\n", new: "a new line\n", binary: false, too_large: false };
+  },
+  "POST connections/branch": ({ branch }) => {
+    app.branch = branch;
+    return { status: status() };
+  },
   // The first push stops at two conflicted files; the one after the merge is committed goes through.
-  "POST connections/to-repository": () => {
+  "POST connections/to-repository": (body) => {
+    app.lastTransfer = body;
     if (app.pushed === null) {
       app.pushed = true;
       return { status: status(), merged: "up-to-date", pushed: "pushed", target: "branch", compare_url: null, steps: [] };
@@ -71,7 +81,8 @@ const answers = {
     app.merging = { ...app.merging, conflicts, ready: conflicts.length === 0 };
     return status();
   },
-  "POST connections/commit": () => {
+  "POST connections/commit": (body) => {
+    app.committedToken = body.review_token;
     app.merging = null;
     app.pushed = null;
     return status();
@@ -86,7 +97,7 @@ const local = createServer((request, response) => {
   const route = `${request.method} ${url.pathname.replace(/^\/librepaper\/local\//, "")}`;
   let raw = "";
   request.on("data", (chunk) => { raw += chunk; });
-  request.on("end", () => {
+  request.on("end", async () => {
     let body = {};
     try { body = raw ? JSON.parse(raw) : {}; } catch { /* a form body, which no route here reads */ }
     app.calls.push(route);
@@ -97,7 +108,7 @@ const local = createServer((request, response) => {
       response.statusCode = 400;
       return response.end(JSON.stringify({ reason: "binary", error: "This file is not text. Keep one side of it.", revision: "revision:binary.bin" }));
     }
-    response.end(JSON.stringify(answer(body)));
+    response.end(JSON.stringify(await answer(body)));
   });
 });
 await new Promise((resolve, reject) => { local.once("error", reject); local.listen(0, "127.0.0.1", resolve); });
@@ -176,8 +187,34 @@ async function main() {
   await click("the outgoing file", 'document.querySelector(\'button[aria-label="Show the changes to intro.md"]\')');
   await until("the file's changes", () => page.evaluate('(() => { const view = document.querySelector(".git-file-workspace"); return Boolean(view) && view.innerText.includes("intro.md: what the repository would receive") && [...view.querySelectorAll(".cm-content")].some((node) => node.textContent.includes("a new line")); })()'));
   assert.equal(called("POST connections/file"), 1, "the file was read once");
+  assert.equal(app.fileReview, reviewToken());
+  assert.equal(await page.evaluate(`(() => {
+    const main = document.getElementById("main");
+    const source = document.getElementById("reader-source");
+    const panel = document.querySelector(".git-panel");
+    const width = source.getBoundingClientRect().width;
+    return main.classList.contains("no-preview") && panel.getBoundingClientRect().width > 0
+      && width > 720 && Math.abs(source.querySelector(".git-file-workspace").getBoundingClientRect().width - width) < 2;
+  })()`), true, "the comparison fills the main area beside the Sync sidebar");
   await click("Close on the file's changes", byWords("Close", 'document.querySelector(".git-file-workspace")'));
   await until("the file's changes to close", () => page.evaluate('!document.querySelector(".git-file-workspace")'));
+
+  // A delayed answer for another branch cannot replace the current editor.
+  app.delayFile = true;
+  await click("the outgoing file", 'document.querySelector('button[aria-label="Show the changes to intro.md"]')');
+  await until("the delayed file request", () => Boolean(app.releaseFile));
+  await click("Switch branch", 'document.querySelector('button[aria-label="Switch branch…"]')');
+  await page.evaluate(`(() => {
+    const select = document.getElementById("git-switch-branch");
+    select.value = "dev";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await click("Switch to dev", byWords("Switch"));
+  await until("the old comparison to close", () => page.evaluate('!document.querySelector(".git-file-workspace")'));
+  app.delayFile = false;
+  app.releaseFile();
+  await until("the new branch comparison", () => page.evaluate('Boolean(document.querySelector(".git-file-row:not(:disabled)"))'));
+  assert.equal(await page.evaluate('Boolean(document.querySelector(".git-file-workspace"))'), false);
 
   // A push that stops at conflicts opens the first conflicted file by itself,
   // and saving it opens the next.
@@ -190,16 +227,21 @@ async function main() {
   await click("Use the project's whole file", byWords("Use the project's", 'document.querySelector(".git-conflict-workspace")'));
   await until("the whole-file conflict to settle", () => page.evaluate('!document.querySelector(".git-conflict-workspace")'));
 
-  // The one button commits the merge and sends the push that stopped.
-  await until("Commit merge and push", () => page.evaluate(`(() => { const node = ${byWords("Commit merge and push")}; return Boolean(node) && !node.disabled; })()`));
-  await click("Commit merge and push", byWords("Commit merge and push"));
-  await until("the push to finish", async () => called("POST connections/to-repository") === 2 && (await has("Up to date")));
+  await until("Commit merge", () => page.evaluate(`(() => { const node = ${byWords("Commit merge")}; return Boolean(node) && !node.disabled; })()`));
+  await click("Commit merge", byWords("Commit merge"));
+  await until("review of the merged result", () => page.evaluate(`Boolean(${byWords("Push 1 file to Git", 'document.getElementById("git-pane-sync")')})`));
   assert.equal(called("POST connections/commit"), 1, "the merge was committed once");
+  assert.equal(app.committedToken, "merge:");
+  assert.equal(called("POST connections/to-repository"), 1, "committing leaves the transfer for review");
+  await click("Push the reviewed merge", byWords("Push 1 file to Git", 'document.getElementById("git-pane-sync")'));
+  await until("the push to finish", async () => called("POST connections/to-repository") === 2 && (await has("Up to date")));
+  assert.equal(app.lastTransfer.review_token, "review:dev:null");
+  assert.deepEqual(app.lastTransfer.reviewed_deletions, []);
   assert.deepEqual(app.savedConflictRevisions, ["revision:a.md", "revision:b.md"], "each save carries the revision returned for that file");
   assert.deepEqual(app.resolvedConflictRevisions, ["revision:binary.bin"], "the whole-file choice carries its revision");
   await until("the rail to clear", () => page.evaluate('document.querySelectorAll(".rail-count.neutral").length === 0'));
   assert.equal(await errors(), "[]", "nothing threw along the way");
-  console.log("git reader: badge, file changes, conflicts one after the other, and the commit that finishes the push");
+  console.log("git reader: badge, file changes, conflicts one after the other, and review after the merge");
 }
 
 try {
