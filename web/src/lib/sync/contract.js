@@ -53,7 +53,7 @@
  *   completed: number,
  *   total: number,
  *   failedPath?: string | null,
- *   phase: "applying" | "retrying" | "complete" | "failed" | "cancelled",
+ *   phase: "applying" | "retrying" | "complete" | "stopped" | "failed" | "cancelled",
  * }} SyncProgress
  * @typedef {{onProgress?: (progress: SyncProgress) => void}} SyncOperationOptions
  * @typedef {{
