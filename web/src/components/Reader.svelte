@@ -5475,7 +5475,7 @@
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
       connection={webConnection} onhistory={() => void openPanel("history")}
       onconflict={(path) => openGitConflict(path)}
-      onfile={openSyncFile} />
+      onfile={openSyncFile} fileReviewOpen={Boolean(gitFile)} />
     {/if}
     </PanelBoundary>
   {/snippet}

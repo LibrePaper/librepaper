@@ -42,6 +42,7 @@
     // Shows the changes to a file the panel lists: `(path, side) => void`, side
     // being "incoming" or "outgoing".
     onfile = null,
+    fileReviewOpen = false,
     tab = "sync",
   } = $props();
 
@@ -109,6 +110,7 @@
   let target = $state("branch");
   let versionName = $state("");
   let versionEdited = $state(false);
+  let pendingTransfer = $state.raw(null);
   const ignoreIdentity = $derived(JSON.stringify(["git", slug, status?.path, status?.url, status?.branch]));
 
   $effect(() => {
@@ -144,21 +146,23 @@
 
   // While the panel is open and the connection can be used, the repository is
   // checked every five minutes, so incoming changes appear without a click. A
-  // check only reads and never applies anything. Nothing runs while a transfer
-  // is busy or a merge is open. When the window comes back after more than five
-  // minutes away, one check runs at once.
+  // check only reads and never applies anything. It waits while a transfer,
+  // merge, or review is open. Returning after five minutes away also checks.
   $effect(() => {
     if (!open || !usable || merging) return;
     const every = 5 * 60_000;
     let hiddenAt = 0;
+    const checkQuietly = () => {
+      if (!link?.busy && !pendingTransfer && !fileReviewOpen) void connection.check("", { quiet: true });
+    };
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && !link?.busy) void connection.check("", { quiet: true });
+      if (document.visibilityState === "visible") checkQuietly();
     }, every);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
       const away = hiddenAt ? Date.now() - hiddenAt : 0;
       hiddenAt = 0;
-      if (away > every && !link?.busy) void connection.check("", { quiet: true });
+      if (away > every) checkQuietly();
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -508,7 +512,7 @@
       <GitFirstSync {connection} {link} {check} {local} finish={finishFirst} />
     {:else}
       <GitSync {connection} {link} {status} {check} {local} {now} {onfile}
-               bind:target bind:versionName bind:versionEdited />
+               bind:target bind:versionName bind:versionEdited bind:pendingTransfer />
     {/if}
     {@render notices()}
     {#if reviewChanged}

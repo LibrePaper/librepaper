@@ -404,10 +404,40 @@ window.gitPanelCheck = async () => {
     connection: connectedStatus, checkAnswer: deleteCheck,
     pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
   };
-  await mountWeb(sceneWithDelete, { desktop: true });
+  let quietCheck;
+  let fileReview;
+  const scheduleInterval = window.setInterval;
+  window.setInterval = (callback, delay, ...args) => {
+    if (delay === 5 * 60_000) quietCheck = callback;
+    return scheduleInterval.call(window, callback, delay, ...args);
+  };
+  try {
+    await mountWeb(sceneWithDelete, { desktop: true, onfile: (file) => {
+      fileReview = file;
+      component.$set({ fileReviewOpen: true });
+    } });
+    await flush();
+  } finally {
+    window.setInterval = scheduleInterval;
+  }
+  check(typeof quietCheck === "function", "the Git panel schedules a background check");
+  await press("Show the changes to old.tex");
+  const beforeReview = calls("checkConnection").length;
+  quietCheck();
   await flush();
+  check(fileReview?.valid() && calls("checkConnection").length === beforeReview, "the timer waits while the file diff is open");
+  component.$set({ fileReviewOpen: false });
+  await flush();
+  quietCheck();
+  await flush();
+  check(calls("checkConnection").length === beforeReview + 1, "the timer checks again after the diff closes");
+
   await press("Pull");
   check(dialog()?.textContent.includes("old.tex") && calls("toProjectConnection").length === 0, "the exact deletion is listed before applying it");
+  const beforeConfirmation = calls("checkConnection").length;
+  quietCheck();
+  await flush();
+  check(dialog()?.textContent.includes("old.tex") && calls("checkConnection").length === beforeConfirmation, "the timer waits while the deletion confirmation is open");
   window.scene.checkAnswer = { ...deleteCheck, review_token: "review-new" };
   await connection.check();
   await flush();

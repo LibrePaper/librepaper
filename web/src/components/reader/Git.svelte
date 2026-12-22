@@ -26,6 +26,7 @@
     onconflict = null,
     // Opens either provider’s comparison in the main area.
     onfile = null,
+    fileReviewOpen = false,
   } = $props();
   let selected = $state("");
   let tab = $state("sync");
@@ -57,7 +58,7 @@
           {@const makeSync = (adapterContext) => createProviderSync(entry, adapterContext)}
           {@const Component = entry.component ?? /** @type {import("svelte").Component<any>} */ (SyncProvider)}
           <Component {project} {open} {web} {slug} {linkKey} {desktop} {connection} {revision} {pending}
-            {onhistory} {onconflict} {onfile} {tab} {labels} {makeSync} definition={entry} active={provider === entry.id} />
+            {onhistory} {onconflict} {onfile} {fileReviewOpen} {tab} {labels} {makeSync} definition={entry} active={provider === entry.id} />
         {/key}
       {/if}
     {/each}
