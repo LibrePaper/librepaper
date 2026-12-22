@@ -455,7 +455,7 @@ async fn fetch(
     // `-librepaper`, not UTF-8, unreadable). The chain neither writes nor
     // removes them, so a merge cannot overwrite or delete what the person
     // excluded. Each snapshot adds its own below.
-    let mut excluded = git_exclusions(git, &local, &known)?;
+    let mut excluded = git_exclusions(&git, &local, &known)?;
     excluded.extend(
         known
             .iter()
@@ -481,7 +481,7 @@ async fn fetch(
         let mut snapshot = client.version(&slug, &label.sha).await?;
         // A path the rules refuse never enters the chain, whatever the web holds.
         snapshot.retain_synced(rules);
-        excluded.extend(git_exclusions(git, &local, snapshot.files.keys())?);
+        excluded.extend(git_exclusions(&git, &local, snapshot.files.keys())?);
         leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
         let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
         let name = version_name(label);
@@ -524,7 +524,7 @@ async fn fetch(
         None => client.head(&slug).await?,
     };
     snapshot.retain_synced(rules);
-    excluded.extend(git_exclusions(git, &local, snapshot.files.keys())?);
+    excluded.extend(git_exclusions(&git, &local, snapshot.files.keys())?);
     leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
     // Promotion replaces the comparison map after merge. Carry only the last
     // agreement for paths the commit does not touch.
