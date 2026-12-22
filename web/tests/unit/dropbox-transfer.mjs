@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { differences, previewSnapshot, sync } from "../../src/lib/dropbox/transfer.js";
 import { contentHash } from "../../src/lib/dropbox/api.js";
 
@@ -250,14 +251,16 @@ test("a CRLF-only import converges and the next export preserves the Dropbox lin
   const importSnapshot = await previewSnapshot("paper", client, "/folder");
   assert.equal(importSnapshot.rows[0].kind, "import");
   assert.equal(downloads, 0);
-  assert.equal((await apply(client, importSnapshot, "import")).imported, 1);
+  await apply(client, importSnapshot, "import");
+  assert.equal(savedBase()[local.path].remoteRev, "r2");
   assert.equal((await preview("paper", client, "/folder"))[0].kind, "same");
 
   const changed = await file(local.path, "one\nupdated\n");
   globalThis.fetch = projectFetch([changed]);
   const exportSnapshot = await previewSnapshot("paper", client, "/folder");
   assert.equal(exportSnapshot.rows[0].kind, "export");
-  assert.equal((await apply(client, exportSnapshot, "export")).exported, 1);
+  await apply(client, exportSnapshot, "export");
+  assert.equal(savedBase()[local.path].remoteRev, "r3");
   assert.equal((await preview("paper", client, "/folder"))[0].kind, "same");
   assert.equal(downloads, 1);
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY))[local.path], {
@@ -438,8 +441,7 @@ test("a lost response is retried from the pending request and confirms the recei
   assert.ok(scene.projectChange.request);
   assert.equal(savedBase()["new.md"], undefined);
   scene.respond = () => Response.json({});
-  const result = await scene.run(scene.projectChange);
-  assert.equal(result.imported, 1);
+  await scene.run(scene.projectChange);
   assert.equal(scene.posts.length, 2);
   assert.equal(scene.posts[0], scene.posts[1]);
   assert.equal(scene.downloads, 1);
@@ -456,7 +458,8 @@ test("a retry refuses when the project changed meanwhile, unless it already hold
   assert.equal(scene.posts.length, 1);
   scene.project[0] = scene.remoteFile;
   scene.respond = () => Response.json({});
-  assert.equal((await scene.run(scene.projectChange)).imported, 1);
+  await scene.run(scene.projectChange);
+  assert.equal(savedBase()["new.md"].hash, scene.remoteFile.hash);
   assert.equal(scene.posts.length, 2);
 });
 
@@ -468,4 +471,27 @@ test("a definitive refusal is final for this review", async () => {
   await assert.rejects(scene.run(scene.projectChange), { status: 422, completed: 0 });
   assert.equal(scene.posts.length, 1);
   assert.equal(scene.downloads, 1);
+});
+
+test("an exported project asset uploads its verified bytes without being downloaded for review", async () => {
+  storage();
+  const bytes = new Uint8Array([0, 1, 2, 255]);
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  let downloads = 0;
+  globalThis.fetch = async (url) => {
+    if (url === "/api/config") return Response.json({ text_extensions: [".md"] });
+    if (url.includes("/project?")) return Response.json({ tree: { files: { "figure.png": { kind: "asset", digest } } }, texts: {} });
+    assert.match(url, new RegExp(`/assets/${digest}$`));
+    downloads++;
+    return new Response(bytes);
+  };
+  const uploads = [];
+  const client = { accountId: "acct", listFiles: async () => [], upload: async (path, body, rev) => { uploads.push([path, body, rev]); return { hash: "raw", rev: "r1", id: "id:fig" }; } };
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(snapshot.rows[0].local.size, 4);
+  assert.equal("bytes" in snapshot.rows[0].local, false);
+  await apply(client, snapshot, "export");
+  assert.deepEqual(uploads, [["/folder/figure.png", bytes, null]]);
+  assert.equal(savedBase()["figure.png"].remoteRev, "r1");
+  assert.equal(downloads, 2);
 });

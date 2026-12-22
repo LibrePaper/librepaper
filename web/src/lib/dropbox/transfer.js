@@ -1,5 +1,5 @@
 import { compare } from "../sync/plan.js";
-import { projectSnapshot, projectTextFile, prepareSourceChange, canonicalText, dispatchSourceChange } from "./project.js";
+import { projectSnapshot, projectTextFile, downloadAsset, prepareSourceChange, canonicalText, dispatchSourceChange } from "./project.js";
 import { checkPath } from "../paths.js";
 import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 import { contentHash } from "./api.js";
@@ -98,7 +98,7 @@ const historyChanged = (row, record) => !!row.remote && record?.remoteHash === r
 function withoutBytes(file) {
   if (!file) return null;
   const { bytes, ...rest } = file;
-  return { ...rest, size: bytes.byteLength };
+  return { ...rest, size: bytes?.byteLength ?? file.size };
 }
 
 /**
@@ -149,8 +149,6 @@ export async function differences(slug, client, folder, row, linkKey = "") {
  * @typedef {{
  *   paths: Map<string, { kind: string, hash: string } | null>,
  *   baseline: Map<string, ReturnType<typeof sharedRecord> | undefined>,
- *   imported: number,
- *   deleted: number,
  * }} Batch
  * @typedef {{ request: (import("./project.js").SourceChangeRequest & Batch) | null, refusal: Error | null }} ProjectChange
  */
@@ -224,8 +222,6 @@ async function stageProject(target, rows, now, base, state, projectChange, messa
       ...removals.map((row) => [row.path, null]),
     ]),
     baseline: new Map([...downloaded.map(({ row, record }) => [row.path, record]), ...removals.map((row) => [row.path, undefined])]),
-    imported: downloaded.length,
-    deleted: changes.filter((row) => row.action === "deleteLocal").length,
   };
   state.failedPath = batch.paths.size === 1 ? [...batch.paths.keys()][0] : null;
   const payload = await prepareSourceChange(target.slug, changes, target.linkKey, message, signal);
@@ -241,7 +237,7 @@ async function upload(target, row, current, record, signal) {
   const { client, folder } = target;
   const { local, remote } = current;
   const path = fullPath(folder, row.path);
-  let bytes = local.bytes;
+  let bytes = local.bytes ?? await downloadAsset(target.slug, target.linkKey, local.serverHash);
   let lineEnding;
   if (local.kind === "text") {
     lineEnding = rememberedLineEnding(record, remote);
@@ -254,7 +250,7 @@ async function upload(target, row, current, record, signal) {
 }
 
 /** Write to Dropbox one file at a time, uploads first, saving the baseline after each. */
-async function writeDropbox(target, rows, now, base, update, output, state, signal) {
+async function writeDropbox(target, rows, now, base, update, state, signal) {
   const writes = [...rows.filter((row) => row.action === "export"), ...rows.filter((row) => row.action === "deleteRemote")];
   for (const row of writes) {
     signal?.throwIfAborted();
@@ -262,11 +258,9 @@ async function writeDropbox(target, rows, now, base, update, output, state, sign
     const current = now.get(row.path);
     if (row.action === "export") {
       update[row.path] = await upload(target, row, current, base[row.path], signal);
-      output.exported++;
     } else {
       await target.client.remove(fullPath(target.folder, row.path), current.remote.rev);
       delete update[row.path];
-      output.deleted++;
     }
     writeBase(target, update);
     state.complete([row.path]);
@@ -289,7 +283,6 @@ async function transfer(target, rows, message, options, state) {
   verifyRows(rows, now, pending);
 
   const update = { ...base };
-  const output = { imported: 0, exported: 0, deleted: 0 };
   const projectRows = rows.filter((row) => row.action === "import" || row.action === "deleteLocal");
   if (pending || projectRows.length) {
     signal?.throwIfAborted();
@@ -301,13 +294,10 @@ async function transfer(target, rows, message, options, state) {
       if (record) update[path] = record;
       else delete update[path];
     }
-    output.imported = batch.imported;
-    output.deleted = batch.deleted;
     writeBase(target, update);
     state.complete([...batch.paths.keys()]);
   }
-  await writeDropbox(target, rows, now, base, update, output, state, signal);
-  return output;
+  await writeDropbox(target, rows, now, base, update, state, signal);
 }
 
 /**

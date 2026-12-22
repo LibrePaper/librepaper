@@ -51,6 +51,18 @@ export async function projectTextFile(slug, key, path) {
   return null;
 }
 
+// An asset's digest names its bytes, so what is known about them never goes stale.
+const assetHashes = new Map();
+
+/** Download an asset by digest and verify it. */
+export async function downloadAsset(slug, key, digest) {
+  const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(digest)}`), { headers: authHeaders(key) });
+  if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (await sha256Hex(bytes) !== digest) throw new Error(`LibrePaper returned a damaged asset: ${digest}`);
+  return bytes;
+}
+
 /** Read the accepted project tree, with pending suggestions removed. */
 export async function projectSnapshot(slug, key = "") {
   const { entries, texts, blockedPaths } = await readProjectSnapshot(slug, key);
@@ -59,11 +71,13 @@ export async function projectSnapshot(slug, key = "") {
     if (entry.kind === "text") {
       files.push(await textFile(path, entry, texts[path], blockedPaths.has(path)));
     } else if (entry.kind === "asset") {
-      const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(entry.digest)}`), { headers: authHeaders(key) });
-      if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (await sha256Hex(bytes) !== entry.digest) throw new Error(`LibrePaper returned a damaged asset: ${path}`);
-      files.push({ path, kind: "asset", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: false });
+      let known = assetHashes.get(entry.digest);
+      if (!known) {
+        const bytes = await downloadAsset(slug, key, entry.digest);
+        known = { hash: await contentHash(bytes), size: bytes.byteLength };
+        assetHashes.set(entry.digest, known);
+      }
+      files.push({ path, kind: "asset", hash: known.hash, serverHash: entry.digest, size: known.size, blocked: false });
     }
   }
   return { files: files.sort((a, b) => a.path.localeCompare(b.path)), blockedPaths };
@@ -125,7 +139,6 @@ export async function prepareSourceChange(slug, rows, key = "", versionName = un
     }
   }
   for (const row of deletes) {
-    if (!row.local) continue;
     if (row.local.kind === "text") dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
     deleteFiles.push({ path: row.path, expect: row.local.serverHash ?? row.local.hash });
   }

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { dispatchSourceChange, prepareSourceChange, projectSnapshot } from "../../src/lib/dropbox/project.js";
 
 test("text imports keep unchanged text outside the checked patches", async () => {
@@ -99,5 +100,41 @@ test("a rejected change is final and an ambiguous one keeps its request", async 
     assert.equal(attempt.refusal.status, 422);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+function assetProject(digest, body) {
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    if (url.includes("/project?")) return Response.json({ tree: { files: { "a.png": { kind: "asset", digest } } }, texts: {} });
+    return new Response(body);
+  };
+  return { calls, restore: () => { globalThis.fetch = original; } };
+}
+const digestOf = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+test("a second snapshot of the same project downloads no asset", async () => {
+  const bytes = new Uint8Array([9, 8, 7]);
+  const scene = assetProject(digestOf(bytes), bytes);
+  try {
+    const first = await projectSnapshot("sample");
+    const second = await projectSnapshot("sample");
+    assert.equal(scene.calls.filter((url) => url.includes("/assets/")).length, 1);
+    assert.deepEqual(second.files, first.files);
+    assert.equal(first.files[0].size, 3);
+    assert.equal("bytes" in first.files[0], false);
+  } finally {
+    scene.restore();
+  }
+});
+
+test("a damaged asset download is refused", async () => {
+  const scene = assetProject(digestOf(new Uint8Array([1, 2, 3, 4])), new Uint8Array([4, 3, 2, 1]));
+  try {
+    await assert.rejects(projectSnapshot("sample"), /damaged asset/);
+  } finally {
+    scene.restore();
   }
 });
