@@ -1257,9 +1257,10 @@ fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) ->
     sync_directory(parent)
 }
 
-/// Moves a file to the operating system trash, which the person can undo.
+/// Moves a file or a folder to the operating system trash, which the person
+/// can undo.
 #[cfg(not(test))]
-fn move_to_trash(path: &Path) -> Result<(), Error> {
+pub fn move_to_trash(path: &Path) -> Result<(), Error> {
     trash::delete(path).map_err(|error| Error::io(path, std::io::Error::other(error.to_string())))
 }
 

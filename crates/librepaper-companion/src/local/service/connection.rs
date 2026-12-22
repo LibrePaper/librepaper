@@ -159,7 +159,8 @@ impl Connection {
     /// Removes what the connection itself owns under the state home. A local
     /// connection owns only its record, its activity log and the merge scratch
     /// folder, so the repository and its refs are never reached from here, nor
-    /// anything else outside `dir`.
+    /// anything else outside `dir`. A URL connection owns its whole folder, so
+    /// `disconnect` moves the clone to the trash before calling this.
     pub(super) fn forget(&self) -> std::io::Result<()> {
         let ignore_missing = |result: std::io::Result<()>| match result {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -3110,8 +3111,9 @@ async fn merge_hunks(
 
 /* ------------------------------------------------------------ disconnect */
 
-/// Removes the connection's folder, and with it the clone and its state. A
-/// local connection's repository is not in that folder and is left as it is.
+/// Removes the connection's folder. A URL connection's clone goes to the
+/// operating system trash first. A local connection's repository is not in
+/// that folder and is left as it is.
 pub(super) async fn handle_disconnect(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -3134,7 +3136,7 @@ struct DisconnectBody {
 
 /// Removes the connection. With `unlink`, a local connection also deletes the
 /// project's refs from the person's repository. A URL connection's clone is
-/// deleted either way.
+/// moved to the trash either way, unless a send to the project is pending.
 async fn disconnect(
     inner: &Inner,
     origin: Option<&str>,
@@ -3154,7 +3156,8 @@ async fn disconnect(
             unlink_refs(&root).await?;
         }
     } else if connection.dir.join(REPOSITORY).exists() {
-        refuse_managed_clone_disconnect(inner, &connection).await?;
+        refuse_pending_disconnect(&connection.repo(), &inner.state_home).await?;
+        trash_clone(&connection).await?;
     }
     if let Err(error) = connection.forget() {
         return Err(refuse(
@@ -3165,279 +3168,70 @@ async fn disconnect(
     status_of(inner, &connection).await
 }
 
-/// Refuses to discard a managed clone while it contains work that exists only
-/// on this computer, including ignored files and commits on any local branch.
-async fn refuse_managed_clone_disconnect(
-    inner: &Inner,
-    connection: &Connection,
-) -> Result<(), Failure> {
-    let repo = connection.repo();
-    refuse_pending_disconnect(&repo, &inner.state_home).await?;
-    // Preserve the established refusal order for work already present, and
-    // repeat this check after the live query to catch edits made while it ran.
-    refuse_managed_clone_worktree(&repo).await?;
-    let url = require_remote_allowed(inner, connection).await?;
-    let advertised = super::git::run_pinned(
-        &repo,
-        Limit::Transport,
-        &url,
-        &["ls-remote", "--heads", "--tags", "--", "@APPROVED_ORIGIN@"],
-        &["ls-remote", "origin"],
-    )
-    .await?;
-    if !advertised.success() {
-        return Err(remote_failure(&advertised));
+/// The name the Trash shows for a URL connection's clone: the last segment of
+/// the remote's address, or "repository" when that is not a plain file name.
+fn clone_name(url: Option<&str>) -> String {
+    let last = url
+        .map(|url| url.trim_end_matches('/'))
+        .and_then(|url| url.rsplit('/').next())
+        .map(|name| name.strip_suffix(".git").unwrap_or(name))
+        .unwrap_or("");
+    if matches!(last, "" | "." | "..") || last.contains(['/', '\\']) {
+        return "repository".to_string();
     }
-
-    // Fetch the advertised object IDs directly, without writing FETCH_HEAD or
-    // refs. A later query below means a moved or newly advertised tip that
-    // was not fetched cannot be mistaken for a locally verified commit.
-    let mut advertised_refs = std::collections::BTreeMap::<Vec<u8>, Vec<u8>>::new();
-    for line in advertised.stdout.split(|byte| *byte == b'\n') {
-        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
-            continue;
-        };
-        if tab == 0 || tab + 1 == line.len() {
-            continue;
-        }
-        advertised_refs.insert(line[tab + 1..].to_vec(), line[..tab].to_vec());
-    }
-    let mut fetch_oids = std::collections::BTreeSet::<String>::new();
-    for (name, oid) in &advertised_refs {
-        if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/"))
-            || name.ends_with(b"^{}")
-        {
-            continue;
-        }
-        if !matches!(oid.len(), 40 | 64) || !oid.iter().all(u8::is_ascii_hexdigit) {
-            return Err(refuse(502, "The remote returned invalid ref data."));
-        }
-        fetch_oids.insert(String::from_utf8_lossy(oid).into_owned());
-    }
-    if !fetch_oids.is_empty() {
-        let mut fetch_args = vec![
-            "fetch",
-            "--no-write-fetch-head",
-            "--no-tags",
-            "--",
-            "@APPROVED_ORIGIN@",
-        ];
-        fetch_args.extend(fetch_oids.iter().map(String::as_str));
-        let fetched = super::git::run_pinned(
-            &repo,
-            Limit::Transport,
-            &url,
-            &fetch_args,
-            &["fetch", "origin"],
-        )
-        .await?;
-        if !fetched.success() {
-            return Err(remote_failure(&fetched));
-        }
-    }
-
-    // Only use the validated tips if the remote still advertises them.
-    let current = super::git::run_pinned(
-        &repo,
-        Limit::Transport,
-        &url,
-        &["ls-remote", "--heads", "--tags", "--", "@APPROVED_ORIGIN@"],
-        &["ls-remote", "origin"],
-    )
-    .await?;
-    if !current.success() {
-        return Err(remote_failure(&current));
-    }
-    if current.stdout != advertised.stdout {
-        return Err(refuse_because(
-            409,
-            "origin-changed",
-            "The remote changed during the check. Try disconnecting again.",
-        ));
-    }
-    let live = advertised_refs;
-
-    let local_tags = must(
-        &repo,
-        Limit::Local,
-        &[
-            "for-each-ref",
-            "--format=%(refname)%09%(objectname)",
-            "refs/tags",
-        ],
-    )
-    .await?;
-    for line in local_tags.stdout.split(|byte| *byte == b'\n') {
-        let Some(tab) = line.iter().position(|byte| *byte == b'\t') else {
-            continue;
-        };
-        if tab == 0 || tab + 1 == line.len() {
-            continue;
-        }
-        let name = &line[..tab];
-        if live
-            .get(name)
-            .is_none_or(|oid| oid.as_slice() != &line[tab + 1..])
-        {
-            return Err(refuse_because(
-                409,
-                "unpublished-tags",
-                "This repository has tags that are not published by the approved remote. Push or save them elsewhere before disconnecting.",
-            ));
-        }
-    }
-
-    let local_branches = must(
-        &repo,
-        Limit::Local,
-        &["for-each-ref", "--format=%(objectname)", "refs/heads"],
-    )
-    .await?;
-    let mut local_tips: Vec<String> = local_branches
-        .stdout
-        .split(|byte| *byte == b'\n')
-        .filter(|oid| !oid.is_empty())
-        .map(|oid| String::from_utf8_lossy(oid).into_owned())
-        .collect();
-    if !run(&repo, Limit::Local, &["symbolic-ref", "-q", "HEAD"])
-        .await?
-        .success()
-    {
-        let head = run(
-            &repo,
-            Limit::Local,
-            &["rev-parse", "--verify", "--quiet", "HEAD"],
-        )
-        .await?;
-        if head.success() && !head.stdout.is_empty() {
-            local_tips.push(head.text());
-        }
-    }
-
-    // These are the current advertised tips fetched above, not stale local
-    // tracking refs. An unavailable tip makes rev-list fail closed below.
-    let mut remote_tips = std::collections::BTreeSet::new();
-    for (name, oid) in &live {
-        if !(name.starts_with(b"refs/heads/") || name.starts_with(b"refs/tags/")) {
-            continue;
-        }
-        remote_tips.insert(String::from_utf8_lossy(oid).into_owned());
-    }
-
-    if !local_tips.is_empty() {
-        let mut revisions = vec!["rev-list", "--max-count=1"];
-        revisions.extend(local_tips.iter().map(String::as_str));
-        if !remote_tips.is_empty() {
-            revisions.push("--not");
-            revisions.extend(remote_tips.iter().map(String::as_str));
-        }
-        if !must(&repo, Limit::Local, &revisions)
-            .await?
-            .stdout
-            .is_empty()
-        {
-            return Err(refuse_because(
-                409,
-                "unpublished-commits",
-                "This repository has commits outside the refs published by the approved remote. Push them or save them elsewhere before disconnecting.",
-            ));
-        }
-    }
-    if !must(
-        &repo,
-        Limit::Local,
-        &["for-each-ref", "--count=1", "refs/stash"],
-    )
-    .await?
-    .stdout
-    .is_empty()
-    {
-        return Err(refuse_because(
-            409,
-            "local-changes",
-            "This repository has stashed changes. Save them elsewhere before disconnecting.",
-        ));
-    }
-
-    refuse_managed_clone_worktree(&repo).await
+    last.to_string()
 }
 
-/// Checks merge and worktree state, including ignored files.
-async fn refuse_managed_clone_worktree(repo: &Path) -> Result<(), Failure> {
-    if merge_in_progress(repo).await? {
-        return Err(refuse_because(
-            409,
-            "open-merge",
-            "This repository has an unfinished merge. Finish or abort it, then disconnect again.",
-        ));
-    }
-    let changes = must(
-        repo,
-        Limit::Local,
-        &[
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--ignored=matching",
-        ],
-    )
-    .await?;
-    if !changes.stdout.is_empty() {
-        return Err(refuse_because(
-            409,
-            "local-changes",
-            "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
-        ));
-    }
-    let index = must(repo, Limit::Local, &["ls-files", "-v", "-z"]).await?;
-    for entry in index.stdout.split(|byte| *byte == 0) {
-        if entry.len() < 3 || entry[1] != b' ' {
-            continue;
-        }
-        if entry[0] == b'h'
-            || (matches!(entry[0], b's' | b'S') && tracked_worktree_path_exists(repo, &entry[2..]))
-        {
-            return Err(refuse_because(
-                409,
-                "local-changes",
-                "This repository has local or ignored files. Copy or commit anything you need, then disconnect again.",
-            ));
-        }
-    }
-    Ok(())
+/// Moves the clone to the operating system trash, under the repository's name
+/// so the person recognises it there. If the trash refuses, the clone is put
+/// back so the connection keeps working.
+async fn trash_clone(connection: &Connection) -> Result<(), Failure> {
+    let clone = connection.dir.join(REPOSITORY);
+    let url = read_record(&connection.dir).ok().and_then(|record| record.url);
+    let named = connection.dir.join(clone_name(url.as_deref()));
+    // A name that cannot be used, or that the connection's own files hold,
+    // leaves the clone under its own name.
+    let renamed = named != clone && std::fs::rename(&clone, &named).is_ok();
+    let target = if renamed { named.clone() } else { clone.clone() };
+    let moving = target.clone();
+    let moved = tokio::task::spawn_blocking(move || move_to_trash(&moving))
+        .await
+        .unwrap_or_else(|error| Err(error.to_string()));
+    let Err(reason) = moved else {
+        return Ok(());
+    };
+    let here = if renamed && std::fs::rename(&named, &clone).is_err() {
+        named
+    } else {
+        clone
+    };
+    Err(refuse(
+        500,
+        &format!(
+            "The copy could not be moved to the Trash: {reason}. It is still at {}.",
+            display_path(&here)
+        ),
+    ))
 }
 
-/// Tests a Git path without following symlinks; unrepresentable or
-/// inaccessible paths are treated as present so disconnect fails closed.
-fn tracked_worktree_path_exists(repo: &Path, path: &[u8]) -> bool {
-    let mut current = repo.to_path_buf();
-    for part in path.split(|byte| *byte == b'/') {
-        if part.is_empty() || part == b"." || part == b".." {
-            return true;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            current.push(std::ffi::OsStr::from_bytes(part));
-        }
-        #[cfg(not(unix))]
-        {
-            let Ok(name) = std::str::from_utf8(part) else {
-                return true;
-            };
-            if name.contains(['\\', ':']) {
-                return true;
-            }
-            current.push(name);
-        }
-        match std::fs::symlink_metadata(&current) {
-            Ok(metadata) if metadata.file_type().is_symlink() => return true,
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return false,
-            Err(_) => return true,
-        }
-    }
-    true
+/// Moves a folder to the operating system trash, which the person can undo.
+#[cfg(not(test))]
+fn move_to_trash(path: &Path) -> Result<(), String> {
+    librepaper_sync::move_to_trash(path).map_err(|error| error.to_string())
+}
+
+/// Tests must not touch the real trash: the folder goes to a `trash` folder
+/// beside the connection's directory, where a test can look at it.
+#[cfg(test)]
+fn move_to_trash(path: &Path) -> Result<(), String> {
+    let trash = path
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("no folder to hold the trash")?
+        .join("trash");
+    std::fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
+    let name = path.file_name().ok_or("no name")?;
+    std::fs::rename(path, trash.join(name)).map_err(|error| error.to_string())
 }
 
 /// A local unlink drops the refs needed to resume an interrupted send.
@@ -4293,7 +4087,7 @@ pub(in crate::local::service) mod tests {
     }
 
     #[tokio::test]
-    async fn disconnect_keeps_a_managed_clone_with_uncommitted_work() {
+    async fn disconnecting_moves_the_clone_and_its_unpublished_work_to_the_trash() {
         if !git_ready().await {
             return;
         }
@@ -4304,206 +4098,51 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
         let repo = connection.repo();
-        std::fs::write(repo.join("main.tex"), "local changes\n").unwrap();
-
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("local-changes")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert_eq!(
-            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
-            "local changes\n"
-        );
-
-        plain_git(&repo, &["checkout", "--", "main.tex"]);
-        std::fs::write(repo.join(".git/info/exclude"), "local-only.tex\n").unwrap();
-        std::fs::write(repo.join("local-only.tex"), "ignored local copy\n").unwrap();
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("local-changes")),
-            "{failure}"
-        );
-        assert!(repo.join("local-only.tex").exists());
-        std::fs::remove_file(repo.join("local-only.tex")).unwrap();
-        std::fs::remove_file(repo.join(".git/info/exclude")).unwrap();
-        std::fs::write(repo.join("local-only.tex"), "unpublished commit\n").unwrap();
-        plain_git(&repo, &["add", "local-only.tex"]);
+        std::fs::write(repo.join("local.tex"), "unpublished commit\n").unwrap();
+        plain_git(&repo, &["add", "local.tex"]);
         plain_git(&repo, &["commit", "-m", "Keep this local commit"]);
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("unpublished-commits")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert_eq!(
-            plain_git(&repo, &["log", "-1", "--format=%s"]),
-            "Keep this local commit"
-        );
-    }
-
-    #[tokio::test]
-    async fn disconnect_keeps_a_managed_clone_with_assume_unchanged_edits() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        plain_git(&repo, &["update-index", "--assume-unchanged", "main.tex"]);
-        std::fs::write(repo.join("main.tex"), "hidden local edit\n").unwrap();
-
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("local-changes")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert_eq!(
-            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
-            "hidden local edit\n"
-        );
-    }
-
-    #[tokio::test]
-    async fn disconnect_keeps_commits_from_a_branch_deleted_on_the_approved_remote() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        plain_git(&repo, &["checkout", "-b", "topic"]);
-        std::fs::write(repo.join("topic.tex"), "local topic\n").unwrap();
-        plain_git(&repo, &["add", "topic.tex"]);
-        plain_git(&repo, &["commit", "-m", "Topic work"]);
-        plain_git(&repo, &["push", "-u", "origin", "topic"]);
-        plain_git(&repo, &["fetch", "origin"]);
-        plain_git(&bare, &["update-ref", "-d", "refs/heads/topic"]);
-
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("unpublished-commits")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert!(repo.join("topic.tex").exists());
-    }
-
-    #[tokio::test]
-    async fn disconnect_keeps_unpublished_tags() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        plain_git(&repo, &["tag", "local-release"]);
-
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("unpublished-tags")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert_eq!(
-            plain_git(&repo, &["tag", "--list", "local-release"]),
-            "local-release"
-        );
-    }
-
-    #[tokio::test]
-    async fn disconnect_accepts_a_commit_published_only_by_a_peeled_remote_tag() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        plain_git(&repo, &["tag", "-a", "release", "-m", "Release"]);
-        plain_git(&repo, &["push", "origin", "refs/tags/release"]);
-        plain_git(&bare, &["update-ref", "-d", "refs/heads/main"]);
+        std::fs::write(repo.join("main.tex"), "local changes\n").unwrap();
+        std::fs::write(repo.join(".git/info/exclude"), "ignored.tex\n").unwrap();
+        std::fs::write(repo.join("ignored.tex"), "ignored local copy\n").unwrap();
+        std::fs::remove_dir_all(&bare).unwrap();
 
         let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap();
         assert_eq!(status["connected"], json!(false), "{status}");
         assert!(!connection.dir.exists());
-    }
-
-    #[tokio::test]
-    async fn disconnect_accepts_a_collaborator_advance_without_moving_tracking_refs() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        let old_tracking = plain_git(&repo, &["rev-parse", "refs/remotes/origin/main"]);
-        let collaborator = fixture.scratch.path().join("collaborator");
-        plain_git(
-            fixture.scratch.path(),
-            &["clone", text(&bare), "collaborator"],
-        );
-        std::fs::write(collaborator.join("main.tex"), "collaborator advance\n").unwrap();
-        plain_git(&collaborator, &["commit", "-am", "Collaborator advance"]);
-        plain_git(&collaborator, &["push", "origin", "main"]);
-
-        refuse_managed_clone_disconnect(&fixture.inner, &connection)
-            .await
-            .unwrap();
+        let trashed = connection.dir.parent().unwrap().join("trash/paper");
         assert_eq!(
-            plain_git(&repo, &["rev-parse", "refs/remotes/origin/main"]),
-            old_tracking,
-            "the guard fetches objects without moving tracking refs"
+            plain_git(&trashed, &["log", "-1", "--format=%s"]),
+            "Keep this local commit"
         );
-        let status = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap();
-        assert_eq!(status["connected"], json!(false), "{status}");
+        assert_eq!(
+            std::fs::read_to_string(trashed.join("main.tex")).unwrap(),
+            "local changes\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(trashed.join("ignored.tex")).unwrap(),
+            "ignored local copy\n"
+        );
+    }
+
+    #[test]
+    fn the_trash_names_the_clone_after_the_repository() {
+        for (url, name) in [
+            ("https://example.org/team/paper.git", "paper"),
+            ("https://example.org/team/paper/", "paper"),
+            ("git@example.org:team/paper", "paper"),
+            ("/srv/git/paper.git", "paper"),
+            ("https://example.org/..", "repository"),
+            ("", "repository"),
+        ] {
+            assert_eq!(clone_name(Some(url)), name, "{url}");
+        }
+        assert_eq!(clone_name(None), "repository");
     }
 
     #[tokio::test]
-    async fn disconnect_keeps_commits_on_a_detached_head() {
+    async fn a_pending_send_stops_a_disconnect_and_keeps_the_clone() {
         if !git_ready().await {
             return;
         }
@@ -4513,56 +4152,28 @@ pub(in crate::local::service) mod tests {
         run_connect(&fixture.inner, &connection, text(&bare), false)
             .await
             .unwrap();
-        let repo = connection.repo();
-        plain_git(&repo, &["checkout", "--detach"]);
-        std::fs::write(repo.join("main.tex"), "detached work\n").unwrap();
-        plain_git(&repo, &["commit", "-am", "Detached work"]);
+        let store = store_for(&connection.repo(), &fixture.inner.state_home);
+        let mut state = store.load().unwrap().unwrap();
+        state.pending = Some(librepaper_sync::PendingPush {
+            request_key: "key".into(),
+            actor: "actor".into(),
+            request: json!({}),
+            upsert_files: Default::default(),
+            deleted_paths: Vec::new(),
+            commit: None,
+        });
+        store.save(&state).unwrap();
 
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
+        let (status, body) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
             .await
             .unwrap_err();
         assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("unpublished-commits")),
-            "{failure}"
+            (status, &body["reason"], &body["pending_id"]),
+            (409, &json!("pending"), &json!("key")),
+            "{body}"
         );
         assert!(connection.connected());
-        assert_eq!(
-            plain_git(&repo, &["log", "-1", "--format=%s"]),
-            "Detached work"
-        );
-    }
-
-    #[tokio::test]
-    async fn disconnect_keeps_a_managed_clone_with_an_open_merge() {
-        if !git_ready().await {
-            return;
-        }
-        let fixture = Fixture::new().await;
-        let bare = bare_remote(fixture.scratch.path());
-        let connection = fixture.connection(PROJECT);
-        run_connect(&fixture.inner, &connection, text(&bare), false)
-            .await
-            .unwrap();
-        let repo = connection.repo();
-        std::fs::write(repo.join("main.tex"), "ours\n").unwrap();
-        plain_git(&repo, &["commit", "-am", "Ours"]);
-        plain_git(&repo, &["checkout", "-b", "side", "HEAD~1"]);
-        std::fs::write(repo.join("main.tex"), "theirs\n").unwrap();
-        plain_git(&repo, &["commit", "-am", "Theirs"]);
-        plain_git(&repo, &["checkout", "main"]);
-        assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
-
-        let (status, failure) = disconnect(&fixture.inner, Some(PAGE), PROJECT, false)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (status, &failure["reason"]),
-            (409, &json!("open-merge")),
-            "{failure}"
-        );
-        assert!(connection.connected());
-        assert!(repo.join(".git/MERGE_HEAD").exists());
+        assert!(connection.dir.join(RECORD).exists());
     }
 
     #[tokio::test]
