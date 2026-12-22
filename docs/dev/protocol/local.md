@@ -137,6 +137,23 @@ Choosing, checking, and applying use the canonical folder and the CLI's
 folder lock. A previous send awaiting confirmation stops a comparison,
 transfer, or change of folder until the saved request settles.
 
+### Branch routes (experiment)
+
+An experiment, not part of the stable protocol: a project syncs with one branch
+of a remote Git repository as a set of files, beside `connections/*`. All are
+authenticated POST routes whose body carries `project`.
+
+| Route | Additional body fields | Reply |
+| --- | --- | --- |
+| `branch/status` | | `{connected, signed_in, pending}`, with `url` (no credentials), `branch`, `pending_id`, and `missing` when the local copy is gone |
+| `branch/connect` | `url`, optional `branch` | Status. Without `branch`, the remote's default branch, or `main` for an empty repository. May answer 403 `ask` like `connections/connect`. 409 `branch-missing` when the repository has branches but not this one. |
+| `branch/branches` | | `{branches, default}` of the connected remote |
+| `branch/disconnect` | | Status. Refused with 409 `pending` while a send is pending. |
+| `branch/check` | | `{review_token, rows, empty_target}`, after fetching. A row `combined` is a file both sides changed in different places. |
+| `branch/file` | `path`, `review_token` | `{oldText, newText, mergedText, conflicts, binary, tooLarge}`, from the last check |
+| `branch/apply` | `review_token`, `paths`, `direction`, `reviewed_deletions`, `leave`, optional `message` | Status. A push answers 409 `changed` when someone else pushed since the check, and 409 `push-refused` with the remote's words when it refused. |
+| `branch/retry` | `pending_id` | Status after settling the identified push |
+
 ## Run directory (3.2.0)
 
 Pressing "Run code" on a Quarto document runs its code with a folder of the person's own as

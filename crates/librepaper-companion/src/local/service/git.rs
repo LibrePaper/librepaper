@@ -467,7 +467,7 @@ fn run_failure(error: RunError, limit: Limit) -> Failure {
 }
 
 /// What Git said, without the credentials of any URL in it.
-fn words(output: &Output) -> String {
+pub(super) fn words(output: &Output) -> String {
     if output.stderr.trim().is_empty() {
         validate::redact(&output.said())
     } else {
