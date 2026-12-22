@@ -6,6 +6,7 @@
   import Icon from "../Icon.svelte";
   import IconButton from "../IconButton.svelte";
   import SyncFolderReview from "./SyncFolderReview.svelte";
+  import DropboxDesktopConnect from "./DropboxDesktopConnect.svelte";
   import DropboxFolderPicker from "./DropboxFolderPicker.svelte";
   import GitActivity from "./git/GitActivity.svelte";
   import SyncIgnore from "./SyncIgnore.svelte";
@@ -16,9 +17,10 @@
   import { locale } from "../../lib/locale.js";
 
   let {
-    slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false, onfile = null,
+    slug = "", tab = "sync", active = true, desktop = false, configured = apiConfigured, linkKey = "", revision = "", pending = false, onfile = null,
   } = $props();
   let versionName = $state(m.sync_default_version());
+  let desktopConnecting = $state(false);
   let confirmingDisconnect = $state(false);
   let client = $state(null);
   let account = $state("");
@@ -38,6 +40,10 @@
   let previewed = $state(false);
   let timeNow = $state(Date.now());
   let history = $state([]);
+
+  $effect(() => {
+    if (!active) desktopConnecting = false;
+  });
 
   $effect(() => {
     const key = cacheKey(`history:${folder}`, account);
@@ -69,26 +75,40 @@
     return new Intl.DateTimeFormat(locale(), { dateStyle: "full", timeStyle: "short" }).format(new Date(value));
   }
 
+  async function rememberAccount(connectedClient) {
+    client = connectedClient;
+    account = client.accountId || "";
+    accountName = client.displayName || "";
+    choosing = false; rows = []; previewed = false;
+    try {
+      const remembered = localStorage.getItem(cacheKey("folder", account));
+      hasFolder = remembered !== null;
+      folder = remembered ?? "";
+      lastSync = localStorage.getItem(cacheKey(`last-sync:${folder}`, account)) || "";
+    } catch { hasFolder = false; folder = ""; lastSync = ""; }
+    busy = false;
+    if (hasFolder) await loadPreview();
+    else choosing = true;
+  }
+
   async function connectAccount() {
+    if (desktop) {
+      desktopConnecting = true;
+      return;
+    }
     error = ""; completedBeforeFailure = 0; failedPath = ""; busy = true;
     try {
-      client = await connect();
-      account = client.accountId || "";
-      accountName = client.displayName || "";
-      choosing = false; rows = []; previewed = false;
-      try {
-        const remembered = localStorage.getItem(cacheKey("folder", account));
-        hasFolder = remembered !== null;
-        folder = remembered ?? "";
-        lastSync = localStorage.getItem(cacheKey(`last-sync:${folder}`, account)) || "";
-      } catch { hasFolder = false; folder = ""; lastSync = ""; }
-      busy = false;
-      if (hasFolder) await loadPreview();
-      else choosing = true;
+      await rememberAccount(await connect());
     } catch (failure) {
       client = null; account = ""; accountName = "";
       error = failure?.tag === "expired" ? m.dropbox_expired() : m.dropbox_connect_failed();
     } finally { busy = false; }
+  }
+
+  function finishDesktopConnection(connectedClient) {
+    desktopConnecting = false;
+    error = ""; completedBeforeFailure = 0; failedPath = "";
+    void rememberAccount(connectedClient);
   }
 
   function openPicker() {
@@ -243,6 +263,9 @@
 </script>
 
 {#if active}
+{#if desktopConnecting}
+  <DropboxDesktopConnect onconnect={finishDesktopConnection} oncancel={() => desktopConnecting = false} />
+{/if}
 <Tabs.Content value="sync">
 <section class="dropbox-panel" aria-label={m.dropbox_title()}>
   {#if !client}
