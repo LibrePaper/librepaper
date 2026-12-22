@@ -682,11 +682,12 @@ mod tests {
     async fn comparison_does_not_save_and_check_records_equal_files() {
         let fixture = Fixture::new(&[("same.tex", "same\n")]).await;
         let before = fixture.store.load().unwrap().unwrap();
-        let comparison = FolderReview::read(&fixture.fake.client(), fixture.dir.path(), &fixture.store)
-            .await
-            .unwrap()
-            .comparison()
-            .unwrap();
+        let comparison =
+            FolderReview::read(&fixture.fake.client(), fixture.dir.path(), &fixture.store)
+                .await
+                .unwrap()
+                .comparison()
+                .unwrap();
         assert!(comparison.rows.is_empty());
         assert_eq!(fixture.store.load().unwrap().unwrap(), before);
         assert!(fixture.check().await.rows.is_empty());

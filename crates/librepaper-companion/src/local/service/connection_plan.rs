@@ -21,8 +21,8 @@ use super::sync::{answer, client_for, failed, refuse, Failure};
 use crate::local::git::Limit;
 
 use librepaper_sync::{
-    commit_summary, plan, store_for, Error, PlannedChange, PullOptions, PullOutcome,
-    PushOptions, PushOutcome, State,
+    commit_summary, plan, store_for, Error, PlannedChange, PullOptions, PullOutcome, PushOptions,
+    PushOutcome, State,
 };
 
 /// The most commits a list carries. The page shows the rest as a count.
@@ -438,30 +438,6 @@ pub(super) async fn has_ref(repo: &Path, reference: &str) -> Result<bool, Failur
     }
 }
 
-/// The checked-out branch's existing upstream ref, if it resolves to an object.
-async fn upstream_ref(repo: &Path) -> Result<Option<String>, Failure> {
-    let branch = current_branch_of(repo).await?;
-    if branch.is_empty() {
-        return Ok(None);
-    }
-    let reference = format!("refs/heads/{branch}");
-    let listed = run(
-        repo,
-        Limit::Local,
-        &["for-each-ref", "--format=%(upstream)", reference.as_str()],
-    )
-    .await?;
-    if !listed.success() {
-        return Err(super::git::declined(&listed));
-    }
-    let upstream = listed.text();
-    if upstream.is_empty() || !has_ref(repo, &upstream).await? {
-        Ok(None)
-    } else {
-        Ok(Some(upstream))
-    }
-}
-
 /* --------------------------------------------------------------- check */
 
 /// Looks at everything a transfer would move, and changes nothing in the
@@ -819,26 +795,13 @@ async fn file(inner: &Inner, origin: Option<&str>, body: &FileBody) -> Result<Va
     }
     let local = connection.local_root().is_some();
     let path = body.path.as_str();
-    let review = match body.review_token.as_deref() {
-        Some(token) => Some(require_review(inner, &connection, Some(token), !local).await?),
-        None => None,
-    };
-    let head = review
+    let review = require_review(inner, &connection, body.review_token.as_deref(), !local).await?;
+    let head = review.head.as_deref();
+    let project = review.project_ref.as_deref();
+    let upstream = review
+        .origin
         .as_ref()
-        .map_or(Some("HEAD"), |review| review.head.as_deref());
-    let project = if let Some(review) = &review {
-        review.project_ref.as_deref()
-    } else {
-        has_ref(&repo, PROJECT_REF).await?.then_some(PROJECT_REF)
-    };
-    let upstream = if local {
-        None
-    } else if let Some(review) = &review {
-        review.origin.as_ref().and_then(|origin| origin.tip.clone())
-    } else {
-        upstream_ref(&repo).await?
-    };
-    let upstream = upstream.as_deref();
+        .and_then(|origin| origin.tip.as_deref());
     let (old_rev, new_rev) = if incoming {
         let new_rev = match (head, upstream) {
             (Some(head), Some(upstream))
@@ -1337,6 +1300,14 @@ mod tests {
         (fixture, repo, site)
     }
 
+    /// The token of a fresh check.
+    async fn review_token(fixture: &Fixture, site: &Site) -> Option<String> {
+        let checked = check(&fixture.inner, Some(&site.url), &site.project(), None)
+            .await
+            .unwrap();
+        checked["review_token"].as_str().map(str::to_owned)
+    }
+
     /// A first sync as the panel makes it: a check, with the branch when one
     /// is chosen, then the sync with the token the check answered.
     async fn first_sync_checked(
@@ -1410,8 +1381,8 @@ mod tests {
             .unwrap();
         assert!(checked["first_sync"].is_object(), "{checked}");
         let synced = first_sync_checked(&fixture, &site, Keep::Merge, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(synced["origin"], json!("pushed"), "{synced}");
         assert!(std::process::Command::new("git")
             .arg("--git-dir")
@@ -1468,8 +1439,8 @@ mod tests {
             Some(plain_git(&seed, &["rev-parse", "HEAD"])),
         );
         let synced = first_sync_checked(&fixture, &site, Keep::Merge, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(
             std::fs::read_to_string(repo.join("remote.tex")).unwrap(),
             "origin\n"
@@ -1570,8 +1541,8 @@ mod tests {
         assert_eq!(preview["blocked"], json!([]), "{checked}");
 
         let outcome = first_sync_checked(&fixture, &site, Keep::Merge, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(
             site.posted(),
             0,
@@ -1599,8 +1570,8 @@ mod tests {
         }
         let (fixture, repo, site) = unsynced().await;
         let body = first_sync_checked(&fixture, &site, Keep::Repository, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
         assert_eq!(body["origin"], Value::Null, "{body}");
         assert_eq!(
@@ -1618,8 +1589,8 @@ mod tests {
 
         // The first sync is done, and cannot be run again.
         let again = first_sync_checked(&fixture, &site, Keep::Repository, None)
-        .await
-        .unwrap_err();
+            .await
+            .unwrap_err();
         assert_eq!((again.0, &again.1["reason"]), (409, &json!("synced")));
     }
 
@@ -1630,8 +1601,8 @@ mod tests {
         }
         let (fixture, repo, site) = unsynced().await;
         let body = first_sync_checked(&fixture, &site, Keep::Project, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(body["pushed"], json!({"nothing": true}), "{body}");
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
@@ -1648,8 +1619,8 @@ mod tests {
         }
         let (fixture, repo, site) = unsynced().await;
         let stopped = first_sync_checked(&fixture, &site, Keep::Merge, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(stopped["stopped"], json!("conflicts"), "{stopped}");
         assert_eq!(site.posted(), 0);
 
@@ -1658,8 +1629,8 @@ mod tests {
         plain_git(&repo, &["commit", "--no-edit"]);
 
         let body = first_sync_checked(&fixture, &site, Keep::Merge, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         assert_eq!(body["pushed"], json!({"files": 1}), "{body}");
         assert_eq!(site.posted(), 1);
         assert_eq!(
@@ -1729,8 +1700,8 @@ mod tests {
             .await
             .unwrap();
         first_sync_checked(&fixture, &site, Keep::Project, None)
-        .await
-        .unwrap();
+            .await
+            .unwrap();
         let repo = connection.repo();
         (fixture, connection, repo, site)
     }
@@ -1898,11 +1869,12 @@ mod tests {
             return;
         }
         let (fixture, _repo, site) = local_with_a_project_version().await;
+        let token = review_token(&fixture, &site).await;
         let ask = |path: &str, side: &str| FileBody {
             project: site.project(),
             path: path.to_owned(),
             side: side.to_owned(),
-            review_token: None,
+            review_token: token.clone(),
         };
 
         let outgoing = file(
@@ -1978,7 +1950,7 @@ mod tests {
             project: site.project(),
             path: "big.tex".to_owned(),
             side: "outgoing".to_owned(),
-            review_token: None,
+            review_token: review_token(&fixture, &site).await,
         };
         let answer = file(&fixture.inner, Some(&site.url), &body).await.unwrap();
         assert_eq!(answer["too_large"], json!(true), "{answer}");
@@ -2116,8 +2088,7 @@ mod tests {
         std::fs::write(repo.join(".git/info/exclude"), "extra.tex\n").unwrap();
         let local = "ignored local copy\n";
         std::fs::write(repo.join("extra.tex"), local).unwrap();
-        let outcome = first_sync_checked(&fixture, &site, Keep::Repository, None)
-        .await;
+        let outcome = first_sync_checked(&fixture, &site, Keep::Repository, None).await;
 
         let (status, refusal) = outcome.unwrap_err();
         assert_eq!(status, 422, "{refusal}");

@@ -1856,9 +1856,8 @@ struct RetryBody {
     pending_id: Option<String>,
 }
 
-/// The routes that took a review token the page can no longer send. They
-/// answer as a request without one, so a page that still calls them is told to
-/// reload.
+/// The transfer routes of pages from before reviews. Those pages send no review
+/// token, so these answer what any transfer without one is told.
 pub(super) async fn handle_retired(
     inner: &Arc<Inner>,
     headers: &HeaderMap,
@@ -2149,13 +2148,8 @@ async fn to_repository(
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let mut review = require_review(
-        inner,
-        &connection,
-        token,
-        connection.local_root().is_none(),
-    )
-    .await?;
+    let mut review =
+        require_review(inner, &connection, token, connection.local_root().is_none()).await?;
     review.deletions = reviewed_deletions.to_vec();
     super::connection_plan::require_project_deletions(&repo, &review).await?;
     let branch = if connection.local_root().is_none() {
@@ -5526,7 +5520,7 @@ pub(in crate::local::service) mod tests {
         connect_local(&fixture.inner, &connection, &repo, false)
             .await
             .unwrap();
-        let body = first_sync(&fixture, &site).await;
+        let body = first_sync(fixture, &site).await;
         assert_eq!(body["stopped"], json!("conflicts"), "{body}");
         (repo, site)
     }
@@ -5875,7 +5869,11 @@ pub(in crate::local::service) mod tests {
             json!({"keep": "merge"}),
         )
         .await;
-        assert_eq!((status, &failure["reason"]), (409, &json!("busy")), "{failure}");
+        assert_eq!(
+            (status, &failure["reason"]),
+            (409, &json!("busy")),
+            "{failure}"
+        );
     }
 
     #[tokio::test]
@@ -6889,6 +6887,8 @@ pub(in crate::local::service) mod tests {
         let connection = synced_remote(&fixture, &site, &bare).await;
 
         let elsewhere = fixture.scratch.path().join("reseed");
+        // The first sync pushed the commit that joins the two histories.
+        plain_git(&elsewhere, &["pull", "--ff-only"]);
         plain_git(&elsewhere, &["mv", "main.tex", "renamed.tex"]);
         std::fs::write(
             elsewhere.join("renamed.tex"),
