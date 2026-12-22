@@ -190,7 +190,8 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
             ? fullPath.slice(base.length + 1)
             : base ? null : fullPath.replace(/^\//, '');
           if (!relative) throw new Error('Dropbox returned a file outside the selected folder');
-          return { path: relative, ...(entry.id ? { id: entry.id } : {}), rev: entry.rev, hash: entry.content_hash };
+          return { path: relative, ...(entry.id ? { id: entry.id } : {}), rev: entry.rev, hash: entry.content_hash,
+            ...(Number.isFinite(entry.size) ? { size: entry.size } : {}) };
         });
     },
     async download(path, rev) {
@@ -221,7 +222,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       const metadata = await response.json();
       if (!metadata.rev || !metadata.content_hash) throw new Error('Dropbox returned incomplete upload metadata');
       if (revOrNull != null && metadata.rev === revOrNull) throw new Error('Dropbox upload did not create a new revision');
-      return { rev: metadata.rev, hash: metadata.content_hash };
+      return { ...(metadata.id ? { id: metadata.id } : {}), rev: metadata.rev, hash: metadata.content_hash };
     },
     async remove(path, rev) {
       check();

@@ -29,7 +29,8 @@ export function plan(project = [], remote = [], base = {}) {
     if (blocked.has(path)) continue;
     const local = localByPath.get(path) ?? null;
     const other = remoteByPath.get(path) ?? null;
-    const common = base[path];
+    const record = base[path];
+    const common = record && typeof record === "object" ? record.hash : record;
     let kind;
     let action;
 
