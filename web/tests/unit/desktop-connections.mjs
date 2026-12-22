@@ -141,8 +141,8 @@ assert.deepEqual(last().body, { project });
 // The Git panel's one-way routes each post the project and their own fields.
 const ends = (suffix) => assert.ok(last().url.endsWith(`librepaper/local/connections/${suffix}`), last().url);
 
-answer = () => response(200, { status: connected, first_sync: null, project: null, branch: null, origin: null, steps: [] });
-assert.equal((await checkConnection(project)).steps.length, 0);
+answer = () => response(200, { status: connected, review_token: "review-one", first_sync: null, project: null, branch: null, origin: null, steps: [] });
+assert.equal((await checkConnection(project)).review_token, "review-one");
 assert.equal(last().method, "POST");
 ends("check");
 assert.deepEqual(last().body, { project });
@@ -151,27 +151,27 @@ answer = () => response(200, { status: connected, pushed: { files: 2 }, origin: 
 await firstSyncConnection(project, "merge");
 ends("first-sync");
 assert.deepEqual(last().body, { project, keep: "merge" });
-await firstSyncConnection(project, "project", "dev");
-assert.deepEqual(last().body, { project, keep: "project", branch: "dev" });
+await firstSyncConnection(project, "project", "dev", "review-dev");
+assert.deepEqual(last().body, { project, keep: "project", branch: "dev", review_token: "review-dev" });
 
 answer = () => response(200, { status: connected, merged: "fast-forward", merged_project: true, steps: [] });
 assert.equal((await toProjectConnection(project)).merged_project, true);
 ends("to-project");
-assert.deepEqual(last().body, { project });
-await toProjectConnection(project, "Fix intro");
-assert.deepEqual(last().body, { project, message: "Fix intro" });
+assert.deepEqual(last().body, { project, review_token: "", reviewed_deletions: [] });
+await toProjectConnection(project, "Fix intro", "review-one", ["old.tex"]);
+assert.deepEqual(last().body, { project, message: "Fix intro", review_token: "review-one", reviewed_deletions: ["old.tex"] });
 
 answer = () => response(200, { status: connected, merged: "up-to-date", pushed: "pushed", target: "branch", compare_url: null, steps: [] });
 await toRepositoryConnection(project);
 ends("to-repository");
-assert.deepEqual(last().body, { project, target: "branch" });
-await toRepositoryConnection(project, "review");
-assert.deepEqual(last().body, { project, target: "review" });
+assert.deepEqual(last().body, { project, target: "branch", review_token: "", reviewed_deletions: [] });
+await toRepositoryConnection(project, "review", "review-two", ["old.tex"]);
+assert.deepEqual(last().body, { project, target: "review", review_token: "review-two", reviewed_deletions: ["old.tex"] });
 
 answer = () => response(200, { path: "a.tex", side: "outgoing", old: "a", new: "b", binary: false, too_large: false });
-assert.equal((await readFileConnection(project, "a.tex", "outgoing")).side, "outgoing");
+assert.equal((await readFileConnection(project, "a.tex", "outgoing", "review-two")).side, "outgoing");
 ends("file");
-assert.deepEqual(last().body, { project, path: "a.tex", side: "outgoing" });
+assert.deepEqual(last().body, { project, path: "a.tex", side: "outgoing", review_token: "review-two" });
 
 answer = () => response(200, { status: connected });
 await switchBranchConnection(project, "dev");
@@ -179,15 +179,15 @@ ends("branch");
 assert.deepEqual(last().body, { project, branch: "dev" });
 
 answer = () => response(200, connected);
-await abortConnection(project);
+await abortConnection(project, "merge-one");
 ends("abort");
-assert.deepEqual(last().body, { project });
+assert.deepEqual(last().body, { project, review_token: "merge-one" });
 
 // Commit merge and the activity log are POSTs with the project.
 answer = () => response(200, connected);
-assert.deepEqual(await commitConnection(project), connected);
+assert.deepEqual(await commitConnection(project, "merge-two"), connected);
 ends("commit");
-assert.deepEqual(last().body, { project });
+assert.deepEqual(last().body, { project, review_token: "merge-two" });
 answer = () => response(409, { reason: "conflicts", paths: ["a.tex"], error: "conflicts left" });
 await assert.rejects(commitConnection(project), (error) => error.status === 409 && error.body.paths[0] === "a.tex");
 

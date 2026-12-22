@@ -65,7 +65,8 @@ const connectionApi = {
   },
   checkConnection: async (project, branch) => {
     record("checkConnection", branch);
-    return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: { files: [] }, branch: { files: [] }, origin: null, steps: [] });
+    const answer = structuredClone(scene().checkAnswer ?? { status: scene().connection, project: { files: [] }, branch: { files: [] }, origin: null, steps: [] });
+    return { review_token: "review-" + (branch || answer.status?.branch || "main"), ...answer };
   },
   readConnectionIgnore: async (project) => {
     record("readConnectionIgnore", project);
@@ -76,15 +77,15 @@ const connectionApi = {
     return { text, revision: "two" };
   },
   activityConnection: async () => { record("activityConnection"); return { entries: structuredClone(scene().activity ?? []) }; },
-  commitConnection: async () => {
-    record("commitConnection");
+  commitConnection: async (_project, reviewToken) => {
+    record("commitConnection", reviewToken);
     scene().connection = { ...scene().connection, merging: null };
     return structuredClone(scene().connection);
   },
   revealConnection: async () => { record("revealConnection"); return { ok: true }; },
   // Push to repository sends the project's versions to the repository; Pull from repository brings the repository's changes into the project as one version.
-  toRepositoryConnection: async (project, target) => { record("toRepositoryConnection", target); return settle(scene().pullAnswer); },
-  toProjectConnection: async (project, message) => { record("toProjectConnection", message); return settle(scene().pushAnswer); },
+  toRepositoryConnection: async (project, target, reviewToken, deletions) => { record("toRepositoryConnection", target, reviewToken, deletions); return settle(scene().pullAnswer); },
+  toProjectConnection: async (project, message, reviewToken, deletions) => { record("toProjectConnection", message, reviewToken, deletions); return settle(scene().pushAnswer); },
   // The first sync records its keep choice and branch. A success ends the first sync: the status says so and the check
   // no longer carries a comparison, so the panel does not come back to the first sync.
   firstSyncConnection: async (project, keep, branch) => {
@@ -94,7 +95,7 @@ const connectionApi = {
     scene().checkAnswer = null;
     return { status: structuredClone(scene().connection), steps: [], pushed: { files: 0 } };
   },
-  readFileConnection: async (project, path, side) => { record("readFileConnection", path, side); return { ok: true }; },
+  readFileConnection: async (project, path, side, reviewToken) => { record("readFileConnection", path, side, reviewToken); return { old: "before", new: "after" }; },
   switchBranchConnection: async (project, branch) => { record("switchBranchConnection", branch); scene().connection = { ...scene().connection, branch }; return structuredClone(scene().connection); },
   panelSupported: () => scene().panelSupported !== false,
   retryConnection: async () => { record("retryConnection"); return settle(scene().retryAnswer); },
@@ -219,7 +220,7 @@ window.gitPanelCheck = async () => {
   check(text().includes("The last change sent from a repository could not be read."), "a history that cannot be read is said: " + text());
 
   // In the desktop app and not connected, the panel connects the project: the address is checked and trimmed.
-  const connectedStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
+  const connectedStatus = { connected: true, features: 3, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
   await flush();
   check(headings() === "Connect a repository" && tabLabels() === "Sync|History|Ignore", "the desktop app shows the shared tabs before connection: " + headings());
@@ -261,6 +262,17 @@ window.gitPanelCheck = async () => {
   check(savedRules.length === 1 && savedRules[0][2] === editor.value && savedRules[0][3] === "one", "Save uses the reviewed revision and draft");
   await widths("editing ignore rules");
 
+  await type(editor, "unsaved/");
+  await mountWeb({ connection: { ...connectedStatus, branch: "draft" } }, { desktop: true });
+  await flush();
+  await openTab("ignore");
+  check(panel().querySelector("#sync-ignore-editor")?.value === "build/", "another branch has its own rules");
+  await mountWeb({ connection: connectedStatus }, { desktop: true });
+  await flush();
+  await openTab("ignore");
+  check(panel().querySelector("#sync-ignore-editor")?.value === "unsaved/", "a rule draft survives remounting its branch");
+  await press("Revert");
+
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
   await flush();
@@ -283,7 +295,7 @@ window.gitPanelCheck = async () => {
   check(button("Connect") && !button("Unlink and connect here"), "a new address brings Connect back: " + text());
 
   // Browse: a cancelled chooser changes nothing; a chosen folder fills the field, and Connect connects it.
-  const localStatus = { connected: true, features: 2, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
+  const localStatus = { connected: true, features: 3, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterLocal: localStatus, cancelLocal: true }, { desktop: true });
   await flush();
   await press("Browse…");
@@ -310,7 +322,7 @@ window.gitPanelCheck = async () => {
   await widths("with a local repository");
 
   // A folder that is gone shows its card with Disconnect, and the footer's Disconnect repository.
-  await mountWeb({ connection: { connected: true, features: 2, local: true, signed_in: true, path: "/home/me/paper", missing: true } }, { desktop: true });
+  await mountWeb({ connection: { connected: true, features: 3, local: true, signed_in: true, path: "/home/me/paper", missing: true } }, { desktop: true });
   await flush();
   check(text().includes("The repository folder is gone.") && !button("Push") && !button("Pull") && button("Disconnect") && button("Disconnect repository…"), "a missing folder offers Disconnect in its card and in the footer, and no transfers: " + text());
   await widths("with a missing folder");
@@ -384,6 +396,26 @@ window.gitPanelCheck = async () => {
   await press("Disconnect", dialog());
   check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
 
+  // A deletion confirmation belongs to the result that listed those paths.
+  const deleteCheck = { status: connectedStatus, ...waiting.check, branch: {
+    files: [{ path: "old.tex", change: "deleted" }], message: "Remove old chapter",
+  } };
+  const sceneWithDelete = {
+    connection: connectedStatus, checkAnswer: deleteCheck,
+    pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] },
+  };
+  await mountWeb(sceneWithDelete, { desktop: true });
+  await flush();
+  await press("Pull");
+  check(dialog()?.textContent.includes("old.tex") && calls("toProjectConnection").length === 0, "the exact deletion is listed before applying it");
+  window.scene.checkAnswer = { ...deleteCheck, review_token: "review-new" };
+  await connection.check();
+  await flush();
+  check(!dialog() && calls("toProjectConnection").length === 0, "a newer check invalidates the confirmation");
+  await press("Pull");
+  await press("Pull", dialog());
+  check(JSON.stringify(calls("toProjectConnection")[0]) === JSON.stringify(["toProjectConnection", "Remove old chapter", "review-new", ["old.tex"]]), "confirmation submits its token and deletion paths");
+
   // Switch branch is offered for a remote whose check lists two branches. Cancel switches nothing; Switch with dev calls the switch with dev.
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
   await flush();
@@ -409,7 +441,7 @@ window.gitPanelCheck = async () => {
   check(!panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)") && !button("Switch branch…"), "a local folder has no copy button and no Switch branch: " + text());
 
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
-  const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
+  const merging = { ...connectedStatus, merge_review_token: "merge-one", merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
   check(text().includes("The project and the repository changed the same lines.") && !panel().querySelector(".unread"), "a merge names both sides the same way, and the one view has no tab dot: " + text());
@@ -424,26 +456,26 @@ window.gitPanelCheck = async () => {
   row("chapters/outline.tex").click(); await flush();
   check(calls("openConflict").length === 2 && calls("openConflict")[1][1] === "chapters/outline.tex", "the second row opens the second file: " + JSON.stringify(calls("openConflict")));
   // The editor settles the files, so the panel's next state has none left.
-  await mountWeb({ connection: { ...connectedStatus, merging: { side: "repository", conflicts: [], ready: true, hunks: {} } } }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
+  await mountWeb({ connection: { ...connectedStatus, merge_review_token: "merge-one", merging: { side: "repository", conflicts: [], ready: true, hunks: {} } } }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });
   await flush();
   check(!button("Commit merge").disabled, "after the last file the merge can be committed: " + text());
   check(text().includes("Every file is settled.") && !text().includes("Open a file to resolve it."), "with no file left, the panel says every file is settled: " + text());
   await press("Commit merge");
   // A commit that worked is told in the History tab, not in a summary line.
-  check(calls("commitConnection").length === 1 && !panel().querySelector(".git-summary"), "Commit merge commits, with no summary line in Sync: " + text());
+  check(calls("commitConnection").length === 1 && calls("commitConnection")[0][1] === "merge-one" && !panel().querySelector(".git-summary"), "Commit merge commits, with no summary line in Sync: " + text());
 
-  // A stopped push to the repository is finished by a push, so the button says so; a merge waiting for a first sync says it finishes the first sync.
+  // Committing a merge leaves the resulting changes for review.
   const stoppedMerge = { side: "repository", conflicts: ["intro.tex"], ready: false, hunks: { "intro.tex": 1 } };
   await mountWeb({ connection: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { stopped: "conflicts", status: { ...connectedStatus, merging: stoppedMerge }, steps: [] } }, { desktop: true });
   await flush();
   await press("Push");
-  check(button("Commit merge and push") && button("Commit merge and push").disabled && text().includes("The project and the repository changed the same lines."), "a stopped push to the repository is finished by Commit merge and push, which waits for the files: " + text());
+  check(button("Commit merge")?.disabled && text().includes("The project and the repository changed the same lines."), "committing the merge waits for conflicts to be resolved: " + text());
   await mountWeb({ connection: { ...connectedStatus, first_sync: true, merging: stoppedMerge } }, { desktop: true });
   await flush();
-  check(button("Commit merge and finish the first sync") && button("Commit merge and finish the first sync").disabled, "a merge that waits for a first sync is committed as Commit merge and finish the first sync: " + text());
+  check(button("Commit merge")?.disabled, "the first sync also waits for conflicts to be resolved: " + text());
 
   // Not signed in and no session on this page: the panel asks for the sign-in, and Sign in opens the approval page.
-  await mountWeb({ session: false, connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
+  await mountWeb({ session: false, connection: { connected: true, features: 3, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
   check(text().includes("Sign in to LibrePaper to use Git with this project.") && text().includes("Sign-in needed") && !button("Push"), "a project not signed in asks for the sign-in: " + text());
   check(panel().querySelector(".git-callout") && !panel().querySelector(".git-sync") && !panel().querySelector(".git-section") && !text().includes("Recent activity"), "the sign-in card stands alone, with no sync sections below it (the repository footer stays): " + text());
@@ -452,13 +484,13 @@ window.gitPanelCheck = async () => {
   check(button("Push") && !text().includes("Sign in to LibrePaper to use Git with this project."), "and the repository is shown once signed in: " + text());
 
   // Not signed in with a session on this page: the desktop app signs in quietly, with no Sign in button.
-  await mountWeb({ connection: { connected: true, features: 2, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
+  await mountWeb({ connection: { connected: true, features: 3, signed_in: false, url: "https://github.com/you/paper.git", branch: "main", merging: null } }, { desktop: true });
   await flush();
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
   check(button("Push") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
 
   // The sync view: Changed in Git comes before Changed in LibrePaper, and has no branch line of its own.
-  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true, onfile: (path, side) => window.scene.calls.push(["openFile", path, side]) });
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true, onfile: file => { window.scene.file = file; void file.read(); } });
   await flush();
   const incomingSection = panel().querySelector('section[aria-label="Changed in Git"]');
   const outgoingSection = panel().querySelector('section[aria-label="Changed in LibrePaper"]');
@@ -470,7 +502,13 @@ window.gitPanelCheck = async () => {
   check(fileRow("main.tex") && fileRow("main.tex").closest("section")?.getAttribute("aria-label") === "Changed in Git" && fileRow("intro.tex") && fileRow("intro.tex").closest("section")?.getAttribute("aria-label") === "Changed in LibrePaper", "each file row is a button under its section: " + text());
   fileRow("main.tex").click(); await flush();
   fileRow("intro.tex").click(); await flush();
-  check(JSON.stringify(calls("openFile")) === JSON.stringify([["openFile", "main.tex", "incoming"], ["openFile", "intro.tex", "outgoing"]]), "a file row calls onfile with its path and side: " + JSON.stringify(calls("openFile")));
+  check(JSON.stringify(calls("readFileConnection")) === JSON.stringify([["readFileConnection", "main.tex", "incoming", "review-main"], ["readFileConnection", "intro.tex", "outgoing", "review-main"]]), "the workspace uses the name, direction and review token");
+  const openedFile = window.scene.file;
+  check(openedFile.valid(), "the current review is available");
+  window.scene.connection = { ...connectedStatus, branch: "dev" };
+  await connection.refresh();
+  await flush();
+  check(!openedFile.valid(), "switching branch invalidates the open file comparison");
   await widths("with both sections");
 
   // A remote's incoming files, from origin, are listed under Incoming, and Pull is on.
@@ -548,7 +586,7 @@ window.gitPanelCheck = async () => {
 
   // A first sync: the Branch select leads the screen. With nothing different there is no keep choice, and nothing
   // to decide, so the lead is not shown. Picking another branch checks it, with that branch's name.
-  const firstStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
+  const firstStatus = { connected: true, features: 3, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
   const firstCheck = { status: firstStatus, first_sync: { preview: { equal: ["a.tex"], local_only: [], project_only: ["b.tex"], different: [], excluded: [], blocked: [] }, branches: ["main", "draft"], branch: "main" }, project: null, branch: null, origin: null };
   await mountWeb({ connection: firstStatus, checkAnswer: firstCheck }, { desktop: true });
   await flush();
@@ -567,8 +605,8 @@ window.gitPanelCheck = async () => {
   // The automatic first sync: it runs by itself only when nothing differs, nothing is blocked and there is at most one
   // branch. Each case mounts the panel, lets the effects settle, and counts the first syncs the stub recorded.
   const flushAll = async () => { for (let round = 0; round < 3; round += 1) await flush(); };
-  const localFirst = { connected: true, features: 2, signed_in: true, local: true, path: "/home/you/paper", branch: "main", merging: null, first_sync: true };
-  const remoteFirst = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
+  const localFirst = { connected: true, features: 3, signed_in: true, local: true, path: "/home/you/paper", branch: "main", merging: null, first_sync: true };
+  const remoteFirst = { connected: true, features: 3, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null, first_sync: true };
   const firstPreview = (over = {}) => ({ equal: [], local_only: [], project_only: [], different: [], excluded: [], blocked: [], ...over });
   const firstAnswerFor = (status, branches, preview) => ({ status, first_sync: { preview, branches, branch: "main" }, project: null, branch: null, origin: null });
   const firstRun = async (status, branches, preview, extra = {}) => {
@@ -589,6 +627,13 @@ window.gitPanelCheck = async () => {
   await firstRun(localFirst, [], firstPreview({ different: ["main.tex"] }));
   check(firstSyncs().length === 0, "a file that differs does not start the first sync: " + JSON.stringify(firstSyncs()));
   check(base().querySelectorAll('input[name="git-first-keep"]').length === 3 && button("Do the first sync"), "a file that differs shows the three keep choices and the Do the first sync button: " + text());
+
+  base().querySelector('input[name="git-first-keep"]').click();
+  await flush();
+  check(!button("Do the first sync").disabled, "a choice enables first sync");
+  await connection.check();
+  await flush();
+  check(!base().querySelector('input[name="git-first-keep"]:checked') && button("Do the first sync").disabled, "refreshing clears the old first-sync choice");
 
   // d. A blocked entry waits for the person: no run, and the entry is listed.
   await firstRun(localFirst, [], firstPreview({ blocked: [{ path: "big.bin", reason: "too large" }] }));

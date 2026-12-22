@@ -161,7 +161,7 @@
         previewedRevision = null;
         return;
       }
-      emptyTarget = fresh.some((row) => row.emptyTarget);
+      emptyTarget = fresh.some((row) => "emptyTarget" in row && row.emptyTarget);
       rows = fresh.filter((row) => row.kind !== "same").map((row) => {
         if (row.kind === "conflict") return { ...row, action: "skip" };
         if (row.kind === "deletedLocal") return { ...row, action: "deleteRemote" };
