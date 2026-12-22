@@ -1097,7 +1097,7 @@ const quietSignIn = {
 }
 
 {
-  let review = { ...checked, review_token: "review-one" };
+  let review = { ...checked, review_token: "review-one", branch: { files: [{ path: "deleted.tex", change: "deleted" }] } };
   const { api, calls } = routes({
     checkConnection: () => review,
     toProjectConnection: refused(409, { reason: "review-stale", paths: ["unreviewed.tex"] }),

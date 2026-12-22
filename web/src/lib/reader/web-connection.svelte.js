@@ -21,6 +21,8 @@
 import * as routes from "../desktop/connections.js";
 import { LOGIN_PENDING } from "../desktop/connections.js";
 import { m } from "../paraglide/messages.js";
+import { createGitAdapter, GIT_PENDING_SEND, gitReviewRequired, legacyGitReview } from "../sync/git.js";
+import { createSync } from "../sync/orchestrator.js";
 
 // How often the second call is repeated while the desktop app has not yet seen
 // the approval, and how long to wait between.
@@ -70,11 +72,15 @@ const paths = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.ma
  * found under when the desktop app does not name it.
  * @param {{ api?: typeof routes, project: string, flush?: () => Promise<void>, signedIn?: () => boolean | Promise<boolean>, approve?: (userCode: string) => Promise<void>, open?: (url: string) => void, origin?: string, wait?: (ms: number) => Promise<void> }} options */
 export function createWebConnection({ api = routes, project, flush = async () => {}, signedIn = () => true, approve = async () => {}, open = realOpen, origin = globalThis.location?.origin ?? "", wait = realWait }) {
+  const adapter = createGitAdapter({ api, project, flush });
+  const sync = createSync(adapter);
+  let reviewed = /** @type {ReturnType<typeof sync.review> | null} */ (null);
   /** @type {WebConnectionState} */
   let current = $state.raw({ loaded: false, status: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], busy: "", result: null, last: null, refusal: null, problem: "", signInHelp: null, interrupted: "", stopped: null, resume: null });
   let generation = 0;
   let closed = false;
   let checkProblem = false;
+  let pendingId = "";
   // The address last typed into Connect, which names the remote until the
   // status knows it.
   let address = "";
@@ -91,6 +97,21 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     if (!closed) current = { ...current, ...patch };
   };
 
+  function invalidateCheck() {
+    reviewed = null;
+    sync.invalidate();
+  }
+
+  function recoverableSend(/** @type {any} */ status) {
+    if (typeof status?.pending_id === "string" && status.pending_id) {
+      pendingId = status.pending_id;
+      if (!current.interrupted) set({ interrupted: INTERRUPTED });
+    } else if (status && "pending_id" in status) {
+      pendingId = "";
+      if (current.interrupted) set({ interrupted: "" });
+    }
+  }
+
   /// Reads where the project stands. An answer that arrives after a newer
   /// request was made is dropped, and so is one that overlaps an action, whose
   /// own answer is newer. No read starts while an action runs.
@@ -98,12 +119,14 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     if (current.busy) return;
     const request = ++generation;
     try {
-      const status = await api.connectionStatus(project);
+      const status = await sync.status();
       if (request === generation) {
         const previous = current.status;
         const targetChanged = previous && (previous.branch !== status?.branch || previous.path !== status?.path
           || previous.url !== status?.url || previous.clone_path !== status?.clone_path || Boolean(previous.merging) !== Boolean(status?.merging));
+        if (targetChanged) invalidateCheck();
         set(targetChanged ? { loaded: true, status, check: null, checkedAt: 0 } : { loaded: true, status });
+        recoverableSend(status);
       }
       // A signed-out desktop app is signed in again in the background, when
       // the page has a session. Nothing waits for it.
@@ -191,6 +214,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// that. Returns whether the error was this one.
   function interruptedSend(/** @type {any} */ error) {
     if (error?.status !== 409 || error.body?.reason !== "pending") return false;
+    if (typeof error.body.pending_id === "string") pendingId = error.body.pending_id;
     set({ interrupted: String(error.body.error || error.message || INTERRUPTED) });
     return true;
   }
@@ -222,15 +246,19 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   const fresh = (/** @type {any} */ status) => {
     repeat = null;
     checkProblem = false;
-    set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], stopped: null, resume: null });
+    pendingId = "";
+    invalidateCheck();
+    set({ status, result: null, last: null, refusal: null, check: null, checkedAt: 0, steps: [], linkedTo: "", compareUrl: "", activity: [], interrupted: "", stopped: null, resume: null });
+    recoverableSend(status);
   };
 
   /// Reads the activity log. It is not an action: it runs while another one is
   /// busy, and a failure leaves the list as it was.
   async function loadActivity() {
+    if (closed) return;
     try {
-      const answer = await api.activityConnection(project);
-      if (Array.isArray(answer?.entries)) set({ activity: answer.entries });
+      const entries = await sync.history();
+      if (Array.isArray(entries)) set({ activity: entries });
     } catch {
       // The log is a convenience; the panel works without it.
     }
@@ -254,7 +282,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       set({ linkedTo: "" });
       if (current.status?.signed_in === false) await quietSignIn();
       try {
-        fresh(await api.connectRepository(project, address, { unlink }));
+        fresh(await sync.connect(address, { unlink }));
       } catch (error) {
         if (!linkedElsewhere(error)) throw error;
       }
@@ -272,7 +300,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       set({ linkedTo: "" });
       if (current.status?.signed_in === false) await quietSignIn();
       try {
-        fresh(await api.connectLocalRepository(project, path, { unlink }));
+        fresh(await sync.connect(path, { local: true, unlink }));
       } catch (error) {
         if (!linkedElsewhere(error)) throw error;
       }
@@ -321,10 +349,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
 
   /// Reads the check and keeps the status it carries.
   async function loadCheck(/** @type {string} */ branch = "") {
+    if (closed) return;
     let answer;
     try {
-      answer = await (branch ? api.checkConnection(project, branch) : api.checkConnection(project));
+      reviewed = await sync.refresh(branch);
+      answer = adapter.lastCheck;
     } catch (error) {
+      invalidateCheck();
       checkProblem = true;
       set({ check: null, checkedAt: 0, problem: error?.message || m.common_desktop_app_failed() });
       throw error;
@@ -341,6 +372,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     } else {
       set(patch);
     }
+    recoverableSend(answer?.status);
   }
 
   /// Runs one transfer. The ones that read the project settle the editor's own
@@ -349,16 +381,31 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// it sets `stopped` with the conflicted paths, and keeps `resumeWith`, this
   /// same transfer with the same arguments, to run once the merge is committed.
   /// `say` turns the answer into the summary line and `last`.
-  function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {boolean} */ reads, /** @type {() => Promise<any>} */ call, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say, /** @type {() => Promise<void>} */ resumeWith) {
+  function transfer(/** @type {WebConnectionState["busy"]} */ name, /** @type {LastOperation["action"]} */ action, /** @type {"pull" | "push"} */ side, /** @type {Parameters<typeof sync.plan>[1]} */ options, /** @type {(answer: any) => { result: string, last: LastOperation }} */ say, /** @type {() => Promise<void>} */ resumeWith) {
+    const review = reviewed;
+    const check = current.check;
     return run(name, logged(async () => {
       set({ refusal: null, result: null, interrupted: "", steps: [], compareUrl: "" });
-      if (reads) await flush();
       let answer = /** @type {any} */ (null);
       try {
-        answer = await call();
+        if (check !== current.check || (!review && current.status?.features === 3)) throw gitReviewRequired();
+        // Authentication can explicitly refuse the same transfer before any
+        // writes. The retry runs with the original reviewed branch and files.
+        sync.review(review ?? legacyGitReview());
+        const plan = sync.plan(side === "push" ? "toProject" : "toTarget", { ...options, native: true });
+        answer = await sync.apply(plan);
       } catch (error) {
-        if (refused(error, side) || interruptedSend(error)) {
+        if (error?.stale || error?.code === "deletions") error = gitReviewRequired();
+        const interrupted = interruptedSend(error);
+        if (refused(error, side) || interrupted) {
           set({ last: null });
+          if (interrupted && !pendingId && current.status?.features === 3) {
+            try {
+              recoverableSend(await sync.status());
+            } catch {
+              // Older desktop services can still settle the pending send.
+            }
+          }
           if ((current.refusal?.reason === "changed" || isStaleReview(error))) {
             // What the project holds moved, so the cached check is stale and is
             // cleared rather than shown.
@@ -398,8 +445,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// review branch with `target` "review". A stop at conflicts is settled one
   /// file at a time, then resumed with the same target.
   const pushRepository = (/** @type {"branch" | "review"} */ target = "branch", /** @type {string[]} */ reviewedDeletions = []) => {
-    const reviewToken = current.check?.review_token || "";
-    return transfer("to-repository", "to-repository", "pull", true, () => reviewToken ? api.toRepositoryConnection(project, target, reviewToken, reviewedDeletions) : api.toRepositoryConnection(project, target), (answer) => {
+    return transfer("to-repository", "to-repository", "pull", { target, reviewedDeletions }, (answer) => {
     const pushed = answer.pushed === "pushed";
     const moved = answer.merged === "merged" || answer.merged === "fast-forward";
     const result = pushed ? (target === "review" ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed())
@@ -414,8 +460,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// version, after merging origin for a remote. `message` names the version;
   /// without it the commit summary does.
   const pullRepository = (/** @type {string} */ message = "", /** @type {string[]} */ reviewedDeletions = []) => {
-    const reviewToken = current.check?.review_token || "";
-    return transfer("to-project", "to-project", "push", true, () => reviewToken ? api.toProjectConnection(project, message, reviewToken, reviewedDeletions) : api.toProjectConnection(project, message), (answer) => {
+    return transfer("to-project", "to-project", "push", { message, reviewedDeletions }, (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing(), last: finished("to-project", answer, files, files === 0) };
     }, () => pullRepository(message));
@@ -426,9 +471,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// `{ problem }` when the call failed.
   const readFile = async (/** @type {string} */ path, /** @type {"incoming" | "outgoing"} */ side, reviewToken = "") => {
     try {
-      return await (reviewToken ? api.readFileConnection(project, path, side, reviewToken) : api.readFileConnection(project, path, side));
+      // Older connections could open a file without a checked revision. The
+      // current Git panel supplies the signed review from the file list.
+      if (!reviewToken && !reviewed && current.status?.features !== 3) return await adapter.read(path, legacyGitReview().revision, side);
+      if (reviewToken && reviewToken !== reviewed?.revision) throw gitReviewRequired();
+      return await sync.read(path, reviewToken || reviewed?.revision, side);
     } catch (error) {
-      return { problem: isStaleReview(error) ? m.gitsync_review_changed() : error?.message || m.common_desktop_app_failed() };
+      return { problem: isStaleReview(error) || error?.stale ? m.gitsync_review_changed() : error?.message || m.common_desktop_app_failed() };
     }
   };
 
@@ -436,7 +485,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// status comes from the answer; the check, the refusal and the compare link
   /// of the old branch are dropped.
   const switchBranch = (/** @type {string} */ branch) => run("branch", async () => {
-    const answer = /** @type {any} */ (await api.switchBranchConnection(project, branch));
+    const answer = await adapter.switchBranch(branch);
+    invalidateCheck();
     set({ status: statusOf(answer), check: null, refusal: null, compareUrl: "", result: m.web_connection_branch_switched({ branch }) });
     try {
       await loadCheck();
@@ -449,8 +499,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// merging line by line. After conflicts are settled it is called again with
   /// "merge" to finish.
   const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => {
-    const reviewToken = current.check?.review_token || "";
-    return transfer("first-sync", "first-sync", "push", true, () => reviewToken ? api.firstSyncConnection(project, keep, branch, reviewToken) : api.firstSyncConnection(project, keep, branch), (answer) => {
+    const nativeAlternative = reviewed?.nativeAlternatives ? keep : undefined;
+    return transfer("first-sync", "first-sync", "push", { firstSync: { keep, branch }, nativeAlternative }, (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_first_sync_files({ count: files }) : m.web_connection_first_sync_done(), last: finished("first-sync", answer, files, files === 0) };
     }, () => firstSync("merge"));
@@ -461,7 +511,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   const abortMerge = (reviewToken = current.status?.merge_review_token) => run("abort", logged(async () => {
     repeat = null;
     set({ refusal: null, result: null, stopped: null, resume: null });
-    const status = await (reviewToken ? api.abortConnection(project, reviewToken) : api.abortConnection(project));
+    const status = await adapter.abortMerge(reviewToken);
     set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
     try {
       await loadCheck();
@@ -482,7 +532,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let after = null;
     await run("commit", logged(async () => {
       set({ refusal: null, result: null });
-      const status = await (reviewToken ? api.commitConnection(project, reviewToken) : api.commitConnection(project));
+      const status = await adapter.commitMerge(reviewToken);
       after = status;
       set({ status, result: MERGED, last: finished("merge", { status }, 0, false), stopped: null });
       try {
@@ -511,8 +561,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     set({ refusal: null, result: null });
     let answer = /** @type {any} */ (null);
     try {
-      answer = await api.retryConnection(project);
+      answer = await sync.retry(pendingId || GIT_PENDING_SEND);
     } catch (error) {
+      if (error?.status === 409 && error.body?.reason === "pending-stale") {
+        try { recoverableSend(await sync.status()); } catch { /* keep the latest known recovery */ }
+      }
       if (refused(error, "push")) {
         set({ last: null });
         return;
@@ -520,7 +573,13 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       throw error;
     }
     const files = filesOf(answer);
+    pendingId = "";
     set({ status: statusOf(answer), interrupted: "", result: files ? m.web_connection_retry_files({ count: files }) : m.web_connection_retry_nothing(), last: finished("retry", answer, files, files === 0) });
+    try {
+      await loadCheck();
+    } catch {
+      // The interrupted send is settled and the failure belongs to the new check.
+    }
   }, "retry");
 
   /// The status after a file of a merge is settled. The merge is committed
@@ -532,9 +591,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   const resolve = async (/** @type {string} */ path, /** @type {"incoming" | "current"} */ keep, /** @type {string} */ revision) => {
     let resolved = false;
     await run("resolve", async () => {
-      settled(revision
-        ? await api.resolveConnection(project, path, keep, revision)
-        : await api.resolveConnection(project, path, keep));
+      settled(await adapter.resolveConflict(path, keep, revision));
       resolved = true;
     }, "merge");
     return resolved;
@@ -546,7 +603,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let answer = /** @type {any} */ (null);
     await run("conflict", async () => {
       try {
-        answer = await api.readConflictConnection(project, path);
+        answer = await adapter.readConflict(path);
       } catch (error) {
         const reason = error?.body?.reason;
         const revision = error?.body?.revision;
@@ -570,7 +627,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let saved = false;
     await run("conflict", async () => {
       if (!revision) throw new Error(m.desktopmismatch_feature_outdated());
-      settled(await api.saveConflictConnection(project, path, text, revision));
+      settled(await adapter.saveConflict(path, text, revision));
       saved = true;
     });
     return saved;
@@ -668,7 +725,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// the project stay as they are. With `unlink`, a local folder also loses
   /// the refs the link left in it.
   const disconnect = ({ unlink = false } = {}) => run("disconnect", async () => {
-    fresh(await api.disconnectConnection(project, { unlink }));
+    fresh(await sync.disconnect({ unlink }));
   });
 
   /// Repeats the action that failed, after the sign-in help has been read.
@@ -679,18 +736,20 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   function dispose() {
     closed = true;
     generation += 1;
+    invalidateCheck();
   }
 
   return {
     get state() { return current; },
+    get review() { return reviewed; },
     refresh,
     connect,
     connectLocal,
     choose,
     check,
     loadActivity,
-    readIgnore: () => api.readConnectionIgnore(project),
-    saveIgnore: (/** @type {string} */ text, /** @type {string} */ revision) => api.saveConnectionIgnore(project, text, revision),
+    readIgnore: sync.readIgnore,
+    saveIgnore: (/** @type {string} */ text, /** @type {string} */ revision) => sync.saveIgnore(text, revision),
     pushRepository,
     pullRepository,
     readFile,

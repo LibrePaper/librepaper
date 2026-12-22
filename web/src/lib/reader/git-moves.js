@@ -3,13 +3,16 @@
 
 /** The files of one side of a move, as a check lists them.
  * @param {unknown} list
- * @returns {{ path: string, change: string }[]} */
-const files = (list) => (Array.isArray(list) ? list.map((entry) => ({ path: String(entry?.path ?? ""), change: String(entry?.change ?? "") })) : []);
+ * @returns {{ path: string, change: string, from?: string }[]} */
+const files = (list) => (Array.isArray(list) ? list.map((entry) => ({
+  path: String(entry?.path ?? ""), change: String(entry?.change ?? ""),
+  ...(typeof entry?.from === "string" ? { from: entry.from } : {}),
+})) : []);
 
 /** Joins two lists, keeping the first entry for each path.
- * @param {{ path: string, change: string }[]} first
- * @param {{ path: string, change: string }[]} second
- * @returns {{ path: string, change: string }[]} */
+ * @param {ReturnType<typeof files>} first
+ * @param {ReturnType<typeof files>} second
+ * @returns {ReturnType<typeof files>} */
 const union = (first, second) => {
   const seen = new Set();
   return [...first, ...second].filter((entry) => {
@@ -25,7 +28,7 @@ const union = (first, second) => {
  * known is false while there is no check, or a first sync is pending.
  * @param {any} check the connections/check answer, or null
  * @param {boolean} local whether the repository is a folder on this computer
- * @returns {{ known: boolean, incoming: { path: string, change: string }[], outgoing: { path: string, change: string }[] }} */
+ * @returns {{ known: boolean, incoming: ReturnType<typeof files>, outgoing: ReturnType<typeof files> }} */
 export function gitMoves(check, local) {
   // A failed remote fetch leaves no trustworthy comparison for this check.
   // In particular, do not turn the project and local branch sides into an

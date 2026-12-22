@@ -45,7 +45,7 @@
   const originError = $derived(rawOrigin?.error ?? null);
   const origin = $derived(originError ? null : rawOrigin);
   const originMessage = $derived(originError ? String(originError.error || originError.message || originError.detail || m.common_desktop_app_failed()) : "");
-  const moves = $derived(check ? gitMoves(check, local) : { known: false, incoming: [], outgoing: [] });
+  const moves = $derived(check ? connection.review?.moves ?? gitMoves(check, local) : { known: false, incoming: [], outgoing: [] });
   let signInDismissed = $state(false);
   $effect(() => { void originError; signInDismissed = false; });
 
