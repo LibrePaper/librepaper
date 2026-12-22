@@ -22,7 +22,12 @@ export function createFolderAdapter({ project, transport = desktopFolders, stora
     disconnect: async () => remember(await transport.disconnectFolder(project)),
     async snapshot() {
       const { review_token: revision, rows, empty_target: emptyTarget } = await transport.checkFolder(project);
-      return { revision, rows, emptyTarget };
+      return {
+        revision,
+        rows: rows.map(({ choice_revision: choiceRevision, ...row }) =>
+          choiceRevision ? { ...row, choiceRevision } : row),
+        emptyTarget,
+      };
     },
     async read(path, revision) {
       const result = await transport.readFolderFile(project, path, revision);

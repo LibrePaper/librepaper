@@ -11,6 +11,7 @@
  *   allowedActions?: readonly SyncAction[],
  *   emptyTarget?: boolean,
  *   ignored?: boolean,
+ *   choiceRevision?: string,
  *   [key: string]: any,
  * }} SyncRow
  * @typedef {{path: string, action?: string | null}} SyncChoice

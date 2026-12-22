@@ -118,13 +118,7 @@ function normalize(snapshot) {
  */
 function conflictVersion(snapshot, row) {
   if (snapshot.native || snapshot.unavailable || row.kind !== "conflict" || !row.local || !row.remote) return null;
-  const { local, remote } = row;
-  if (Object.hasOwn(snapshot, "ignoreRevision") &&
-      typeof local === "object" && local.hash &&
-      typeof remote === "object" && remote.hash && remote.rev) {
-    return JSON.stringify(["files", snapshot.ignoreRevision, local.hash, local.serverHash,
-      remote.hash, remote.rawHash, remote.id, remote.rev]);
-  }
+  if (row.choiceRevision) return JSON.stringify(["files", row.choiceRevision]);
   return JSON.stringify(["review", snapshot.revision]);
 }
 
