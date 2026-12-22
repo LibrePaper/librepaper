@@ -9,21 +9,21 @@
   import SyncFolderReview from "./SyncFolderReview.svelte";
   import SyncIgnore from "./SyncIgnore.svelte";
   import { m } from "../../lib/paraglide/messages.js";
-  import {
-    applyFolder, checkFolder, chooseFolder, disconnectFolder, folderStatus,
-    readFolderFile, readFolderIgnore, retryFolder, saveFolderIgnore,
-  } from "../../lib/desktop/folders.js";
+  import { folderHistoryKey } from "../../lib/sync/folder.js";
 
-  let { project, open = false, tab = "sync", active = true, revision = "", pending = false, connection = null, onfile = null } = $props();
+  let {
+    project, makeSync, labels, open = false, tab = "sync", active = true,
+    revision = "", pending = false, connection = null, onfile = null,
+  } = $props();
 
+  const sync = $derived(makeSync({ project }));
   let status = $state.raw(null);
-  let rows = $state([]);
-  let review = $state("");
+  let snapshot = $state.raw(null);
   let reviewedRevision = $state("");
-  let emptyTarget = $state(false);
   let versionName = $state(m.localfolder_version());
   let loading = $state(false);
   let busy = $state(false);
+  let progress = $state.raw(null);
   let error = $state("");
   let confirmingDisconnect = $state(false);
   let refreshWhenSaved = $state(false);
@@ -37,9 +37,9 @@
   const missing = $derived(Boolean(status?.missing));
   const signedIn = $derived(status?.signed_in !== false);
   const ready = $derived(connected && !recovery && !missing && signedIn);
-  const stale = $derived(Boolean(review) && (pending || reviewedRevision !== revision));
-  const disabled = $derived(busy || loading || !review || !ready || stale || pending);
-  const historyKey = $derived(`librepaper-folder-history:${JSON.stringify([project, root])}`);
+  const stale = $derived(Boolean(snapshot) && (pending || reviewedRevision !== revision));
+  const disabled = $derived(busy || loading || !snapshot || !ready || stale || pending);
+  const historyKey = $derived(folderHistoryKey(project, root));
 
   $effect(() => {
     if (open && active) untrack(() => void refreshStatus());
@@ -55,21 +55,29 @@
   });
 
   $effect(() => {
-    const key = historyKey;
-    try { history = JSON.parse(localStorage.getItem(key) || "[]"); } catch { history = []; }
+    if (active && tab === "history") {
+      const key = historyKey;
+      untrack(() => void loadHistory(key));
+    }
   });
 
   function clearReview() {
-    review = "";
-    rows = [];
-    emptyTarget = false;
+    sync.invalidate();
+    snapshot = null;
     diffGeneration++;
+  }
+
+  async function loadHistory(key = historyKey) {
+    const entries = await sync.history();
+    if (key !== historyKey) return;
+    history = entries;
+    now = Date.now();
   }
 
   function showError(failure, fallback) {
     const reason = failure?.body?.reason;
     if (failure?.body?.pending || reason === "pending") {
-      status = { ...status, pending: true };
+      status = { ...status, pending: true, pending_id: failure.body.pending_id };
       clearReview();
     }
     if (failure?.status === 401) {
@@ -107,7 +115,7 @@
     error = "";
     try {
       const previousRoot = root;
-      status = await folderStatus(project);
+      status = await sync.status();
       if (root !== previousRoot || !ready) clearReview();
     } catch (failure) {
       showError(failure, m.localfolder_status_failed());
@@ -120,16 +128,15 @@
 
   async function choose() {
     if (busy || loading || recovery) return;
-    const previousRoot = root;
     error = "";
     busy = true;
     try {
-      status = await chooseFolder(project);
-      if (root !== previousRoot) clearReview();
+      status = await sync.connect();
+      clearReview();
     } catch (failure) {
       showError(failure, m.localfolder_choose_failed());
     } finally { busy = false; }
-    if (!error && ready && (!review || root !== previousRoot)) {
+    if (!error && ready) {
       if (pending) refreshWhenSaved = true;
       else await loadPreview();
     }
@@ -141,7 +148,7 @@
     busy = true;
     error = "";
     try {
-      status = await disconnectFolder(project);
+      status = await sync.disconnect();
       clearReview();
     } catch (failure) {
       showError(failure, m.localfolder_disconnect_failed());
@@ -166,22 +173,15 @@
     error = "";
     clearReview();
     try {
-      const checked = await checkFolder(project);
+      const checked = await sync.refresh();
       if (pending || revision !== sourceRevision) {
+        clearReview();
         error = m.dropbox_stale();
         return;
       }
-      emptyTarget = checked.empty_target;
-      rows = checked.rows.map((row) => {
-        if (row.kind === "deletedRemote" && emptyTarget) {
-          return { ...row, kind: "conflict", action: "skip", emptyTarget: true };
-        }
-        const actions = { import: "import", export: "export", deletedLocal: "deleteRemote", deletedRemote: "deleteLocal" };
-        return { ...row, action: actions[row.kind] ?? "skip", emptyTarget: emptyTarget && !row.remote };
-      });
       reviewedRevision = sourceRevision;
-      review = checked.review_token;
-      if (rows.some((row) => row.kind === "blocked")) error = m.dropbox_blocked_files();
+      snapshot = checked;
+      if (checked.rows.some((row) => row.kind === "blocked")) error = m.dropbox_blocked_files();
     } catch (failure) {
       showError(failure, m.localfolder_preview_failed());
     } finally { loading = false; }
@@ -190,8 +190,8 @@
   function showDiff(row) {
     if (!onfile || !active || disabled) return;
     const generation = ++diffGeneration;
-    const token = review;
-    const valid = () => generation === diffGeneration && review === token && active && !disabled;
+    const reviewed = snapshot;
+    const valid = () => generation === diffGeneration && snapshot === reviewed && active && !disabled;
     onfile({
       path: row.path,
       says: row.path,
@@ -200,10 +200,7 @@
       valid,
       async read() {
         try {
-          const result = await readFolderFile(project, row.path, token);
-          if (result.tooLarge) return { too_large: true };
-          if (result.binary) return { binary: true };
-          return { old: result.oldText, new: result.newText };
+          return await sync.read(row.path, reviewed.revision);
         } catch (failure) {
           if (valid() && failure?.body?.reason === "review-stale") showError(failure, m.dropbox_diff_failed());
           return { problem: m.dropbox_diff_failed() };
@@ -212,35 +209,27 @@
     });
   }
 
-  function record(direction, files, detail) {
-    now = Date.now();
-    history = [{
-      at: new Date(now).toISOString(),
-      action: direction === "pull" ? "to-project" : "to-repository",
-      ok: true,
-      summary: { files },
-      detail,
-    }, ...history].slice(0, 20);
-    try { localStorage.setItem(historyKey, JSON.stringify(history)); } catch { /* history is optional */ }
-  }
-
-  async function apply(selected, direction, name) {
+  async function apply(plan) {
     if (disabled) return;
-    const token = review;
-    const paths = selected.map((row) => row.path);
-    const deletions = selected.filter((row) => row.action === "deleteLocal" || row.action === "deleteRemote").map((row) => row.path);
-    const leave = rows.filter((row) => row.kind === "conflict" && !paths.includes(row.path)).map((row) => row.path);
     busy = true;
     error = "";
-    clearReview();
+    snapshot = null;
+    diffGeneration++;
     try {
-      const pull = direction === "pull";
-      status = await applyFolder(project, paths, pull ? "toProject" : "toTarget", token, pull ? name : "", deletions, leave);
-      record(direction, paths.length, direction === "pull" ? name : root);
+      status = await sync.apply(plan, { onProgress });
+      await loadHistory();
       refreshWhenSaved = true;
     } catch (failure) {
       showError(failure, m.dropbox_sync_failed());
-    } finally { busy = false; }
+    } finally {
+      clearReview();
+      progress = null;
+      busy = false;
+    }
+  }
+
+  function onProgress(value) {
+    progress = value;
   }
 
   async function settle() {
@@ -248,12 +237,16 @@
     busy = true;
     error = "";
     try {
-      status = await retryFolder(project);
+      if (!status.pending_id) status = await sync.status();
+      if (status.pending) status = await sync.retry(status.pending_id, { onProgress });
       clearReview();
       refreshWhenSaved = true;
     } catch (failure) {
       showError(failure, m.dropbox_failed());
-    } finally { busy = false; }
+    } finally {
+      progress = null;
+      busy = false;
+    }
   }
 </script>
 
@@ -297,14 +290,15 @@
         {:else if missing}
           <p role="alert">{m.dropbox_missing()}</p>
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={choose} disabled={loading || busy}>{m.dropbox_change_folder()}</button>
-        {:else if error && !review && (connected || !status)}
+        {:else if error && !snapshot && (connected || !status)}
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => refreshStatus()} disabled={loading || busy || pending}>{m.common_retry()}</button>
         {/if}
-        {#if review && !rows.length && !loading && !stale}
+        {#if snapshot && !snapshot.rows.length && !loading && !stale}
           <div class="folder-empty"><Icon name="circle-check" size={16} /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>
-        {:else if review && rows.length}
-          {#if emptyTarget}<p class="lp-text-warning" role="alert">{m.localfolder_empty_target()}</p>{/if}
-          <SyncFolderReview localFolder bind:rows bind:versionName {emptyTarget} {disabled} onDiff={showDiff} onApply={apply} />
+        {:else if snapshot?.rows.length || progress}
+          {#if snapshot?.emptyTarget}<p class="lp-text-warning" role="alert">{m.localfolder_empty_target()}</p>{/if}
+          <SyncFolderReview {sync} {snapshot} {labels} bind:versionName {disabled} {progress}
+            onCancel={sync.capabilities().cancel ? () => sync.cancel() : undefined} onDiff={showDiff} onApply={apply} />
         {/if}
       </div>
       {#if connected}<p class="panel-meta manual">{m.sync_manual()}</p>{/if}
@@ -320,7 +314,7 @@
   <Tabs.Content value="ignore">
     <SyncIgnore active={tab === "ignore"} disabled={busy || loading || recovery}
       identity={historyKey} target={root} unavailable={!connected || missing ? m.syncignore_connect() : ""}
-      read={() => readFolderIgnore(project)} save={(text, revision) => saveFolderIgnore(project, text, revision)}
+      read={() => sync.readIgnore()} save={(text, revision) => sync.saveIgnore(text, revision)}
       onsaved={() => {
         clearReview();
         refreshWhenSaved = true;
