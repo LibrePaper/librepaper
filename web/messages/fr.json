@@ -3977,6 +3977,11 @@
   "localfolder_disconnect": "Déconnecter le dossier",
   "localfolder_disconnect_title": "Déconnecter le dossier?",
   "localfolder_disconnect_failed": "Le dossier local n’a pas pu être déconnecté.",
+  "localfolder_repository": "Ce dossier contient un dépôt Git. Sélectionnez Git pour le synchroniser.",
+  "localfolder_already_linked": "Ce dossier est déjà lié à un autre projet.",
+  "localfolder_choose_project_folder": "Choisissez un dossier pour ce projet, par exemple un sous-dossier de votre dossier personnel.",
+  "localfolder_in_use": "Une autre synchronisation utilise ce dossier. Attendez qu’elle se termine, puis réessayez.",
+  "localfolder_pending_missing": "Remettez le dossier lié à son emplacement d’origine, puis réessayez pour terminer la synchronisation interrompue.",
   "localfolder_pending": "La synchronisation interrompue doit se terminer avant de pouvoir en lancer une autre.",
   "syncfolderchanges_changed": "Modifié dans le dossier local",
   "syncfolderchanges_push": [

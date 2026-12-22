@@ -68,6 +68,10 @@
 
   function showError(failure, fallback) {
     const reason = failure?.body?.reason;
+    if (failure?.body?.pending || reason === "pending") {
+      status = { ...status, pending: true };
+      clearReview();
+    }
     if (failure?.status === 401) {
       status = { ...status, signed_in: false };
       error = "";
@@ -78,10 +82,17 @@
       error = m.localfolder_empty_target();
     } else if (reason === "missing") {
       status = { ...status, missing: true };
-      error = "";
-    } else if (failure?.body?.pending || reason === "pending") {
-      status = { ...status, pending: true };
       clearReview();
+      error = "";
+    } else if (reason === "repository") {
+      error = m.localfolder_repository();
+    } else if (reason === "linked") {
+      error = m.localfolder_already_linked();
+    } else if (reason === "folder") {
+      error = m.localfolder_choose_project_folder();
+    } else if (reason === "busy") {
+      error = m.localfolder_in_use();
+    } else if (reason === "pending") {
       error = "";
     } else if (failure?.name === "DesktopFeatureOutdated" || failure?.name === "DesktopMismatch") {
       error = failure.message;
@@ -190,7 +201,7 @@
       async read() {
         try {
           const result = await readFolderFile(project, row.path, token);
-          if (result.too_large) return { too_large: true };
+          if (result.tooLarge) return { too_large: true };
           if (result.binary) return { binary: true };
           return { old: result.oldText, new: result.newText };
         } catch (failure) {
@@ -223,7 +234,8 @@
     error = "";
     clearReview();
     try {
-      status = await applyFolder(project, paths, direction, token, direction === "pull" ? name : "", deletions, leave);
+      const pull = direction === "pull";
+      status = await applyFolder(project, paths, pull ? "toProject" : "toTarget", token, pull ? name : "", deletions, leave);
       record(direction, paths.length, direction === "pull" ? name : root);
       refreshWhenSaved = true;
     } catch (failure) {
@@ -256,7 +268,7 @@
           }}>
             <Menu.Trigger class="folder-trigger" aria-label={m.dropbox_manage()} data-tip={root} disabled={busy || loading || recovery}>
               <Icon name="folder" size={16} />
-              <span>{root}</span>
+              <span class="folder-name">{root}</span>
               <Icon name="chevron-down" size={12} />
             </Menu.Trigger>
             <ExplorerMenu>
@@ -276,15 +288,15 @@
         {:else if stale}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
         {#if loading}<p class="panel-meta" role="status">{status ? m.dropbox_preview_loading() : m.common_loading()}</p>{/if}
         {#if error}<p class="lp-text-error" role="alert">{error}</p>{/if}
-        {#if missing}
-          <p role="alert">{m.dropbox_missing()}</p>
-          <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={choose} disabled={loading || busy || recovery}>{m.dropbox_change_folder()}</button>
-        {:else if !signedIn && connected}
+        {#if !signedIn && connected}
           <p role="status">{m.web_connection_sign_in_again()}</p>
           <button type="button" class="btn btn-sm lp-control-brand" onclick={signIn} disabled={!connection || busy || loading}>{m.common_sign_in()}</button>
         {:else if recovery}
-          <p role="alert">{m.localfolder_pending()}</p>
+          <p role="alert">{missing ? m.localfolder_pending_missing() : m.localfolder_pending()}</p>
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={settle} disabled={loading || busy}>{m.common_retry()}</button>
+        {:else if missing}
+          <p role="alert">{m.dropbox_missing()}</p>
+          <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={choose} disabled={loading || busy}>{m.dropbox_change_folder()}</button>
         {:else if error && !review && (connected || !status)}
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => refreshStatus()} disabled={loading || busy || pending}>{m.common_retry()}</button>
         {/if}
@@ -323,7 +335,7 @@
   .folder-body, .folder-history { overflow: auto; overflow-wrap: anywhere; }
   .folder-header { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); padding-bottom: calc(var(--spacing) * 2); border-bottom: 1px solid var(--color-divider); }
   .folder-header :global(.folder-trigger) { display: flex; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; padding-block: var(--spacing); cursor: pointer; }
-  .folder-trigger span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .folder-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .folder-header :global(.folder-trigger svg) { flex: none; color: var(--panel-muted); }
   .folder-empty { display: grid; justify-items: center; gap: var(--spacing); margin: auto; color: var(--panel-muted); text-align: center; }
   .folder-empty :global(svg) { color: var(--color-success-text); }

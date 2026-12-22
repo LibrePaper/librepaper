@@ -3977,6 +3977,11 @@
   "localfolder_disconnect": "Desconectar pasta",
   "localfolder_disconnect_title": "Desconectar a pasta?",
   "localfolder_disconnect_failed": "Não foi possível desconectar a pasta local.",
+  "localfolder_repository": "Esta pasta contém um repositório Git. Selecione Git para sincronizá-lo.",
+  "localfolder_already_linked": "Esta pasta já está vinculada a outro projeto.",
+  "localfolder_choose_project_folder": "Escolha uma pasta para este projeto, por exemplo uma subpasta da sua pasta pessoal.",
+  "localfolder_in_use": "Outra sincronização está usando esta pasta. Aguarde o término e tente novamente.",
+  "localfolder_pending_missing": "Recoloque a pasta vinculada no local original e tente novamente para concluir a sincronização interrompida.",
   "localfolder_pending": "A sincronização interrompida precisa terminar antes que você possa sincronizar novamente.",
   "syncfolderchanges_changed": "Alterado na pasta local",
   "syncfolderchanges_push": [
