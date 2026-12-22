@@ -129,10 +129,10 @@
     const refresh = () => (desktop ? connection.refresh() : web.refresh(project, options));
     untrack(() => { void refresh(); });
     let attempted = 0;
-    const timer = setInterval(() => {
+    const timer = setInterval(async () => {
       now = Date.now();
       if (document.visibilityState === "hidden") return;
-      void refresh();
+      await refresh();
       if (desktop && idle && now - Math.max(link.checkedAt, attempted) > QUIET_AFTER) {
         attempted = now;
         void connection.check("", { quiet: true });
