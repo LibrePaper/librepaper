@@ -200,9 +200,14 @@ pub(super) async fn require_review(
 ) -> Result<Option<Review>, Failure> {
     let supplied = match approval {
         ReviewRequirement::Required(token) => {
-            load_state(inner, &connection.repo())?
-                .refuse_while_pending()
-                .map_err(|error| failed(&error))?;
+            let state = load_state(inner, &connection.repo())?;
+            state.refuse_while_pending().map_err(|error| {
+                let (status, mut body) = failed(&error);
+                if let Some(pending) = state.pending.filter(|_| state.link == connection.link) {
+                    body["pending_id"] = json!(pending.request_key);
+                }
+                (status, body)
+            })?;
             require_wire_review(token)?
         }
         #[cfg(test)]
