@@ -1,3 +1,21 @@
+<script module>
+  // A connection owns its drafts even while the conflict editor is closed.
+  const draftsByConnection = new WeakMap();
+
+  function draftsFor(connection) {
+    let drafts = draftsByConnection.get(connection);
+    if (!drafts) {
+      drafts = new Map();
+      draftsByConnection.set(connection, drafts);
+    }
+    return drafts;
+  }
+
+  function draftKey(path, revision) {
+    return JSON.stringify([path, revision]);
+  }
+</script>
+
 <script>
   // Resolve the conflict blocks git left in one file, in the main editing area.
   // The file is an ordinary CodeMirror editor, so a block can also be settled
@@ -41,10 +59,11 @@
   // once the text is here.
   $effect(() => {
     const target = path;
+    const activeConnection = connection;
     read = null;
     saveError = "";
     let stale = false;
-    untrack(() => connection.readConflict(target)).then((answer) => {
+    untrack(() => activeConnection.readConflict(target)).then((answer) => {
       if (!stale) read = answer;
     });
     return () => { stale = true; };
@@ -131,8 +150,11 @@
     const labels = untrack(() => ({ current: currentLabel, incoming: incomingLabel }));
     const original = untrack(() => read.merged);
     crlf = original.includes("\r\n");
-    const doc = original.replace(/\r\n/g, "\n");
+    const originalDoc = original.replace(/\r\n/g, "\n");
     const filePath = untrack(() => read.path);
+    const key = untrack(() => read.revision ? draftKey(filePath, read.revision) : null);
+    const drafts = untrack(() => draftsFor(connection));
+    const doc = (key ? drafts.get(key) : undefined) ?? originalDoc;
     const editor = new EditorView({
       parent: host,
       state: EditorState.create({
@@ -148,7 +170,12 @@
           conflictField(labels),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
-              remaining = parseConflicts(update.state.doc.toString()).length;
+              const text = update.state.doc.toString();
+              if (key) {
+                if (text === originalDoc) drafts.delete(key);
+                else drafts.set(key, text);
+              }
+              remaining = parseConflicts(text).length;
               saveError = "";
             }
           }),
@@ -169,16 +196,18 @@
     const text = view.state.doc.toString();
     // The file being saved, kept by name: the reader may open the next file
     // while this waits, and `read` is then the next file's, or not here yet.
-    const saved = read.path;
-    const revision = read.revision;
-    if (!(await connection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text, revision))) {
-      saveError = connection?.state?.problem || m.common_desktop_app_failed();
+    const activeConnection = connection;
+    const opened = read;
+    const { path: saved, revision } = opened;
+    if (!(await activeConnection.saveConflict(saved, crlf ? text.replace(/\n/g, "\r\n") : text, revision))) {
+      if (read === opened) saveError = activeConnection.state?.problem || m.common_desktop_app_failed();
       return;
     }
+    draftsFor(activeConnection).delete(draftKey(saved, revision));
     // A settled file leaves the conflicts, and the reader opens the next
     // conflicted file or closes the workspace when none is left. This closes
     // only when the file is still listed as conflicted, so the two do not race.
-    if (connection?.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
+    if (read === opened && activeConnection.state?.status?.merging?.conflicts?.includes(saved)) onclose?.();
   }
 
   /** @param {"current" | "incoming"} keep */

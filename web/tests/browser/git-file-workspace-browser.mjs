@@ -25,6 +25,8 @@ const entry = join(temporary, "entry.js");
 
 const source = `
 import GitFileWorkspace from ${JSON.stringify(join(root, "web/src/components/reader/git/GitFileWorkspace.svelte"))};
+import GitConflictWorkspace from ${JSON.stringify(join(root, "web/src/components/reader/git/GitConflictWorkspace.svelte"))};
+import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};
 import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
 import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};
 
@@ -115,6 +117,53 @@ window.gitFileCheck = async () => {
   closeButton().click();
   await flush();
   check(window.scene.closed === 1, "Close calls onclose");
+  component.$destroy();
+  const answers = {
+    "paper.tex": { revision: "first", merged: "repository text" },
+    "other.tex": { revision: "first", merged: "other file" },
+  };
+  const saved = [];
+  const conflictConnection = {
+    state: {},
+    readConflict: async (path) => ({ path, ...answers[path] }),
+    saveConflict: async (path, text, revision) => { saved.push([path, text, revision]); return true; },
+  };
+  const mountConflict = (connection = conflictConnection) => {
+    component = createClassComponent({ component: GitConflictWorkspace, target: document.getElementById("panel"), props: {
+      connection, path: "paper.tex", onclose: () => component.$destroy(),
+    } });
+  };
+  const conflictEditor = () => EditorView.findFromDOM(document.querySelector(".git-conflict-host .cm-editor"));
+  mountConflict();
+  await flush();
+  conflictEditor().dispatch({ changes: { from: 0, to: conflictEditor().state.doc.length, insert: "manual edit" } });
+  component.$set({ path: "other.tex" });
+  await flush();
+  check(conflictEditor().state.doc.toString() === "other file", "draft does not cross files");
+  component.$set({ path: "paper.tex" });
+  await flush();
+  check(conflictEditor().state.doc.toString() === "manual edit", "switching back restores the draft");
+  document.querySelector(".git-conflict-header button").click();
+  mountConflict({ ...conflictConnection });
+  await flush();
+  check(conflictEditor().state.doc.toString() === "repository text", "draft does not cross connections");
+  component.$destroy();
+  mountConflict();
+  await flush();
+  check(conflictEditor().state.doc.toString() === "manual edit", "reopening restores the draft");
+  document.querySelector(".git-conflict-header button:last-child").click();
+  await flush();
+  check(JSON.stringify(saved) === JSON.stringify([["paper.tex", "manual edit", "first"]]), "save uses the restored draft");
+  component.$destroy();
+  mountConflict();
+  await flush();
+  check(conflictEditor().state.doc.toString() === "repository text", "successful save clears the draft");
+  conflictEditor().dispatch({ changes: { from: 0, insert: "older draft" } });
+  component.$destroy();
+  answers["paper.tex"] = { revision: "second", merged: "changed revision" };
+  mountConflict();
+  await flush();
+  check(conflictEditor().state.doc.toString() === "changed revision", "draft does not cross revisions");
   return true;
 };
 `;
@@ -159,7 +208,7 @@ try {
   await tab.navigate(`http://127.0.0.1:${port}/`);
   await until("git file workspace component", () => tab.evaluate("Boolean(window.ready)"));
   assert.equal(await tab.evaluate("window.gitFileCheck()"), true);
-  console.log("git file workspace: incoming and outgoing files, notes, problem, close");
+  console.log("git file workspace: incoming and outgoing files, notes, problem, close, conflict drafts");
 } finally {
   await tab?.close(); server?.close(); removeTemporary(temporary);
 }
