@@ -53,8 +53,12 @@ export async function projectFiles(slug, key = "") {
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** Apply selected Dropbox imports and local deletions as one checked change. */
+/** Apply selected Dropbox imports and local deletions as one checked change.
+ * @param {{ accountId?: string, folder?: string, signal?: AbortSignal }} [pendingContext]
+ */
 export async function applyChanges(slug, rows, key = "", versionName = undefined, pendingContext = {}) {
+  const signal = pendingContext.signal;
+  signal?.throwIfAborted();
   const imports = rows.filter((row) => row.action === "import");
   const deletes = rows.filter((row) => row.action === "deleteLocal");
   const renames = rows.filter((row) => row.action === "renameProject");
@@ -72,6 +76,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     const digest = await sha256Hex(bytes);
     if (row.local) {
       if (row.local.kind === "asset") {
+        signal?.throwIfAborted();
         await jsonResponse(await fetch(endpoint(slug, "/assets"), {
           method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
         }));
@@ -91,6 +96,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
         }
       }
     } else if (row.remote.kind === "asset") {
+      signal?.throwIfAborted();
       await jsonResponse(await fetch(endpoint(slug, "/assets"), {
         method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
       }));
@@ -116,6 +122,7 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     row.remote?.id ?? null, row.remote?.rev ?? null]);
   const fingerprint = await sha256Hex(encoder.encode(JSON.stringify({ accountId: pendingContext.accountId ?? null,
     folder: pendingContext.folder ?? null, selection, change, sync })));
+  signal?.throwIfAborted();
   const pendingKey = `${PENDING_PREFIX}${encodeURIComponent(pendingContext.accountId ?? "")}:${encodeURIComponent(slug)}:${encodeURIComponent(pendingContext.folder ?? "")}:${fingerprint}`;
   let operation;
   const saved = localStorage.getItem(pendingKey);

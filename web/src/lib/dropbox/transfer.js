@@ -56,7 +56,7 @@ async function listDropboxFiles(client, folder) {
   return { files: files.filter((file) => !ignored(file.path)), ignored, ignoreRevision: revision };
 }
 
-export async function preview(slug, client, folder, linkKey = "") {
+export async function previewSnapshot(slug, client, folder, linkKey = "") {
   const base = readBase(slug, client, folder);
   const [local, { files: remote, ignored, ignoreRevision }, configResponse] = await Promise.all([
     projectFiles(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
@@ -90,7 +90,11 @@ export async function preview(slug, client, folder, linkKey = "") {
     return reviewed;
   });
   writeBase(slug, client, folder, base);
-  return rows;
+  return { rows, ignoreRevision };
+}
+
+export async function preview(slug, client, folder, linkKey = "") {
+  return (await previewSnapshot(slug, client, folder, linkKey)).rows;
 }
 
 export async function differences(slug, client, folder, row, linkKey = "") {
@@ -111,8 +115,10 @@ export async function differences(slug, client, folder, row, linkKey = "") {
   };
 }
 
-async function syncTask(slug, client, folder, rows, linkKey, state, versionName) {
+async function syncTask(slug, client, folder, rows, linkKey, state, versionName, signal) {
+  signal?.throwIfAborted();
   const [localFiles, { files: remoteFiles, ignored, ignoreRevision }] = await Promise.all([projectFiles(slug, linkKey), listDropboxFiles(client, folder)]);
+  signal?.throwIfAborted();
   for (const row of rows) {
     if (ignored(row.path)) throw Object.assign(new Error(`Ignored file: ${row.path}`), { stale: true, failedPath: row.path });
   }
@@ -150,6 +156,7 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
     if (!TRANSFER_ACTIONS.has(action)) throw new Error(`Choose an action for ${row.path}`);
     if (action === "import") {
       if (nowRemote) {
+        signal?.throwIfAborted();
         state.failedPath = row.path;
         const raw = await client.download(fullPath(folder, row.path), nowRemote.rev, nowRemote.id);
         const kind = nowLocal?.kind ?? row.remote.kind;
@@ -166,6 +173,7 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
     } else if (action === "export") {
       if (nowLocal) {
         pendingWrites.push(async () => {
+          signal?.throwIfAborted();
           state.failedPath = row.path;
           const path = fullPath(folder, row.path);
           let bytes = nowLocal.bytes;
@@ -177,12 +185,12 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
             }
             if (lineEnding !== "\n") bytes = encoder.encode(decoder.decode(bytes).replaceAll("\n", lineEnding));
           }
+          signal?.throwIfAborted();
           const uploaded = await client.upload(path, bytes, nowRemote?.rev ?? null);
           update[row.path] = sharedRecord(nowLocal.hash, { ...uploaded, id: uploaded.id ?? nowRemote?.id }, lineEnding);
           writeBase(slug, client, folder, update);
           output.exported++;
-          state.completed++;
-          state.failedPath = null;
+          state.complete([row.path]);
         });
       } else if (nowRemote) {
         throw new Error(`Local file is missing: ${row.path}`);
@@ -191,11 +199,11 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
       selected.push({ ...row, action, local: nowLocal }); delete update[row.path]; output.deleted++;
     } else if (action === "deleteRemote") {
       if (nowRemote) pendingWrites.push(async () => {
+        signal?.throwIfAborted();
         state.failedPath = row.path;
         await client.remove(fullPath(folder, row.path), nowRemote.rev);
         delete update[row.path]; writeBase(slug, client, folder, update); output.deleted++;
-        state.completed++;
-        state.failedPath = null;
+        state.complete([row.path]);
       });
     }
   }
@@ -221,23 +229,32 @@ async function syncTask(slug, client, folder, rows, linkKey, state, versionName)
   }
   if (selected.length) {
     state.failedPath = selected.length === 1 ? selected[0].path : null;
-    await applyChanges(slug, selected, linkKey, versionName, { accountId: client.accountId, folder });
-    state.completed += selected.length;
-    state.failedPath = null;
+    await applyChanges(slug, selected, linkKey, versionName, { accountId: client.accountId, folder, signal });
   }
   writeBase(slug, client, folder, update);
+  if (selected.length) state.complete(selected.map((row) => row.path));
   for (const write of pendingWrites) await write();
   return output;
 }
 
-export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined) {
-  const state = { completed: 0, failedPath: null };
+/** @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string> }} [options] */
+export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined, options = {}) {
+  const { signal, onProgress, completedPaths = new Set() } = options;
+  const remaining = rows.filter((row) => !completedPaths.has(row.path));
+  const state = {
+    failedPath: null,
+    complete(paths) {
+      for (const path of paths) completedPaths.add(path);
+      state.failedPath = null;
+      onProgress?.({ completed: completedPaths.size, total: rows.length });
+    },
+  };
   try {
-    return await syncTask(slug, client, folder, rows, linkKey, state, versionName);
+    return await syncTask(slug, client, folder, remaining, linkKey, state, versionName, signal);
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
     const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {
-      completed: state.completed,
+      completed: completedPaths.size,
       stale: details?.stale ?? false,
       ...(Number.isInteger(details?.status) ? { status: details.status } : {}),
       ...(typeof details?.tag === "string" ? { tag: details.tag } : {}),
