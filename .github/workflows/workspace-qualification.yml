@@ -16,12 +16,7 @@ defaults:
     shell: bash
 
 jobs:
-  compilers:
-    if: ${{ github.event_name != 'push' || github.ref_name == github.event.repository.default_branch || github.ref_name == 'dev' }}
-    uses: ./.github/workflows/visual-compilers.yml
-
   coverage:
-    needs: compilers
     # Store base reports on trusted branches, and compare against the exact PR
     # base revision when its report is available.
     if: ${{ github.event_name != 'push' || github.ref_name == github.event.repository.default_branch || github.ref_name == 'dev' }}
@@ -36,7 +31,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: ./.github/actions/visual-compilers
       - name: Find exact base coverage
         id: base
         if: ${{ github.event_name == 'pull_request' }}

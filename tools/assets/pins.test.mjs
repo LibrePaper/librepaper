@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -156,6 +158,20 @@ test("latex pin update fails if manifest hash does not match dir name", async ()
     const beforeLock = await readFile(lockPath, "utf8");
     assert.throws(() => run(pins, ["update", "latex", "--root", root, latexDir]), /does not match directory name/);
     assert.equal(await readFile(lockPath, "utf8"), beforeLock);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the glue file is fetched into web/glue, not web/wasm", async () => {
+  const bytes = Buffer.from("{}\n");
+  const glueSha = createHash("sha256").update(bytes).digest("hex");
+  const root = await fixture(lock.replace(/^visual-glue\.json .*$/m, `visual-glue.json wasm-visual v1.0.0 ${glueSha}`));
+  try {
+    await mkdir(join(root, "web/glue"), { recursive: true });
+    await writeFile(join(root, "web/glue/visual-glue.json"), bytes);
+    assert.match(run(pins, ["fetch", "visual-glue.json", "--root", root]), /visual-glue\.json\s+ok/);
+    assert.equal(existsSync(join(root, "web/wasm/visual-glue.json")), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

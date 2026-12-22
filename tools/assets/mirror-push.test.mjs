@@ -22,11 +22,13 @@ async function makeMirrors(root, assetsName = 'assets dir', latexName = 'latex m
   const latex = join(root, latexName);
   const module = Buffer.from('valid markdown wasm');
   const font = Buffer.from('valid font');
+  const glue = Buffer.from('valid glue');
   await mkdir(join(assets, 'wasm'), { recursive: true });
   await mkdir(join(assets, 'fonts'), { recursive: true });
+  await mkdir(join(assets, 'glue'), { recursive: true });
   const rows = [];
   for (const [name, { repo, prefix }] of PINNED_FILES) {
-    const bytes = prefix === 'wasm' ? module : font;
+    const bytes = prefix === 'wasm' ? module : prefix === 'glue' ? glue : font;
     await writeFile(join(assets, prefix, name), bytes);
     rows.push(`${name} ${repo} v0.1.1 ${sha256(bytes)}`);
   }
@@ -163,6 +165,18 @@ test('font preflight rejects unknown names, strays and hash mismatches', async (
   }
 });
 
+test('the glue file is neither staged for nor accepted on the mirror', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'push-mirrors-glue-'));
+  const paths = await makeMirrors(root);
+  try {
+    const staged = await stagePinnedMirrors(paths.assets, paths.lock);
+    try {
+      assert.deepEqual(staged.mirrors.map(({ prefix }) => prefix).sort(), ['fonts', 'wasm']);
+    } finally { await staged.cleanup(); }
+    await assert.rejects(preflightMirror({ dir: paths.assets, prefix: 'glue' }), /prefix must be latex or one of/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('font keys are served as immutable uncompressed woff2', () => {
   assert.deepEqual(metadataFor('fonts/' + 'a'.repeat(64) + '/fira-code.woff2'), {
     contentType: 'font/woff2', contentEncoding: undefined, cacheControl: 'public, max-age=31536000, immutable',
@@ -183,7 +197,7 @@ test("dry run stages the pinned mirrors, hashes both mirrors and skips SOPS, eve
     const output = execFileSync(process.execPath, ['tools/assets/mirror.mjs', 'publish'], { encoding: "utf8", env: { ...process.env,
       PATH: `${bin}:${process.env.PATH}`, MIRRORS_DRY_RUN: "1", ASSETS_DIR: paths.assets, ASSETS_LOCK: paths.lock, MIRROR: paths.latex,
       SOPS_CALLED: join(root, "sops-called") } });
-    assert.match(output, /Validated wasm: 11 files/);
+    assert.match(output, /Validated wasm: 17 files/);
     assert.match(output, /Validated fonts: 14 files/);
     assert.match(output, /Validated latex: 6 files/);
     await assert.rejects(readFile(join(root, "sops-called")));
@@ -196,7 +210,7 @@ test("MIRRORS_NO_LATEX leaves the LaTeX mirror out, and it need not exist", asyn
   try {
     const output = execFileSync(process.execPath, ['tools/assets/mirror.mjs', 'publish'], { encoding: "utf8", env: { ...process.env,
       MIRRORS_DRY_RUN: "1", MIRRORS_NO_LATEX: "1", ASSETS_DIR: paths.assets, ASSETS_LOCK: paths.lock, MIRROR: join(root, "no-such-mirror") } });
-    assert.match(output, /Validated wasm: 11 files/);
+    assert.match(output, /Validated wasm: 17 files/);
     assert.match(output, /Validated fonts: 14 files/);
     assert.doesNotMatch(output, /latex/);
   } finally { await rm(root, { recursive: true, force: true }); }

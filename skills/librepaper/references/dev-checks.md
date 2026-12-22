@@ -24,7 +24,7 @@ A green `make test` does not mean everything passes. The browser suite and the P
 
 - **New enum variants.** `cargo check -p` on one crate misses matches in downstream crates. Run workspace clippy (`make test`) before trusting a new public variant.
 - **SQL changes.** After changing a query or a migration, run `tools/dev/db sqlx-prepare`. `tools/dev/db sqlx-check` shows whether `crates/librepaper-engine/.sqlx/` is stale.
-- **Fresh worktrees.** Web checks need `web/node_modules`, `web/vendor` and `web/wasm`, which are gitignored. Symlink them from the main checkout and delete the symlinks before committing. A `git add -A` once committed them, and the merge wiped the main checkout's copies.
+- **Fresh worktrees.** Web checks need `web/node_modules`, `web/vendor`, `web/wasm` and `web/glue`, which are gitignored. Symlink them from the main checkout and delete the symlinks before committing. A `git add -A` once committed them, and the merge wiped the main checkout's copies.
 - **No `web/dist` in a fresh worktree.** `librepaper-shell` embeds it, so any build of the server there (`tools/dev/db test` included) fails with "proc macro panicked". Symlink `web/dist` from the main checkout for Rust-only work and delete it before committing.
 - **Stale `web/dist`.** Browser tests read `web/dist`. Rebuild it fully with `cd web && bun run build` before believing a browser failure. A partial `vite build` drops files and fakes regressions.
 - **Browser harness without CSS.** A harness that builds with Vite `lib` mode loads no component CSS unless it sets `cssFileName` and links the sheet. Layout assertions there test nothing. Copy the `<link rel="stylesheet" href="/check.css">` setup from `doc-rows-browser.mjs`.
