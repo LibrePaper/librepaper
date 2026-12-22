@@ -25,7 +25,7 @@ use super::git::{
     conflicted_paths, declined, merge_in_progress, refuse_because, remote_failure, run, run_pull,
     SYNC_MESSAGE,
 };
-use super::connection_plan::{require_review, require_wire_review, Review};
+use super::connection_plan::{require_review, Review, ReviewRequirement};
 use super::steps;
 use super::sync::{
     answer, begin_login, client_for, failed, finish_login, parse_link, project_url, refuse,
@@ -1881,23 +1881,20 @@ pub(super) async fn handle_pull(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
-    answer(pull_from_repository_reviewed(inner, origin, &body.project, review_token).await)
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
+    answer(pull_from_repository_reviewed(inner, origin, &body.project, approval).await)
 }
 
 #[cfg(test)]
 async fn pull_from_repository(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
-    pull_from_repository_reviewed(inner, origin, project, None).await
+    pull_from_repository_reviewed(inner, origin, project, ReviewRequirement::Fixture).await
 }
 
 async fn pull_from_repository_reviewed(
     inner: &Inner,
     origin: Option<&str>,
     project: &str,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
@@ -1905,8 +1902,12 @@ async fn pull_from_repository_reviewed(
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
+    if matches!(approval, ReviewRequirement::Required(_)) {
+        refuse_pending_disconnect(&repo, &inner.state_home).await?;
+        refuse_first_sync(inner, &connection)?;
+    }
     refuse_uncommitted(&connection, &repo).await?;
-    let compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    let compared = require_review(inner, &connection, approval, connection.local_root().is_none()).await?;
     let mut transfer_branch = None;
     if connection.local_root().is_none() {
         require_remote_allowed(inner, &connection).await?;
@@ -1953,23 +1954,20 @@ pub(super) async fn handle_push(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
-    answer(push_to_repository_reviewed(inner, origin, &body.project, review_token).await)
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
+    answer(push_to_repository_reviewed(inner, origin, &body.project, approval).await)
 }
 
 #[cfg(test)]
 async fn push_to_repository(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
-    push_to_repository_reviewed(inner, origin, project, None).await
+    push_to_repository_reviewed(inner, origin, project, ReviewRequirement::Fixture).await
 }
 
 async fn push_to_repository_reviewed(
     inner: &Inner,
     origin: Option<&str>,
     project: &str,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
@@ -1977,8 +1975,12 @@ async fn push_to_repository_reviewed(
     if open_merge(&connection, &repo).await? {
         return Err(merging(inner, &connection).await);
     }
+    if matches!(approval, ReviewRequirement::Required(_)) {
+        refuse_pending_disconnect(&repo, &inner.state_home).await?;
+        refuse_first_sync(inner, &connection)?;
+    }
     refuse_uncommitted(&connection, &repo).await?;
-    let compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    let compared = require_review(inner, &connection, approval, connection.local_root().is_none()).await?;
     let branch = if connection.local_root().is_none() {
         let branch = super::git::branch_name(&repo).await?;
         require_remote_allowed(inner, &connection).await?;
@@ -2144,17 +2146,14 @@ pub(super) async fn handle_project_pull(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "pull-project",
-            pull_from_project_reviewed(inner, origin, &body.project, review_token),
+            pull_from_project_reviewed(inner, origin, &body.project, approval),
         )
         .await,
     )
@@ -2162,20 +2161,20 @@ pub(super) async fn handle_project_pull(
 
 #[cfg(test)]
 async fn pull_from_project(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
-    pull_from_project_reviewed(inner, origin, project, None).await
+    pull_from_project_reviewed(inner, origin, project, ReviewRequirement::Fixture).await
 }
 
 async fn pull_from_project_reviewed(
     inner: &Inner,
     origin: Option<&str>,
     project: &str,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let compared = require_review(inner, &connection, review_token, false).await?;
+    let compared = require_review(inner, &connection, approval, false).await?;
     let outcome = web_pull_compared(inner, &connection, compared.as_ref()).await?;
     if merge_stopped(&outcome)? {
         return stopped(inner, &connection).await;
@@ -2206,17 +2205,14 @@ pub(super) async fn handle_project_push(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "push-project",
-            push_to_project_reviewed(inner, origin, &body.project, body.message.as_deref(), review_token),
+            push_to_project_reviewed(inner, origin, &body.project, body.message.as_deref(), approval),
         )
         .await,
     )
@@ -2224,7 +2220,7 @@ pub(super) async fn handle_project_push(
 
 #[cfg(test)]
 async fn push_to_project(inner: &Inner, origin: Option<&str>, project: &str, message: Option<&str>) -> Result<Value, Failure> {
-    push_to_project_reviewed(inner, origin, project, message, None).await
+    push_to_project_reviewed(inner, origin, project, message, ReviewRequirement::Fixture).await
 }
 
 async fn push_to_project_reviewed(
@@ -2232,13 +2228,13 @@ async fn push_to_project_reviewed(
     origin: Option<&str>,
     project: &str,
     message: Option<&str>,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let compared = require_review(inner, &connection, review_token, false).await?;
+    let compared = require_review(inner, &connection, approval, false).await?;
     let outcome = web_push_reviewed(inner, &connection, message, compared.as_ref()).await?;
     if let Some(refusal) = pushed_refusal(&outcome) {
         return Err(refusal);
@@ -2273,17 +2269,14 @@ pub(super) async fn handle_origin_sync(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
     answer(
         activity::recorded(
             inner,
             origin,
             &body.project,
             "sync-origin",
-            sync_with_origin_reviewed(inner, origin, &body.project, body.target.as_deref(), review_token),
+            sync_with_origin_reviewed(inner, origin, &body.project, body.target.as_deref(), approval),
         )
         .await,
     )
@@ -2294,7 +2287,7 @@ async fn sync_with_origin_reviewed(
     origin: Option<&str>,
     project: &str,
     target: Option<&str>,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
 ) -> Result<Value, Failure> {
     let review = parse_target(target)?;
     let connection = open_connection(inner, origin, project)?;
@@ -2310,7 +2303,7 @@ async fn sync_with_origin_reviewed(
     }
     refuse_first_sync(inner, &connection)?;
     refuse_uncommitted(&connection, &repo).await?;
-    let compared = require_review(inner, &connection, review_token, true).await?;
+    let compared = require_review(inner, &connection, approval, true).await?;
     require_remote_allowed(inner, &connection).await?;
     let branch = super::git::branch_name(&repo).await?;
     let fetched = merge_compared_origin(inner, &connection, &branch, compared.as_ref()).await?;
@@ -2426,10 +2419,7 @@ pub(super) async fn handle_to_repository(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
     answer(
         activity::recorded(
             inner,
@@ -2438,7 +2428,7 @@ pub(super) async fn handle_to_repository(
             "to-repository",
             to_repository_reviewed(
                 inner, origin, &body.project, body.target.as_deref(),
-                review_token, &body.reviewed_deletions,
+                approval, &body.reviewed_deletions,
             ),
         )
         .await,
@@ -2447,7 +2437,7 @@ pub(super) async fn handle_to_repository(
 
 #[cfg(test)]
 async fn to_repository(inner: &Inner, origin: Option<&str>, project: &str, target: Option<&str>) -> Result<Value, Failure> {
-    to_repository_reviewed(inner, origin, project, target, None, &[]).await
+    to_repository_reviewed(inner, origin, project, target, ReviewRequirement::Fixture, &[]).await
 }
 
 async fn to_repository_reviewed(
@@ -2455,7 +2445,7 @@ async fn to_repository_reviewed(
     origin: Option<&str>,
     project: &str,
     target: Option<&str>,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
     reviewed_deletions: &[String],
 ) -> Result<Value, Failure> {
     let review = parse_target(target)?;
@@ -2468,7 +2458,7 @@ async fn to_repository_reviewed(
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let mut compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    let mut compared = require_review(inner, &connection, approval, connection.local_root().is_none()).await?;
     if let Some(review) = &mut compared {
         review.deletions = Some(reviewed_deletions.to_vec());
     }
@@ -2528,10 +2518,7 @@ pub(super) async fn handle_to_project(
         Ok(body) => body,
         Err(response) => return response,
     };
-    let review_token = match require_wire_review(body.review_token.as_deref()) {
-        Ok(token) => Some(token),
-        Err(error) => return answer(Err(error)),
-    };
+    let approval = ReviewRequirement::Required(body.review_token.as_deref());
     answer(
         activity::recorded(
             inner,
@@ -2540,7 +2527,7 @@ pub(super) async fn handle_to_project(
             "to-project",
             to_project_reviewed(
                 inner, origin, &body.project, body.message.as_deref(),
-                review_token, &body.reviewed_deletions,
+                approval, &body.reviewed_deletions,
             ),
         )
         .await,
@@ -2549,7 +2536,7 @@ pub(super) async fn handle_to_project(
 
 #[cfg(test)]
 async fn to_project(inner: &Inner, origin: Option<&str>, project: &str, message: Option<&str>) -> Result<Value, Failure> {
-    to_project_reviewed(inner, origin, project, message, None, &[]).await
+    to_project_reviewed(inner, origin, project, message, ReviewRequirement::Fixture, &[]).await
 }
 
 async fn to_project_reviewed(
@@ -2557,14 +2544,14 @@ async fn to_project_reviewed(
     origin: Option<&str>,
     project: &str,
     message: Option<&str>,
-    review_token: Option<&str>,
+    approval: ReviewRequirement<'_>,
     reviewed_deletions: &[String],
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = ready_for_transfer(inner, &connection).await?;
     refuse_uncommitted(&connection, &repo).await?;
-    let mut compared = require_review(inner, &connection, review_token, connection.local_root().is_none()).await?;
+    let mut compared = require_review(inner, &connection, approval, connection.local_root().is_none()).await?;
     if let Some(review) = &mut compared {
         review.deletions = Some(reviewed_deletions.to_vec());
     }
@@ -6772,6 +6759,11 @@ pub(in crate::local::service) mod tests {
             .await
             .unwrap();
 
+        let (status, refusal) = reviewed_call(
+            &fixture, &site, "connections/first-sync", json!({"keep": "repository"}),
+        )
+        .await;
+        assert_eq!((status, &refusal["reason"]), (409, &json!("review-required")), "{refusal}");
         let head = plain_git(&repo, &["rev-parse", "HEAD"]);
         let review = review_connection(&fixture, &site).await;
         site.publish(&[("main.tex", "edited\n")]);
