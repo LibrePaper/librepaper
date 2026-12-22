@@ -77,6 +77,12 @@ pub(super) fn failed(error: &Error) -> Failure {
             (status, body)
         }
         Error::ReviewStale => super::git::refuse_because(409, "review-stale", &error.to_string()),
+        Error::FolderEmpty => super::git::refuse_because(409, "folder-empty", &error.to_string()),
+        Error::FolderConflicts(paths) => (
+            409,
+            json!({"reason": "folder-conflicts", "paths": paths, "error": error.to_string()}),
+        ),
+        Error::FolderSuggestion(path) => ConflictReply::Suggestion { path: path.clone() }.reply(),
         Error::SyncBusy => refuse(409, "another git operation is running for this repository"),
         Error::OtherProject { .. } => refuse(409, &error.to_string()),
         Error::BranchNeedsRepository | Error::Link(_) | Error::Rules(_) | Error::Invalid(_) => {
