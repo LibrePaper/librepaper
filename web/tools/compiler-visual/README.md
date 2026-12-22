@@ -2,8 +2,8 @@
 
 Markdown, Quarto, Typst, Org, authored HTML and LaTeX use compiler-backed Visual. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write. Rebuild the reader and server after changing build inputs.
 
-- The Visual compilers (Markdown, citations, Org, Typst, LaTeXML and Quarto) are built and released in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual). `assets.lock` pins one release. `node tools/assets/pins.mjs fetch` (from the repository root) puts the modules in `web/wasm/visual-*.wasm` and the JavaScript glue and licences in `web/glue/visual-glue.json`. The web build stages the glue for each group under a digest. HTML uses parse5 and needs no module.
-- Pages read each module's address from the page's module map (`LIBREPAPER_MODULES["visual-markdown"]` and so on). The compiler worker receives the address with each request. A new release has a new address, so cached pages are not reused.
+- The Visual compilers live in the repositories of their formats: [wasm-markdown](https://github.com/LibrePaper/wasm-markdown), [wasm-bibliography](https://github.com/LibrePaper/wasm-bibliography) (citations), [wasm-orgmode](https://github.com/LibrePaper/wasm-orgmode), [wasm-typst](https://github.com/LibrePaper/wasm-typst), [wasm-latex](https://github.com/LibrePaper/wasm-latex) (LaTeXML) and [wasm-upstream](https://github.com/LibrePaper/wasm-upstream) (Quarto). `assets.lock` pins one release of each. `node tools/assets/pins.mjs fetch` (from the repository root) puts the modules in `web/wasm/<name>.wasm` and the JavaScript glue in `web/glue/`. The web build stages the LaTeXML and Quarto glue under a digest. HTML uses parse5 and needs no module.
+- Pages read each module's address from the page's module map (`LIBREPAPER_MODULES.markdown`, `.citations`, `.org`, `.typst`, `.latexml` and `.quarto`). The compiler worker receives the address with each request and checks the bytes against the digest in it. A new release has a new address, so cached pages are not reused.
 - The patched Q2 Visual worker is part of the app build and powers Visual and Preview. See the [Q2 notes](../q2/README.md).
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
 
@@ -15,9 +15,9 @@ The helpers in `web/src/lib/compiler-visual/source/` plan source changes and che
 
 ## Try a changed compiler
 
-Build compilers in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual), following its README. For a harness run, copy its `visual-*.wasm` files into `web/wasm/` and its `visual-glue.json` into `web/glue/`, replacing the fetched files. The harnesses then use the changed compiler.
+To try a changed compiler, build it in its repository, following that repository's README, then copy the file to `web/wasm/` (and its glue to `web/glue/`), replacing the fetched file. The harnesses then use the changed compiler.
 
-A release and a pin move for the app: publish a new wasm-visual tag, change `assets.lock` to name it, run `node tools/assets/pins.mjs fetch`, and then run `bun run build`. Run `cargo build -p librepaper` from the repository root to embed that build.
+A release and a pin move for the app: publish a new tag in the compiler's repository, change `assets.lock` to name it, run `node tools/assets/pins.mjs fetch`, and then run `bun run build`. Run `cargo build -p librepaper` from the repository root to embed that build.
 
 ## Exercise the routes
 

@@ -4,7 +4,7 @@ The compiler observer is based on `26fcd8480`, with a provenance ABI (`_provenan
 
 ## The browser worker
 
-The worker is built and released in [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual). The app fetches `visual-latex.wasm` and the worker glue at the pinned release. To try a changed build, copy its `visual-latex.wasm` into `web/wasm/` and its glue into `web/glue/` as described in the [compiler notes](README.md).
+The worker is built and released in [LibrePaper/wasm-latex](https://github.com/LibrePaper/wasm-latex). The app fetches `latexml.wasm` and `latexml-glue.json` at the pinned release. To try a changed build, copy its `latexml.wasm` into `web/wasm/` and its glue into `web/glue/` as described in the [compiler notes](README.md).
 
 ## Run the harnesses
 

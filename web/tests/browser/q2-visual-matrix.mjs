@@ -7,7 +7,7 @@ export async function q2VisualAssets() {
   const assets = await q2Assets();
   let worker = assets.get("/q2-preview-worker.js").toString("utf8");
   if (process.env.LIBREPAPER_Q2_VISUAL === "sustained") {
-    worker = worker.replace("await (wasm ? init({ module_or_path: wasm }) : init());", "self.q2Wasm = await (wasm ? init({ module_or_path: wasm }) : init());")
+    worker = worker.replace("await (wasm ? init({ module_or_path: await verifiedBytes(wasm) }) : init());", "self.q2Wasm = await (wasm ? init({ module_or_path: await verifiedBytes(wasm) }) : init());")
       .replace("const result = await render(data.args);", `
         const start = performance.now();
         const result = await render(data.args);

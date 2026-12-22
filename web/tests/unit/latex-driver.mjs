@@ -119,10 +119,11 @@ auth.inject({ digest: digest(body) });
 const base = "https://mirror.example/latex/";
 const root = "/assets/oxide-0123456789abcdef";
 const { url: _, ...compilerFile } = file("");
-const oxide = { root, worker: "local.js", files: { "local.js": file(root + "/local.js"), "latexml.wasm": { ...compilerFile, module: "latex" } } };
-// The page learns where the compiler is; the build pinned its size and digest.
-const compilerAddress = "https://mirror.example/wasm/abc/visual-latex.wasm";
-globalThis.LIBREPAPER_MODULES = { "visual-latex": compilerAddress };
+const oxide = { root, worker: "local.js", files: { "local.js": file(root + "/local.js"), "latexml.wasm": { ...compilerFile, module: "latexml" } } };
+// The page learns where the compiler is; the build pinned its size and digest,
+// and the address carries that digest.
+const compilerAddress = `https://mirror.example/wasm/${compilerFile.sha256}/latexml.wasm`;
+globalThis.LIBREPAPER_MODULES = { latexml: compilerAddress };
 globalThis.location = new URL("https://app.example/editor/");
 const reads = [];
 globalThis.fetch = async (url) => {

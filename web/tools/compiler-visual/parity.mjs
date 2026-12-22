@@ -8,18 +8,19 @@ import { resolve } from "node:path";
 import { build } from "vite";
 import { chromium } from "playwright-core";
 import { q2Assets } from "../q2/assets.mjs";
-import { modulePath } from "./assets.mjs";
+import { modulePath, moduleAddress } from "./assets.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const formats = (process.env.FORMATS || "markdown,html,typst,quarto").split(",");
 const edits = Number(process.env.EDITS || 3);
 const words = Number(process.env.WORDS || 10000);
 if (![edits, words].every(n => Number.isSafeInteger(n) && n > 0)) throw Error("Expected positive EDITS and WORDS");
+const probes = ["markdown", "typst", "citations"];
 const files = formats.includes("quarto") ? await q2Assets() : new Map();
 const bundle = await build({
   root, configFile: false, publicDir: false, logLevel: "warn",
   define: {
-    "globalThis.LIBREPAPER_MODULES": JSON.stringify(Object.fromEntries(["markdown", "typst", "citations"].map(name => ["visual-" + name, "/probes/visual-" + name + ".wasm"]))),
+    "globalThis.LIBREPAPER_MODULES": JSON.stringify(Object.fromEntries(probes.map(name => [name, moduleAddress(name)]))),
     "import.meta.env.LP_Q2_WORKER": JSON.stringify("/q2-preview-worker.js"),
     "import.meta.env.LP_OXIDE": '""',
   },
@@ -60,8 +61,9 @@ const server = createServer((request, response) => {
     return response.end("<!doctype html><body></body>");
   }
   response.setHeader("Content-Type", path.endsWith(".wasm") ? "application/wasm" : "text/javascript");
-  if (/^\/probes\/visual-(markdown|typst|citations)\.wasm$/.test(path)) {
-    const file = createReadStream(modulePath(path.slice("/probes/visual-".length, -".wasm".length)));
+  const probe = probes.find(name => moduleAddress(name) === path);
+  if (probe) {
+    const file = createReadStream(modulePath(probe));
     file.on("error", () => response.headersSent ? response.destroy() : response.writeHead(404).end());
     response.on("close", () => file.destroy());
     return file.pipe(response);

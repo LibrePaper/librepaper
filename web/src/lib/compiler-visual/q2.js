@@ -5,7 +5,6 @@ import { sha256Hex } from "../digest.js";
 import { cachedDraft } from "./engine.js";
 import { q2ResultsDraft } from "./q2-results.js";
 import { rendererRequest } from "../renderer-client.js";
-import { visualModule } from "../visual-module.js";
 
 export const q2Worker = import.meta.env?.LP_Q2_WORKER || "";
 
@@ -61,7 +60,7 @@ export async function q2Page(project, tree, options = {}) {
 async function render(project, { main, texts, assets }) {
   const url = new URL(q2Worker, globalThis.location.href);
   if (url.origin !== globalThis.location.origin) return null;
-  const wasm = visualModule("quarto");
+  const wasm = globalThis.LIBREPAPER_MODULES?.quarto;
   const request = tree => rendererRequest(url.href, "render", { tree, project, wasm },
     (href) => new Worker(href, { type: "module" }));
   const tree = { main, texts, assets };

@@ -1,8 +1,8 @@
 # Q2 browser experiments
 
-Production `vite build` ships the patched Q2 Visual worker. Its Quarto module is a fetched, pinned file from [LibrePaper/wasm-visual](https://github.com/LibrePaper/wasm-visual), at `web/wasm/visual-quarto.wasm`, with the JS glue at `web/glue/visual-glue.json`. Run `node tools/assets/pins.mjs fetch` from the repository root to fetch them. The worker script and the CSL bridge stay in the app. The page passes the module address to the worker; the harnesses here serve the module beside the glue.
+Production `vite build` ships the patched Q2 Visual worker. Its Quarto module is a fetched, pinned file from [LibrePaper/wasm-upstream](https://github.com/LibrePaper/wasm-upstream), at `web/wasm/quarto.wasm`, with the JS glue at `web/glue/quarto.js`. Run `node tools/assets/pins.mjs fetch` from the repository root to fetch them. The worker script and the CSL bridge stay in the app. The page passes the module address to the worker; the harnesses here serve the module beside the glue.
 
-To try a changed Q2 build, copy its `wasm_quarto_hub_client_bg.wasm` into `web/wasm/visual-quarto.wasm` and its glue into `web/glue/visual-glue.json` (see [assets.mjs](../compiler-visual/assets.mjs)).
+To try a changed Q2 build, build it in its repository, then copy its `wasm_quarto_hub_client_bg.wasm` into `web/wasm/quarto.wasm` and its JavaScript glue into `web/glue/quarto.js` (see [assets.mjs](../compiler-visual/assets.mjs)).
 
 ## Cache selected citation styles
 

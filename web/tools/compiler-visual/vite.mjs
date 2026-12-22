@@ -23,12 +23,10 @@ export const compilerAssets = {
       const hash = createHash("sha256");
       for (const [path, text] of entries) hash.update(path).update("\0").update(text).update("\0");
       hash.update(moduleSha);
-      const dir = "assets/visual-" + name + "-" + hash.digest("hex").slice(0, 16);
+      const dir = "assets/" + name + "-" + hash.digest("hex").slice(0, 16);
       for (const [path, text] of entries) staged.set(dir + "/" + path, Buffer.from(text));
       return "/" + dir;
     };
-
-    stage("modules", { licenses: glue.modules.licenses });
 
     // The Quarto worker and its bridge get their absolute imports rewritten.
     const quartoFiles = {};
@@ -39,18 +37,18 @@ export const compilerAssets = {
       }
       quartoFiles[path.slice(1)] = text;
     }
-    const quarto = stage("quarto", { files: quartoFiles, licenses: glue.quarto.licenses }, moduleDigest("quarto").sha256);
+    const quarto = stage("quarto", { files: quartoFiles }, moduleDigest("quarto").sha256);
 
-    const latexModule = moduleDigest("latex");
-    const latex = stage("latex", glue.latex, latexModule.sha256);
+    const latexModule = moduleDigest("latexml");
+    const latex = stage("latexml", glue, latexModule.sha256);
     // The browser checks each size and digest before use.
     const files = {};
-    for (const [name, text] of Object.entries(glue.latex.files)) {
+    for (const [name, text] of Object.entries(glue.files)) {
       const bytes = Buffer.from(text);
       files[name] = { size: bytes.length, sha256: sha256(bytes), url: latex + "/" + name };
     }
-    // Its address comes from the page: visualModule("latex") in lib/visual-module.js.
-    files["latexml.wasm"] = { ...latexModule, module: "latex" };
+    // Its address comes from the page's module map: LIBREPAPER_MODULES.latexml.
+    files["latexml.wasm"] = { ...latexModule, module: "latexml" };
     const oxide = { root: latex, worker: "latexml-worker.js", files };
 
     return { define: {
