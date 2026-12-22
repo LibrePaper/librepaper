@@ -837,10 +837,10 @@ async fn dispatch(
             connection::handle_resolve(inner, headers, origin, request).await
         }
         ["connections", "check"] if *method == Method::POST => {
-            connection_plan::handle_check(inner, headers, origin, request).await
+            Box::pin(connection_plan::handle_check(inner, headers, origin, request)).await
         }
         ["connections", "first-sync"] if *method == Method::POST => {
-            connection_plan::handle_first_sync(inner, headers, origin, request).await
+            Box::pin(connection_plan::handle_first_sync(inner, headers, origin, request)).await
         }
         ["connections", "to-repository"] if *method == Method::POST => {
             connection::handle_to_repository(inner, headers, origin, request).await
