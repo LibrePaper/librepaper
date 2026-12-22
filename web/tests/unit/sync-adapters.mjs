@@ -16,7 +16,7 @@ const progress = (events, phase) => {
 const text = (entry) => entry == null ? null : new TextDecoder().decode(entry.bytes);
 
 async function sandbox(t, definition) {
-  const { state, context, connectArgs, native, firstOptions, renameDeletions, retryId } = syncTransportFixtures[definition.id](t);
+  const { state, context, connectArgs, native, firstDirection, firstOptions, renameDeletions, retryId } = syncTransportFixtures[definition.id](t);
   const sync = createProviderSync(definition, context);
   const plan = (direction, options = {}) => sync.plan(direction, { native, ...options });
   const id = (side, path) => state.file(side, path)?.id;
@@ -32,7 +32,9 @@ async function sandbox(t, definition) {
     const reviewed = await sync.refresh();
     assert.ok(reviewed.rows.some((row) => row.path === "first.md"));
     const events = [];
-    await apply("toTarget", firstOptions, { onProgress: (event) => events.push(event) });
+    const approved = plan(firstDirection, firstOptions);
+    assert.deepEqual(approved.rows.map(({ path, action }) => [path, action]), [["first.md", "export"]]);
+    await sync.apply(approved, { onProgress: (event) => events.push(event) });
     progress(events, "complete");
     assert.equal(events[0].phase, "applying");
     assert.equal(content("target", "first.md"), "first version\n");
@@ -60,7 +62,7 @@ for (const definition of syncProviders) {
       state.put("target", "paper.md", changed);
       state.put("target", "chart.png", asset);
       const reviewed = await sync.refresh();
-      assert.ok(reviewed.rows.some(({ path, kind }) => path === "paper.md" && kind === "import"));
+      assert.ok(reviewed.rows.some(({ path, action }) => path === "paper.md" && action === "import"));
       const diff = await sync.read("paper.md", reviewed.revision);
       assert.equal(diff.old, "original\n");
       assert.equal(diff.new, changed);
@@ -195,7 +197,7 @@ for (const definition of syncProviders) {
       await firstSync();
       state.rename("target", "old.md", "new.md");
       const reviewed = await sync.refresh();
-      assert.ok(reviewed.rows.some(({ path, kind }) => path === "new.md" && ["import", "renamed"].includes(kind)));
+      assert.ok(reviewed.rows.some(({ path, action }) => path === "new.md" && action === "import"));
       await apply("toProject", { reviewedDeletions: renameDeletions });
       assert.equal(content("project", "old.md"), null);
       assert.equal(content("target", "old.md"), null);
