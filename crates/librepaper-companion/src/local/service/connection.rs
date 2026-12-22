@@ -351,6 +351,7 @@ pub(super) async fn status_of(inner: &Inner, connection: &Connection) -> Result<
             }));
         }
         let (branch, merging) = branch_and_merge(&repo).await?;
+        let merge_review_token = merge_review_token(&repo).await?;
         let mut body = json!({
             "connected": true,
             "local": true,
@@ -358,17 +359,20 @@ pub(super) async fn status_of(inner: &Inner, connection: &Connection) -> Result<
             "signed_in": signed_in,
             "branch": branch,
             "merging": merging,
+            "merge_review_token": merge_review_token,
         });
         add_facts(&mut body, inner, connection, None).await?;
         return Ok(body);
     }
     let (branch, merging) = branch_and_merge(&repo).await?;
+    let merge_review_token = merge_review_token(&repo).await?;
     let mut body = json!({
         "connected": true,
         "signed_in": signed_in,
         "url": validate::display_url(record.url.as_deref().unwrap_or_default()),
         "branch": branch,
         "merging": merging,
+        "merge_review_token": merge_review_token,
     });
     add_facts(
         &mut body,
@@ -717,6 +721,27 @@ async fn branch_and_merge(repo: &Path) -> Result<(Value, Value), Failure> {
         Value::Null
     };
     Ok((branch, merging))
+}
+
+/// Binds merge actions to the exact parents and resolved index the status
+/// displayed. Any staged resolution or branch change produces a new token.
+async fn merge_review_token(repo: &Path) -> Result<Value, Failure> {
+    if !merge_in_progress(repo).await? {
+        return Ok(Value::Null);
+    }
+    let head = run(repo, Limit::Local, &["rev-parse", "--verify", "HEAD"]).await?;
+    let merge_head = run(repo, Limit::Local, &["rev-parse", "--verify", "MERGE_HEAD"]).await?;
+    let index = run(repo, Limit::Local, &["ls-files", "-s", "-z"]).await?;
+    if !head.success() || !merge_head.success() || !index.success() {
+        return Err(refuse(409, "could not read merge state"));
+    }
+    let mut reviewed = Vec::with_capacity(head.stdout.len() + merge_head.stdout.len() + index.stdout.len() + 2);
+    reviewed.extend_from_slice(&head.stdout);
+    reviewed.push(0);
+    reviewed.extend_from_slice(&merge_head.stdout);
+    reviewed.push(0);
+    reviewed.extend_from_slice(&index.stdout);
+    Ok(json!(Digest::of(&reviewed).to_hex()))
 }
 
 /// The answer when a merge stops with conflicts for the page to resolve.
@@ -1767,6 +1792,12 @@ fn require_wire_review(token: Option<&str>) -> Result<(), Failure> {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct MergeActionBody {
+    project: String,
+    review_token: String,
+}
+
 /// Brings the repository's commits in, then the project's versions into the
 /// branch, then sends the branch's changes as one version. Stops at the first
 /// conflict.
@@ -2485,7 +2516,7 @@ pub(super) async fn handle_abort(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+    let body = match read_route::<MergeActionBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -2495,7 +2526,7 @@ pub(super) async fn handle_abort(
             origin,
             &body.project,
             "abort",
-            abort_merge(inner, origin, &body.project),
+            abort_merge_review(inner, origin, &body.project, &body.review_token),
         )
         .await,
     )
@@ -2503,8 +2534,23 @@ pub(super) async fn handle_abort(
 
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
+    let token = merge_review_token(&connection.repo()).await?;
+    let Some(token) = token.as_str() else {
+        return Err(refuse_because(409, "not-merging", "no merge is in progress"));
+    };
+    abort_merge_review(inner, origin, project, token).await
+}
+
+async fn abort_merge_review(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    reviewed: &str,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
+    require_merge_review(&repo, reviewed).await?;
     require_open_merge(&repo).await?;
     must(&repo, Limit::Local, &["merge", "--abort"]).await?;
     status_of(inner, &connection).await
@@ -2517,7 +2563,7 @@ pub(super) async fn handle_commit(
     origin: Option<&str>,
     request: Request<Body>,
 ) -> Reply {
-    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+    let body = match read_route::<MergeActionBody>(inner, headers, origin, request).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -2527,7 +2573,7 @@ pub(super) async fn handle_commit(
             origin,
             &body.project,
             "commit",
-            commit_merge(inner, origin, &body.project),
+            commit_merge_review(inner, origin, &body.project, &body.review_token),
         )
         .await,
     )
@@ -2539,8 +2585,23 @@ async fn commit_merge(
     project: &str,
 ) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
+    let token = merge_review_token(&connection.repo()).await?;
+    let Some(token) = token.as_str() else {
+        return Err(refuse_because(409, "not-merging", "no merge is in progress"));
+    };
+    commit_merge_review(inner, origin, project, token).await
+}
+
+async fn commit_merge_review(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    reviewed: &str,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
     let _hold = claim_connection(inner, &connection)?;
     let repo = require_connected(inner, &connection).await?;
+    require_merge_review(&repo, reviewed).await?;
     require_open_merge(&repo).await?;
     commit_settled(&repo).await?;
     status_of(inner, &connection).await
@@ -2575,6 +2636,19 @@ async fn require_open_merge(repo: &Path) -> Result<(), Failure> {
         ));
     }
     Ok(())
+}
+
+async fn require_merge_review(repo: &Path, reviewed: &str) -> Result<(), Failure> {
+    let current = merge_review_token(repo).await?;
+    if current.as_str() == Some(reviewed) {
+        Ok(())
+    } else {
+        Err(refuse_because(
+            409,
+            "stale-merge",
+            "the merge changed since it was reviewed; refresh before continuing",
+        ))
+    }
 }
 
 /// The refusal for a file that is not among the merge's conflicts.

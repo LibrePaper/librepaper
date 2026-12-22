@@ -445,7 +445,7 @@ scope changed. Keep last observed state distinct from last agreed state; a
 skip, exclusion or failed read never advances agreement. On interruption,
 retain the prior agreement and enough progress to report completed and pending
 operations. A replay must be bound to the same reviewed request and must not
-silently accept a different payload. Renames preserve identity when supported;
+silently accept a different payload. Renames preserve identity when supported.
 when destinations collide, vacate them as a group and verify the final
 path-to-identity mapping before commit.
 
@@ -455,9 +455,9 @@ displaced bytes for recovery. A transactional project import should commit all
 text and asset names together or none. Dropbox writes may partially succeed;
 report each completed write and resume only unfinished writes after a fresh
 version check. Git keeps its commit/lease checks and must bind approval to the
-tree that will be transferred. These are requirements for a safe implementation,
-not a claim that every adapter currently provides full rollback. Existing
-shipped behavior is listed in §5 and the concrete gaps in §5's problem list.
+tree that will be transferred. These are requirements for a safe implementation.
+Adapter rollback support varies; shipped behavior and known gaps are documented
+in §5.
 
 ### 7.1 Shape
 
