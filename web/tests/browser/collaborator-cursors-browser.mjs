@@ -35,6 +35,7 @@ writeFileSync(entry, [
   `import { ephemeralStateField } from ${JSON.stringify(join(root, "web/vendor/loro-codemirror/ephemeral.ts"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
+  compilerVisual.setup,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `const peers = {}; let file, pauseLeftPresence = false;`,
   `const forward = (side, message) => { const other = peers[side === "left" ? "right" : "left"]; if (!other) return; if (message.type === "doc-update") other.session.apply(message.update); else if (message.type === "doc-presence" && !(side === "left" && pauseLeftPresence)) other.session.applyPresence(message.update); };`,
@@ -72,7 +73,7 @@ let server, browser;
 try {
   await build({
     configFile: false, root: join(root, "web"),
-    define: { __KATEX__: JSON.stringify("/katex/"), ...compilerVisual.define }, resolve: { alias: loroAlias },
+    define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
     plugins: [tailwindcss(), svelte()], logLevel: "error",
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "cursors.js", cssFileName: "cursors" } },
   });
