@@ -878,10 +878,24 @@ async fn dispatch(
             branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Connect).await
         }
         ["branch", "branches"] if *method == Method::POST => {
-            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Branches).await
+            branch_sync::handle(
+                inner,
+                headers,
+                origin,
+                request,
+                branch_sync::Route::Branches,
+            )
+            .await
         }
         ["branch", "disconnect"] if *method == Method::POST => {
-            branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Disconnect).await
+            branch_sync::handle(
+                inner,
+                headers,
+                origin,
+                request,
+                branch_sync::Route::Disconnect,
+            )
+            .await
         }
         ["branch", "check"] if *method == Method::POST => {
             branch_sync::handle(inner, headers, origin, request, branch_sync::Route::Check).await

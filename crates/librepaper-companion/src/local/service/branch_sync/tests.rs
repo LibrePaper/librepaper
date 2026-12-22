@@ -32,7 +32,8 @@ impl Fixture {
     async fn with(files: &[(&str, &str)], approver: Arc<dyn Approver>) -> Self {
         let scratch = tempfile::tempdir().unwrap();
         let state = scratch.path().join("state");
-        let inner = test_support::inner_asking(&state, &scratch.path().join("cache"), approver).await;
+        let inner =
+            test_support::inner_asking(&state, &scratch.path().join("cache"), approver).await;
         let site = Site::start(files).await;
         credentials::store_token_at(&inner.state_home, &site.url, "lp_token").unwrap();
         let bare = bare_remote(scratch.path());
@@ -175,7 +176,10 @@ async fn connecting_reads_the_default_branch_and_the_branch_list() {
     assert_eq!(status["url"], text(&fixture.bare));
     let (code, branches) = fixture.send("branches", json!({})).await;
     assert_eq!(code, 200, "{branches}");
-    assert_eq!(branches, json!({"branches": ["dev", "main"], "default": "main"}));
+    assert_eq!(
+        branches,
+        json!({"branches": ["dev", "main"], "default": "main"})
+    );
 
     let (code, refused) = fixture.connect(Some("nope")).await.unwrap_err();
     assert_eq!((code, &refused["reason"]), (409, &json!("branch-missing")));
@@ -235,12 +239,18 @@ async fn a_combined_file_takes_both_edits_into_the_project() {
     assert_eq!(code, 200, "{file}");
     assert_eq!(file["conflicts"], 0);
     let merged = file["mergedText"].as_str().unwrap();
-    assert!(merged.contains("PROJECT-EDIT") && merged.contains("REMOTE-EDIT"), "{merged}");
+    assert!(
+        merged.contains("PROJECT-EDIT") && merged.contains("REMOTE-EDIT"),
+        "{merged}"
+    );
 
     let (code, status) = fixture.apply(&review, &["main.tex"], "toProject").await;
     assert_eq!(code, 200, "{status}");
     let posted = fixture.site.last_post();
-    assert!(posted.contains("PROJECT-EDIT") && posted.contains("REMOTE-EDIT"), "{posted}");
+    assert!(
+        posted.contains("PROJECT-EDIT") && posted.contains("REMOTE-EDIT"),
+        "{posted}"
+    );
 }
 
 #[tokio::test]
@@ -252,7 +262,10 @@ async fn a_combined_file_takes_both_edits_into_the_branch() {
     let (code, status) = fixture.apply(&review, &["main.tex"], "toTarget").await;
     assert_eq!(code, 200, "{status}");
     let pushed = fixture.remote(&["show", "main:main.tex"]);
-    assert!(pushed.contains("PROJECT-EDIT") && pushed.contains("REMOTE-EDIT"), "{pushed}");
+    assert!(
+        pushed.contains("PROJECT-EDIT") && pushed.contains("REMOTE-EDIT"),
+        "{pushed}"
+    );
     assert_eq!(fixture.site.posted(), 0);
 }
 
@@ -268,7 +281,11 @@ async fn a_push_after_someone_else_pushed_changes_nothing_until_checked_again() 
     let theirs = fixture.remote(&["rev-parse", "main"]);
 
     let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
-    assert_eq!((code, &refused["reason"]), (409, &json!("changed")), "{refused}");
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("changed")),
+        "{refused}"
+    );
     assert_eq!(fixture.remote(&["rev-parse", "main"]), theirs);
     assert_eq!(fixture.site.posted(), 0);
 
@@ -300,7 +317,11 @@ async fn a_hook_refusal_is_reported_with_the_remotes_words() {
     let review = fixture.check().await;
 
     let (code, refused) = fixture.apply(&review, &["paper.tex"], "toTarget").await;
-    assert_eq!((code, &refused["reason"]), (409, &json!("push-refused")), "{refused}");
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("push-refused")),
+        "{refused}"
+    );
     let why = refused["error"].as_str().unwrap();
     assert!(why.contains("no pushes today"), "{why}");
     assert_eq!(fixture.remote(&["rev-parse", "main"]), before);
@@ -347,7 +368,10 @@ async fn an_empty_repository_gets_its_first_commit() {
     }
     let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
     let empty = fixture.scratch.path().join("empty.git");
-    plain_git(fixture.scratch.path(), &["init", "--bare", "-b", "main", "empty.git"]);
+    plain_git(
+        fixture.scratch.path(),
+        &["init", "--bare", "-b", "main", "empty.git"],
+    );
     let status = fixture.connect_to(text(&empty), None).await.unwrap();
     assert_eq!(status["branch"], "main");
     let (_, branches) = fixture.send("branches", json!({})).await;

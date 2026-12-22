@@ -109,7 +109,11 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
     serde_json::from_slice(bytes).map_err(|error| refuse(400, &format!("bad JSON body: {error}")))
 }
 
-fn parse_action(route: Route, bytes: &[u8], headers: &HeaderMap) -> Result<(String, Action), Failure> {
+fn parse_action(
+    route: Route,
+    bytes: &[u8],
+    headers: &HeaderMap,
+) -> Result<(String, Action), Failure> {
     Ok(match route {
         Route::Connect => {
             let body = decode::<ConnectBody>(bytes)?;
@@ -253,14 +257,21 @@ impl Target {
 
     /// The id of the send that is still pending in the copy for `record`.
     fn pending_id(&self, record: &Record) -> Result<Option<String>, Failure> {
-        let state = self.copy(record).store().load().map_err(|error| failed(&error))?;
+        let state = self
+            .copy(record)
+            .store()
+            .load()
+            .map_err(|error| failed(&error))?;
         Ok(state
             .filter(|state| state.link == self.link)
             .and_then(|state| state.pending.map(|pending| pending.request_key)))
     }
 
     fn refuse_pending(&self, record: Option<&Record>) -> Result<(), Failure> {
-        let Some(pending_id) = record.map(|record| self.pending_id(record)).transpose()?.flatten()
+        let Some(pending_id) = record
+            .map(|record| self.pending_id(record))
+            .transpose()?
+            .flatten()
         else {
             return Ok(());
         };
@@ -277,7 +288,9 @@ impl Target {
         let token =
             crate::local::credentials::stored_token_at(&inner.state_home, self.link.site.as_str());
         let Some(record) = self.read()? else {
-            return Ok(json!({"connected": false, "pending": false, "signed_in": !token.is_empty()}));
+            return Ok(
+                json!({"connected": false, "pending": false, "signed_in": !token.is_empty()}),
+            );
         };
         let copy = self.copy(&record);
         let state = copy
@@ -432,7 +445,13 @@ impl Target {
                 let client = client_for(inner, &self.link.site)?;
                 let tip = runtime.block_on(tip_of(&copy, &record.branch))?;
                 let file = runtime
-                    .block_on(branch::file(&client, &copy, tip.as_deref(), &path, &review_token))
+                    .block_on(branch::file(
+                        &client,
+                        &copy,
+                        tip.as_deref(),
+                        &path,
+                        &review_token,
+                    ))
                     .map_err(|error| failed(&error))?;
                 serde_json::to_value(file).map_err(|error| local_error("encode the file", &error))
             }
@@ -448,7 +467,13 @@ impl Target {
                     }
                     FolderDirection::ToTarget => {
                         self.require_allowed(inner, &record)?;
-                        runtime.block_on(send(&client, &copy, &record, tip.as_deref(), &options))?;
+                        runtime.block_on(send(
+                            &client,
+                            &copy,
+                            &record,
+                            tip.as_deref(),
+                            &options,
+                        ))?;
                     }
                 }
                 self.status(inner)
@@ -474,7 +499,11 @@ fn local_error(action: &str, error: &dyn std::fmt::Display) -> Failure {
 }
 
 fn not_connected() -> Failure {
-    refuse_because(409, "not-connected", "Connect this project to a branch first.")
+    refuse_because(
+        409,
+        "not-connected",
+        "Connect this project to a branch first.",
+    )
 }
 
 fn missing() -> Failure {
@@ -576,7 +605,11 @@ async fn tip_of(copy: &BranchCopy, branch: &str) -> Result<Option<String>, Failu
 
 /// Brings the branch's commit into the copy, or drops it when the branch is
 /// gone, and answers the tip to compare with.
-async fn fetch(inner: &Inner, copy: &BranchCopy, record: &Record) -> Result<Option<String>, Failure> {
+async fn fetch(
+    inner: &Inner,
+    copy: &BranchCopy,
+    record: &Record,
+) -> Result<Option<String>, Failure> {
     let head = format!("refs/heads/{}", record.branch);
     let tracking = format!("refs/remotes/origin/{}", record.branch);
     if live_branch_tip(&inner.state_home, &record.url, &head)
