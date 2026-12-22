@@ -40,7 +40,7 @@ pub(super) enum Route {
 enum Action {
     Status,
     Choose,
-    Disconnect,
+    Disconnect { unlink_token: Option<String> },
     Check,
     Apply(FolderApplyOptions),
     File { path: String, review_token: String },
@@ -52,6 +52,12 @@ enum Action {
 #[derive(serde::Deserialize)]
 struct ProjectBody {
     project: String,
+}
+
+#[derive(serde::Deserialize)]
+struct DisconnectBody {
+    project: String,
+    unlink_token: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -94,6 +100,15 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Failure> {
 
 fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure> {
     match route {
+        Route::Disconnect => {
+            let body = decode::<DisconnectBody>(bytes)?;
+            Ok((
+                body.project,
+                Action::Disconnect {
+                    unlink_token: body.unlink_token,
+                },
+            ))
+        }
         Route::Retry => {
             let body = decode::<RetryBody>(bytes)?;
             Ok((
@@ -140,7 +155,6 @@ fn parse_action(route: Route, bytes: &[u8]) -> Result<(String, Action), Failure>
             let action = match route {
                 Route::Status => Action::Status,
                 Route::Choose => Action::Choose,
-                Route::Disconnect => Action::Disconnect,
                 Route::Check => Action::Check,
                 Route::IgnoreRead => Action::IgnoreRead,
                 _ => unreachable!(),
@@ -213,6 +227,14 @@ struct Record {
     project: String,
     root: PathBuf,
     identity: String,
+}
+
+impl Record {
+    fn unlink_token(&self) -> Result<String, Failure> {
+        let bytes = serde_json::to_vec(self)
+            .map_err(|error| local_error("encode the folder connection", &error))?;
+        Ok(Digest::of(&bytes).prefix(32))
+    }
 }
 
 struct Selection {
@@ -299,8 +321,7 @@ impl Selection {
             .and_then(|state| state.pending.as_ref())
             .map(|pending| pending.request_key.clone());
         let checked = checked_root(&record).and_then(|()| {
-            self.checked_state(&record.root, state.ok_or_else(missing)?)?;
-            Ok(())
+            self.checked_state(&record.root, state.ok_or_else(missing)?)
         });
         let mut status = json!({
             "connected": true,
@@ -311,9 +332,15 @@ impl Selection {
         if let Some(pending_id) = pending_id {
             status["pending_id"] = json!(pending_id);
         }
-        if let Err((_, body)) = checked {
-            status["missing"] = json!(true);
-            status["reason"] = body["reason"].clone();
+        match checked {
+            Ok(state) if state.pending.is_none() && !state.has_unfinished_folder_write() => {
+                status["unlink_token"] = json!(record.unlink_token()?);
+            }
+            Ok(_) => {}
+            Err((_, body)) => {
+                status["missing"] = json!(true);
+                status["reason"] = body["reason"].clone();
+            }
         }
         Ok(status)
     }
@@ -367,10 +394,43 @@ impl Selection {
         self.status(inner)
     }
 
-    fn disconnect(&self, inner: &Inner) -> Result<Value, Failure> {
+    fn disconnect(&self, inner: &Inner, unlink_token: Option<&str>) -> Result<Value, Failure> {
         let record = self.read()?;
-        let _lock = lock_previous(&inner.state_home, record.as_ref())?;
-        self.refuse_pending(&inner.state_home, record.as_ref())?;
+        let _lock = if let Some(expected) = unlink_token {
+            let record = record.as_ref().ok_or_else(missing)?;
+            if record.unlink_token()? != expected {
+                return Err(refuse_because(
+                    409,
+                    "changed",
+                    "The selected folder changed. Review the connection before unlinking.",
+                ));
+            }
+            checked_root(record)?;
+            let hold = lock(&record.root, &inner.state_home)?;
+            checked_root(record)?;
+            let store = FileStore::for_canonical_dir(&inner.state_home, &record.root);
+            let state = store
+                .load()
+                .map_err(|error| failed(&error))?
+                .ok_or_else(missing)?;
+            let state = self.checked_state(&record.root, state)?;
+            state
+                .refuse_while_pending()
+                .map_err(|error| pending_failure(&store, &error))?;
+            if state.has_unfinished_folder_write() {
+                return Err(refuse_because(
+                    409,
+                    "folder-recovery",
+                    "Finish the interrupted folder sync before unlinking.",
+                ));
+            }
+            store.clear().map_err(|error| failed(&error))?;
+            Some(hold)
+        } else {
+            let hold = lock_previous(&inner.state_home, record.as_ref())?;
+            self.refuse_pending(&inner.state_home, record.as_ref())?;
+            hold
+        };
         match fs::remove_file(&self.path) {
             Ok(()) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {}
@@ -385,8 +445,8 @@ impl Selection {
         runtime: &tokio::runtime::Handle,
         action: Action,
     ) -> Result<Value, Failure> {
-        if matches!(action, Action::Disconnect) {
-            return self.disconnect(inner);
+        if let Action::Disconnect { ref unlink_token } = action {
+            return self.disconnect(inner, unlink_token.as_deref());
         }
         let record = self.read()?.ok_or_else(|| {
             refuse_because(
@@ -461,7 +521,7 @@ impl Selection {
                 }
                 self.status(inner)
             }
-            Action::Status | Action::Choose | Action::Disconnect => unreachable!(),
+            Action::Status | Action::Choose | Action::Disconnect { .. } => unreachable!(),
         }
     }
 }

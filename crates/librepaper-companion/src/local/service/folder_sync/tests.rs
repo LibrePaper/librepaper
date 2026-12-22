@@ -157,6 +157,55 @@ async fn a_selection_is_available_offline_and_disconnect_preserves_the_cli_link(
 }
 
 #[tokio::test]
+async fn confirmed_unlink_clears_the_cli_link_and_keeps_files() {
+    let fixture = Fixture::new().await;
+    let file = fixture.folder.join("paper.tex");
+    fs::write(&file, "paper").unwrap();
+    let connected = fixture.connect();
+    assert!(connected["unlink_token"].is_string());
+
+    let (status, disconnected) = fixture
+        .send(
+            "disconnect",
+            json!({"project": PROJECT, "unlink_token": connected["unlink_token"]}),
+        )
+        .await;
+    assert_eq!(status, 200);
+    assert_eq!(disconnected["connected"], false);
+    assert!(fixture.cli_store().load().unwrap().is_none());
+    assert_eq!(fs::read_to_string(file).unwrap(), "paper");
+}
+
+#[tokio::test]
+async fn unlink_refuses_a_stale_selection_or_replaced_directory() {
+    let fixture = Fixture::new().await;
+    let previous = fixture.connect();
+    let other = fixture.folder.with_file_name("other-folder");
+    fs::create_dir(&other).unwrap();
+    let selected = fixture.selection().connect(&fixture.inner, &other).unwrap();
+
+    let (status, refused) = fixture
+        .send(
+            "disconnect",
+            json!({"project": PROJECT, "unlink_token": previous["unlink_token"]}),
+        )
+        .await;
+    assert_eq!((status, &refused["reason"]), (409, &json!("changed")));
+
+    fs::rename(&other, other.with_file_name("original-folder")).unwrap();
+    fs::create_dir(&other).unwrap();
+    let (status, refused) = fixture
+        .send(
+            "disconnect",
+            json!({"project": PROJECT, "unlink_token": selected["unlink_token"]}),
+        )
+        .await;
+    assert_eq!((status, &refused["reason"]), (409, &json!("missing")));
+    let store = FileStore::for_dir(&fixture.inner.state_home, &other);
+    assert!(store.load().unwrap().is_some());
+}
+
+#[tokio::test]
 async fn signed_in_routes_preview_and_transfer_only_the_reviewed_files() {
     let fixture = Fixture::new().await;
     let site = Site::start(&[("shared.tex", "same\n"), ("receive.tex", "from project\n")]).await;
@@ -296,7 +345,7 @@ async fn empty_git_marker_in_an_ancestor_does_not_block_folder_selection() {
 #[tokio::test]
 async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
     let fixture = Fixture::new().await;
-    fixture.connect();
+    let connected = fixture.connect();
     let store = fixture.cli_store();
     let mut state = store.load().unwrap().unwrap();
     state.pending = Some(librepaper_sync::PendingPush {
@@ -317,7 +366,15 @@ async fn pending_push_survives_a_recheck_and_prevents_disconnecting() {
         assert_eq!((status, &refusal["reason"]), (409, &json!("pending")));
         assert_eq!(refusal["pending_id"], "saved-request");
     }
+    let (code, refusal) = fixture
+        .send(
+            "disconnect",
+            json!({"project": PROJECT, "unlink_token": connected["unlink_token"]}),
+        )
+        .await;
+    assert_eq!((code, &refusal["reason"]), (409, &json!("pending")));
     let (_, status) = fixture.send("status", json!({"project": PROJECT})).await;
+    assert!(status["unlink_token"].is_null());
     assert_eq!(status["pending"], true);
     assert_eq!(status["pending_id"], "saved-request");
 

@@ -28,15 +28,18 @@ test('folder adapter sends each route through the authenticated desktop client',
   await readFolderIgnore(project);
   await saveFolderIgnore(project, '*.tmp\n', 'ignore-rev');
   await retryFolder(project, "saved-operation");
+  await disconnectFolder(project, "confirmed-selection");
 
   assert.deepEqual(calls.map(({ url }) => url.replace('http://desktop/librepaper/local/folders/', '')), [
-    'status', 'choose', 'disconnect', 'check', 'apply', 'file', 'ignore/read', 'ignore/save', 'retry',
+    'status', 'choose', 'disconnect', 'check', 'apply', 'file', 'ignore/read', 'ignore/save', 'retry', 'disconnect',
   ]);
   for (const { options } of calls) {
     assert.equal(options.method, 'POST');
     assert.equal(options.credentials, 'omit');
     assert.equal(JSON.parse(options.body).project, project);
   }
+  assert.deepEqual(JSON.parse(calls[2].options.body), { project });
+  assert.deepEqual(JSON.parse(calls[9].options.body), { project, unlink_token: "confirmed-selection" });
   assert.deepEqual(JSON.parse(calls[4].options.body), {
     project,
     review_token: 'review-token',

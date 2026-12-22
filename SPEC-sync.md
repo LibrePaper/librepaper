@@ -1082,7 +1082,7 @@ Older pages retain the existing routes.
 | `folders/check` | Compare the project and folder without transferring files |
 | `folders/apply` | Apply one direction of the reviewed transfer, checking paths and deletions against the preview |
 | `folders/file` | Read file versions for a comparison |
-| `folders/disconnect` | Forget the desktop binding |
+| `folders/disconnect` | Forget the desktop binding and optionally clear the confirmed folder’s shared CLI link and baseline |
 | `folders/retry` | Retry a pending operation through the shared recovery path |
 | `folders/ignore/read` | Read the root ignore file |
 | `folders/ignore/save` | Save reviewed rules to the root ignore file |

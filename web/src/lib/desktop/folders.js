@@ -9,7 +9,7 @@ const post = async (step, jsonBody) => (await send("POST", route(step), { jsonBo
 
 /** Reads whether this project has a native folder connected.
  * @param {string} project the same project address used by the Git adapter
- * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, pending_id?: string, signed_in?: boolean, missing?: boolean }>} */
+ * @returns {Promise<{ connected: boolean, root: string | null, pending: boolean, pending_id?: string, signed_in?: boolean, missing?: boolean, unlink_token?: string }>} */
 export async function folderStatus(project) {
   return post("status", { project });
 }
@@ -22,10 +22,11 @@ export async function chooseFolder(project) {
   return post("choose", { project });
 }
 
-/** Forgets the connected folder link.
- * @param {string} project */
-export async function disconnectFolder(project) {
-  return post("disconnect", { project });
+/** Forgets the desktop selection and optionally clears the confirmed folder's CLI link.
+ * @param {string} project
+ * @param {string} [unlinkToken] */
+export async function disconnectFolder(project, unlinkToken) {
+  return post("disconnect", { project, unlink_token: unlinkToken });
 }
 
 /** Checks both sides and returns a review token with the rows to review.
