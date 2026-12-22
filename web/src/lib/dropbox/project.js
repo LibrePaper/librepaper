@@ -49,14 +49,16 @@ export async function projectFiles(slug, key = "") {
 }
 
 /** Apply selected Dropbox imports and local deletions as one checked change. */
-export async function applyChanges(slug, rows, key = "", versionName = undefined) {
+export async function applyChanges(slug, rows, key = "", versionName = undefined, pendingContext = {}) {
   const imports = rows.filter((row) => row.action === "import");
   const deletes = rows.filter((row) => row.action === "deleteLocal");
-  if (!imports.length && !deletes.length) return;
+  const renames = rows.filter((row) => row.action === "renameProject");
+  if (!imports.length && !deletes.length && !renames.length) return;
   const create = [];
   const patches = [];
   const dependencies = [];
   const deleteFiles = [];
+  const renameFiles = [];
   const putBinary = [];
 
   for (const row of imports) {
@@ -97,22 +99,41 @@ export async function applyChanges(slug, rows, key = "", versionName = undefined
     if (row.local.kind === "text") dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
     deleteFiles.push({ path: row.path, expect: row.local.serverHash ?? row.local.hash });
   }
+  for (const row of renames) {
+    if (!row.from || !row.local) throw new Error(`Dropbox rename source is missing for ${row.path}`);
+    renameFiles.push({ from: row.from, to: row.path, expect: row.local.serverHash ?? row.local.hash });
+  }
 
-  const operation = `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`;
-  const payload = JSON.stringify({
-      operation,
-      change: { dependencies, patches, create, delete: deleteFiles, put_binary: putBinary },
-      sync: { provider: "dropbox", message: versionName?.trim() || "Dropbox sync" },
-    });
-  // Persist exact reviewed request before sending. A lost response is replayed
-  // byte-for-byte by transfer.sync before another operation can begin.
-  const pendingKey = `${PENDING_PREFIX}${encodeURIComponent(slug)}`;
-  localStorage.setItem(pendingKey, payload);
+  const change = { dependencies, patches, create, rename: renameFiles, delete: deleteFiles, put_binary: putBinary };
+  const sync = { provider: "dropbox", message: versionName?.trim() || "Dropbox sync" };
+  const selection = rows.map((row) => [row.path, row.action, row.local?.serverHash ?? row.local?.hash ?? null,
+    row.remote?.id ?? null, row.remote?.rev ?? null]);
+  const fingerprint = await sha256Hex(encoder.encode(JSON.stringify({ accountId: pendingContext.accountId ?? null,
+    folder: pendingContext.folder ?? null, selection, change, sync })));
+  const pendingKey = `${PENDING_PREFIX}${encodeURIComponent(pendingContext.accountId ?? "")}:${encodeURIComponent(slug)}:${encodeURIComponent(pendingContext.folder ?? "")}:${fingerprint}`;
+  let operation;
+  const saved = localStorage.getItem(pendingKey);
+  if (saved) {
+    let pending;
+    try { pending = JSON.parse(saved); } catch { throw new Error("A pending Dropbox operation is unreadable"); }
+    if (pending.fingerprint !== fingerprint || typeof pending.operation !== "string") {
+      throw new Error("A different Dropbox operation is pending. Reopen its reviewed selection to retry it.");
+    }
+    operation = pending.operation;
+  } else {
+    operation = `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`;
+    localStorage.setItem(pendingKey, JSON.stringify({ operation, fingerprint }));
+  }
+  const payload = JSON.stringify({ operation, change, sync });
   const response = await fetch(endpoint(slug, "/source-change"), {
     method: "POST",
     body: payload,
     headers: authHeaders(key, "application/json"),
   });
+  if (!response.ok) {
+    localStorage.removeItem(pendingKey);
+    await jsonResponse(response);
+  }
   await jsonResponse(response);
   localStorage.removeItem(pendingKey);
 }

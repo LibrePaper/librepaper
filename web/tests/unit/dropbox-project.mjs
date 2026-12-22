@@ -81,3 +81,23 @@ test("binary imports upload bytes and add a checked binary change", async () => 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("a lost source-change acknowledgement reuses only its matching operation key", async () => {
+  storage();
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let fail = true;
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url, options });
+    if (fail) { fail = false; throw new Error("connection lost"); }
+    return { ok: true, json: async () => ({}) };
+  };
+  const rows = [{ path: "new.md", action: "import", local: null, remote: { kind: "text", bytes: new TextEncoder().encode("Body\n"), rev: "r1" } }];
+  try {
+    await assert.rejects(applyChanges("sample", rows, "", undefined, { accountId: "acct", folder: "/folder" }), /connection lost/);
+    await applyChanges("sample", rows, "", undefined, { accountId: "acct", folder: "/folder" });
+    assert.equal(JSON.parse(calls[0].options.body).operation, JSON.parse(calls[1].options.body).operation);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

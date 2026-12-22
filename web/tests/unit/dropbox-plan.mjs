@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { plan, resolve } from "../../src/lib/dropbox/plan.js";
 
 const file = (path, hash, extra = {}) => ({ path, hash, ...extra });
@@ -62,4 +63,16 @@ test("resolve maps conflict choices and skip explicitly", () => {
   assert.equal(resolve(row, "local"), "export");
   assert.equal(resolve(row, "remote"), "import");
   assert.equal(resolve(row, "skip"), "skip");
+});
+
+test("Dropbox planner follows the shared sync contract", () => {
+  const fixtures = JSON.parse(readFileSync(new URL("../../../tests/sync-contract.json", import.meta.url), "utf8"));
+  const expectedKind = { same: "same", toTarget: "export", toProject: "import", deleteProject: "deletedLocal", deleteTarget: "deletedRemote", conflict: "conflict" };
+  for (const item of fixtures) {
+    const project = item.project === null ? [] : [file("paper.md", item.project)];
+    const target = item.target === null ? [] : [file("paper.md", item.target)];
+    const baseline = item.base === null ? {} : { "paper.md": item.base };
+    const result = plan(project, target, baseline)[0];
+    assert.equal(result.kind, expectedKind[item.expected], item.name);
+  }
 });

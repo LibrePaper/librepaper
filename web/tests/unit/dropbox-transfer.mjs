@@ -5,7 +5,7 @@ import { contentHash } from "../../src/lib/dropbox/api.js";
 
 function storage() {
   const values = new Map();
-  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  globalThis.localStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
   return values;
 }
 function projectFetch(files) {
@@ -30,7 +30,7 @@ test("same reviewed files advance the shared hash, while a skipped conflict does
   const client = { accountId: "acct", listFiles: async () => [{ path: "paper.md", hash: local.hash, rev: "r1", kind: "text" }] };
   const result = await sync("paper", client, "/folder", [{ path: "paper.md", kind: "same", action: "skip", local, remote: { path: local.path, hash: local.hash, rev: "r1" } }]);
   assert.equal(result.skipped, 1);
-  assert.equal([...Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")))][0], local.hash);
+  assert.equal([...Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")))][0].hash, local.hash);
 });
 
 test("stale reviewed state is rejected before the Dropbox write", async () => {
@@ -73,7 +73,7 @@ test("a successful export keeps its baseline when a later export fails", async (
     return true;
   });
   const saved = Object.values(JSON.parse(localStorage.getItem("librepaper.dropbox.base.acct:paper:%2Ffolder")));
-  assert.deepEqual(saved, [first.hash]);
+  assert.deepEqual(saved.map((entry) => entry.hash), [first.hash]);
 });
 
 test("blocked skipped rows do not prevent an explicit export", async () => {
@@ -181,20 +181,25 @@ test("an empty filtered Dropbox target cannot authorize local deletions", async 
   assert.ok(rows.every((row) => row.kind === "conflict" && row.action === null && row.emptyTarget));
 });
 
-test("a pending source change is replayed byte-for-byte before a new sync", async () => {
+test("a reviewed Dropbox move with a stable id becomes a checked project rename", async () => {
   storage();
-  const pendingKey = "librepaper.dropbox.operation.paper";
-  const payload = JSON.stringify({ operation: "v2.1.same", change: { create: [] } });
-  localStorage.setItem(pendingKey, payload);
-  const sent = [];
-  globalThis.fetch = async (url, options) => {
-    if (url.includes("/source-change")) { sent.push(options.body); return Response.json({ ok: true }); }
-    if (url === "/api/config") return Response.json({});
-    if (url.includes("/project?")) return Response.json({ tree: { files: {} }, texts: {} });
+  const local = await file("old.md", "same text\n");
+  globalThis.localStorage.setItem("librepaper.dropbox.base.acct:paper:%2Ffolder", JSON.stringify({
+    "old.md": { hash: local.hash, remoteHash: "old-raw", remoteId: "id:stable", remoteRev: "r1" },
+  }));
+  const remote = { path: "new.md", id: "id:stable", rev: "r2", hash: "new-raw", kind: "text" };
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    if (url.includes("/project?")) return projectFetch([local])(url);
+    if (url.includes("/source-change")) { requests.push(JSON.parse(options.body)); return Response.json({}); }
     throw new Error(`unexpected fetch: ${url}`);
   };
-  const client = { accountId: "acct", listFiles: async () => [] };
-  await sync("paper", client, "/folder", []);
-  assert.deepEqual(sent, [payload]);
-  assert.equal(localStorage.getItem(pendingKey), null);
+  const client = { accountId: "acct", listFiles: async () => [remote], download: async () => local.bytes };
+  await sync("paper", client, "/folder", [
+    { path: "new.md", kind: "import", action: "import", local: null, remote },
+    { path: "old.md", kind: "deletedRemote", action: "deleteLocal", local, remote: null },
+  ]);
+  assert.deepEqual(requests[0].change.rename, [{ from: "old.md", to: "new.md", expect: local.hash }]);
+  assert.deepEqual(requests[0].change.delete, []);
 });
+
