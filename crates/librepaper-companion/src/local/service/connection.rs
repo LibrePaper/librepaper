@@ -2532,6 +2532,7 @@ pub(super) async fn handle_abort(
     )
 }
 
+#[cfg(test)]
 async fn abort_merge(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let connection = open_connection(inner, origin, project)?;
     let token = merge_review_token(&connection.repo()).await?;
@@ -2579,6 +2580,7 @@ pub(super) async fn handle_commit(
     )
 }
 
+#[cfg(test)]
 async fn commit_merge(
     inner: &Inner,
     origin: Option<&str>,
@@ -6236,6 +6238,67 @@ pub(in crate::local::service) mod tests {
         plain_git(&repo, &["commit", "-am", "Ours"]);
         assert!(!plain_git_output(&repo, &["merge", "side"]).status.success());
         connection
+    }
+
+    #[tokio::test]
+    async fn commit_requires_the_current_reviewed_merge_index() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        let resolved = resolve(
+            &fixture.inner,
+            Some(PAGE),
+            &ResolveBody {
+                project: PROJECT.to_string(),
+                path: "main.tex".to_string(),
+                keep: "incoming".to_string(),
+                revision: None,
+            },
+        )
+        .await
+        .unwrap();
+        let reviewed = resolved["merge_review_token"].as_str().unwrap().to_owned();
+        std::fs::write(repo.join("main.tex"), "edited after review\n").unwrap();
+        plain_git(&repo, &["add", "main.tex"]);
+        let (code, failure) = commit_merge_review(&fixture.inner, Some(PAGE), PROJECT, &reviewed)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("stale-merge")));
+
+        let refreshed = status_of(&fixture.inner, &connection).await.unwrap();
+        let current = refreshed["merge_review_token"].as_str().unwrap();
+        let committed = commit_merge_review(&fixture.inner, Some(PAGE), PROJECT, current)
+            .await
+            .unwrap();
+        assert_eq!(committed["merging"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn abort_requires_the_current_reviewed_merge_index() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let connection = clone_in_hunk_conflict(&fixture).await;
+        let repo = connection.repo();
+        let status = status_of(&fixture.inner, &connection).await.unwrap();
+        let reviewed = status["merge_review_token"].as_str().unwrap().to_owned();
+        std::fs::write(repo.join("main.tex"), "resolved after review\n").unwrap();
+        plain_git(&repo, &["add", "main.tex"]);
+        let (code, failure) = abort_merge_review(&fixture.inner, Some(PAGE), PROJECT, &reviewed)
+            .await
+            .unwrap_err();
+        assert_eq!((code, &failure["reason"]), (409, &json!("stale-merge")));
+
+        let refreshed = status_of(&fixture.inner, &connection).await.unwrap();
+        let current = refreshed["merge_review_token"].as_str().unwrap();
+        let aborted = abort_merge_review(&fixture.inner, Some(PAGE), PROJECT, current)
+            .await
+            .unwrap();
+        assert_eq!(aborted["merging"], Value::Null);
     }
 
     #[tokio::test]
