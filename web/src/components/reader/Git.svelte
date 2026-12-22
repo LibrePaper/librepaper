@@ -30,10 +30,12 @@
   } = $props();
   let selected = $state("");
   let tab = $state("sync");
-  const hasDropbox = $derived(dropboxConfigured && !desktop);
+  const hasDropbox = dropboxConfigured;
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const provider = $derived(desktop ? (selected === "folder" ? "folder" : "git")
-    : hasDropbox && selected !== "git" ? "dropbox" : "git");
+  const provider = $derived(
+    hasDropbox && (selected === "dropbox" || (!selected && !desktop)) ? "dropbox"
+      : desktop && selected === "folder" ? "folder" : "git",
+  );
 </script>
 
 {#snippet picker()}
@@ -52,7 +54,7 @@
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
     {#if hasDropbox || desktop}<header>{@render picker()}</header>{/if}
     {#if hasDropbox}
-      <Dropbox {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} {onfile} />
+      <Dropbox {desktop} {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} {onfile} />
     {/if}
     {#if desktop}
       {#key project}
