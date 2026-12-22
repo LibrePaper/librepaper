@@ -72,7 +72,8 @@ try {
     binary,
     handle: "visual-reviewer",
     name: "Visual Reviewer",
-    advanced: `[assets]\nmirror = ${JSON.stringify(assetMirror)}\n`,
+    // Reviewing all six formats publishes more than the default 30 projects per hour.
+    advanced: `[assets]\nmirror = ${JSON.stringify(assetMirror)}\n\n[limits]\npublisher_uploads_per_hour = 100\n`,
   });
   if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `no librepaper binary at ${binary}`);
 

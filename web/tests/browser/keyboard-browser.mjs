@@ -201,7 +201,8 @@ try {
       await tab.evaluate("[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Settings').focus()");
       await markOrigin();
       await press("Enter", ENTER);
-      assert.ok(await openDialogs() > 0, "Enter on Settings opens a dialog");
+      await until("Enter on Settings opens a dialog", openDialogs, 5000);
+      await settle();
       assert.ok(await focusInDialog(), `focus moves into the Settings dialog when it opens, not to ${await focused()}`);
       await press("Escape", ESCAPE);
       assert.equal(await openDialogs(), 0, "Escape closes the Settings dialog");
