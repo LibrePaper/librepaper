@@ -19,6 +19,7 @@
   import SyncPull from "../SyncPull.svelte";
   import GitList from "./GitList.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
+  import Modal from "../Modal.svelte";
 
   // The sync target and the version name belong to GitWeb, so they survive a
   // tab switch. versionEdited is set once the person types in the name.
@@ -71,6 +72,22 @@
 
   let showCommits = $state(false);
   let menu = $state(false);
+  let confirmingDelete = $state(false);
+  let pendingTransfer = $state(null);
+  const deletionPaths = $derived(pendingTransfer === "incoming"
+    ? moves.incoming.filter((file) => file.change === "deleted").map((file) => file.path)
+    : moves.outgoing.filter((file) => file.change === "deleted").map((file) => file.path));
+  function requestTransfer(side, action) {
+    const deleted = (side === "incoming" ? moves.incoming : moves.outgoing).filter((file) => file.change === "deleted");
+    if (deleted.length) { pendingTransfer = side; confirmingDelete = true; }
+    else action();
+  }
+  function confirmTransfer() {
+    confirmingDelete = false;
+    if (pendingTransfer === "incoming") pullFromRepository();
+    else if (pendingTransfer === "outgoing") pushToRepository();
+    pendingTransfer = null;
+  }
 
   // What a refused transfer is called in the sentence about a pending suggestion.
   const ACTION = {
@@ -165,7 +182,7 @@
         {#if incomingButton}
           <SyncPull label={moves.incoming.length ? m.sync_pull_count({count:moves.incoming.length}) : m.gitsync_pull()}
             tip={pullTip} bind:versionName onedit={() => versionEdited = true}
-            disabled={busy || dirty || Boolean(originMessage) || !plan} onclick={pullFromRepository} />
+            disabled={busy || dirty || Boolean(originMessage) || !plan} onclick={() => requestTransfer("incoming", pullFromRepository)} />
         {/if}
         {@render reasonLine(reasons.incoming)}
         {#if refusal?.reason === "changed"}
@@ -199,12 +216,12 @@
           {#if local}
             {#if outgoingButton}
               <div class="git-actions">
-                {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+                {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing", pushToRepository))}
               </div>
             {/if}
           {:else}
             <div class="git-actions">
-              {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+              {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, () => requestTransfer("outgoing", pushToRepository))}
               <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
                           disabled={busy} onclick={() => (menu = !menu)} />
             </div>
@@ -261,6 +278,11 @@
   {:else if refusal?.reason === "first-sync"}
     <p class="git-refusal lp-text-warning" role="alert">{m.gitactions_first_sync_refusal()}</p>
   {/if}
+
+  <Modal bind:open={confirmingDelete} title={m.gitlist_deleted()}
+    confirm={{ label: pendingTransfer === "incoming" ? m.sync_pull_count({ count: moves.incoming.length }) : m.sync_push_git({ count: moves.outgoing.length }), tone: "error", onclick: confirmTransfer }}>
+    <ul class="git-paths">{#each deletionPaths as path (path)}<li>{path}</li>{/each}</ul>
+  </Modal>
 </div>
 
 <style>

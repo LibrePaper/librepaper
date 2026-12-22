@@ -71,16 +71,16 @@ export async function chooseLocalRepository(project) {
  * interrupted and `retryConnection` settles it first.
  * @param {string} project
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true } } | { stopped: "conflicts", status: object }>} */
-export async function pullConnection(project) {
-  const response = await send("POST", route("pull"), { jsonBody: { project } });
+export async function pullConnection(project, reviewToken = "") {
+  const response = await send("POST", route("pull"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) } });
   return response.json();
 }
 
 /** Sends the project's named versions to the repository.
  * @param {string} project
  * @returns {Promise<{ status: object, pushed: "pushed" | "up-to-date" } | { stopped: "conflicts", status: object }>} */
-export async function pushConnection(project) {
-  const response = await send("POST", route("push"), { jsonBody: { project } });
+export async function pushConnection(project, reviewToken = "") {
+  const response = await send("POST", route("push"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) } });
   return response.json();
 }
 
@@ -98,8 +98,8 @@ export async function retryConnection(project) {
  * `incoming` is the side being merged in and `current` is the branch; the
  * older `project` and `repository` keep their meaning.
  * @param {string} project @param {string} path @param {"project" | "repository" | "incoming" | "current"} keep @param {string} [revision] */
-export async function resolveConnection(project, path, keep, revision) {
-  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}) };
+export async function resolveConnection(project, path, keep, revision, reviewToken) {
+  const jsonBody = { project, path, keep, ...(revision ? { revision } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) };
   const needsPanel = keep === "incoming" || keep === "current" || Boolean(revision);
   const response = await send("POST", route("resolve"), needsPanel ? { jsonBody, since: PANEL_SINCE } : { jsonBody });
   return response.json();
@@ -138,8 +138,8 @@ export async function checkConnection(project, branch = "") {
  * `keep: "merge"` once they are resolved.
  * @param {string} project @param {"repository" | "project" | "merge"} keep @param {string} [branch]
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, origin: "pushed" | "up-to-date" | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function firstSyncConnection(project, keep, branch = "") {
-  const response = await send("POST", route("first-sync"), { jsonBody: branch ? { project, keep, branch } : { project, keep }, since: PANEL_SINCE });
+export async function firstSyncConnection(project, keep, branch = "", reviewToken = "") {
+  const response = await send("POST", route("first-sync"), { jsonBody: { project, keep, ...(branch ? { branch } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -149,8 +149,8 @@ export async function firstSyncConnection(project, keep, branch = "") {
  * local folder is refused instead, with the paths that changed.
  * @param {string} project @param {string} [message] the name of the version sent to the project
  * @returns {Promise<{ status: object, pushed: { files: number } | { nothing: true }, merged_project: boolean, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toProjectConnection(project, message = "") {
-  const response = await send("POST", route("to-project"), { jsonBody: message ? { project, message } : { project }, since: PANEL_SINCE });
+export async function toProjectConnection(project, message = "", reviewToken = "") {
+  const response = await send("POST", route("to-project"), { jsonBody: { project, ...(message ? { message } : {}), ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -159,8 +159,8 @@ export async function toProjectConnection(project, message = "") {
  * answers `compare_url` for the pull request.
  * @param {string} project @param {"branch" | "review"} [target]
  * @returns {Promise<{ status: object, merged: "fast-forward" | "merged" | "up-to-date", pushed: "pushed" | "up-to-date" | null, target: "branch" | "review", compare_url: string | null, steps: Step[] } | { stopped: "conflicts", status: object, steps: Step[] }>} */
-export async function toRepositoryConnection(project, target = "branch") {
-  const response = await send("POST", route("to-repository"), { jsonBody: { project, target }, since: PANEL_SINCE });
+export async function toRepositoryConnection(project, target = "branch", reviewToken = "") {
+  const response = await send("POST", route("to-repository"), { jsonBody: { project, target, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -190,8 +190,8 @@ export function panelSupported() {
 
 /** Abandons the merge that stopped at conflicts. Answers the status.
  * @param {string} project */
-export async function abortConnection(project) {
-  const response = await send("POST", route("abort"), { jsonBody: { project }, since: PANEL_SINCE });
+export async function abortConnection(project, reviewToken = "") {
+  const response = await send("POST", route("abort"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 
@@ -199,8 +199,8 @@ export async function abortConnection(project) {
  * left is refused with a 409 `conflicts` and its `paths`; a hook or signing
  * failure leaves the merge as it is. Answers the status.
  * @param {string} project */
-export async function commitConnection(project) {
-  const response = await send("POST", route("commit"), { jsonBody: { project }, since: PANEL_SINCE });
+export async function commitConnection(project, reviewToken = "") {
+  const response = await send("POST", route("commit"), { jsonBody: { project, ...(reviewToken ? { review_token: reviewToken } : {}) }, since: PANEL_SINCE });
   return response.json();
 }
 

@@ -387,7 +387,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// for a remote, merges origin and pushes the branch to origin, or to the
   /// review branch with `target` "review". A stop at conflicts is settled one
   /// file at a time, then resumed with the same target.
-  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch") => transfer("to-repository", "to-repository", "pull", true, () => api.toRepositoryConnection(project, target), (answer) => {
+  const pushRepository = (/** @type {"branch" | "review"} */ target = "branch") => {
+    const reviewToken = current.check?.review_token || "";
+    return transfer("to-repository", "to-repository", "pull", true, () => api.toRepositoryConnection(project, target, reviewToken), (answer) => {
     const pushed = answer.pushed === "pushed";
     const moved = answer.merged === "merged" || answer.merged === "fast-forward";
     const result = pushed ? (target === "review" ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed())
@@ -395,15 +397,19 @@ export function createWebConnection({ api = routes, project, flush = async () =>
       : answer.merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward()
       : m.web_connection_repository_up_to_date();
     return { result, last: finished("to-repository", answer, 0, !pushed && !moved) };
-  }, () => pushRepository(target));
+    }, () => pushRepository(target));
+  };
 
   /// Pull from repository: sends the branch's changes to the project as one
   /// version, after merging origin for a remote. `message` names the version;
   /// without it the commit summary does.
-  const pullRepository = (/** @type {string} */ message = "") => transfer("to-project", "to-project", "push", true, () => api.toProjectConnection(project, message), (answer) => {
+  const pullRepository = (/** @type {string} */ message = "") => {
+    const reviewToken = current.check?.review_token || "";
+    return transfer("to-project", "to-project", "push", true, () => api.toProjectConnection(project, message, reviewToken), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing(), last: finished("to-project", answer, files, files === 0) };
-  }, () => pullRepository(message));
+    }, () => pullRepository(message));
+  };
 
   /// Reads one file of a move for the file view. It is not an action: it runs
   /// while a check is busy and does not set busy. Resolves to the answer, or to
@@ -432,17 +438,20 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// Does the first sync, keeping the repository's files, the project's, or
   /// merging line by line. After conflicts are settled it is called again with
   /// "merge" to finish.
-  const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => transfer("first-sync", "first-sync", "push", true, () => api.firstSyncConnection(project, keep, branch), (answer) => {
+  const firstSync = (/** @type {"repository" | "project" | "merge"} */ keep, /** @type {string} */ branch = "") => {
+    const reviewToken = current.check?.review_token || "";
+    return transfer("first-sync", "first-sync", "push", true, () => api.firstSyncConnection(project, keep, branch, reviewToken), (answer) => {
     const files = Number(answer.pushed?.files) || 0;
     return { result: files ? m.web_connection_first_sync_files({ count: files }) : m.web_connection_first_sync_done(), last: finished("first-sync", answer, files, files === 0) };
-  }, () => firstSync("merge"));
+    }, () => firstSync("merge"));
+  };
 
   /// Abandons the merge that stopped at conflicts, and the transfer it was
   /// going to resume.
   const abortMerge = () => run("abort", logged(async () => {
     repeat = null;
     set({ refusal: null, result: null, stopped: null, resume: null });
-    const status = await api.abortConnection(project);
+    const status = await api.abortConnection(project, current.status?.merge_review_token || current.check?.review_token || "");
     set({ status, result: m.web_connection_aborted(), last: finished("abort", { status }, 0, false) });
     try {
       await loadCheck();
@@ -463,7 +472,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let after = null;
     await run("commit", logged(async () => {
       set({ refusal: null, result: null });
-      const status = await api.commitConnection(project);
+      const status = await api.commitConnection(project, current.status?.merge_review_token || current.check?.review_token || "");
       after = status;
       set({ status, result: MERGED, last: finished("merge", { status }, 0, false), stopped: null });
       try {
@@ -514,8 +523,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     let resolved = false;
     await run("resolve", async () => {
       settled(revision
-        ? await api.resolveConnection(project, path, keep, revision)
-        : await api.resolveConnection(project, path, keep));
+        ? await api.resolveConnection(project, path, keep, revision, current.status?.merge_review_token || current.check?.review_token || "")
+        : await api.resolveConnection(project, path, keep, undefined, current.status?.merge_review_token || current.check?.review_token || ""));
       resolved = true;
     }, "merge");
     return resolved;

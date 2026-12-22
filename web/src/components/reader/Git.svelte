@@ -49,7 +49,7 @@
              tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
     {#if hasDropbox}
       <header>{@render picker()}</header>
-      <Dropbox {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} />
+      <Dropbox {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} {onfile} />
     {/if}
     {#if provider === "git"}
       <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} {tab} />
