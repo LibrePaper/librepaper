@@ -8,7 +8,7 @@ import { createSync } from "./orchestrator.js";
 /** @typedef {{
  *   id: string,
  *   name: string,
- *   createAdapter: (context: any) => any,
+ *   createAdapter: (context: any) => import("./contract.js").SyncAdapter,
  *   available?: (context: any) => boolean,
  *   preferred?: (context: any) => boolean,
  *   keepMounted?: boolean,
@@ -51,6 +51,7 @@ export function selectSyncProvider(available, wanted, context) {
     ?? available[0];
 }
 
+/** @param {SyncProviderDefinition} definition @param {any} context */
 export function createProviderSync(definition, context) {
   return createSync(definition.createAdapter(context));
 }
