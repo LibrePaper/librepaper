@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use librepaper_base::digest::Digest;
+use librepaper_base::paths::nfc;
 use serde::{Deserialize, Serialize};
 
 use crate::client::Snapshot;
@@ -438,10 +439,34 @@ impl DiskReview {
             .chain(here.files.keys())
             .collect();
         let mut excluded = here.unavailable(dir, known.iter().copied());
+        let agreed_case_names: BTreeSet<String> = here
+            .files
+            .iter()
+            .filter(|(path, file)| {
+                !excluded.contains(*path)
+                    && web.files.get(*path).is_some_and(|record| {
+                        record.kind == file.kind && record.sha == file.sha
+                    })
+            })
+            .map(|(path, _)| path.to_lowercase())
+            .collect();
         let mut blocked = BTreeMap::new();
         let mut case_names = BTreeMap::new();
         for path in known {
             if here.excludes(path) {
+                continue;
+            }
+            let live = web.files.contains_key(path) || here.files.contains_key(path);
+            let folded = path.to_lowercase();
+            if !live
+                && excluded.contains(path)
+                && agreed_case_names.contains(&folded)
+                && checked_target(dir, path).is_ok()
+                && missing_spelling(dir, path).unwrap_or(false)
+            {
+                // On a case-insensitive volume the old spelling can still
+                // resolve to the newly agreed file. Check directory entries.
+                excluded.remove(path);
                 continue;
             }
             let reason = match rules.check(path) {
@@ -468,7 +493,11 @@ impl DiskReview {
             if let Some(reason) = reason {
                 blocked.insert(path.clone(), reason);
             }
-            if let Some(other) = case_names.insert(path.to_lowercase(), path) {
+            // An absent baseline entry can outlive a case-only rename.
+            if !live && !excluded.contains(path) {
+                continue;
+            }
+            if let Some(other) = case_names.insert(folded, path) {
                 blocked.insert(
                     other.clone(),
                     format!("{other} differs from {path} only by case"),
@@ -533,6 +562,27 @@ impl DiskReview {
         state.files.retain(|path, _| keep(path));
         state.uncertain.retain(keep);
     }
+}
+
+fn missing_spelling(dir: &Path, path: &str) -> std::io::Result<bool> {
+    let mut parent = dir.to_path_buf();
+    for part in path.split('/') {
+        let mut matching = None;
+        for entry in std::fs::read_dir(&parent)? {
+            let entry = entry?;
+            if entry.file_name().to_str().is_some_and(|name| nfc(name) == part) {
+                if matching.is_some() {
+                    return Ok(false);
+                }
+                matching = Some(entry.path());
+            }
+        }
+        let Some(entry) = matching else {
+            return Ok(true);
+        };
+        parent = entry;
+    }
+    Ok(false)
 }
 
 #[cfg(test)]
@@ -644,6 +694,30 @@ mod tests {
         .unwrap();
         assert_eq!(diff.old_text.as_deref(), Some("edited on the web\n"));
         assert_eq!(diff.new_text.as_deref(), Some("same\n"));
+    }
+
+    #[tokio::test]
+    async fn case_only_rename_recovers_when_both_sides_use_the_new_spelling() {
+        let fixture = Fixture::new(&[("Paper.tex", "original\n")]).await;
+        fixture.check().await;
+        fixture.remove("Paper.tex");
+        fixture.put("paper.tex", "original\n");
+
+        let comparison = fixture.check().await;
+        assert_eq!(comparison.rows.len(), 2);
+        assert!(comparison
+            .rows
+            .iter()
+            .all(|row| row.kind == FolderRowKind::Blocked));
+
+        fixture.fake.set_current(files(&[("paper.tex", "original\n")]));
+        let comparison = fixture.check().await;
+        assert!(comparison.rows.is_empty());
+        let state = fixture.store.load().unwrap().unwrap();
+        assert!(state.files.contains_key("paper.tex"));
+        assert!(!state.files.contains_key("Paper.tex"));
+        assert_eq!(fixture.read("paper.tex"), "original\n");
+        assert!(fixture.fake.posted().is_empty());
     }
 
     #[tokio::test]
