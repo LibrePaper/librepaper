@@ -4052,6 +4052,7 @@
   "syncprovider_version": "Pull aus {target}",
   "syncprovider_connect_failed": "Verbindung zum Synchronisierungsziel fehlgeschlagen.",
   "syncprovider_disconnect_failed": "Das Synchronisierungsziel konnte nicht getrennt werden.",
+  "syncprovider_permission_denied": "Du hast keine Berechtigung, auf das Synchronisierungsziel zuzugreifen.",
   "syncprovider_status_failed": "Die Verbindung zum Synchronisierungsziel konnte nicht abgefragt werden.",
   "syncprovider_preview_failed": "Änderungen konnten nicht geprüft werden.",
   "syncprovider_history_unavailable": "Für dieses Synchronisierungsziel ist kein Verlauf verfügbar.",

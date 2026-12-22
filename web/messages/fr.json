@@ -4052,6 +4052,7 @@
   "syncprovider_version": "Récupéré depuis {target}",
   "syncprovider_connect_failed": "Impossible de se connecter à la cible de synchronisation.",
   "syncprovider_disconnect_failed": "Impossible de déconnecter la cible de synchronisation.",
+  "syncprovider_permission_denied": "Vous n’avez pas l’autorisation d’accéder à la cible de synchronisation.",
   "syncprovider_status_failed": "Impossible de lire l’état de la connexion à la cible de synchronisation.",
   "syncprovider_preview_failed": "Impossible de vérifier les modifications.",
   "syncprovider_history_unavailable": "L’historique est indisponible pour cette cible de synchronisation.",

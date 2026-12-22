@@ -4031,6 +4031,7 @@
   "syncprovider_version": "{target}からプル",
   "syncprovider_connect_failed": "同期先に接続できませんでした。",
   "syncprovider_disconnect_failed": "同期先との接続を解除できませんでした。",
+  "syncprovider_permission_denied": "同期先にアクセスする権限がありません。",
   "syncprovider_status_failed": "同期先の接続状態を取得できませんでした。",
   "syncprovider_preview_failed": "変更を確認できませんでした。",
   "syncprovider_history_unavailable": "この同期先の履歴は利用できません。",
