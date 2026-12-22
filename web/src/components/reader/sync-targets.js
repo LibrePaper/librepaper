@@ -1,34 +1,41 @@
+import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
+import { createDropboxAdapter } from "../../lib/sync/dropbox.js";
+import { createFolderAdapter } from "../../lib/sync/folder.js";
 import { m } from "../../lib/paraglide/messages.js";
-import { syncProviders } from "../../lib/sync/providers.js";
 import DropboxConnection from "./DropboxConnection.svelte";
 import FolderConnection from "./FolderConnection.svelte";
 import GitWeb from "./git/GitWeb.svelte";
 
-// What each target adds to the shared panel, SyncProvider.svelte. A target
-// needs nothing here: every field has a generic default.
+// The three places a project syncs with, in the order the picker lists them.
+// Git has a panel of its own; the other two share SyncFiles.svelte.
 
 /** @typedef {{
- *   name?: () => string,
- *   changed?: () => string,
- *   push?: (inputs: {count: number}) => string,
- *   deleteThere?: (inputs: {count: number}) => string,
- *   version?: () => string,
- *   diff?: () => string,
- *   empty?: () => string,
- *   pendingMissing?: () => string,
+ *   changed: () => string,
+ *   push: (inputs: {count: number}) => string,
+ *   deleteThere: (inputs: {count: number}) => string,
+ *   version: () => string,
+ *   diff: () => string,
+ *   empty: () => string,
  * }} Labels
  * `status` is merged into the target's status, where it can block the panel.
  * `stale` ends the comparison on screen.
  * @typedef {{message?: string, paths?: string[], status?: Record<string, any>, stale?: boolean}} Explanation
- * `component` replaces the whole panel. `connection` is drawn above the
- * comparison, in place of the Connect and Disconnect buttons.
+ * `connection` is drawn above the comparison. `explain` reads a failure.
  * @typedef {{
- *   component?: import("svelte").Component<any>,
- *   connection?: import("svelte").Component<any>,
- *   explain?: (failure: any) => Explanation | null,
- *   labels?: Labels,
- * }} SyncProviderUI
- * @typedef {import("../../lib/sync/providers.js").SyncProviderDefinition & SyncProviderUI} PanelSyncProvider
+ *   id: string,
+ *   name: () => string,
+ *   available: (context: {desktop: boolean}) => boolean,
+ *   createAdapter: (context: any) => import("../../lib/sync/contract.js").SyncAdapter,
+ *   connection: import("svelte").Component<any>,
+ *   explain: (failure: any) => Explanation | null,
+ *   labels: Labels,
+ * }} FileTarget
+ * @typedef {{
+ *   id: string,
+ *   name: () => string,
+ *   available: (context: {desktop: boolean}) => boolean,
+ *   component: import("svelte").Component<any>,
+ * }} GitTarget
  */
 
 /** @param {any} failure @returns {Explanation | null} */
@@ -65,28 +72,33 @@ function explainDropbox(failure) {
   }
 }
 
-/** @type {Map<string, SyncProviderUI>} */
-const custom = new Map([
-  ["git", { component: GitWeb, labels: { name: m.panels_git } }],
-  ["folder", {
+/** @type {(GitTarget | FileTarget)[]} */
+export const syncTargets = [
+  { id: "git", name: m.panels_git, available: () => true, component: GitWeb },
+  {
+    id: "folder",
+    name: m.localfolder_title,
+    available: ({ desktop }) => desktop,
+    createAdapter: createFolderAdapter,
     connection: FolderConnection,
     explain: explainFolder,
     labels: {
-      name: m.localfolder_title,
       changed: m.syncfolderchanges_changed,
       push: m.syncfolderchanges_push,
       deleteThere: m.syncfolderreview_delete,
       version: m.localfolder_version,
       diff: m.localfolder_diff,
       empty: m.localfolder_empty_target,
-      pendingMissing: m.localfolder_pending_missing,
     },
-  }],
-  ["dropbox", {
+  },
+  {
+    id: "dropbox",
+    name: m.dropbox_title,
+    available: () => dropboxConfigured,
+    createAdapter: createDropboxAdapter,
     connection: DropboxConnection,
     explain: explainDropbox,
     labels: {
-      name: m.dropbox_title,
       changed: m.sync_changed_dropbox,
       push: m.sync_push_dropbox,
       deleteThere: m.dropbox_delete_there,
@@ -94,25 +106,5 @@ const custom = new Map([
       diff: m.dropbox_diff_remote,
       empty: m.sync_empty_target,
     },
-  }],
-]);
-
-/** @type {PanelSyncProvider[]} */
-export const providersWithUI = syncProviders.map((entry) => ({ ...entry, ...custom.get(entry.id) }));
-
-/** @param {PanelSyncProvider} entry */
-export function providerLabels(entry) {
-  const name = entry.labels?.name ?? (() => entry.name);
-  return {
-    id: entry.id,
-    name,
-    changed: () => m.syncfolderchanges_target_changed({ target: name() }),
-    push: ({ count }) => m.syncfolderchanges_target_push({ count, target: name() }),
-    deleteThere: ({ count }) => m.syncfolderreview_target_delete({ count, target: name() }),
-    version: () => m.syncprovider_version({ target: name() }),
-    diff: name,
-    empty: () => m.syncprovider_empty_target({ target: name() }),
-    pendingMissing: m.localfolder_pending,
-    ...entry.labels,
-  };
-}
+  },
+];

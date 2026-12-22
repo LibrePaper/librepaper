@@ -1,13 +1,14 @@
 <script>
-  // The panel of every sync target but Git. It compares the project with the
-  // target, moves what the person picks, and shows the history and the ignore
-  // rules. What only one target has (its way in, its failures, its words) comes
-  // from its entry in sync-provider-ui.js.
+  // The panel of the two file targets, Local folder and Dropbox. It compares the
+  // project with the target, moves what the person picks, and shows the history
+  // and the ignore rules. What only one target has (its way in, its failures, its
+  // words) comes from its entry in sync-targets.js.
   import { untrack } from "svelte";
   import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import { since } from "../../lib/dates.js";
   import { locale } from "../../lib/locale.js";
   import { m } from "../../lib/paraglide/messages.js";
+  import { createSync } from "../../lib/sync/orchestrator.js";
   import Icon from "../Icon.svelte";
   import IconButton from "../IconButton.svelte";
   import GitActivity from "./git/GitActivity.svelte";
@@ -16,11 +17,13 @@
 
   let {
     active = true, open = false, tab = "sync", project, slug, linkKey, desktop = false, connection = null,
-    revision = "", pending = false, onfile = null, onhistory = null, definition, labels, makeSync,
+    revision = "", pending = false, onfile = null, onhistory = null, target,
   } = $props();
 
-  const sync = untrack(() => makeSync({ project, slug, linkKey }));
-  const { capabilities } = sync;
+  // Made once: a sign-in may live in it.
+  const sync = untrack(() => createSync(target.createAdapter({ project, slug, linkKey })));
+  // SyncFolderChanges names the target and its radio groups by these.
+  const labels = $derived({ id: target.id, name: target.name, ...target.labels });
 
   // The target's answer to status(), null until it is known.
   let status = $state.raw(null);
@@ -42,16 +45,16 @@
   let now = $state(Date.now());
   let versionName = $state(untrack(() => labels.version()));
 
-  const Connection = $derived(definition.connection);
+  const Connection = $derived(target.connection);
   // The one thing that keeps the target from being used.
   const blocker = $derived(!status?.connected ? "disconnected"
     : status.signed_in === false ? "signed-out"
       : status.pending_id ? "pending"
         : status.missing ? "missing" : "");
   const stale = $derived(Boolean(snapshot) && (pending || reviewedRevision !== revision));
-  const disabled = $derived(Boolean(busy || blocker || pending || stale || snapshot?.unavailable));
+  const disabled = $derived(Boolean(busy || blocker || pending || stale));
   // A target that recovers by itself offers its pending transfer instead.
-  const canRetry = $derived(Boolean(progress) && capabilities.retry && !capabilities.recover && !refused && !disabled);
+  const canRetry = $derived(Boolean(progress) && !sync.recover && !refused && !disabled);
   // A failure left no comparison, and none is coming.
   const stopped = $derived(Boolean(error) && !busy
     && (!status || !(blocker || snapshot || checkWanted || canRetry)));
@@ -88,7 +91,7 @@
   /** What a failure means here, in the target's own reading of it first.
    * @param {any} failure @param {string} fallback */
   function describe(failure, fallback) {
-    const told = definition.explain?.(failure) ?? {};
+    const told = target.explain(failure) ?? {};
     const outdated = Boolean(told.stale || failure?.stale === true || failure?.code === "stale");
     // The blocker and the progress line already say these.
     const said = (told.status && status?.connected) || failure?.name === "AbortError";
@@ -136,8 +139,7 @@
 
   async function readStatus() {
     try {
-      // A target with nothing to connect has no status.
-      status = await sync.status() ?? { connected: true };
+      status = await sync.status();
     } catch (failure) {
       status = null;
       fail(describe(failure, m.syncprovider_status_failed()));
@@ -210,7 +212,7 @@
         settling = pull;
       } finally {
         // The target knows whether the transfer is still pending.
-        if (capabilities.recover) await readStatus();
+        if (sync.recover) await readStatus();
       }
     }, m.dropbox_failed());
   }
@@ -266,21 +268,9 @@
 {#if active}
   <Tabs.Content value="sync">
     <section class="sync-target" aria-label={labels.name()}>
-      {#if status && Connection}
+      {#if status}
         <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {connect} {disconnect}
           login={connection ? login : null} onfailure={(failure) => fail(describe(failure, m.syncprovider_connect_failed()))} {refreshButton} />
-      {:else if status}
-        <div class="sync-target-controls">
-          {#if !status.connected}
-            <button type="button" class="btn btn-sm lp-control-brand" disabled={Boolean(busy)} onclick={() => connect()}>{m.gitweb_connect()}</button>
-          {:else}
-            {@render refreshButton()}
-            {#if capabilities.disconnect}
-              <button type="button" class="btn btn-sm" disabled={Boolean(busy) || blocker === "pending"} onclick={() => disconnect()}>{m.gitweb_disconnect()}</button>
-            {/if}
-          {/if}
-        </div>
-        {#if blocker === "signed-out" || blocker === "missing"}<p class="lp-text-error" role="alert">{m.syncprovider_unavailable()}</p>{/if}
       {/if}
       <div class="sync-target-body">
         {#if !blocker && pending}<p class="lp-text-warning" role="status">{m.readerb_edits_unsaved()}</p>
@@ -302,22 +292,20 @@
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={refresh}>{m.common_retry()}</button>
         {/if}
         {#if blocker === "pending"}
-          <p role="alert">{status.missing ? labels.pendingMissing() : m.localfolder_pending()}</p>
+          <p role="alert">{status.missing ? m.localfolder_pending_missing() : m.localfolder_pending()}</p>
           <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={Boolean(busy)}
             onclick={() => retry(status.pending_id)}>{m.common_retry()}</button>
         {/if}
-        {#if snapshot?.unavailable}
-          <p class="lp-text-error" role="alert">{m.syncprovider_unavailable()}</p>
-        {:else if snapshot && !snapshot.rows.length && !stale}
+        {#if snapshot && !snapshot.rows.length && !stale}
           <div class="sync-target-empty"><Icon name="circle-check" size={16} /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>
         {:else if snapshot?.rows.length}
           {#if snapshot.rows.some((row) => row.kind === "blocked")}<p class="lp-text-error" role="alert">{m.dropbox_blocked_files()}</p>{/if}
           {#if snapshot.emptyTarget}<p class="lp-text-warning" role="alert">{labels.empty()}</p>{/if}
         {/if}
         <SyncFolderReview {sync} {snapshot} {labels} {disabled} {progress} bind:versionName
-          onDiff={capabilities.read && onfile ? showDiff : undefined}
+          onDiff={onfile ? showDiff : undefined}
           onApply={(plan) => transfer((options) => sync.apply(plan, options), plan.direction === "toProject")}
-          onCancel={capabilities.cancel ? () => sync.cancel() : undefined}
+          onCancel={sync.cancellable ? () => sync.cancel() : undefined}
           onRetry={canRetry ? () => retry(progress.operationId) : undefined} />
       </div>
       {#if status?.connected}
@@ -332,17 +320,13 @@
   </Tabs.Content>
   <Tabs.Content value="history">
     <div class="sync-target-history">
-      {#if capabilities.history}
-        <GitActivity status={null} entries={history} {now} {onhistory} />
-      {:else}
-        <p>{m.syncprovider_history_unavailable()}</p>
-      {/if}
+      <GitActivity status={null} entries={history} {now} {onhistory} />
     </div>
   </Tabs.Content>
   <Tabs.Content value="ignore">
     <SyncIgnore active={tab === "ignore"} disabled={Boolean(busy) || blocker === "pending"}
-      identity={JSON.stringify([project, definition.id, status?.account, status?.root])} target={status?.root || labels.name()}
-      unavailable={!status?.connected || status.missing ? m.syncignore_connect() : capabilities.ignore ? "" : m.syncprovider_ignore_unavailable()}
+      identity={JSON.stringify([project, target.id, status?.account, status?.root])} target={status?.root || labels.name()}
+      unavailable={!status?.connected || status.missing ? m.syncignore_connect() : ""}
       read={() => sync.readIgnore()} save={saveIgnore} />
   </Tabs.Content>
 {/if}
@@ -352,7 +336,6 @@
   .sync-target { overflow: hidden; }
   .sync-target-body, .sync-target-history { overflow: auto; overflow-wrap: anywhere; }
   .sync-target > :global(.btn), .sync-target-body > .btn { align-self: flex-start; }
-  .sync-target-controls { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); }
   .sync-target-empty { display: grid; justify-items: center; gap: var(--spacing); margin: auto; color: var(--panel-muted); text-align: center; }
   .sync-target-empty :global(svg) { color: var(--color-success-text); }
 </style>
