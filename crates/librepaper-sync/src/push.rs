@@ -438,7 +438,7 @@ pub async fn push(
     store: &dyn StateStore,
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
-    push_inner(client, dir, store, options, None, None).await
+    push_inner(client, dir, store, options, None).await
 }
 
 /// Sends only the committed source and checked project snapshot that were approved.
@@ -448,9 +448,13 @@ pub async fn push_reviewed(
     store: &dyn StateStore,
     options: &PushOptions,
     revision: &str,
-    deletions: Option<&[String]>,
+    deletions: &[String],
 ) -> Result<PushOutcome, Error> {
-    push_inner(client, dir, store, options, Some(revision), deletions).await
+    let reviewed = Reviewed {
+        revision,
+        deletions,
+    };
+    push_inner(client, dir, store, options, Some(reviewed)).await
 }
 
 async fn push_inner(
@@ -458,15 +462,14 @@ async fn push_inner(
     dir: &Path,
     store: &dyn StateStore,
     options: &PushOptions,
-    revision: Option<&str>,
-    deletions: Option<&[String]>,
+    reviewed: Option<Reviewed<'_>>,
 ) -> Result<PushOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
     if store.repository().is_none() {
         state.bind_directory(dir)?;
         crate::pull::recover_folder_step(dir, store, &mut state)?;
     }
-    if revision.is_some() {
+    if reviewed.is_some() {
         state.refuse_while_pending()?;
     }
     let git = store.repository().map(Git::at);
@@ -559,7 +562,7 @@ async fn push_inner(
         options,
     };
     match context
-        .send(&mut state, source, revision, deletions, || Ok(()))
+        .send(&mut state, source, reviewed, || Ok(()))
         .await?
     {
         PushOutcome::Nothing => Ok(settled.unwrap_or(PushOutcome::Nothing)),
@@ -573,6 +576,14 @@ struct PushSource<'a> {
     changes: &'a LocalChanges,
     bases: &'a BTreeMap<String, String>,
     commit: Option<String>,
+}
+
+/// What a person approved: the project revision to send against and the
+/// files they agreed to remove.
+#[derive(Clone, Copy)]
+struct Reviewed<'a> {
+    revision: &'a str,
+    deletions: &'a [String],
 }
 
 pub(crate) struct PushContext<'a> {
@@ -616,22 +627,18 @@ impl PushContext<'_> {
             bases: &web.texts,
             commit: None,
         };
-        self.send(
-            state,
-            source,
-            Some(revision),
-            Some(&changes.deleted),
-            recheck,
-        )
-        .await
+        let reviewed = Reviewed {
+            revision,
+            deletions: &changes.deleted,
+        };
+        self.send(state, source, Some(reviewed), recheck).await
     }
 
     async fn send(
         &self,
         state: &mut State,
         source: PushSource<'_>,
-        revision: Option<&str>,
-        deletions: Option<&[String]>,
+        reviewed: Option<Reviewed<'_>>,
         recheck: impl Fn() -> Result<(), Error>,
     ) -> Result<PushOutcome, Error> {
         let slug = state.link.slug.clone();
@@ -651,7 +658,7 @@ impl PushContext<'_> {
             if plan.is_empty() {
                 return Ok(PushOutcome::Nothing);
             }
-            if let Some(deletions) = deletions {
+            if let Some(Reviewed { deletions, .. }) = reviewed {
                 let unexpected: Vec<String> = plan
                     .delete
                     .iter()
@@ -680,7 +687,7 @@ impl PushContext<'_> {
                 sync["author"] = json!(author);
             }
             let actor = self.client.actor().await?;
-            if let Some(revision) = revision {
+            if let Some(Reviewed { revision, .. }) = reviewed {
                 if crate::preview::project_revision(self.client, &state.link).await? != revision {
                     return Err(Error::ReviewStale);
                 }

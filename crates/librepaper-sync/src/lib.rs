@@ -35,8 +35,8 @@ pub use client::Client;
 pub use error::Error;
 pub use files::{FileRecord, Kind};
 pub use folder::{
-    apply_folder, compare_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison,
-    FolderDiff, FolderDirection, FolderRow, FolderRowKind,
+    apply_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison, FolderDiff,
+    FolderDirection, FolderRow, FolderRowKind,
 };
 pub use git::check_merge_ignored;
 pub use link::Link;
