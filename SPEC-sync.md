@@ -129,16 +129,16 @@ command depends on them.
 
 | Piece | Where | State |
 | --- | --- | --- |
-| Git panel | `web/src/components/reader/Git.svelte`, `git/*` | Incoming and Outgoing lists, Pull, Push, first sync, history |
+| Git panel | `web/src/components/reader/Git.svelte`, `git/*` | Sync, History and Ignore tabs, branch selection, reviewed transfers |
 | Git controller | `web/src/lib/reader/web-connection.svelte.js` | Check, transfers, conflicts, sign-in, retry |
 | Last push received | `web/src/lib/reader/web-git.svelte.js` | Works on the website, including for the GitHub Action |
 | Conflict editor | `git/GitConflictWorkspace.svelte` | Line-level, for merges Git has stopped |
 | Diff viewer | `git/GitFileWorkspace.svelte`, `MergeEditor.svelte` | Read-only comparison in the editor area |
 | Dropbox client | #168, `web/src/lib/dropbox/api.js` | OAuth with PKCE, list, download, upload, delete, all checked by revision |
-| Dropbox comparison | #168, `web/src/lib/dropbox/plan.js` | Three-way comparison by hash |
-| Dropbox transfer | #168, `web/src/lib/dropbox/transfer.js` | One "sync" that moves files both ways |
+| Dropbox comparison | #168, `web/src/lib/dropbox/plan.js` | Three-way comparison, with Dropbox identity and revision checks in transfer.js |
+| Dropbox transfer | #168, `web/src/lib/dropbox/transfer.js` | Separate reviewed pulls and pushes, revision checks, progress on partial writes |
 | Desktop connections | `crates/librepaper-companion/src/local/service/connection*.rs` | Git only: a managed clone, or a chosen repository |
-| Sync engine | `crates/librepaper-sync` | Handles plain folders, used only by the command line |
+| Sync engine | `crates/librepaper-sync` | Shared Git and CLI sync engine, with plain folders available through the CLI |
 | Checked project writes | `POST /api/documents/{slug}/source-change` | All or nothing, refuses stale files |
 
 ### Problems in the current code this design must solve
@@ -153,9 +153,9 @@ command depends on them.
    [9.1](#91-configuration).
 3. **#168 downloads every project asset on each check** in order to compute
    Dropbox's hash. See [9.6](#96-check).
-4. **#168 keeps one hash per file as its baseline.** The server stores text with
-   LF line endings. A Dropbox file with CRLF endings would never match and would
-   show as changed after every sync. See [7.2](#72-baseline).
+4. **Dropbox baselines are local to each browser.** The browser records both
+   the canonical text hash and the original Dropbox hash, ID and revision.
+   Another browser needs its own comparison. See §10.
 5. **The desktop app refuses a folder that is not a Git repository.** See
    [12](#12-folder-on-this-computer).
 
@@ -446,7 +446,7 @@ skip, exclusion or failed read never advances agreement. On interruption,
 retain the prior agreement and enough progress to report completed and pending
 operations. A replay must be bound to the same reviewed request and must not
 silently accept a different payload. Renames preserve identity when supported.
-when destinations collide, vacate them as a group and verify the final
+When destinations collide, vacate them as a group and verify the final
 path-to-identity mapping before commit.
 
 Rollback guarantees depend on the adapter. A local filesystem adapter should
@@ -457,11 +457,11 @@ report each completed write and resume only unfinished writes after a fresh
 version check. Git keeps its commit/lease checks and must bind approval to the
 tree that will be transferred. These are requirements for a safe implementation.
 Adapter rollback support varies; shipped behavior and known gaps are documented
-in §5.
+in the following section.
 
 ### Implemented safeguards and recovery evidence
 
-This section describes behavior currently shipped in the sync implementation.
+This section describes the implementation on the development branch.
 The requirements above describe the complete contract; this list does not
 claim that every target has transactional rollback.
 
@@ -503,6 +503,8 @@ claim that every target has transactional rollback.
 | --- | --- | --- |
 | Shared classification cases | `shared_sync_contract_matches_folder_reconciliation` in `crates/librepaper-sync/src/pull.rs`; “Dropbox planner follows the shared sync contract” in `web/tests/unit/dropbox-plan.mjs` | `cargo nextest run -p librepaper-sync`; `cd web && node --test tests/unit/dropbox-plan.mjs` |
 | Excluded paths stay out of folder writes and agreement | `a_folder_pull_never_writes_or_records_an_excluded_path` and `a_folder_file_the_scan_skips_is_not_written_over_by_the_web` in `crates/librepaper-sync/src/pull.rs` | `cargo nextest run -p librepaper-sync` |
+| Changed Git tips and unconfirmed deletions stop the transfer | `a_reviewed_origin_transfer_refuses_a_new_tip_and_accepts_the_compared_tip` and `a_local_project_deletion_requires_confirmation_before_merging` | `cargo nextest run -p librepaper-companion` |
+| Dropbox restores, empty targets, CRLF and stable-ID moves | `web/tests/unit/dropbox-transfer.mjs` | `cd web && node --experimental-transform-types --test tests/unit/dropbox-transfer.mjs` |
 | Merge actions reject changed index state and accept refreshed status tokens | `commit_requires_the_current_reviewed_merge_index` and `abort_requires_the_current_reviewed_merge_index` in companion connection tests | `cargo nextest run -p librepaper-companion` |
 | Replay receipt survives history trim and expired keys require new evidence | `a_replayed_dropbox_import_returns_both_labels_after_history_trim` and `a_source_change_does_not_admit_an_expired_operation_without_evidence` in `crates/librepaper-server/src/server/source_change_tests.rs` | `tools/dev/db test` |
 

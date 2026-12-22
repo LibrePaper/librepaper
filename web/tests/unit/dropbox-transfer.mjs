@@ -342,4 +342,3 @@ test("a reviewed Dropbox move with a stable id becomes a checked project rename"
   assert.deepEqual(requests[0].change.create, []);
   assert.deepEqual((await preview("paper", client, "/folder")).map(({ kind }) => kind), ["same"]);
 });
-
