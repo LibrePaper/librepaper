@@ -115,6 +115,7 @@ pub async fn pull(
     options: &PullOptions,
 ) -> Result<PullOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
+    state.bind_directory(dir)?;
     state.refuse_while_pending()?;
     if state.pin_branch(store.repository(), options.branch.as_deref())? {
         store.save(&state)?;
