@@ -21,7 +21,7 @@
 import * as routes from "../desktop/connections.js";
 import { LOGIN_PENDING } from "../desktop/connections.js";
 import { m } from "../paraglide/messages.js";
-import { createGitAdapter, GIT_PENDING_SEND, gitReviewRequired, legacyGitReview } from "../sync/git.js";
+import { createGitAdapter, GIT_PENDING_SEND, gitPendingId, gitReviewRequired, isGitSendPending, legacyGitReview } from "../sync/git.js";
 import { createSync } from "../sync/orchestrator.js";
 
 // How often the second call is repeated while the desktop app has not yet seen
@@ -102,11 +102,12 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     sync.invalidate();
   }
 
-  function recoverableSend(/** @type {any} */ status) {
-    if (typeof status?.pending_id === "string" && status.pending_id) {
-      pendingId = status.pending_id;
-      if (!current.interrupted) set({ interrupted: INTERRUPTED });
-    } else if (status && "pending_id" in status) {
+  function recoverableSend(/** @type {any} */ status, authoritative = false) {
+    const id = gitPendingId(status);
+    if (id) {
+      if (!current.interrupted || pendingId !== id) set({ interrupted: INTERRUPTED });
+      pendingId = id;
+    } else if (status && (authoritative || adapter.pendingIdSupported())) {
       pendingId = "";
       if (current.interrupted) set({ interrupted: "" });
     }
@@ -126,7 +127,7 @@ export function createWebConnection({ api = routes, project, flush = async () =>
           || previous.url !== status?.url || previous.clone_path !== status?.clone_path || Boolean(previous.merging) !== Boolean(status?.merging));
         if (targetChanged) invalidateCheck();
         set(targetChanged ? { loaded: true, status, check: null, checkedAt: 0 } : { loaded: true, status });
-        recoverableSend(status);
+        recoverableSend(status, Boolean(targetChanged));
       }
       // A signed-out desktop app is signed in again in the background, when
       // the page has a session. Nothing waits for it.
@@ -212,9 +213,9 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// project holds a request that was posted and not confirmed, and every
   /// transfer is refused until it is settled, so the panel offers to retry just
   /// that. Returns whether the error was this one.
-  function interruptedSend(/** @type {any} */ error) {
-    if (error?.status !== 409 || error.body?.reason !== "pending") return false;
-    if (typeof error.body.pending_id === "string") pendingId = error.body.pending_id;
+  function interruptedSend(/** @type {any} */ error, retryId = "") {
+    if (!isGitSendPending(error)) return false;
+    pendingId = gitPendingId(error.body) || retryId;
     set({ interrupted: String(error.body.error || error.message || INTERRUPTED) });
     return true;
   }
@@ -399,11 +400,11 @@ export function createWebConnection({ api = routes, project, flush = async () =>
         const interrupted = interruptedSend(error);
         if (refused(error, side) || interrupted) {
           set({ last: null });
-          if (interrupted && !pendingId && current.status?.features === 3) {
+          if (interrupted && !pendingId && adapter.pendingIdSupported()) {
             try {
-              recoverableSend(await sync.status());
+              recoverableSend(await sync.status(), true);
             } catch {
-              // Older desktop services can still settle the pending send.
+              // Keep the notice while the operation identity is unavailable.
             }
           }
           if ((current.refusal?.reason === "changed" || isStaleReview(error))) {
@@ -557,30 +558,40 @@ export function createWebConnection({ api = routes, project, flush = async () =>
   /// restart the pull or push that was stopped, because that one is refused
   /// until this settles. The person starts it again afterwards, and the line
   /// says so.
-  const retryTransfer = () => run("retry", async () => {
-    set({ refusal: null, result: null });
-    let answer = /** @type {any} */ (null);
-    try {
-      answer = await sync.retry(pendingId || GIT_PENDING_SEND);
-    } catch (error) {
-      if (error?.status === 409 && error.body?.reason === "pending-stale") {
-        try { recoverableSend(await sync.status()); } catch { /* keep the latest known recovery */ }
+  const retryTransfer = () => {
+    const id = pendingId;
+    return run("retry", async () => {
+      set({ refusal: null, result: null });
+      if (!id && adapter.pendingIdSupported()) {
+        recoverableSend(await sync.status(), true);
+        throw gitReviewRequired();
       }
-      if (refused(error, "push")) {
-        set({ last: null });
-        return;
+      let answer = /** @type {any} */ (null);
+      try {
+        answer = await sync.retry(id || GIT_PENDING_SEND);
+      } catch (error) {
+        if (error?.status === 409 && error.body?.reason === "pending-stale") {
+          pendingId = "";
+          try { recoverableSend(await sync.status(), true); } catch { /* a fresh status can recover the identity */ }
+        } else {
+          interruptedSend(error, id);
+        }
+        if (refused(error, "push")) {
+          set({ last: null });
+          return;
+        }
+        throw error;
       }
-      throw error;
-    }
-    const files = filesOf(answer);
-    pendingId = "";
-    set({ status: statusOf(answer), interrupted: "", result: files ? m.web_connection_retry_files({ count: files }) : m.web_connection_retry_nothing(), last: finished("retry", answer, files, files === 0) });
-    try {
-      await loadCheck();
-    } catch {
-      // The interrupted send is settled and the failure belongs to the new check.
-    }
-  }, "retry");
+      const files = filesOf(answer);
+      pendingId = "";
+      set({ status: statusOf(answer), interrupted: "", result: files ? m.web_connection_retry_files({ count: files }) : m.web_connection_retry_nothing(), last: finished("retry", answer, files, files === 0) });
+      try {
+        await loadCheck();
+      } catch {
+        // The interrupted send is settled and the failure belongs to the new check.
+      }
+    }, "retry");
+  };
 
   /// The status after a file of a merge is settled. The merge is committed
   /// by `commitMerge`, not here.

@@ -448,7 +448,7 @@
         {link.busy === "retry" ? m.gitweb_retry_busy() : m.gitweb_retry_transfer()}
       </button>
     {/if}
-    {#if link.problem && blocker !== "interrupted"}
+    {#if link.problem}
       <p class="git-health lp-text-error" role="alert"><Icon name="triangle-alert" size={14} /><span>{link.problem}</span></p>
     {/if}
   </div>
