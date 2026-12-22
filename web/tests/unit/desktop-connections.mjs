@@ -3,9 +3,9 @@
 // refusal arrives.
 import assert from "node:assert/strict";
 import * as client from "../../src/lib/desktop/client.js";
-import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pushConnection, readConflictConnection, readFileConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, switchBranchConnection, toProjectConnection, toRepositoryConnection, panelSupported } from "../../src/lib/desktop/connections.js";
+import { abortConnection, activityConnection, commitConnection, checkConnection, chooseLocalRepository, connectionStatus, connectLocalRepository, connectRepository, disconnectConnection, firstSyncConnection, loginConnection, loginConnectionComplete, pullConnection, pushConnection, readConnectionIgnore, saveConnectionIgnore, readConflictConnection, readFileConnection, resolveConnection, retryConnection, revealConnection, saveConflictConnection, switchBranchConnection, toProjectConnection, toRepositoryConnection, panelSupported } from "../../src/lib/desktop/connections.js";
 
-globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.5.0", protocol: { oldest: 3, current: "3.5.0" } } };
+globalThis.window = { __LIBREPAPER_DESKTOP__: { base: "lp-local://localhost/", version: "3.6.0", protocol: { oldest: 3, current: "3.6.0" } } };
 client._testing.reset();
 
 function response(status, body) {
@@ -21,6 +21,15 @@ client._testing.inject({
 });
 const last = () => calls.at(-1);
 const project = "https://app.example/docs/paper";
+
+const rules = { text: "build/\n", revision: "before" };
+answer = () => response(200, rules);
+assert.deepEqual(await readConnectionIgnore(project), rules);
+assert.deepEqual(last(), { method: "POST", url: "lp-local://localhost/librepaper/local/connections/ignore/read", body: { project } });
+const saved = { text: "*.aux\n", revision: "after" };
+answer = () => response(200, saved);
+assert.deepEqual(await saveConnectionIgnore(project, saved.text, rules.revision), saved);
+assert.deepEqual(last(), { method: "POST", url: "lp-local://localhost/librepaper/local/connections/ignore/save", body: { project, text: saved.text, revision: rules.revision } });
 
 // The status is read from the query, with the page address encoded.
 const connected = { connected: true, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };

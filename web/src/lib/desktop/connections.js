@@ -229,6 +229,24 @@ export async function saveConflictConnection(project, path, text, revision) {
   return response.json();
 }
 
+const IGNORE_SINCE = "3.6.0";
+
+/** Reads the linked repository's root .librepaperignore.
+ * @param {string} project
+ * @returns {Promise<{ text: string, revision: string }>} */
+export async function readConnectionIgnore(project) {
+  const response = await send("POST", route("ignore/read"), { jsonBody: { project }, since: IGNORE_SINCE });
+  return response.json();
+}
+
+/** Saves the rules if the file and branch still match the read.
+ * @param {string} project @param {string} text @param {string} revision
+ * @returns {Promise<{ text: string, revision: string }>} */
+export async function saveConnectionIgnore(project, text, revision) {
+  const response = await send("POST", route("ignore/save"), { jsonBody: { project, text, revision }, since: IGNORE_SINCE });
+  return response.json();
+}
+
 /** Opens the repository folder in the system file manager.
  * @param {string} project
  * @returns {Promise<{ ok: true }>} */

@@ -5,12 +5,13 @@
 //! not the directory is a repository. Of what remains, a path is synced when
 //! the server's path rules accept it and its extension names a text file or an
 //! asset. A file git marks `-librepaper` is left out, and so is a path the
-//! caller names (`exclude`), such as a file a local render wrote into the
+//! caller names (`exclude`) or the root `.librepaperignore` matches, such as a file a local render wrote into the
 //! folder. Everything else is never read, written or deleted.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use librepaper_base::digest::Digest;
 
 use crate::files::{inside, FileRecord, Kind};
@@ -78,7 +79,7 @@ pub(crate) struct Scan {
     /// For a scan of a commit, every path the commit holds, whatever it is.
     committed: Option<BTreeSet<String>>,
     /// The paths the scan was asked to leave out, in the server's spelling.
-    exclude: Vec<String>,
+    exclusions: Exclusions,
 }
 
 impl Scan {
@@ -102,7 +103,7 @@ impl Scan {
     /// Whether the scan was asked to leave `path` out. Unlike a path the walk
     /// merely did not yield, it is not the sync's whether or not it is on disk.
     pub(crate) fn excludes(&self, path: &str) -> bool {
-        excluded(path, &self.exclude)
+        self.exclusions.matches(path)
     }
 
     /// The paths among `paths` that sit in the directory although the scan
@@ -179,6 +180,53 @@ pub(crate) fn excluded(path: &str, exclude: &[String]) -> bool {
     })
 }
 
+const IGNORE_FILE: &str = ".librepaperignore";
+
+struct Exclusions {
+    paths: Vec<String>,
+    patterns: Gitignore,
+}
+
+impl Exclusions {
+    fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
+        // All callers supply project-relative paths, including paths absent
+        // from the checkout and paths read from another commit.
+        let mut builder = GitignoreBuilder::new(".");
+        for (index, line) in contents.lines().enumerate() {
+            builder
+                .add_line(None, &nfc(line))
+                .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}:{}: {error}", index + 1)))?;
+        }
+        let patterns = builder
+            .build()
+            .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}: {error}")))?;
+        Ok(Self {
+            paths: exclude.iter().map(|entry| nfc(entry)).collect(),
+            patterns,
+        })
+    }
+
+    fn matches(&self, path: &str) -> bool {
+        excluded(path, &self.paths)
+            || self
+                .patterns
+                .matched_path_or_any_parents(path, false)
+                .is_ignore()
+    }
+}
+
+fn read_ignore(dir: &Path) -> Result<String, Error> {
+    let path = dir.join(IGNORE_FILE);
+    match std::fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => {
+            std::fs::read_to_string(&path).map_err(|error| Error::io(&path, error))
+        }
+        Ok(_) => Ok(String::new()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(Error::io(&path, error)),
+    }
+}
+
 /// Reads the directory. `git` is given for a repository, so that its
 /// attributes are asked. A path in `exclude`, or below a directory in it, is
 /// treated as if the walk had not yielded it. Entries are relative to `dir`
@@ -189,7 +237,7 @@ pub(crate) fn scan(
     git: Option<&Git>,
     exclude: &[String],
 ) -> Result<Scan, Error> {
-    let exclude: Vec<String> = exclude.iter().map(|entry| nfc(entry)).collect();
+    let exclusions = Exclusions::new(exclude, &read_ignore(dir)?)?;
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
         .ignore(false)
@@ -221,7 +269,7 @@ pub(crate) fn scan(
             continue;
         };
         let path = nfc(&spelled);
-        if excluded(&path, &exclude) {
+        if exclusions.matches(&path) {
             continue;
         }
         let kind = match rules.check(&path) {
@@ -258,7 +306,7 @@ pub(crate) fn scan(
     }
     Ok(Scan {
         files,
-        exclude,
+        exclusions,
         committed: None,
     })
 }
@@ -307,7 +355,7 @@ pub(crate) fn scan_commit(
     rules: &Rules,
     exclude: &[String],
 ) -> Result<Scan, Error> {
-    let exclude: Vec<String> = exclude.iter().map(|entry| nfc(entry)).collect();
+    let mut contents = String::new();
     let listing = git.read(&["ls-tree", "-r", "-z", "--full-tree", commit])?;
 
     let mut committed = BTreeSet::new();
@@ -337,10 +385,12 @@ pub(crate) fn scan_commit(
         if !matches!(mode, "100644" | "100755") {
             continue;
         }
-        if path.split('/').count() > MAX_SEGMENTS {
+        if path == IGNORE_FILE {
+            contents = String::from_utf8(blob(git, IGNORE_FILE, oid)?)
+                .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}: {error}")))?;
             continue;
         }
-        if excluded(&path, &exclude) {
+        if path.split('/').count() > MAX_SEGMENTS {
             continue;
         }
         let kind = match rules.check(&path) {
@@ -355,6 +405,10 @@ pub(crate) fn scan_commit(
         };
         found.push((path, spelled.to_string(), oid.to_string(), kind));
     }
+
+    // The ignore file can occur anywhere in the tree listing.
+    let exclusions = Exclusions::new(exclude, &contents)?;
+    found.retain(|item| !exclusions.matches(&item.0));
 
     // The walk of a working tree skips what git ignores, a tracked file
     // included, and so does a commit.
@@ -376,7 +430,7 @@ pub(crate) fn scan_commit(
     }
     Ok(Scan {
         files,
-        exclude,
+        exclusions,
         committed: Some(committed),
     })
 }
@@ -487,6 +541,37 @@ mod tests {
         );
         assert_eq!(scan.files["main.tex"].kind, Kind::Text);
         assert_eq!(scan.files["fig/plot.PNG"].kind, Kind::Asset);
+    }
+
+    #[test]
+    fn a_commit_uses_its_own_ignore_file_even_for_absent_paths() {
+        let Some((dir, git)) = crate::git::testing::repository() else {
+            return;
+        };
+        let root = dir.path();
+        write(root, IGNORE_FILE, b"*.tex\n!main.tex\n");
+        write(root, "main.tex", b"main");
+        write(root, "draft.tex", b"draft");
+        let commit = crate::git::testing::commit_all(&git, "initial");
+        write(root, IGNORE_FILE, b"main.tex\n");
+
+        let found = scan_commit(&git, &commit, &Rules::default(), &[]).unwrap();
+        assert_eq!(names(&found), ["main.tex"]);
+        assert!(found.excludes("gone.tex"));
+        let here = scan(root, &Rules::default(), Some(&git), &[]).unwrap();
+        assert_eq!(names(&here), ["draft.tex"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_ignore_file_symlink_is_not_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "main.tex", b"main");
+        write(root, ".other", b"*.tex");
+        std::os::unix::fs::symlink(".other", root.join(IGNORE_FILE)).unwrap();
+        let found = scan(root, &Rules::default(), None, &[]).unwrap();
+        assert_eq!(names(&found), ["main.tex"]);
     }
 
     #[test]

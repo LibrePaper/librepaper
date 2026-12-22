@@ -3996,5 +3996,17 @@
         "countPlural=*": "Gitにファイルを{count}件送信"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "除外",
+  "syncignore_heading": "除外ルール",
+  "syncignore_description": "同期先のルートにある .librepaperignore を編集します。ルールには gitignore の構文を使用します。",
+  "syncignore_docs": "構文と例",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "1 行に 1 つのルールを記述します。保存して再確認すると変更が反映されます。",
+  "syncignore_revert": "元に戻す",
+  "syncignore_loading": "除外ルールを読み込み中…",
+  "syncignore_load_failed": "除外ルールを読み込めませんでした。もう一度お試しください。",
+  "syncignore_save_failed": "除外ルールを保存できませんでした。別の場所で変更された可能性があります。再試行する前に再読み込みしてください。",
+  "syncignore_target_changed": "未保存の変更がある間に同期先が変更されました。新しい同期先を編集する前にルールを再読み込みしてください。",
+  "syncignore_connect": "同期先を接続すると、その除外ルールを編集できます。"
 }

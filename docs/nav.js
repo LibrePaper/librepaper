@@ -29,6 +29,7 @@ export const nav = [
   { path: "git", label: "Git" },
   { path: "agents", label: "Agents" },
   { path: "dropbox", label: "Dropbox sync" },
+  { path: "ignore", label: "Ignoring files during sync" },
   { path: "cli", label: "Command line" },
   {
     label: "Editors",

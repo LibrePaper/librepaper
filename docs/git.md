@@ -68,7 +68,7 @@ For a local folder, you can also settle the files in your own editor and commit 
 
 ### Layout
 
-A connected panel has two tabs, **Sync** and **History**. The header has two controls: refresh checks the repository again, and the folder icon reveals a local folder in your file manager. The panel has no menu.
+The panel has three tabs, **Sync**, **History** and **Ignore**. The header has two controls: refresh checks the repository again, and the folder icon reveals a local folder in your file manager. The panel has no menu.
 
 The **Sync** tab starts with the repository's name and branch on one line. When something blocks the connection, a bordered card comes next with the step that fixes it: an update of the desktop app, a sign-in, a missing folder (with **Disconnect**), or an interrupted transfer (with **Retry interrupted transfer**). While the card shows, the changes are not shown below it. Otherwise the changes come next: the incoming and outgoing sections, or the conflicts while a merge is open. Under them, **Last synced** shows when the newest transfer that worked ran.
 
@@ -83,6 +83,10 @@ Before deleting a managed clone, LibrePaper checks the approved remote for unpub
 If a transfer was interrupted, the panel offers **Retry interrupted transfer**. Pulling and pushing wait until it is settled.
 
 In the browser, the panel shows the last change sent from a repository and asks you to open the project in the desktop app to connect it.
+
+### Ignore
+
+Open **Ignore** to edit [the ignore rules](ignore.html) for both directions of sync. You can also edit `.librepaperignore` directly at the repository root. In a managed clone, **Save** creates a local commit. In a local checkout, **Save** leaves the change for you to commit.
 
 ### History
 
@@ -209,7 +213,7 @@ Files sync if the project accepts their extension. That covers sources such as `
 
 These stay out:
 
-- files your `.gitignore` excludes, and hidden files such as `.gitignore` itself;
+- files your `.librepaperignore` or `.gitignore` excludes, and hidden files such as `.gitignore` itself;
 - files you mark with the `-librepaper` attribute in `.gitattributes`, such as `notes.tex -librepaper`;
 - build outputs the project does not accept, such as `.aux` and `.log`. A rendered PDF is accepted as a figure, so add it to `.gitignore` to keep it out;
 - comments, suggestions and chat, which live only in the web project. Pending suggestions are left out of pulled text.

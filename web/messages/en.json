@@ -4014,5 +4014,17 @@
         "countPlural=*": "Push {count} files to Git"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "Ignore",
+  "syncignore_heading": "Ignore rules",
+  "syncignore_description": "Edit .librepaperignore at the sync target root. The rules use gitignore syntax.",
+  "syncignore_docs": "Syntax and examples",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "One rule per line. Changes take effect after saving and checking for changes.",
+  "syncignore_revert": "Revert",
+  "syncignore_loading": "Loading ignore rules…",
+  "syncignore_load_failed": "Could not load the ignore rules. Try again.",
+  "syncignore_save_failed": "Could not save the ignore rules. They may have changed elsewhere. Reload before trying again.",
+  "syncignore_target_changed": "The sync target changed while you had unsaved edits. Reload before editing the new target.",
+  "syncignore_connect": "Connect a sync target to edit its ignore rules."
 }

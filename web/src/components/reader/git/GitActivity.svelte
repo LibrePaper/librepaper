@@ -113,6 +113,7 @@
 
   // What a transfer did, in one sentence, from the small fields of its answer.
   function sentence(entry, { done, direction, files, outcome }) {
+    if (entry.detail) return entry.detail;
     if (outcome.kind === "conflicts") return m.gitactivity_stopped();
     if (outcome.kind === "failed") return entry.error || m.gitweb_summary_failed();
     if (outcome.kind === "refused") return entry.error || m.gitactivity_outcome_refused();

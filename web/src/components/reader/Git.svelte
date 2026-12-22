@@ -1,11 +1,10 @@
 <script>
   // The Sync panel. Every project that can be edited has one.
   //
-  // A web project cannot run git, so its panel shows the last push and, in the
-  // desktop app, connects the project to a git repository kept on this computer
-  // (git/GitWeb.svelte), which wears the tab strip. The state belongs to a controller in lib/reader; this
-  // lays the panel out.
+  // Providers share one tab strip. Keep Dropbox mounted across provider
+  // changes so it can finish an authorization already in progress.
   import GitWeb from "./git/GitWeb.svelte";
+  import PanelTabs from "../PanelTabs.svelte";
   import Dropbox from "./Dropbox.svelte";
   import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
   import { m } from "../../lib/paraglide/messages.js";
@@ -30,6 +29,7 @@
     onfile = null,
   } = $props();
   let selected = $state("");
+  let tab = $state("sync");
   const hasDropbox = $derived(dropboxConfigured && !desktop);
   const provider = $derived(hasDropbox ? selected || "dropbox" : "git");
 </script>
@@ -45,20 +45,20 @@
 {/snippet}
 
 <section class="panel panel-tabbed git-panel" aria-label={m.gitweb_tab_sync()}>
-  {#if hasDropbox}
-    <div class="provider" hidden={provider !== "dropbox"}>
-      <Dropbox {slug} {linkKey} {revision} {pending} {picker} />
-    </div>
-  {/if}
-  {#if provider === "git"}
-    {#if hasDropbox}<header>{@render picker()}</header>{/if}
-    <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} />
-  {/if}
+  <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
+             tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
+    {#if hasDropbox}
+      <header>{@render picker()}</header>
+      <Dropbox {slug} {linkKey} {revision} {pending} {tab} active={provider === "dropbox"} />
+    {/if}
+    {#if provider === "git"}
+      <GitWeb {web} {slug} {linkKey} {open} {desktop} {connection} {onhistory} {onconflict} {onfile} {tab} />
+    {/if}
+  </PanelTabs>
 </section>
 
 <style>
-  header { padding: var(--panel-padding); }
-  .provider:not([hidden]) {display:flex;flex:1;min-height:0;flex-direction:column;}
+  header { padding: var(--panel-padding) var(--panel-padding) 0; }
   .sync-provider { display: flex; align-items: center; gap: var(--spacing); flex: 1; min-width: 0; color: var(--panel-muted); font-size: var(--panel-meta-size); }
   .sync-provider select { min-width: 0; flex: 1; padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2); border: 1px solid var(--color-border); color: var(--color-text); background: var(--color-raised); font: inherit; }
 </style>

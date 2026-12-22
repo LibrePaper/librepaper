@@ -1248,6 +1248,32 @@ mod tests {
     }
 
     #[test]
+    fn librepaperignore_keeps_remote_additions_and_deletions_out_of_a_folder_pull() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join(".librepaperignore"), "*.tex\n").unwrap();
+        std::fs::write(root.join("old.tex"), "old").unwrap();
+        let recorded = files(&[("old.tex", "1")]);
+        let mut web = Snapshot {
+            files: files(&[("new.tex", "2")]),
+            texts: BTreeMap::from([("new.tex".to_string(), "new".to_string())]),
+        };
+        let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        leave_out(&mut web, &here);
+        assert!(web.files.is_empty() && web.texts.is_empty());
+        assert!(here.files.is_empty());
+        let plan = reconcile(
+            &recorded,
+            &hashes(&[]),
+            &web.files,
+            &BTreeSet::new(),
+            &[],
+            &[],
+        );
+        assert!(plan.apply.is_empty() && plan.records.is_empty());
+    }
+
+    #[test]
     fn a_folder_pull_never_writes_or_records_an_excluded_path() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();

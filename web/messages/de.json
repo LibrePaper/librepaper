@@ -4014,5 +4014,17 @@
         "countPlural=*": "{count} Dateien zu Git senden"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "Ignorieren",
+  "syncignore_heading": "Ausschlussregeln",
+  "syncignore_description": "Bearbeite .librepaperignore im Stammverzeichnis des Sync-Ziels. Die Regeln verwenden die gitignore-Syntax.",
+  "syncignore_docs": "Syntax und Beispiele",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "Eine Regel pro Zeile. Änderungen gelten nach dem Speichern und einer erneuten Prüfung.",
+  "syncignore_revert": "Zurücksetzen",
+  "syncignore_loading": "Ausschlussregeln werden geladen…",
+  "syncignore_load_failed": "Die Ausschlussregeln konnten nicht geladen werden. Versuche es erneut.",
+  "syncignore_save_failed": "Die Ausschlussregeln konnten nicht gespeichert werden. Sie wurden möglicherweise an anderer Stelle geändert. Lade sie neu und versuche es erneut.",
+  "syncignore_target_changed": "Das Sync-Ziel wurde geändert, während ungespeicherte Änderungen vorlagen. Lade die Regeln neu, bevor du das neue Ziel bearbeitest.",
+  "syncignore_connect": "Verbinde ein Sync-Ziel, um dessen Ausschlussregeln zu bearbeiten."
 }

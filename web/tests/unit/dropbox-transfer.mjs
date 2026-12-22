@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sync } from "../../src/lib/dropbox/transfer.js";
+import { preview, sync } from "../../src/lib/dropbox/transfer.js";
 import { contentHash } from "../../src/lib/dropbox/api.js";
 
 function storage() {
@@ -10,6 +10,7 @@ function storage() {
 }
 function projectFetch(files) {
   return async (url) => {
+    if (url === "/api/config") return Response.json({});
     if (url.includes("/project?")) {
       return new Response(JSON.stringify({ tree: { files: Object.fromEntries(files.map((file) => [file.path, { kind: "text" }])) }, texts: Object.fromEntries(files.map((file) => [file.path, new TextDecoder().decode(file.bytes)])) }), { status: 200 });
     }
@@ -121,4 +122,48 @@ test("multi-file checked import failures do not blame the first path", async () 
     assert.equal(error.tag, "stale");
     return true;
   });
+});
+
+test("preview excludes Dropbox rules, ignored files on either side and ignored baseline entries", async () => {
+  storage();
+  const key = "librepaper.dropbox.base.acct:paper:%2Ffolder";
+  const base = { "deleted.tmp": "old" };
+  localStorage.setItem(key, JSON.stringify(base));
+  globalThis.fetch = projectFetch([await file("local.tmp", "local"), await file("keep.tmp", "keep")]);
+  let lists = 0;
+  const client = {
+    accountId: "acct",
+    async listFiles() {
+      lists++;
+      return [{ path: ".librepaperignore", rev: "r1" }, { path: "cache/remote.md", rev: "r2" }];
+    },
+    async download(path, revision) {
+      assert.equal(path, "/folder/.librepaperignore");
+      assert.equal(revision, "r1");
+      return new TextEncoder().encode("*.tmp\n!keep.tmp\ncache/\n");
+    },
+  };
+  const rows = await preview("paper", client, "/folder");
+  assert.deepEqual(rows.map(({ path, action }) => [path, action]), [["keep.tmp", "export"]]);
+  assert.equal(lists, 1);
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)), base);
+});
+
+test("new Dropbox rules prevent reviewed transfers before the first write", async () => {
+  storage();
+  globalThis.fetch = projectFetch([await file("a.md", "A"), await file("b.md", "B")]);
+  let lists = 0;
+  let uploads = 0;
+  const client = {
+    accountId: "acct",
+    listFiles: async () => ++lists === 1 ? [] : [{ path: ".librepaperignore", rev: "new" }],
+    download: async () => new TextEncoder().encode("b.md"),
+    upload: async () => { uploads++; },
+  };
+  const rows = await preview("paper", client, "/folder");
+  await assert.rejects(sync("paper", client, "/folder", rows), {
+    stale: true, failedPath: "b.md", completed: 0,
+  });
+  assert.equal(lists, 2);
+  assert.equal(uploads, 0);
 });

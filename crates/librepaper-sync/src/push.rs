@@ -1252,6 +1252,19 @@ mod tests {
     }
 
     #[test]
+    fn librepaperignore_suppresses_additions_and_baseline_deletions() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), ".librepaperignore", b"private/\n");
+        write(dir.path(), "private/new.tex", b"new");
+        let mut state = State::new(Link::parse("https://app.librepaper.org/docs/paper").unwrap());
+        state
+            .files
+            .insert("private/gone.tex".into(), record(Kind::Text, b"old"));
+        let changes = changes_here(dir.path(), &state, &Rules::default(), &[]).unwrap();
+        assert_eq!(changes, 0);
+    }
+
+    #[test]
     fn the_changes_here_leave_out_what_the_caller_excludes() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "main.tex", b"main\n");

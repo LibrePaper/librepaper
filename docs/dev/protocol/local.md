@@ -24,6 +24,7 @@ ago. An older major stops being answered after that.
 | `3.3.0` | `0.0.80` | 2026-11-16 | `run-directory/has`; `wanted` on job requests; `options.refresh_cache` on Quarto jobs; Typst jobs run through Calepin and return `results`. Shipped in 0.0.75 and 0.0.78 without a bump |
 | `3.4.0` | `0.0.97` | 2026-12-10 | `connections/...` routes for the Git panel: `check`, `first-sync`, `project/pull`, `project/push`, `origin/sync`, `abort`, `commit`, `retry`, `activity`, `conflict/read`, `conflict/save`, `reveal`; `resolve` takes `incoming` and `current` and keeps one side's conflicting hunks only; `unlink` on connect, connect-local and disconnect; new status fields |
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
+| `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
 
 ## Git connection routes (3.4.0)
 
@@ -60,6 +61,12 @@ Each route takes `project` (the page address) and is called with `since: "3.4.0"
   reapply edits. For a whole-file choice, the `binary`, `not-text` and `too-large` errors
   include a `revision`. Send it with `keep` to `connections/resolve`.
 - `connections/reveal`: opens the repository folder in the file manager.
+
+With `since: "3.6.0"`, POST `connections/ignore/read` with `{project}` to get
+`{text, revision}`. A missing file reads as empty. POST `connections/ignore/save`
+with `{project, text, revision}` for the updated pair. A changed file or branch
+returns 409 `stale-ignore`. Saving leaves a local folder edit unstaged and
+commits only this file in a managed clone, without pushing.
 
 Routes added in 3.5.0 (called with `since: "3.5.0"`):
 

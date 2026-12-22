@@ -4014,5 +4014,17 @@
         "countPlural=*": "Enviar {count} arquivos para o Git"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "Ignorar",
+  "syncignore_heading": "Regras de exclusão",
+  "syncignore_description": "Edite o .librepaperignore na raiz do destino de sincronização. As regras usam a sintaxe do gitignore.",
+  "syncignore_docs": "Sintaxe e exemplos",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "Uma regra por linha. As alterações entram em vigor após salvar e verificar novamente.",
+  "syncignore_revert": "Reverter",
+  "syncignore_loading": "Carregando regras de exclusão…",
+  "syncignore_load_failed": "Não foi possível carregar as regras de exclusão. Tente novamente.",
+  "syncignore_save_failed": "Não foi possível salvar as regras de exclusão. Elas podem ter sido alteradas em outro lugar. Recarregue antes de tentar novamente.",
+  "syncignore_target_changed": "O destino de sincronização mudou enquanto havia alterações não salvas. Recarregue as regras antes de editar o novo destino.",
+  "syncignore_connect": "Conecte um destino de sincronização para editar as regras de exclusão."
 }

@@ -670,6 +670,8 @@ export function createWebConnection({ api = routes, project, flush = async () =>
     choose,
     check,
     loadActivity,
+    readIgnore: () => api.readConnectionIgnore(project),
+    saveIgnore: (/** @type {string} */ text, /** @type {string} */ revision) => api.saveConnectionIgnore(project, text, revision),
     pushRepository,
     pullRepository,
     readFile,

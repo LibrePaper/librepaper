@@ -38,6 +38,15 @@ const check = () => ({
 const answers = {
   "GET connections": () => status(),
   "POST connections/check": () => check(),
+  "POST connections/ignore/read": ({ project }) => {
+    app.ignoreProject = project;
+    return app.rules ?? { text: "build/", revision: "first" };
+  },
+  "POST connections/ignore/save": (body) => {
+    app.savedRules = body;
+    app.rules = { text: body.text, revision: "second" };
+    return app.rules;
+  },
   "POST connections/activity": () => ({ entries: [] }),
   "POST connections/file": (body) => ({ path: body.path, side: body.side, old: "an old line\n", new: "a new line\n", binary: false, too_large: false }),
   // The first push stops at two conflicted files; the one after the merge is committed goes through.
@@ -128,7 +137,7 @@ async function main() {
   // The page's policy names the origins it may reach; the stand-in is not one of them.
   await page.command("Page.setBypassCSP", { enabled: true });
   await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
-    window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: ${JSON.stringify(localBase)}, version: "test", protocol: Object.freeze({ oldest: 3, current: "3.5.0" }) });
+    window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: ${JSON.stringify(localBase)}, version: "test", protocol: Object.freeze({ oldest: 3, current: "3.6.0" }) });
     window.__errors = [];
     window.addEventListener("error", (event) => window.__errors.push(String(event.message)));
     window.addEventListener("unhandledrejection", (event) => window.__errors.push("rejection: " + String(event.reason?.message || event.reason)));
@@ -146,7 +155,22 @@ async function main() {
 
   // The panel lists what would move each way.
   await click("the Git icon", 'document.querySelector(\'button[aria-label="Git: 1 to pull, 1 to push"]\')');
-  await until("the Git panel", async () => (await has("Incoming changes")) && (await has("Outgoing changes")));
+  await until("the Git panel", async () => (await has("Changed in Git")) && (await has("Changed in LibrePaper")));
+
+  await click("Ignore", 'document.getElementById("git-tab-ignore")');
+  await until("repository ignore rules", () => page.evaluate('document.querySelector("#sync-ignore-editor")?.value === "build/"'));
+  const draft = "build/\ndraft.md";
+  await page.evaluate(`(() => {
+    const editor = document.querySelector("#sync-ignore-editor");
+    editor.value = ${JSON.stringify(draft)};
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await click("Save ignore rules", byWords("Save", 'document.getElementById("git-pane-ignore")'));
+  await until("ignore rules saved", () => app.savedRules && page.evaluate('Boolean(document.querySelector("#sync-ignore-editor:enabled"))'));
+  assert.ok(app.ignoreProject);
+  assert.deepEqual(app.savedRules, { project: app.ignoreProject, text: draft, revision: "first" });
+  await click("Sync", 'document.getElementById("git-tab-sync")');
+  await until("refreshed Git comparison", async () => (await has("Changed in Git")) && (await has("Changed in LibrePaper")));
 
   // A file row shows that file's changes in the editor area.
   await click("the outgoing file", 'document.querySelector(\'button[aria-label="Show the changes to intro.md"]\')');
@@ -157,7 +181,7 @@ async function main() {
 
   // A push that stops at conflicts opens the first conflicted file by itself,
   // and saving it opens the next.
-  await click("Push", byWords("Push", 'document.getElementById("git-pane-sync")'));
+  await click("Push", byWords("Push 1 file to Git", 'document.getElementById("git-pane-sync")'));
   await settle("a.md");
   await settle("b.md");
   await until("the whole-file conflict", () => page.evaluate('Boolean(document.querySelector(".git-conflict-whole-file"))'));

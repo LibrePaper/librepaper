@@ -4014,5 +4014,17 @@
         "countPlural=*": "Envoyer {count} fichiers vers Git"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "Ignorer",
+  "syncignore_heading": "Règles d’exclusion",
+  "syncignore_description": "Modifiez .librepaperignore à la racine de la cible de synchronisation. Les règles utilisent la syntaxe de gitignore.",
+  "syncignore_docs": "Syntaxe et exemples",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "Une règle par ligne. Les modifications prennent effet après l’enregistrement et une nouvelle vérification.",
+  "syncignore_revert": "Annuler",
+  "syncignore_loading": "Chargement des règles d’exclusion…",
+  "syncignore_load_failed": "Impossible de charger les règles d’exclusion. Réessayez.",
+  "syncignore_save_failed": "Impossible d’enregistrer les règles d’exclusion. Elles ont peut-être été modifiées ailleurs. Rechargez-les avant de réessayer.",
+  "syncignore_target_changed": "La cible de synchronisation a changé alors que vos modifications n’étaient pas enregistrées. Rechargez les règles avant de modifier la nouvelle cible.",
+  "syncignore_connect": "Connectez une cible de synchronisation pour modifier ses règles d’exclusion."
 }

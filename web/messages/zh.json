@@ -3996,5 +3996,17 @@
         "countPlural=*": "将 {count} 个文件推送到 Git"
       }
     }
-  ]
+  ],
+  "syncignore_tab": "忽略",
+  "syncignore_heading": "忽略规则",
+  "syncignore_description": "编辑同步目标根目录中的 .librepaperignore。规则采用 gitignore 语法。",
+  "syncignore_docs": "语法和示例",
+  "syncignore_file": ".librepaperignore",
+  "syncignore_hint": "每行一条规则。保存并重新检查后，修改才会生效。",
+  "syncignore_revert": "还原",
+  "syncignore_loading": "正在加载忽略规则…",
+  "syncignore_load_failed": "无法加载忽略规则，请重试。",
+  "syncignore_save_failed": "无法保存忽略规则。它们可能已在其他位置更改。请重新加载后再试。",
+  "syncignore_target_changed": "存在未保存的修改时，同步目标已更改。编辑新目标前，请重新加载规则。",
+  "syncignore_connect": "连接同步目标后即可编辑其忽略规则。"
 }

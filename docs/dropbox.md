@@ -14,6 +14,8 @@ The browser opens a popup for OAuth authorization code flow with PKCE. The acces
 
 Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync with**. Connect, then select a Dropbox folder. Nested folders are supported. For later changes, click the folder name to open **Manage connection**. The menu shows your account email. Choose **Change folder…** to open the folder picker, or **Disconnect Dropbox** to open a confirmation. The selected folder and common Dropbox file hashes are remembered in that browser's local storage for the project. The access token remains in memory only, so reloading the page requires reconnecting. Selecting a folder or reconnecting automatically checks for changes. If the token expires while you work, **Reconnect Dropbox** appears in context.
 
+Use **Sync** to compare and transfer files and **History** to review transfers. In **Ignore**, edit [the ignore rules](ignore.html) for this folder. **Save** writes `.librepaperignore` immediately at the top of the selected Dropbox folder. You can also edit it directly in Dropbox.
+
 Choose **Check for changes** to refresh the lists. Select a filename or its ± icon to compare versions. The letters **A**, **M** and **D** mean added, modified and deleted. Each list starts with up to five files. **Show more** and **Show less** preserve your choices.
 
 Under **File conflicts**, each file starts on **Skip**. Choose **LibrePaper** to send its version on the next push or **Dropbox** to use its version on the next pull. **All files** sets the entire conflict list, including hidden rows. You can then change individual choices. Skipped files stay untouched and appear again on the next check.

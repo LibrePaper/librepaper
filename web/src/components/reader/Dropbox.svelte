@@ -1,5 +1,5 @@
 <script>
-  import { Menu } from "@skeletonlabs/skeleton-svelte";
+  import { Menu, Tabs } from "@skeletonlabs/skeleton-svelte";
   import ExplorerMenu from "../ExplorerMenu.svelte";
   import Modal from "../Modal.svelte";
 
@@ -7,6 +7,9 @@
   import IconButton from "../IconButton.svelte";
   import DropboxChanges from "./DropboxChanges.svelte";
   import DropboxFolderPicker from "./DropboxFolderPicker.svelte";
+  import GitActivity from "./git/GitActivity.svelte";
+  import SyncIgnore from "./SyncIgnore.svelte";
+  import { readDropboxIgnore, saveDropboxIgnore } from "../../lib/dropbox/ignore.js";
   import DropboxDiff from "./DropboxDiff.svelte";
   import { m } from "../../lib/paraglide/messages.js";
   import { configured as apiConfigured, connect } from "../../lib/dropbox/api.js";
@@ -14,7 +17,7 @@
   import { locale } from "../../lib/locale.js";
 
   let {
-    slug = "", picker, configured = apiConfigured, linkKey = "", revision = "", pending = false,
+    slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false,
   } = $props();
   let confirmingDisconnect = $state(false);
   let confirmingDelete = $state(false);
@@ -38,6 +41,13 @@
   let previewedRevision = $state(null);
   let previewed = $state(false);
   let timeNow = $state(Date.now());
+  let history = $state([]);
+
+  $effect(() => {
+    const key = cacheKey(`history:${folder}`, account);
+    if (!client || !hasFolder) { history = []; return; }
+    try { history = JSON.parse(localStorage.getItem(key) || "[]"); } catch { history = []; }
+  });
 
   const storageKey = () => `librepaper-dropbox:${slug}`;
   const cacheKey = (key, accountId = account) => `${storageKey()}:${accountId}:${key}`;
@@ -204,6 +214,15 @@
       await sync(slug, client, folder, selected, linkKey, transferDirection === "pull" ? versionName.trim() : undefined);
       lastSync = new Date().toISOString();
       timeNow = Date.now();
+      const entry = {
+        at: lastSync,
+        action: transferDirection === "pull" ? "to-project" : "to-repository",
+        ok: true,
+        summary: { files: selected.length },
+        detail: transferDirection === "pull" ? versionName.trim() : folder || m.dropbox_folder_root(),
+      };
+      history = [entry, ...history].slice(0, 20);
+      try { localStorage.setItem(cacheKey(`history:${folder}`, account), JSON.stringify(history)); } catch { /* history is optional */ }
       try { localStorage.setItem(cacheKey(`last-sync:${folder}`, account), lastSync); } catch { /* timestamp is optional */ }
       rows = priorRows.filter((row) => row.action === "skip");
       await loadPreview({ preserveChoices: true, previousRows: priorRows, allowBusy: true, allowPending: true });
@@ -230,11 +249,9 @@
   }
 </script>
 
-<section class="panel dropbox-panel" aria-label={m.dropbox_title()}>
-  <div class="dropbox-header">
-    {@render picker()}
-    {#if client && hasFolder}<IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveChoices: true })} disabled={loading || diffBusy || busy || pending} />{/if}
-  </div>
+{#if active}
+<Tabs.Content value="sync">
+<section class="dropbox-panel" aria-label={m.dropbox_title()}>
   {#if !client}
     <div class="dropbox-disconnected">
       {#if configured}<p>{m.dropbox_intro()}</p>{/if}
@@ -243,6 +260,7 @@
     </div>
   {:else}
     <div class="dropbox-sync-context">
+      <div class="dropbox-header">
       <Menu positioning={{ placement: "bottom-start", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }} onSelect={(item) => {
           if (item.value === "folder") openPicker();
           else if (item.value === "reconnect") connectAccount();
@@ -264,6 +282,8 @@
             <Menu.Item value="disconnect" class="menuitem lp-text-error" disabled={loading || diffBusy}><Icon name="link-off" size="calc(var(--spacing) * 4)" />{m.dropbox_disconnect()}</Menu.Item>
           </ExplorerMenu>
         </Menu>
+      {#if client && hasFolder}<IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()} onclick={() => loadPreview({ preserveChoices: true })} disabled={loading || diffBusy || busy || pending} />{/if}
+      </div>
       {#if !hasFolder && error !== m.dropbox_expired()}<button class="btn btn-sm lp-control-tonal-brand" onclick={openPicker} disabled={busy || loading || diffBusy}>{m.dropbox_choose_folder()}</button>{/if}
     </div>
     <div class="dropbox-sync-body">
@@ -315,8 +335,24 @@
     {/if}
   {/if}
 </section>
+</Tabs.Content>
+<Tabs.Content value="history">
+  <div class="sync-history">
+    <GitActivity status={null} entries={history} now={timeNow} />
+  </div>
+</Tabs.Content>
+<Tabs.Content value="ignore">
+  <SyncIgnore active={tab === "ignore"} disabled={busy || loading || diffBusy}
+    identity={`${slug}:${account}:${folder}`} target={folder || m.dropbox_folder_root()}
+    unavailable={!client || !hasFolder ? m.syncignore_connect() : ""}
+    read={() => readDropboxIgnore(client, folder)}
+    save={(text, revision) => saveDropboxIgnore(client, folder, text, revision)}
+    onsaved={() => loadPreview({ preserveChoices: true })} />
+</Tabs.Content>
+{/if}
 
 <style>
+  .sync-history { overflow: auto; overflow-wrap: anywhere; }
   .dropbox-panel { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
   .dropbox-disconnected { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--spacing) * 3); }
   .dropbox-header { display: flex; width: 100%; flex: none; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }

@@ -821,6 +821,12 @@ async fn dispatch(
         ["connections", "conflict", "save"] if *method == Method::POST => {
             connection::handle_conflict_save(inner, headers, origin, request).await
         }
+        ["connections", "ignore", "read"] if *method == Method::POST => {
+            connection::handle_ignore_read(inner, headers, origin, request).await
+        }
+        ["connections", "ignore", "save"] if *method == Method::POST => {
+            connection::handle_ignore_save(inner, headers, origin, request).await
+        }
         ["connections", "reveal"] if *method == Method::POST => {
             connection::handle_reveal(inner, headers, origin, request).await
         }

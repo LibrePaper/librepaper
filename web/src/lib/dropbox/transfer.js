@@ -1,6 +1,7 @@
 import { plan, resolve } from "./plan.js";
 import { projectFiles, applyChanges } from "./project.js";
 import { checkPath } from "../paths.js";
+import { readDropboxIgnore, ignoreMatcher } from "./ignore.js";
 
 const PREFIX = "librepaper.dropbox.base.";
 const keyFor = (slug, client, folder) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
@@ -12,19 +13,26 @@ function writeBase(slug, client, folder, base) { try { localStorage.setItem(keyF
 const fullPath = (folder, path) => `${folder.replace(/\/$/, "")}/${path}`;
 const version = (file) => file ? `${file.hash ?? ""}:${file.rev ?? ""}` : null;
 
+async function listDropboxFiles(client, folder) {
+  const files = await client.listFiles(folder);
+  const { text } = await readDropboxIgnore(client, folder, files);
+  return { files, ignored: ignoreMatcher(text) };
+}
+
 export async function preview(slug, client, folder, linkKey = "") {
-  const [local, remote, configResponse] = await Promise.all([
-    projectFiles(slug, linkKey), client.listFiles(folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
+  const [local, { files: remote, ignored }, configResponse] = await Promise.all([
+    projectFiles(slug, linkKey), listDropboxFiles(client, folder), fetch("/api/config").then((response) => response.ok ? response.json() : {}),
   ]);
   const kindFor = (path) => checkPath(configResponse, path).kind || "blocked";
-  const localFiles = local.map(({ bytes, ...file }) => file);
+  const localFiles = local.filter((file) => !ignored(file.path)).map(({ bytes, ...file }) => file);
   const localKinds = new Map(localFiles.map((file) => [file.path, file.kind]));
-  const remoteFiles = remote.map((file) => {
+  const remoteFiles = remote.filter((file) => !ignored(file.path)).map((file) => {
     const kind = localKinds.get(file.path) || kindFor(file.path);
     return { ...file, kind, blocked: kind === "blocked" };
   });
-  const rows = plan(localFiles, remoteFiles, readBase(slug, client, folder));
   const base = readBase(slug, client, folder);
+  const filteredBase = Object.fromEntries(Object.entries(base).filter(([path]) => !ignored(path)));
+  const rows = plan(localFiles, remoteFiles, filteredBase);
   for (const row of rows) {
     if (row.kind === "same" && row.local && row.remote && row.local.hash === row.remote.hash) base[row.path] = row.local.hash;
     if (!row.local && !row.remote) delete base[row.path];
@@ -47,7 +55,10 @@ export async function differences(slug, client, folder, row, linkKey = "") {
 }
 
 async function syncTask(slug, client, folder, rows, linkKey, state, versionName) {
-  const [localFiles, remoteFiles] = await Promise.all([projectFiles(slug, linkKey), client.listFiles(folder)]);
+  const [localFiles, { files: remoteFiles, ignored }] = await Promise.all([projectFiles(slug, linkKey), listDropboxFiles(client, folder)]);
+  for (const row of rows) {
+    if (ignored(row.path)) throw Object.assign(new Error(`Ignored file: ${row.path}`), { stale: true, failedPath: row.path });
+  }
   const localMap = new Map(localFiles.map((file) => [file.path, file]));
   const remoteMap = new Map(remoteFiles.map((file) => [file.path, file]));
   const selected = [];

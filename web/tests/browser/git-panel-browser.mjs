@@ -67,6 +67,14 @@ const connectionApi = {
     record("checkConnection", branch);
     return structuredClone(scene().checkAnswer ?? { status: scene().connection, project: { files: [] }, branch: { files: [] }, origin: null, steps: [] });
   },
+  readConnectionIgnore: async (project) => {
+    record("readConnectionIgnore", project);
+    return { text: "build/", revision: "one" };
+  },
+  saveConnectionIgnore: async (project, text, revision) => {
+    record("saveConnectionIgnore", project, text, revision);
+    return { text, revision: "two" };
+  },
   activityConnection: async () => { record("activityConnection"); return { entries: structuredClone(scene().activity ?? []) }; },
   commitConnection: async () => {
     record("commitConnection");
@@ -161,7 +169,7 @@ const type = async (node, value) => { check(node, "missing field"); node.value =
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
 // The repository footer's text actions are links (Open on the host, Git documentation) or buttons.
 const anchor = (label, where = base()) => [...where.querySelectorAll("a")].find((node) => node.textContent.trim() === label) ?? null;
-// The strip's tabs are Sync and History; a tab's trigger id is git-tab-<name>.
+// The strip's tabs are Sync, History and Ignore; a tab's trigger id is git-tab-<name>.
 const openTab = async (name) => { const node = document.getElementById("git-tab-" + name); check(node, "missing the " + name + " tab: " + text()); node.click(); await flush(); };
 const tabLabels = () => [...panel().querySelectorAll('[role="tab"]')].map((node) => node.textContent.trim()).join("|");
 const calls = (name) => window.scene.calls.filter((call) => call[0] === name);
@@ -178,7 +186,7 @@ const widths = async (what) => {
 window.gitPanelCheck = async () => {
   const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
   const push = (by, label, at) => ({ sha: "p1", seq: 7, at, by, label, why: "push" });
-  const headings = () => [...panel().querySelectorAll("h3")].map((node) => node.textContent.trim()).join("|");
+  const headings = () => [...panel().querySelectorAll("#git-pane-sync h3")].map((node) => node.textContent.trim()).join("|");
   const waiting = { check: { project: { versions: [{ commit: "c1c1c1c1", short: "c1c1c1c", subject: "Reword intro", author: "Bob", when: minutesAgo(5) }], versions_total: 1, files: [{ path: "intro.tex", change: "modified" }] },
                     branch: { files: [{ path: "main.tex", change: "modified" }], message: "Update main", author: "Ann" }, origin: null, steps: [] } };
   const alert = () => panel().querySelector('[role="alert"]')?.textContent.trim() ?? "";
@@ -196,7 +204,7 @@ window.gitPanelCheck = async () => {
   check(text().includes("To send and get changes with git, open this project in the LibrePaper desktop app.") && text().includes("Git documentation") && !text().includes("GitHub Action"), "the browser says where to connect, with a quiet docs link: " + text());
   check(!panel().querySelector("pre") && !button("Connect"), "the browser shows no commands and no connect form");
   check([...panel().querySelectorAll("a")].some((node) => node.textContent.trim() === "Open in the desktop app" && node.href.startsWith("librepaper://open")), "the browser offers to open the project in the desktop app");
-  check(!panel().querySelector('[role="tab"]') || panel().querySelectorAll('[role="tab"]').length === 1, "the browser shows one strip title and no tabs");
+  check(tabLabels() === "Sync|History|Ignore", "the browser shows the shared tabs");
   const docs = [...panel().querySelectorAll("a")].find((node) => node.getAttribute("href") === "https://librepaper.org/git.html");
   check(docs && docs.textContent.trim() === "Git documentation" && docs.target === "_blank" && docs.rel.includes("noopener"), "the footer links the Git documentation");
   check(!text().includes("GitHub Action") && !text().includes("Read the Git docs") && !button("Disconnect"), "the browser footer has no long sentence and no Disconnect: " + text());
@@ -214,7 +222,7 @@ window.gitPanelCheck = async () => {
   const connectedStatus = { connected: true, features: 2, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
   await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
   await flush();
-  check(headings() === "Connect a repository" && panel().querySelectorAll('[role="tab"]').length === 1, "the desktop app shows one view under a single strip: " + headings());
+  check(headings() === "Connect a repository" && tabLabels() === "Sync|History|Ignore", "the desktop app shows the shared tabs before connection: " + headings());
   check(text().includes("Connect a repository"), "and says what it does: " + text());
   check(text().includes("Git documentation") && !button("Disconnect") && !text().includes("Read the Git docs"), "the disconnected footer has the docs link and no Disconnect: " + text());
   check(!button("Browse…")?.disabled && button("Connect")?.disabled, "Connect is disabled while the field is empty");
@@ -234,11 +242,24 @@ window.gitPanelCheck = async () => {
   check(!alert() && !button("Connect").disabled, "editing the field clears the error, and Connect is enabled");
   await press("Connect");
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
-  check(tabLabels() === "Sync|History" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync and History tabs, with Sync selected: " + tabLabels());
+  check(tabLabels() === "Sync|History|Ignore" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync, History and Ignore tabs, with Sync selected: " + tabLabels());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
   check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip"), "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
   const linkedName = panel().querySelector("a.git-name") !== null;
   check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)"), "the repository footer offers Disconnect repository with no copy button, and Open on the host only when the name links there: " + text());
+
+  await openTab("ignore");
+  const editor = panel().querySelector("#sync-ignore-editor");
+  check(editor?.value === "build/", "Ignore loads the repository rules: " + text());
+  check(panel().querySelector('#git-pane-ignore a[href="https://librepaper.org/ignore.html"]'), "Ignore links to syntax and examples");
+  await type(editor, "draft/");
+  await press("Revert");
+  check(editor.value === "build/" && button("Save").disabled && !calls("saveConnectionIgnore").length, "Revert restores the loaded rules without writing");
+  await type(editor, "build/\\nnotes.md");
+  await press("Save");
+  const savedRules = calls("saveConnectionIgnore");
+  check(savedRules.length === 1 && savedRules[0][2] === editor.value && savedRules[0][3] === "one", "Save uses the reviewed revision and draft");
+  await widths("editing ignore rules");
 
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
@@ -313,7 +334,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [{ action: "pull-project", ok: true, at: minutesAgo(3), summary: { merged: "merged" }, steps: [{ command: "git fetch origin", ok: true }] }],
     pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true });
   await flush();
-  check(panel().querySelectorAll('[role="tab"]').length === 2 && tabLabels() === "Sync|History", "a connected project has the Sync and History tabs: " + tabLabels());
+  check(tabLabels() === "Sync|History|Ignore", "a connected project has the Sync, History and Ignore tabs: " + tabLabels());
   check(button("Push").getAttribute("data-tip") === "From this project into you/paper (main)" && button("Pull").getAttribute("data-tip") === "From you/paper (main) into this project", "and each action names where the changes go: " + button("Push").getAttribute("data-tip") + " / " + button("Pull").getAttribute("data-tip"));
   await widths("with a connected repository");
 

@@ -148,6 +148,17 @@ mod tests {
     }
 
     #[test]
+    fn project_only_files_matching_librepaperignore_are_excluded() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), ".librepaperignore", b"private/\n");
+        let mut web = Snapshot::default();
+        text(&mut web, "private/notes.tex", "notes");
+        let found = compare(dir.path(), &web, &[]);
+        assert_eq!(found.excluded, ["private/notes.tex"]);
+        assert!(found.project_only.is_empty());
+    }
+
+    #[test]
     fn each_path_lands_in_one_category_and_nothing_is_written() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();

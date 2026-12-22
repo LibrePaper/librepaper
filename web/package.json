@@ -85,6 +85,7 @@
     "dompurify": "^3.5.1",
     "entities": "6.0.1",
     "harper.js": "3.2.0",
+    "ignore": "7",
     "katex": "^0.19.1",
     "loro-crdt": "1.20.0",
     "mermaid": "^12.4.1",

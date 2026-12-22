@@ -9,18 +9,10 @@
   // repository is the host, and the app keeps its copy in between). That state
   // belongs to lib/reader/web-connection.svelte.js; this draws it.
   //
-  // A connection that is linked shows two tabs under a strip that says Git. The
-  // Sync tab has the identity (the repository's name and branch), what blocks the
-  // connection (if anything), the sync (or the conflicts while a merge is open),
-  // the failure of the last transfer, and when the project last synced. The
-  // History tab has the connection's activity log. Both tabs end in the
-  // repository footer: Open on the host, Switch branch (for a remote with more
-  // than one branch), the Git documentation, and Disconnect. The strip holds
-  // refresh and reveal folder. The browser, not
-  // connected, and loading states are one titled view with the documentation
-  // link, as before.
-  import { untrack } from "svelte";
+  // Git.svelte owns the tab strip and selects the provider.
   import { Tabs } from "@skeletonlabs/skeleton-svelte";
+  import SyncIgnore from "../SyncIgnore.svelte";
+  import { untrack } from "svelte";
   import { since } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
@@ -29,7 +21,6 @@
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
   import Modal from "../../Modal.svelte";
-  import PanelTabs from "../../PanelTabs.svelte";
   import GitActivity from "./GitActivity.svelte";
   import GitConflicts from "./GitConflicts.svelte";
   import GitFirstSync from "./GitFirstSync.svelte";
@@ -51,6 +42,7 @@
     // Shows the changes to a file the panel lists: `(path, side) => void`, side
     // being "incoming" or "outgoing".
     onfile = null,
+    tab = "sync",
   } = $props();
 
   const view = $derived(web.state);
@@ -116,13 +108,7 @@
   let target = $state("branch");
   let versionName = $state("");
   let versionEdited = $state(false);
-  // The tab in view. A linked project opens on Sync each time it becomes linked.
-  let tab = $state("sync");
-  let wasLinked = false;
-  $effect(() => {
-    if (linked && !wasLinked) tab = "sync";
-    wasLinked = linked;
-  });
+  const ignoreIdentity = $derived(`${slug}:${local ? status?.path : status?.url}:${status?.branch}`);
 
   $effect(() => {
     if (!open) return;
@@ -385,9 +371,8 @@
   </footer>
 {/snippet}
 
-<!-- The strip's trailing controls: refresh and reveal the folder. -->
+<!-- Refresh and reveal the folder beside the repository identity. -->
 {#snippet stripActions()}
-  <!-- The wrapper has no box of its own, so the button stays where the strip put it. -->
   <span class="git-refresh" class:git-checking={link.busy === "check"}>
     <IconButton icon="refresh-cw" tone="plain" size="btn-icon-sm" label={refreshLabel}
                 disabled={busy} onclick={() => { void connection.check(); if (usable) void connection.loadActivity(); }} />
@@ -416,11 +401,12 @@
           <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span><Icon name="chevron-down" size={14} />
         </button>
       {:else}
-        <span class="git-branch panel-meta" data-tip-wait="long" data-tip={local ? m.gitrepository_branch_local() : m.gitrepository_branch_url()}>
+        <span class="git-branch panel-meta" data-tip-wait="long" data-tip={local ? m.gitrepository_branch_local() : status.branch}>
           <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span>
         </span>
       {/if}
     {/if}
+    <div class="git-controls">{@render stripActions()}</div>
   </section>
 {/snippet}
 
@@ -529,22 +515,26 @@
   {@render repoFooter()}
 {/snippet}
 
-{#if linked}
-  <PanelTabs id="git" label={m.panels_git()} actions={stripActions}
-             tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }]}
-             value={tab} onchange={(value) => (tab = value)}>
-    <Tabs.Content value="sync"><div class="git-body">{@render syncBody()}</div></Tabs.Content>
-    <Tabs.Content value="history">
-      <div class="git-body">
-        <GitActivity {status} entries={link.activity ?? []} {now} {onhistory} />
-      </div>
-    </Tabs.Content>
-  </PanelTabs>
-{:else}
-  <PanelTabs id="git" title={m.panels_git()}>
-    <div class="git-body">{@render body()}</div>
-  </PanelTabs>
-{/if}
+<Tabs.Content value="sync">
+  <div class="git-body">
+    {#if linked}{@render syncBody()}{:else}{@render body()}{/if}
+  </div>
+</Tabs.Content>
+<Tabs.Content value="history">
+  <div class="git-body">
+    <GitActivity {status} entries={link?.activity ?? []} {now} {onhistory} />
+  </div>
+</Tabs.Content>
+<Tabs.Content value="ignore">
+  <div class="git-body">
+    <SyncIgnore active={tab === "ignore"} unavailable={linked ? "" : m.syncignore_connect()}
+                identity={ignoreIdentity} target={linked ? [identity.name, status.branch].filter(Boolean).join(" · ") : ""}
+                disabled={busy || merging || !usable}
+                read={() => connection.readIgnore()}
+                save={(text, revision) => connection.saveIgnore(text, revision)}
+                onsaved={() => connection.check()} />
+  </div>
+</Tabs.Content>
 
 <Modal bind:open={unlinking}
        title={m.gitweb_unlink_title()}
@@ -571,6 +561,7 @@
 </Modal>
 
 <style>
+  .git-controls { display:flex; justify-content:flex-end; }
   /* The pane does not scroll; this body does. */
   .git-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
   .git-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 2); }
@@ -599,7 +590,7 @@
   .git-health { display: flex; align-items: flex-start; gap: calc(var(--spacing) * 1.5); margin: 0; overflow-wrap: anywhere; }
   .git-note { margin: 0; overflow-wrap: anywhere; }
   .git-fix { justify-self: start; }
-  .git-identity { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 3); margin-top: calc(var(--spacing) * 2); margin-bottom: calc(var(--spacing) * 3); min-width: 0; }
+  .git-identity { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--spacing) * 1.5); margin-top: calc(var(--spacing) * 2); margin-bottom: calc(var(--spacing) * 3); min-width: 0; }
   .git-identity-main { display: flex; align-items: center; gap: calc(var(--spacing) * 3); flex: 1 1 auto; min-width: 0; }
   .git-name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-branch { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); flex: 0 1 auto; min-width: 0; max-width: 45%; font-family: var(--font-mono, monospace); }

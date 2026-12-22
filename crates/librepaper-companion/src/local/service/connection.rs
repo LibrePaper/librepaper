@@ -2901,6 +2901,123 @@ fn replace_worktree_file(repo: &Path, relative: &str, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
+const IGNORE_FILE: &str = ".librepaperignore";
+const MAX_IGNORE_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(serde::Deserialize)]
+struct IgnoreSaveBody {
+    project: String,
+    text: String,
+    revision: String,
+}
+
+pub(super) async fn handle_ignore_read(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let body = match read_route::<ProjectOnly>(inner, headers, origin, request).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
+    answer(connection_ignore(inner, origin, &body.project, None).await)
+}
+
+pub(super) async fn handle_ignore_save(
+    inner: &Arc<Inner>,
+    headers: &HeaderMap,
+    origin: Option<&str>,
+    request: Request<Body>,
+) -> Reply {
+    let limit = 2 * MAX_IGNORE_BYTES + 4096;
+    let body =
+        match read_route_limited::<IgnoreSaveBody>(inner, headers, origin, request, limit).await {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+    let edit = Some((body.text.as_str(), body.revision.as_str()));
+    answer(connection_ignore(inner, origin, &body.project, edit).await)
+}
+
+async fn ignore_revision(repo: &Path) -> Result<(String, String), Failure> {
+    let branch = must(repo, Limit::Local, &["symbolic-ref", "--short", "HEAD"])
+        .await?
+        .text();
+    let (present, text) = match conflict_leaf(repo, IGNORE_FILE)? {
+        ConflictLeaf::Missing => (false, String::new()),
+        ConflictLeaf::Symlink(_) => return Err(not_text()),
+        ConflictLeaf::File(file) => {
+            let metadata = std::fs::metadata(&file)
+                .map_err(|error| refuse(500, &format!("could not inspect the file: {error}")))?;
+            if metadata.len() > MAX_IGNORE_BYTES as u64 {
+                return Err(refuse(413, "The ignore file is too large."));
+            }
+            let bytes = std::fs::read(file)
+                .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
+            let text = String::from_utf8(bytes).map_err(|_| not_text())?;
+            if text.contains('\0') {
+                return Err(not_text());
+            }
+            (true, text)
+        }
+    };
+    let identity = format!("{}\0{branch}\0{present}\0{text}", repo.display());
+    Ok((text, Digest::of(identity.as_bytes()).to_hex()))
+}
+
+async fn connection_ignore(
+    inner: &Inner,
+    origin: Option<&str>,
+    project: &str,
+    edit: Option<(&str, &str)>,
+) -> Result<Value, Failure> {
+    let connection = open_connection(inner, origin, project)?;
+    let _hold = claim_connection(inner, &connection)?;
+    let repo = require_connected(inner, &connection).await?;
+    if edit.is_some() && open_merge(&connection, &repo).await? {
+        return Err(merging(inner, &connection).await);
+    }
+    let (mut text, mut revision) = ignore_revision(&repo).await?;
+    if let Some((new_text, expected)) = edit {
+        if expected != revision {
+            return Err(refuse_because(
+                409,
+                "stale-ignore",
+                "The file or branch changed. Reopen the ignore file and apply your edits again.",
+            ));
+        }
+        if new_text.len() > MAX_IGNORE_BYTES {
+            return Err(refuse(413, "The ignore file is too large."));
+        }
+        if new_text.contains('\0') {
+            return Err(not_text());
+        }
+        if new_text != text {
+            replace_worktree_file(&repo, IGNORE_FILE, new_text.as_bytes())?;
+        }
+        // A managed clone must be clean for the next transfer. Leave a person's
+        // own index alone, and never push from the editor.
+        if connection.local_root().is_none() && repo.join(IGNORE_FILE).exists() {
+            must(&repo, Limit::Local, &["add", "-f", "--", IGNORE_FILE]).await?;
+            let diff = ["diff", "--cached", "--name-only", "--", IGNORE_FILE];
+            if !must(&repo, Limit::Local, &diff).await?.stdout.is_empty() {
+                let commit = [
+                    "commit",
+                    "--only",
+                    "-m",
+                    "Update .librepaperignore",
+                    "--",
+                    IGNORE_FILE,
+                ];
+                must(&repo, Limit::Local, &commit).await?;
+            }
+        }
+        (text, revision) = ignore_revision(&repo).await?;
+    }
+    Ok(json!({ "text": text, "revision": revision }))
+}
+
 /// Opens the repository's folder in the system file manager.
 pub(super) async fn handle_reveal(
     inner: &Arc<Inner>,
@@ -5460,6 +5577,90 @@ pub(in crate::local::service) mod tests {
             .unwrap();
         assert_eq!(body["stopped"], json!("conflicts"), "{body}");
         (repo, site)
+    }
+
+    #[tokio::test]
+    async fn ignore_edits_in_local_repositories_are_unstaged_and_reject_stale_saves() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let inner = &fixture.inner;
+        let repo = local_repository(fixture.scratch.path());
+        connect_local(inner, &fixture.connection(PROJECT), &repo, false)
+            .await
+            .unwrap();
+        let opened = connection_ignore(inner, Some(PAGE), PROJECT, None)
+            .await
+            .unwrap();
+        assert_eq!(opened["text"], "");
+        let edit = Some(("build/\n", opened["revision"].as_str().unwrap()));
+        let saved = connection_ignore(inner, Some(PAGE), PROJECT, edit)
+            .await
+            .unwrap();
+        assert_eq!(saved["text"], "build/\n");
+        assert_ne!(opened["revision"], saved["revision"]);
+        assert_eq!(
+            plain_git(&repo, &["status", "--short"]),
+            "?? .librepaperignore"
+        );
+        std::fs::write(repo.join(IGNORE_FILE), "other").unwrap();
+        let edit = Some(("again", saved["revision"].as_str().unwrap()));
+        let failure = connection_ignore(inner, Some(PAGE), PROJECT, edit)
+            .await
+            .unwrap_err();
+        assert_eq!(failure.1["reason"], "stale-ignore");
+        assert_eq!(
+            std::fs::read_to_string(repo.join(IGNORE_FILE)).unwrap(),
+            "other"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ignore_file_cannot_be_a_symlink() {
+        if !git_ready().await {
+            return;
+        }
+        let scratch = tempfile::tempdir().unwrap();
+        let repo = local_repository(scratch.path());
+        std::os::unix::fs::symlink("main.tex", repo.join(IGNORE_FILE)).unwrap();
+        let failure = ignore_revision(&repo).await.unwrap_err();
+        assert_eq!(failure.1["reason"], "not-text");
+    }
+
+    #[tokio::test]
+    async fn managed_ignore_save_commits_only_the_rules_and_does_not_push() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let inner = &fixture.inner;
+        let bare = bare_remote(fixture.scratch.path());
+        let connection = fixture.connection(PROJECT);
+        run_connect(inner, &connection, text(&bare), false)
+            .await
+            .unwrap();
+        let repo = connection.repo();
+        let before = plain_git(&bare, &["rev-parse", "HEAD"]);
+        std::fs::write(repo.join("unrelated"), "pending").unwrap();
+        plain_git(&repo, &["add", "unrelated"]);
+        let opened = connection_ignore(inner, Some(PAGE), PROJECT, None)
+            .await
+            .unwrap();
+        let edit = Some(("*.aux\n", opened["revision"].as_str().unwrap()));
+        connection_ignore(inner, Some(PAGE), PROJECT, edit)
+            .await
+            .unwrap();
+        assert_eq!(
+            plain_git(&repo, &["show", "HEAD:.librepaperignore"]),
+            "*.aux"
+        );
+        assert_eq!(
+            plain_git(&repo, &["diff", "--cached", "--name-only"]),
+            "unrelated"
+        );
+        assert_eq!(plain_git(&bare, &["rev-parse", "HEAD"]), before);
     }
 
     #[tokio::test]

@@ -65,7 +65,7 @@ Nothing moves until the person clicks a button.
 | A8 | One active target per project on each computer. Switching does not disconnect the other one, except as noted in 11.1. |
 | A9 | Skipped whole-file conflicts do not block Pull or Push. An open Git merge still needs resolution. Publishing to a separate new Git branch is a reviewed exception; it does not change the normal baseline or selection. |
 | A10 | For signed-in people, the server stores Dropbox sync history: folder path, file paths, fingerprints and dates. Never file contents or a Dropbox credential. |
-| A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. Dropbox and Folder can edit it through a checked, target-only panel action; Git uses the versioned file in its repository. See [7.5](#75-ignored-files). |
+| A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. The shared Ignore tab edits it for Git and Dropbox. See [7.5](#75-ignored-files). |
 | A12 | Push never waits for pending suggestions. It sends the accepted text. Pull waits only when it would change a file that has them. |
 | A13 | Dropbox asks for access to the whole account, because an app folder cannot sync a folder that already exists or is shared with a coauthor. |
 | A14 | #168 is not merged as a separate panel. Its code may be reused or rewritten, whichever is simpler for each part. |
@@ -360,11 +360,14 @@ An empty field disables Pull. The server limit is 200 characters.
 
 ### 6.9 Ignoring files
 
-For Dropbox and Folder targets, the `...` menu offers **Ignore this file** and
-**Ignore this folder** on eligible rows. A confirmation names the exact target and path and
-previews the `.librepaperignore` edit. Apply the checked edit only to that
-target. For Git, manage ignores by editing the versioned `.librepaperignore`
-file in that repository.
+Git and Dropbox share one strip with **Sync**, **History** and **Ignore**.
+**Sync** opens by default. **Ignore** shows a plain text editor for the active
+target's root `.librepaperignore` and links to [syntax and examples](docs/ignore.md).
+Users can also edit that file directly. **Revert** discards unsaved edits.
+**Save** checks the revision, writes the rules and refreshes the comparison.
+Dropbox writes immediately. A managed Git clone creates a local commit.
+A local Git checkout leaves the edit for the user to commit.
+Folder can offer a checked file or folder rule from the row menu.
 
 ### 6.10 Freshness
 
@@ -550,12 +553,9 @@ articles/*.pdf
 - The file itself is not synced, because LibrePaper projects hold no hidden files.
 - If Dropbox has the file but it cannot be read, the check fails. It does not
   continue as if nothing were ignored.
-- Dropbox needs a matcher in the browser. Use the Rust `ignore` crate already in
-  the workspace through WebAssembly, or a small MIT library, tested against the
-  same cases as the crate.
-- Dropbox and Folder expose **Ignore this file** and **Ignore this folder** from the row menu.
-  Preview and confirm the exact target-only `.librepaperignore` edit before
-  applying it. For Git, edit and commit the file in the repository.
+- Dropbox matches rules in the browser. Test the same cases as the Rust matcher.
+- Git and Dropbox use the [Ignore tab](#69-ignoring-files). Saving changes
+  only the root rules file and leaves matching files untouched.
 
 ## 8. Web architecture
 
@@ -768,10 +768,9 @@ If baseline persistence fails, show a visible warning and keep the transfer
 result. Do not report the baseline as saved. Recheck before retrying; if another
 edit intervened, report the resulting differences for review.
 
-Ignore changes use separate, explicit panel edits. Each edit names one checked
-target-only file or folder and changes only `.librepaperignore` in the target,
-with a revision condition. Never write the named file or folder. Refuse if the
-deletion set or ignore rules changed since the check.
+Saving the Ignore tab writes only the selected folder's `.librepaperignore`.
+Use the revision read by the editor for updates and create without overwriting
+when the file was absent. Refuse a stale edit and keep the draft.
 
 Dropbox has no transaction across files, so a Push can stop part way. The panel
 reports what was sent, names the file that failed and runs a new check. Files
@@ -1344,8 +1343,8 @@ independently of Dropbox.
 - **Paths.** Letter case, Unicode normalisation, names the server refuses, and
   attempts to leave the folder.
 - **Ignore rules.** One JSON fixture of patterns and paths, read by the browser
-  matcher and the Rust code. On Dropbox and folders confirm or cancel both
-  ignore actions, preserve existing rules and refuse a stale edit. Verify only
+  matcher and the Rust code. On Dropbox and Git, load, revert and save rules
+  in the Ignore tab and refuse a stale edit. Verify only
   the target's root ignore file changed and the comparison refreshed.
 
 ### 19.2 One-way guarantee

@@ -35,6 +35,8 @@
   "POST connections/activity": "route",
   "POST connections/conflict/read": "route",
   "POST connections/conflict/save": "route",
+  "POST connections/ignore/read": "route",
+  "POST connections/ignore/save": "route",
   "POST connections/reveal": "route",
   "POST connections/retry": "route",
   "POST connections/resolve": "route",
