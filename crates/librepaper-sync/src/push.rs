@@ -19,8 +19,8 @@ use crate::Error;
 /// How many pushed versions a state remembers until a pull meets them.
 const MAX_PUSHED: usize = 200;
 
-// Match the server's exact conflict until it exposes a distinct reason.
-const EXPIRED_SYNC_KEY: &str = "the sync operation key expired or is dated too far in the future; refresh the project before trying again";
+// Older servers only identify expired keys by this exact conflict message.
+const LEGACY_EXPIRED_SYNC_KEY: &str = "the sync operation key expired or is dated too far in the future; refresh the project before trying again";
 
 #[derive(Clone, Debug)]
 pub struct PushOptions {
@@ -231,6 +231,8 @@ enum Sent {
     },
     /// A definitive refusal: the change was not made.
     Refused(PushOutcome),
+    /// The server cannot establish the outcome of the original attempt.
+    SyncExpired,
 }
 
 /// Posts a source change and reads the answer. An answer that is neither an
@@ -254,6 +256,14 @@ async fn send(client: &Client, slug: &str, body: &Value) -> Result<Sent, Error> 
                         .unwrap_or_default()
                         .to_string(),
                 }));
+            }
+            Some("sync-expired") => return Ok(Sent::SyncExpired),
+            Some("conflict") | None => {
+                let error = refusal(status, &reply);
+                if matches!(&error, Error::Http { detail, .. } if detail == LEGACY_EXPIRED_SYNC_KEY) {
+                    return Ok(Sent::SyncExpired);
+                }
+                return Err(error);
             }
             _ => return Err(refusal(status, &reply)),
         },
@@ -317,25 +327,6 @@ async fn settle_pending(
 ) -> Result<PushOutcome, Error> {
     let slug = state.link.slug.clone();
     let sent = match send(client, &slug, &pending.request).await {
-        Err(Error::Http {
-            status: 409,
-            detail,
-        }) if detail == EXPIRED_SYNC_KEY => {
-            // An unavailable receipt leaves the original outcome unknown.
-            state.uncertain.extend(
-                pending
-                    .upsert_files
-                    .keys()
-                    .chain(&pending.deleted_paths)
-                    .cloned(),
-            );
-            state.pending = None;
-            store.save(state)?;
-            return Err(Error::Http {
-                status: 409,
-                detail: "The server can no longer confirm the previous push. Refresh the project and review your local changes before pushing again.".into(),
-            });
-        }
         Err(error)
             if is_sync_validation_refusal(&error)
                 && (!replay || is_operation_validation_refusal(&error, &pending.request)) =>
@@ -347,6 +338,22 @@ async fn settle_pending(
         result => result?,
     };
     match sent {
+        Sent::SyncExpired => {
+            // An unavailable receipt leaves the original outcome unknown.
+            state.uncertain.extend(
+                pending
+                    .upsert_files
+                    .keys()
+                    .chain(&pending.deleted_paths)
+                    .cloned(),
+            );
+            state.pending = None;
+            store.save(state)?;
+            Err(Error::Http {
+                status: 409,
+                detail: "The server can no longer confirm the previous push. Refresh the project and review your local changes before pushing again.".into(),
+            })
+        }
         Sent::Refused(outcome) => {
             state.pending = None;
             store.save(state)?;
@@ -1899,6 +1906,21 @@ mod tests {
 
     #[tokio::test]
     async fn an_expired_key_requires_refresh_before_resending_affected_paths() {
+        assert_expired_key_requires_refresh(
+            json!({"reason": "sync-expired", "error": "request is outside the replay window"}),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_old_servers_expired_key_conflict_requires_refresh() {
+        assert_expired_key_requires_refresh(
+            json!({"reason": "conflict", "error": LEGACY_EXPIRED_SYNC_KEY}),
+        )
+        .await;
+    }
+
+    async fn assert_expired_key_requires_refresh(expired: Value) {
         let server = Fake::start().await;
         server.script(vec![
             Answer::Drop,
@@ -1908,10 +1930,7 @@ mod tests {
                 409,
                 json!({"reason": "conflict", "error": "stored sync receipt is incomplete"}),
             ),
-            Answer::Reply(
-                409,
-                json!({"reason": "conflict", "error": EXPIRED_SYNC_KEY}),
-            ),
+            Answer::Reply(409, expired),
         ]);
         let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
             return;

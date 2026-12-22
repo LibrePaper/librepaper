@@ -22,6 +22,8 @@ pub enum Reason {
     Changed,
     /// A pending suggestion sits in the way of the change.
     Suggestion,
+    /// A sync request key can no longer establish the outcome of a previous attempt.
+    SyncExpired,
 }
 
 impl Reason {
@@ -30,6 +32,7 @@ impl Reason {
             Self::Conflict => "conflict",
             Self::Changed => "changed",
             Self::Suggestion => "suggestion",
+            Self::SyncExpired => "sync-expired",
         }
     }
 }
@@ -200,6 +203,10 @@ impl From<&AgentError> for Refusal {
             AgentError::Conflict(why) => {
                 Self::not_written(Kind::Conflict(Reason::Conflict), why.clone())
             }
+            AgentError::SyncExpired => Self::not_written(
+                Kind::Conflict(Reason::SyncExpired),
+                error.to_string(),
+            ),
             AgentError::Changed(_) => Self::not_written(
                 Kind::Conflict(Reason::Changed),
                 "files changed since the change was planned",

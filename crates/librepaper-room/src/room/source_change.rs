@@ -635,6 +635,8 @@ pub enum AgentError {
     Invalid(String),
     #[error("agent operation conflict: {0}")]
     Conflict(String),
+    #[error("the sync operation key expired or is dated too far in the future; refresh the project before trying again")]
+    SyncExpired,
     #[error("{0}")]
     Quota(QuotaScope),
     #[error("account upload rate exceeded")]
@@ -869,10 +871,10 @@ impl SourceChangeCommand<'_> {
         matches!(&self.origin, Origin::Sync { provider } if provider == "dropbox")
     }
 
-    async fn replay_sync(
-        &self,
-        receipt: &OperationReceipt,
-    ) -> Result<Option<AgentReceipt>, CommandError> {
+    async fn replay_sync(&mut self) -> Result<Option<AgentReceipt>, CommandError> {
+        let receipt = self.operation_receipt.as_ref().ok_or_else(|| {
+            CommandError::Conflict("the sync operation has no payload receipt".into())
+        })?;
         if let Some(outcome) = self
             .catalog
             .operation_outcome(receipt.document_id, &receipt.actor, &receipt.request_id)
@@ -906,9 +908,10 @@ impl SourceChangeCommand<'_> {
         if !(-SYNC_CLOCK_SKEW_MILLIS..SYNC_ADMISSION_MILLIS).contains(&age)
             || self.catalog.operation_outcome_exists(receipt).await?
         {
-            return Err(CommandError::Conflict(
-                "the sync operation key expired or is dated too far in the future; refresh the project before trying again".into(),
-            ));
+            let error = AgentError::SyncExpired;
+            let message = error.to_string();
+            self.refusal = Some(error);
+            return Err(CommandError::Conflict(message));
         }
         // A pre-upgrade label proves execution but cannot establish the
         // original payload. Keep the same request key and refuse ambiguous
@@ -1027,10 +1030,7 @@ impl Command for SourceChangeCommand<'_> {
     {
         Box::pin(async move {
             if matches!(self.origin, Origin::Sync { .. }) {
-                let receipt = self.operation_receipt.as_ref().ok_or_else(|| {
-                    CommandError::Conflict("the sync operation has no payload receipt".into())
-                })?;
-                return self.replay_sync(receipt).await;
+                return self.replay_sync().await;
             }
             let existing = label_for_request(&self.catalog, self.document_id, self.request_id)
                 .await

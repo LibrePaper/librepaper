@@ -524,6 +524,7 @@ async fn a_replayed_dropbox_import_returns_both_labels_after_history_trim() {
     .unwrap();
     let (status, expired) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 409, "{expired}");
+    assert_eq!(expired["reason"], "sync-expired");
     assert!(expired["error"].as_str().unwrap().contains("expired"));
     assert_eq!(label_count(&d).await, 0, "retries write nothing");
     assert_eq!(source_of(&d).await, SOURCE.replace("Old", "New"));
@@ -544,7 +545,11 @@ async fn a_source_change_does_not_admit_an_expired_operation_without_evidence() 
     );
     let (status, value) = source_change(&d, &owner, &body).await;
     assert_eq!(status, 409, "{value}");
-    assert!(value["error"].as_str().unwrap().contains("expired"));
+    assert_eq!(value["reason"], "sync-expired");
+    assert_eq!(
+        value["error"],
+        "the sync operation key expired or is dated too far in the future; refresh the project before trying again"
+    );
     assert!(!has_file(&d, "late.md").await);
 }
 
