@@ -29,6 +29,9 @@ try {
     window.projectChanges = [];
     window.remoteUploads = [];
     window.expireRemote = false;
+    window.desktopMode = false;
+    window.desktopAuthorizationUrls = [];
+    window.desktopTokenCodes = [];
     window.remoteFiles = ['Archive','Books','Conference notes','Data','Figures','Grants','Literature','Projects','Teaching','Templates'].map(name=>({'.tag':'folder',name,path_display:'/'+name}));
     window.folderFailures = 1;
     window.nestedFiles = [
@@ -48,7 +51,10 @@ try {
     globalThis.fetch = async (url, init={}) => {
       const path = String(url);
       const json = (value, status=200) => new Response(JSON.stringify(value), {status,headers:{'content-type':'application/json'}});
-      if (path === 'https://api.dropboxapi.com/oauth2/token') return json({access_token:'fake-token',expires_in:3600});
+      if (path === 'https://api.dropboxapi.com/oauth2/token') {
+        window.desktopTokenCodes.push(new URLSearchParams(init.body).get('code'));
+        return json({access_token:'fake-token',expires_in:3600});
+      }
       if (path === 'https://api.dropboxapi.com/2/auth/token/revoke') return new Response(null,{status:200});
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user',email:'researcher@example.org'});
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
@@ -87,7 +93,8 @@ try {
       return nativeFetch(url, init);
     };
     const NativeBroadcastChannel = window.BroadcastChannel;
-    window.open = () => {
+    window.open = url => {
+      if (window.desktopMode) { window.desktopAuthorizationUrls.push(String(url)); return null; }
       const popup = {closed:false, close(){this.closed=true}, location:{assign(url){
         const state = new URL(url).searchParams.get('state');
         setTimeout(() => { const channel=new NativeBroadcastChannel('librepaper-dropbox:'+state); channel.postMessage({type:'librepaper-dropbox-oauth',state,code:'fake-code'}); channel.close(); },20);
@@ -104,6 +111,12 @@ try {
       closeFile();
       workspace = mount(SyncFileWorkspace, {target:source, props:{file, onclose:closeFile}});
     }}});
+    window.mountDesktop = async () => {
+      await unmount(window.sync);
+      window.folderMissing = false;
+      window.desktopMode = true;
+      window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', desktop:true}});
+    };
   `);
   await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),resolve:{alias:loroAlias},plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
   server=createServer((req,res)=>{
@@ -324,6 +337,32 @@ try {
   await clickText('Change folder');
   await until('folder picker returns to root',()=>q('document.querySelector(".breadcrumbs [aria-current]")?.textContent.trim()==="Dropbox root"'));
   await clickOpenDialogText('Cancel');
+  // Exercise the desktop-only manual PKCE handoff in the same mounted panel.
+  await q('window.mountDesktop()');
+  await until('desktop Dropbox provider selector',()=>q('Boolean(document.querySelector(".sync-provider select")?.querySelector("option[value=dropbox]"))'));
+  await q(`(() => { const selector=document.querySelector('.sync-provider select'); selector.value='dropbox'; selector.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await clickText('Connect Dropbox');
+  await until('desktop Dropbox code dialog',()=>q('Boolean(document.querySelector("#dropbox-authorization-code"))'));
+  await clickText('Open Dropbox');
+  await until('system authorization URL captured',()=>q('window.desktopAuthorizationUrls.length===1'));
+  const desktopAuthorization = new URL(await q('window.desktopAuthorizationUrls[0]'));
+  assert.equal(desktopAuthorization.origin,'https://www.dropbox.com');
+  assert.equal(desktopAuthorization.searchParams.get('response_type'),'code');
+  assert.equal(desktopAuthorization.searchParams.get('code_challenge_method'),'S256');
+  assert.ok(desktopAuthorization.searchParams.get('code_challenge'));
+  assert.equal(desktopAuthorization.searchParams.has('redirect_uri'),false);
+  assert.equal(desktopAuthorization.searchParams.has('state'),false);
+  assert.equal(await q('Boolean(document.querySelector("#dropbox-authorization-code"))'),true,'desktop flow accepts the manually copied code without a popup');
+  await q(`(() => {
+    const input=document.querySelector('#dropbox-authorization-code');
+    input.value='desktop-fake-code';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    document.querySelector('#dropbox-desktop-code').requestSubmit();
+  })()`);
+  await until('desktop authorization finished',()=>q('!document.querySelector("#dropbox-authorization-code") && !document.querySelector(".dropbox-loading")'));
+  assert.deepEqual(await q('window.desktopTokenCodes'),['desktop-fake-code'],'manual code reaches the token exchange');
+  await until('desktop folder chooser or remembered listing',()=>q('Boolean(document.querySelector(".dropbox-empty") || document.querySelector(".folder-list") || document.querySelector(".dropbox-sync-context"))'));
+  assert.equal(await q('window.desktopAuthorizationUrls.length'),1,'desktop flow used the captured system-window URL without opening a popup');
   assert.deepEqual(await q('window.testErrors'),[]);
   console.log('dropbox-browser: OAuth, remembered folder, reviewed transfers, refresh, and compact sidebar passed');
 } finally { await tab?.close(); server?.close(); removeTemporary(temp); }
