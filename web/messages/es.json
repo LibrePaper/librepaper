@@ -4052,6 +4052,7 @@
   "syncprovider_version": "Pull desde {target}",
   "syncprovider_connect_failed": "No se pudo conectar con el destino de sincronización.",
   "syncprovider_disconnect_failed": "No se pudo desconectar el destino de sincronización.",
+  "syncprovider_status_failed": "No se pudo consultar la conexión con el destino de sincronización.",
   "syncprovider_preview_failed": "No se pudieron comprobar los cambios.",
   "syncprovider_history_unavailable": "El historial no está disponible para este destino de sincronización.",
   "syncprovider_ignore_unavailable": "Las reglas de exclusión no están disponibles para este destino de sincronización.",
