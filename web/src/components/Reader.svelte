@@ -1932,7 +1932,7 @@
     if (gitWorkspace.current === next) arrangement.showMobileView("source");
   }
   const openGitConflict = (path) => openGitWorkspace({ kind: "conflict", path });
-  const openGitFile = (path, side) => openGitWorkspace({ kind: "file", path, side });
+  const openGitFile = (path, side, comparison = null) => openGitWorkspace({ kind: "file", path, side, comparison });
   function closeGitWorkspace(kind) {
     if (gitWorkspace.close(kind, arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
   }
@@ -1942,6 +1942,7 @@
   // merge opens: the conflict workspace takes over then.
   $effect(() => {
     if (!gitFile) return;
+    if (gitFile.comparison) return;
     const status = webConnection?.state?.status;
     if (!status || status.merging) untrack(closeGitFile);
   });
@@ -5470,7 +5471,7 @@
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
       connection={webConnection} onhistory={() => void openPanel("history")}
       onconflict={(path) => openGitConflict(path)}
-      onfile={(path, side) => openGitFile(path, side)} />
+      onfile={(path, side, comparison) => openGitFile(path, side, comparison)} />
     {/if}
     </PanelBoundary>
   {/snippet}
@@ -5573,7 +5574,7 @@
       {:else if gitFile}
         {#if lazy.gitFileWorkspace.component}
           {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
-          <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} onclose={closeGitFile} />
+          <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} comparison={gitFile.comparison} onclose={closeGitFile} />
         {/if}
       {:else if comparing}
         {#if lazy.historyWorkspace.component}

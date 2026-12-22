@@ -17,7 +17,7 @@
   import { locale } from "../../lib/locale.js";
 
   let {
-    slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false,
+    slug = "", tab = "sync", active = true, configured = apiConfigured, linkKey = "", revision = "", pending = false, onfile = null,
   } = $props();
   let confirmingDisconnect = $state(false);
   let confirmingDelete = $state(false);
@@ -36,6 +36,8 @@
   let completedBeforeFailure = $state(0);
   let failedPath = $state("");
   let diff = $state(null);
+  let diffPath = $state("");
+  let diffGeneration = 0;
   let diffBusy = $state(false);
   let lastSync = $state("");
   let previewedRevision = $state(null);
@@ -52,6 +54,9 @@
   const storageKey = () => `librepaper-dropbox:${slug}`;
   const cacheKey = (key, accountId = account) => `${storageKey()}:${accountId}:${key}`;
   const stale = $derived(previewed && (pending || previewedRevision !== revision));
+  $effect(() => {
+    if (stale || pending || !active) { diffGeneration++; diff = null; diffBusy = false; }
+  });
   let emptyTarget = $state(false);
   const activeRows = $derived(rows.filter((row) => transferDirection === "pull"
     ? ["import", "deleteLocal"].includes(row.action)
@@ -182,10 +187,16 @@
 
   async function showDiff(row) {
     if (stale || pending || busy) return;
+    const generation = ++diffGeneration;
+    const target = `${account}:${folder}:${row.path}:${row.local?.rev || row.local?.hash || ""}:${row.remote?.rev || row.remote?.hash || ""}`;
+    diffPath = row.path;
     diffBusy = true; diff = null; error = "";
     try {
       const comparison = await differences(slug, client, folder, row, linkKey);
-      diff = comparison ? { path: row.path, ...comparison } : { path: row.path, binary: true };
+      if (generation !== diffGeneration || target !== `${account}:${folder}:${diffPath}:${rows.find((item) => item.path === diffPath)?.local?.rev || rows.find((item) => item.path === diffPath)?.local?.hash || ""}:${rows.find((item) => item.path === diffPath)?.remote?.rev || rows.find((item) => item.path === diffPath)?.remote?.hash || ""}`) return;
+      const result = comparison ? { path: row.path, ...comparison } : { path: row.path, binary: true };
+      if (onfile) { diff = null; onfile(row.path, "dropbox", { ...result, old: result.local, new: result.remote }); }
+      else diff = result;
     } catch (failure) {
       failedPath = row.path;
       if (failure?.tag === "expired") {
@@ -193,8 +204,17 @@
         error = m.dropbox_expired();
       } else error = failure?.stale ? m.dropbox_stale() : m.dropbox_diff_failed();
       if (failure?.stale) await loadPreview({ preserveChoices: true });
-    } finally { diffBusy = false; }
+    } finally { if (generation === diffGeneration) diffBusy = false; }
   }
+
+  function moveDiff(offset) {
+    const candidates = rows.filter((row) => row.kind !== "blocked");
+    const index = candidates.findIndex((row) => row.path === diffPath);
+    const next = candidates[index + offset];
+    if (next) void showDiff(next);
+  }
+  const diffRows = $derived(rows.filter((row) => row.kind !== "blocked"));
+  const diffIndex = $derived(diffRows.findIndex((row) => row.path === diffPath));
 
   function requestTransfer(direction) {
     transferDirection = direction;
@@ -330,7 +350,9 @@
     {#if diff}
       <Modal open wide title={diff.path} onclose={() => diff = null}
         confirm={{ label: m.dropbox_close_diff(), cancel: false, onclick: () => diff = null }}>
-        {#if diff.binary}<p>{m.dropbox_diff_binary()}</p>{:else}<DropboxDiff local={diff.local} remote={diff.remote} />{/if}
+        {#if diff.binary}<p>{m.dropbox_diff_binary()}</p>{:else}<DropboxDiff path={diff.path} local={diff.local} remote={diff.remote}
+          hasPrevious={diffIndex > 0} hasNext={diffIndex >= 0 && diffIndex < diffRows.length - 1}
+          onprevious={() => moveDiff(-1)} onnext={() => moveDiff(1)} />{/if}
       </Modal>
     {/if}
   {/if}

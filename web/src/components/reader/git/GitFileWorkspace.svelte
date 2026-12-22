@@ -9,7 +9,7 @@
   import { m } from "../../../lib/paraglide/messages.js";
   import ComparisonBar from "../ComparisonBar.svelte";
 
-  let { connection, path, side, onclose } = $props();
+  let { connection, path, side, comparison = null, onclose } = $props();
 
   let MergeEditor = $state(null);
   let mergeFailed = $state(false);
@@ -17,11 +17,11 @@
   let failed = $state(false);
 
   const outgoing = $derived(side === "outgoing");
-  const says = $derived(outgoing ? m.gitfileworkspace_says_outgoing({ path }) : m.gitfileworkspace_says_incoming({ path }));
+  const says = $derived(comparison ? path : outgoing ? m.gitfileworkspace_says_outgoing({ path }) : m.gitfileworkspace_says_incoming({ path }));
   // The left side is the one the file's changes come from: the project's
   // version when incoming, the repository's when outgoing.
-  const oldLabel = $derived(outgoing ? m.gitfileworkspace_repository() : m.gitfileworkspace_project());
-  const newLabel = $derived(outgoing ? m.gitfileworkspace_project() : m.gitfileworkspace_repository());
+  const oldLabel = $derived(comparison ? m.dropbox_diff_local() : outgoing ? m.gitfileworkspace_repository() : m.gitfileworkspace_project());
+  const newLabel = $derived(comparison ? m.dropbox_diff_remote() : outgoing ? m.gitfileworkspace_project() : m.gitfileworkspace_repository());
   const showsText = $derived(Boolean(read) && !read.problem && !read.binary && !read.too_large);
   const oldText = $derived(read?.old ?? "");
   const newText = $derived(read?.new ?? "");
@@ -35,6 +35,7 @@
   $effect(() => {
     const target = path;
     const which = side;
+    if (comparison) { read = comparison; failed = false; return; }
     read = null;
     failed = false;
     let stale = false;

@@ -23,6 +23,12 @@
   // No choice is made for the person: the button waits for one.
   let keep = $state("");
   let branch = $state("");
+  let choiceKey = $state("");
+  $effect(() => {
+    const key = `${first?.branch ?? ""}:${check?.review_token ?? ""}`;
+    if (choiceKey && key !== choiceKey) keep = "";
+    choiceKey = key;
+  });
   // The branch starts as the one that is checked out.
   $effect(() => {
     const current = first?.branch ?? "";

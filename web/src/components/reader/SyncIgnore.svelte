@@ -4,6 +4,8 @@
   import { IGNORE_DOCS_URL } from "../../lib/site-links.js";
   import Icon from "../Icon.svelte";
 
+  const drafts = new Map();
+
   let {
     read,
     save,
@@ -27,6 +29,10 @@
   let changed = $derived(dirty && identity !== loadedIdentity);
   let canEdit = $derived(active && !unavailable && !disabled && !loading && !saving && loadedIdentity === identity);
   let generation = 0;
+
+  $effect(() => {
+    if (loadedIdentity !== null && dirty) drafts.set(loadedIdentity, { text, baseline, revision });
+  });
 
   $effect(() => {
     // Invalidate pending operations even if the user switches back to this target.
@@ -54,8 +60,9 @@
     try {
       const result = await read();
       if (request !== generation || target !== identity) return;
-      text = result.text || "";
-      baseline = text;
+      baseline = result.text || "";
+      const draft = drafts.get(target);
+      text = draft?.text ?? baseline;
       revision = result.revision;
       loadedIdentity = target;
     } catch {
@@ -76,6 +83,7 @@
       if (request !== generation || target !== identity) return;
       revision = result.revision;
       baseline = text;
+      drafts.delete(target);
       await onsaved();
     } catch {
       if (request === generation) error = m.syncignore_save_failed();
@@ -86,6 +94,7 @@
 
   function revert() {
     text = baseline;
+    drafts.delete(identity);
     error = "";
   }
 </script>
