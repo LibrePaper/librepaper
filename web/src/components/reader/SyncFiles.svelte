@@ -8,6 +8,7 @@
   import { since } from "../../lib/dates.js";
   import { locale } from "../../lib/locale.js";
   import { m } from "../../lib/paraglide/messages.js";
+  import { createSync } from "../../lib/sync/orchestrator.js";
   import Icon from "../Icon.svelte";
   import IconButton from "../IconButton.svelte";
   import GitActivity from "./git/GitActivity.svelte";
@@ -15,10 +16,12 @@
   import SyncIgnore from "./SyncIgnore.svelte";
 
   let {
-    active = true, open = false, tab = "sync", project, desktop = false, connection = null,
-    revision = "", pending = false, onfile = null, onhistory = null, target, sync,
+    active = true, open = false, tab = "sync", project, slug, linkKey, desktop = false, connection = null,
+    revision = "", pending = false, onfile = null, onhistory = null, target,
   } = $props();
 
+  // Made once: a sign-in may live in it.
+  const sync = untrack(() => createSync(target.createAdapter({ project, slug, linkKey })));
   // SyncFolderChanges names the target and its radio groups by these.
   const labels = $derived({ id: target.id, name: target.name, ...target.labels });
 

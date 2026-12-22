@@ -30,7 +30,12 @@ import GitWeb from "./git/GitWeb.svelte";
  *   explain: (failure: any) => Explanation | null,
  *   labels: Labels,
  * }} FileTarget
- * @typedef {{id: string, name: () => string, component: import("svelte").Component<any>}} GitTarget
+ * @typedef {{
+ *   id: string,
+ *   name: () => string,
+ *   available: (context: {desktop: boolean}) => boolean,
+ *   component: import("svelte").Component<any>,
+ * }} GitTarget
  */
 
 /** @param {any} failure @returns {Explanation | null} */
@@ -69,7 +74,7 @@ function explainDropbox(failure) {
 
 /** @type {(GitTarget | FileTarget)[]} */
 export const syncTargets = [
-  { id: "git", name: m.panels_git, component: GitWeb },
+  { id: "git", name: m.panels_git, available: () => true, component: GitWeb },
   {
     id: "folder",
     name: m.localfolder_title,

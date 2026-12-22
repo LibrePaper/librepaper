@@ -5,7 +5,6 @@
   // Git has a component of its own.
   import PanelTabs from "../PanelTabs.svelte";
   import SyncFiles from "./SyncFiles.svelte";
-  import { createSync } from "../../lib/sync/orchestrator.js";
   import { syncTargets } from "./sync-targets.js";
   import { m } from "../../lib/paraglide/messages.js";
 
@@ -31,7 +30,7 @@
   let selected = $state("");
   let tab = $state("sync");
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const available = $derived(syncTargets.filter((target) => !("available" in target) || target.available({ desktop })));
+  const available = $derived(syncTargets.filter((target) => target.available({ desktop })));
   // What the person picked, else Dropbox on the website when it is there, else the first.
   const chosen = $derived((available.find(({ id }) => id === selected)
     ?? (desktop ? undefined : available.find(({ id }) => id === "dropbox")) ?? available[0])?.id);
@@ -64,8 +63,7 @@
         {/if}
       {:else}
         {#key JSON.stringify([project, linkKey])}
-          {@const sync = createSync(target.createAdapter({ project, slug, linkKey }))}
-          <SyncFiles {target} {sync} {project} {open} {desktop} {connection} {revision} {pending} {tab}
+          <SyncFiles {target} {project} {slug} {linkKey} {open} {desktop} {connection} {revision} {pending} {tab}
             {onhistory} {onfile} active={chosen === target.id} />
         {/key}
       {/if}

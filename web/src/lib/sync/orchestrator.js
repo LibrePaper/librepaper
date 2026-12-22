@@ -155,7 +155,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const retained = new Map();
     for (const row of current.rows) {
       const choice = choices.get(row.path);
-      if (choice && !current.unavailable && row.kind === "conflict" && row.local && row.remote
+      if (choice && row.kind === "conflict" && row.local && row.remote
           && (choice.action === "import" || choice.action === "export")
           && row.choiceRevision && choice.evidence === row.choiceRevision) {
         retained.set(row.path, choice);
@@ -188,9 +188,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
 
   /** @param {SyncReview | null} snapshot @param {string} side @param {string} [path] */
   function chooseConflict(snapshot, side, path) {
-    if (!snapshot || snapshot !== current || now() >= snapshot.expiresAt || snapshot.unavailable) {
-      return new Map();
-    }
+    if (!snapshot || snapshot !== current || now() >= snapshot.expiresAt) return new Map();
     const picked = choose(snapshot.rows, conflictChoices(snapshot), side, path);
     for (const row of snapshot.rows) {
       const action = picked.get(row.path);
@@ -260,11 +258,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     const controller = new AbortController();
     active = controller;
     invalidate();
-    if (prepared && !prepared.snapshot.transfers) {
-      for (const { path } of prepared.rows) choices.delete(path);
-    } else {
-      choices.clear();
-    }
+    for (const { path } of prepared?.rows ?? []) choices.delete(path);
     /** @type {SyncProgress} */
     let progress = {
       operationId, completed: 0, total: prepared?.rows.length ?? 0,
