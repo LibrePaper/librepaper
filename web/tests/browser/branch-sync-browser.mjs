@@ -103,7 +103,7 @@ try {
   assert.equal(await tab.evaluate("document.querySelector('.sync-target-name').textContent.trim()"), "team/paper (main)");
 
   // A combined file is listed for the pull and for the push, with its note.
-  const note = "Both sides changed it. The changes fit together.";
+  const note = "Combined";
   const sections = await tab.evaluate(`[...document.querySelectorAll('.change-section')].map((section) => [section.innerText.includes('both.md'), section.innerText.includes(${JSON.stringify(note)}), section.innerText.includes('incoming.md')])`);
   assert.deepEqual(sections, [[true, true, true], [true, true, false]]);
   await tab.evaluate(`document.querySelector('.change-section button[aria-label*="both.md"]').click()`);

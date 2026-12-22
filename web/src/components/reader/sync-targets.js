@@ -12,6 +12,7 @@ import GitWeb from "./git/GitWeb.svelte";
 // a panel of its own; the others share SyncFiles.svelte.
 
 /** @typedef {{
+ *   name?: () => string,
  *   changed: () => string,
  *   push: (inputs: {count: number}) => string,
  *   deleteThere: (inputs: {count: number}) => string,
@@ -96,6 +97,7 @@ export const syncTargets = [
     connection: BranchConnection,
     explain: explainBranch,
     labels: {
+      name: m.panels_git,
       changed: m.sync_changed_git,
       push: m.sync_push_git,
       deleteThere: m.gitsync_delete_repository,

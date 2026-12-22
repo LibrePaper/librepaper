@@ -3988,6 +3988,6 @@
   "branchsync_push_refused": "リポジトリがプッシュを拒否しました。ブランチが保護されている可能性があります。",
   "branchsync_branch_missing": "その名前のブランチはリポジトリにありません。",
   "branchsync_remote_not_allowed": "このリポジトリは許可されていません。",
-  "branchsync_combined": "両方で変更されましたが、変更は両立します。",
+  "branchsync_combined": "統合",
   "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。"
 }

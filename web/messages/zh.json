@@ -3988,6 +3988,6 @@
   "branchsync_push_refused": "仓库拒绝了 push。该分支可能受到保护。",
   "branchsync_branch_missing": "仓库中没有该名称的分支。",
   "branchsync_remote_not_allowed": "你尚未允许此仓库。",
-  "branchsync_combined": "两边都修改了该文件，且修改互不冲突。",
+  "branchsync_combined": "已合并",
   "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。"
 }

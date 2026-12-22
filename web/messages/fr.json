@@ -4006,6 +4006,6 @@
   "branchsync_push_refused": "Le dépôt a refusé l’envoi. La branche est peut-être protégée.",
   "branchsync_branch_missing": "Le dépôt n’a aucune branche de ce nom.",
   "branchsync_remote_not_allowed": "Vous n’avez pas autorisé ce dépôt.",
-  "branchsync_combined": "Les deux côtés l’ont modifié. Les modifications sont compatibles.",
+  "branchsync_combined": "Combiné",
   "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt."
 }

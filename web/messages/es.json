@@ -4006,6 +4006,6 @@
   "branchsync_push_refused": "El repositorio rechazó el push. Puede que la rama esté protegida.",
   "branchsync_branch_missing": "El repositorio no tiene ninguna rama con ese nombre.",
   "branchsync_remote_not_allowed": "No ha permitido este repositorio.",
-  "branchsync_combined": "Ambos lados lo modificaron. Los cambios son compatibles.",
+  "branchsync_combined": "Combinado",
   "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio."
 }

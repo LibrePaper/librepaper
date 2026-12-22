@@ -4006,6 +4006,6 @@
   "branchsync_push_refused": "Das Repository hat den Push abgelehnt. Möglicherweise ist der Branch geschützt.",
   "branchsync_branch_missing": "Das Repository hat keinen Branch mit diesem Namen.",
   "branchsync_remote_not_allowed": "Sie haben dieses Repository nicht erlaubt.",
-  "branchsync_combined": "Beide Seiten haben die Datei geändert. Die Änderungen passen zusammen.",
+  "branchsync_combined": "Kombiniert",
   "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository."
 }
