@@ -320,9 +320,8 @@ impl Selection {
             .filter(|state| state.link == self.link)
             .and_then(|state| state.pending.as_ref())
             .map(|pending| pending.request_key.clone());
-        let checked = checked_root(&record).and_then(|()| {
-            self.checked_state(&record.root, state.ok_or_else(missing)?)
-        });
+        let checked = checked_root(&record)
+            .and_then(|()| self.checked_state(&record.root, state.ok_or_else(missing)?));
         let mut status = json!({
             "connected": true,
             "root": display_path(&record.root),

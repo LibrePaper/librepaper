@@ -114,7 +114,7 @@ Call these authenticated POST routes with `since: "3.7.0"`. Each body carries
 
 | Route | Additional body fields | Reply |
 | --- | --- | --- |
-| `folders/status` | | `{connected, root, pending, signed_in}`, with `pending_id` during an interrupted send an `unlink_token` when the selected folder can be unlinked, and `missing` and `reason` if the selection needs attention |
+| `folders/status` | | `{connected, root, pending, signed_in}`, with `pending_id` during an interrupted send, `unlink_token` when the selected folder can be unlinked, and `missing` and `reason` if the selection needs attention |
 | `folders/choose` | | Opens the native picker and returns status. Cancelling returns the prior status. |
 | `folders/disconnect` | Optional `unlink_token` from the confirmed status | Forgets the selected folder and returns status. With the token, also clears the CLI link and baseline after revalidating the locked folder and checking for unfinished recovery. Project and local files stay in place. |
 | `folders/check` | | `{review_token, rows, empty_target}` |
