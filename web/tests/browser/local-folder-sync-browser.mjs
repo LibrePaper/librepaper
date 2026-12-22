@@ -113,7 +113,14 @@ try {
   assert.ok(pulled.leave.includes("conflict.md"));
 
   // A selected deletion asks first; confirming applies with the reviewed token.
-  await until("outgoing folder transfer present after the pull", () => tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Push') && !item.disabled)"), 5000);
+  const pushReady = () => tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Push') && !item.disabled)");
+  const checks = () => tab.evaluate("window.calls.filter((call) => call.step === 'check').length");
+  await until("outgoing folder transfer present after the pull", pushReady, 5000);
+  // The pulled files reach the editor after the transfer answered. The panel
+  // compares again by itself, so the person is not asked to.
+  const checked = await checks();
+  await tab.evaluate("window.component.$set({ revision: 'r1-pulled' })");
+  await until("comparison made for the pulled files", async () => await checks() === checked + 1 && await pushReady(), 5000);
   await tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push'))).click()`);
   await until("deletion confirmation shown", () => tab.evaluate("document.querySelector('[role=dialog][data-state=open]')?.textContent.includes('gone.md') ?? false"), 3000);
   await tab.evaluate(`([...document.querySelectorAll('[role=dialog][data-state=open] button')].find((item) => item.textContent.includes('Push'))).click()`);

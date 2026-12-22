@@ -148,7 +148,7 @@ async function main() {
   // The page's policy names the origins it may reach; the stand-in is not one of them.
   await page.command("Page.setBypassCSP", { enabled: true });
   await page.command("Page.addScriptToEvaluateOnNewDocument", { source: `
-    window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: ${JSON.stringify(localBase)}, version: "test", protocol: Object.freeze({ oldest: 3, current: "3.6.0" }) });
+    window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: ${JSON.stringify(localBase)}, version: "test", protocol: Object.freeze({ oldest: 3, current: "3.7.0" }) });
     window.__errors = [];
     window.addEventListener("error", (event) => window.__errors.push(String(event.message)));
     window.addEventListener("unhandledrejection", (event) => window.__errors.push("rejection: " + String(event.reason?.message || event.reason)));

@@ -32,6 +32,8 @@
   let reviewedRevision = $state.raw(null);
   // The one way to ask for a comparison; it is made as soon as it can be.
   let checkWanted = $state(false);
+  // After a pull: its files reach the editor a moment after the transfer answers.
+  let settling = $state(false);
   let progress = $state.raw(null);
   let error = $state.raw(null);
   // Whether the last failure means the same transfer cannot be tried again.
@@ -61,6 +63,14 @@
     if (open && active) untrack(() => {
       if (status && progress) checkWanted = true;
       else void refresh();
+    });
+  });
+
+  // That arrival is the panel's own doing, so it compares again without being asked, once.
+  $effect(() => {
+    if (settling && stale && !busy && !pending) untrack(() => {
+      settling = false;
+      checkWanted = true;
     });
   });
 
@@ -104,7 +114,7 @@
     busy = name;
     checkWanted = true;
     snapshot = progress = error = null;
-    refused = false;
+    refused = settling = false;
   }
 
   async function act(name, action, fallback = "") {
@@ -190,12 +200,14 @@
     }
   }
 
-  /** @param {(options: import("../../lib/sync/contract.js").SyncOperationOptions) => Promise<any>} move */
-  function transfer(move) {
+  /** @param {(options: import("../../lib/sync/contract.js").SyncOperationOptions) => Promise<any>} move
+   * @param {boolean} pull whether it changes the project */
+  function transfer(move, pull) {
     return act("transfer", async () => {
       try {
         await move({ onProgress: (update) => { progress = update; } });
         progress = null;
+        settling = pull;
       } finally {
         // The target knows whether the transfer is still pending.
         if (capabilities.recover) await readStatus();
@@ -204,7 +216,7 @@
   }
 
   function retry(operationId) {
-    return transfer((options) => sync.retry(operationId, options));
+    return transfer((options) => sync.retry(operationId, options), true);
   }
 
   function showDiff(row) {
@@ -304,7 +316,7 @@
         {/if}
         <SyncFolderReview {sync} {snapshot} {labels} {disabled} {progress} bind:versionName
           onDiff={capabilities.read && onfile ? showDiff : undefined}
-          onApply={(plan) => transfer((options) => sync.apply(plan, options))}
+          onApply={(plan) => transfer((options) => sync.apply(plan, options), plan.direction === "toProject")}
           onCancel={capabilities.cancel ? () => sync.cancel() : undefined}
           onRetry={canRetry ? () => retry(progress.operationId) : undefined} />
       </div>
