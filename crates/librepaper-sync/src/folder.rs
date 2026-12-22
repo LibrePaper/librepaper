@@ -257,17 +257,19 @@ impl FolderComparison {
             .iter()
             .filter(|row| selected.contains(row.path.as_str()))
             .filter(|row| !left.contains(row.path.as_str()))
-            .filter(|row| match (options.direction, row.kind) {
-                (_, FolderRowKind::Conflict) => true,
-                (
-                    FolderDirection::ToProject,
-                    FolderRowKind::Import | FolderRowKind::DeletedRemote,
-                ) => true,
-                (
-                    FolderDirection::ToTarget,
-                    FolderRowKind::Export | FolderRowKind::DeletedLocal,
-                ) => true,
-                _ => false,
+            .filter(|row| {
+                matches!(
+                    (options.direction, row.kind),
+                    (_, FolderRowKind::Conflict)
+                        | (
+                            FolderDirection::ToProject,
+                            FolderRowKind::Import | FolderRowKind::DeletedRemote
+                        )
+                        | (
+                            FolderDirection::ToTarget,
+                            FolderRowKind::Export | FolderRowKind::DeletedLocal
+                        )
+                )
             })
             .collect();
         if permitted.len() != selected.len() {
