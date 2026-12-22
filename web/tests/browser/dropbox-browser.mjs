@@ -18,7 +18,7 @@ let server, tab;
 try {
   writeFileSync(entry, `
     import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
-    import Dropbox from ${JSON.stringify(join(root, "web/src/components/reader/Dropbox.svelte"))};
+    import Sync from ${JSON.stringify(join(root, "web/src/components/reader/Git.svelte"))};
     import { contentHash } from ${JSON.stringify(join(root, "web/src/lib/dropbox/api.js"))};
     import { mount } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
     window.testErrors = [];
@@ -86,12 +86,12 @@ try {
       }}};
       return popup;
     };
-    mount(Dropbox, {target:document.body, props:{slug:'paper',configured:true}});
+    mount(Sync, {target:document.body, props:{slug:'paper'}});
   `);
   await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
   server=createServer((req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
-    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}.dropbox-panel{height:100vh}</style><link rel="stylesheet" href="/check.css"></head><body><script type="module" src="/check.js"></script></body></html>');return;}
+    if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}.git-panel{height:100vh}</style><link rel="stylesheet" href="/check.css"></head><body><script type="module" src="/check.js"></script></body></html>');return;}
     try {res.setHeader('content-type',path.endsWith('.css')?'text/css; charset=utf-8':'text/javascript');res.end(readFileSync(join(out,path.slice(1))));}
     catch {res.statusCode=404;res.end();}
   });
@@ -107,10 +107,6 @@ try {
   const openConnectionMenu = async () => {
     await q(`(() => { const button=document.querySelector('button[aria-label="Manage connection"]'); button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'})); button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerType:'mouse'})); button.click(); })()`);
     await until('connection menu opened',()=>q('[...document.querySelectorAll("[role=menuitem]")].some(item=>item.textContent.includes("Change"))'));
-  };
-  const openBulk = async () => {
-    await q(`(() => { const button=document.querySelector('button[aria-label="Bulk actions"]'); button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'})); button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerType:'mouse'})); button.click(); })()`);
-    await until('bulk menu opened',()=>q('Boolean(document.querySelector("[role=menuitem]"))'));
   };
   await until('Dropbox panel',()=>q('Boolean(document.querySelector("section[aria-label=Dropbox]"))'));
   await clickText('Connect Dropbox');
@@ -133,14 +129,16 @@ try {
   await clickOpenDialogText('Nested');
   await until('nested folder selected',()=>q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim()).join(",")==="Dropbox root,Projects,Nested"'));
   await clickOpenDialogText('Use this folder');
-  await until('automatic folder preview',()=>q('document.querySelectorAll(".dropbox-changes li").length===14'));
+  await until('automatic folder preview',()=>q('document.querySelectorAll(".conflict-list li").length===1 && document.querySelectorAll(".change-section li").length===6'));
   assert.equal(await q('document.querySelectorAll("[role=tab]").length'),0,'connected sidebar has no separate tabs');
   assert.equal(await q('document.querySelector(".dropbox-sync-context")?.textContent.includes("Connected")'),false,'healthy state has no permanent Connected status');
-  assert.equal(await q('document.querySelector(".dropbox-sync-context")?.textContent.includes("researcher@example.org")'),true,'account email is shown as compact context');
+  assert.equal(await q('document.querySelector(".dropbox-sync-context")?.textContent.includes("researcher@example.org")'),false,'account email is hidden from the panel');
   assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),false,'healthy connection has no reconnect action');
-  assert.equal(await q('document.querySelector(".dropbox-changes .path").textContent.trim()'),'conflict.md','conflicts appear before ordinary changes');
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.value='skip'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  assert.equal(await q('document.querySelector(".conflict-file").textContent.trim()'),'conflict.md','conflicts appear before ordinary changes');
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]").value'),'local');
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'skip','Skip is the default conflict choice');
   await openConnectionMenu();
+  assert.equal(await q('document.querySelector("[role=menu]").textContent.includes("researcher@example.org")'),true,'email is in the connection menu');
   assert.equal(await q('[...document.querySelectorAll("[role=menuitem]")].some(item=>item.textContent.includes("Reconnect"))'),false,'healthy connections need no reconnect action');
   await clickText('Change folder…');
   await until('change folder modal',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open] .breadcrumbs"))'));
@@ -150,8 +148,6 @@ try {
   await clickOpenDialogText('Cancel');
   await until('folder picker cancelled',()=>q('!document.querySelector("[role=dialog][data-state=open]")'));
   assert.equal(await q('document.querySelector(".dropbox-sync-context .dropbox-folder-name")?.textContent.trim()'),'/Projects/Nested','cancel keeps the current folder');
-  assert.equal(await q('document.querySelector(\'select[id="dropbox-action-conflict.md"]\').value'),'skip','cancel preserves the reviewed plan');
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.selectedIndex=0; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await openConnectionMenu();
   await clickText('Disconnect Dropbox');
   await until('Dropbox disconnect confirmation',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'));
@@ -159,52 +155,85 @@ try {
   await clickOpenDialogText('Disconnect Dropbox');
   await until('Dropbox disconnected',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox")'));
   await clickText('Connect Dropbox');
-  await until('automatic preview after reauthorization',()=>q('document.querySelectorAll(".dropbox-changes li").length===14'));
+  await until('automatic preview after reauthorization',()=>q('document.querySelectorAll(".conflict-list li").length===1 && document.querySelectorAll(".change-section li").length===6'));
   assert.equal(await q('document.querySelector(".dropbox-sync-context .dropbox-folder-name")?.textContent.trim()'),'/Projects/Nested','folder is remembered when reauthorizing');
   const readsBeforeCheck=await q('window.projectReads');
   assert.equal(await q('document.querySelector(".dropbox-header button").getAttribute("aria-label")'),'Check for changes');
   await q('document.querySelector(".dropbox-header button").click()');
   await until('manual Check for changes refreshed preview',()=>q('window.projectReads>' + readsBeforeCheck + ' && !document.querySelector(".dropbox-loading")'));
   assert.equal(await q('window.projectChanges.length+window.remoteUploads.length'),0,'manual refresh makes no transfer');
-  assert.equal(await q('document.querySelectorAll(".dropbox-changes li").length'),14);
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.selectedIndex=0; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
-  assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),true,'unresolved conflict blocks sync');
-  assert.equal(await q('document.querySelector(\'select[id="dropbox-action-local-00.md"]\').value'),'export','local-only file defaults to Upload');
-  assert.equal(await q('document.querySelector(\'select[id="dropbox-action-remote.md"]\').value'),'import','Dropbox-only file defaults to Download');
-  await q('document.querySelector(".row-help").click()');
-  await clickText('View text changes');
+  assert.equal(await q('document.querySelectorAll(".change-section li").length'),6);
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'skip','Skip resolves conflicts by default');
+  await q(`for (let i=0; i<5; i++) {
+    const name = 'local-0'+i+'.md';
+    window.nestedFiles.push({'.tag':'file', name, path_display:'/Projects/Nested/'+name, rev:'other', content_hash:'changed'});
+  }`);
+  await q('document.querySelector(".dropbox-header button").click()');
+  await until('collapsed conflicts',()=>q('document.querySelectorAll(".conflict-list li").length===5'));
+  await q('document.querySelector(".conflict-bulk input[value=remote]").click()');
+  assert.equal(await q('document.querySelector(".sync-pull .main").textContent.trim()'),'Pull 7 files to LibrePaper');
+  await q('document.querySelector(".conflicts .more-files").click()');
+  assert.equal(await q('document.querySelectorAll(".conflict-list input[value=remote]:checked").length'),6);
+  await q('document.querySelector(".conflict-list li:last-child input[value=local]").click()');
+  await clickText('Show less');
+  assert.equal(await q('document.querySelectorAll(".conflict-list li").length'),5);
+  assert.equal(await q('document.querySelectorAll(".conflict-bulk input:checked").length'),0);
+  await q('document.querySelector(".conflicts .more-files").click()');
+  assert.equal(await q('document.querySelector(".conflict-list li:last-child input:checked").value'),'local');
+  await q('document.querySelector(".conflict-bulk input[value=skip]").click()');
+  await q('window.nestedFiles.splice(2)');
+  await q('document.querySelector(".dropbox-header button").click()');
+  await until('original conflicts',()=>q('document.querySelectorAll(".conflict-list li").length===1'));
+  await q('document.querySelector(".conflict-file").click()');
   await until('highlighted differences', () => q('Boolean(document.querySelector("del") && document.querySelector("ins"))'));
   await clickText('Close comparison');
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.value='export'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
-  assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),false);
-  await openBulk();
-  await clickText('Skip all');
-  assert.equal(await q('[...document.querySelectorAll(".dropbox-counts span")].some(span=>span.textContent.includes("14"))'),true,'bulk skip updates file counts');
-  await openBulk();
-  await clickText('Reset actions');
-  assert.equal(await q('document.querySelector(\'select[id="dropbox-action-conflict.md"]\').selectedIndex'),0,'reset restores unresolved conflict');
-  assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),true);
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-conflict.md"]'); select.value='skip'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
-  assert.equal(await q('document.querySelector(".dropbox-apply").textContent.includes("13")'),true,'sync button shows selected transfer count');
-  await q('document.querySelector(".row-help").click()');
-  await tab.resize(240,460);
-  assert.equal(await q('document.querySelector(".dropbox-changes").scrollWidth <= document.querySelector(".dropbox-changes").clientWidth'),true,'file actions fit a narrow sidebar');
-  const footerTop=await q('document.querySelector(".dropbox-footer").getBoundingClientRect().top');
-  await q('document.querySelector(".dropbox-changes").scrollTo(0,document.querySelector(".dropbox-changes").scrollHeight)');
-  assert.equal(await q('document.querySelector(".dropbox-changes").scrollHeight>document.querySelector(".dropbox-changes").clientHeight'),true,'long change list scrolls within the sidebar');
-  assert.equal(await q('Math.abs(document.querySelector(".dropbox-footer").getBoundingClientRect().top-' + footerTop + ')<1'),true,'sync footer stays stationary while list scrolls');
-  await q('document.querySelector(".dropbox-apply").click()');
-  await until('successful transfer and refreshed preview',()=>q('window.projectChanges.length===1 && window.remoteUploads.length===12 && document.querySelectorAll(".dropbox-changes li").length===1'));
-  assert.equal(await q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'),false,'ordinary sync has no routine confirmation');
-  assert.equal(await q('document.querySelector(".dropbox-changes .path").textContent.trim()'),'conflict.md','skipped conflict remains visible after successful transfers');
+  await q(`document.querySelector('.conflict-bulk input[value="local"]').click()`);
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'local','All files selects LibrePaper');
+  await q(`document.querySelector('.conflict-list input[value="remote"]').click()`);
+  assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'remote','individual choice overrides bulk');
+  await q(`document.querySelector('.conflict-bulk input[value="skip"]').click()`);
+  await tab.resize(320,650);
+  assert.equal(await q('document.querySelector(".dropbox-sync").scrollWidth <= document.querySelector(".dropbox-sync").clientWidth'),true);
+  await q('document.querySelector(".more-files").click()');
+  assert.equal(await q('document.querySelectorAll(".change-section li").length'),13);
+  await clickText("Show less");
+  assert.equal(await q('document.querySelectorAll(".change-section li").length'),6);
+  await q('document.querySelector(".sync-pull .more").click()');
+  await q(`(() => {
+    const field = document.querySelector(".sync-pull input");
+    field.value = "Review field notes";
+    field.dispatchEvent(new Event("input", {bubbles:true}));
+  })()`);
+  await clickText('Pull 1 file to LibrePaper');
+  await until('named import',()=>q('window.projectChanges.length === 1 && !document.querySelector(".dropbox-loading") && !document.querySelector(".sync-pull")'));
+  assert.equal(await q('window.projectChanges[0].sync.message'), 'Review field notes');
+  assert.equal(await q('window.remoteUploads.length'),0);
+  assert.equal(await q('window.localSnapshot.texts["remote.md"]'),'remote content');
+  await clickText('Push 12 files to Dropbox');
+  await until('exports finished',()=>q('window.remoteUploads.length===12 && !document.querySelector(".push-action")'));
+  assert.equal(await q('window.projectChanges.length'),1);
+  assert.equal(await q('document.querySelector(".conflict-file").textContent.trim()'),'conflict.md');
+  await q(`(() => {
+    window.localSnapshot.texts['local-00.md']='edited';
+    window.localSnapshot.tree.files['new.md']={kind:'text'};
+    window.localSnapshot.texts['new.md']='new notes';
+    delete window.localSnapshot.tree.files['local-01.md'];
+    delete window.localSnapshot.texts['local-01.md'];
+    document.querySelector('.dropbox-header button').click();
+  })()`);
+  await until('three change types',()=>q('document.querySelectorAll(".change-section .kind").length===3'));
+  assert.deepEqual(await q('[...document.querySelectorAll(".kind")].map(el=>[el.firstElementChild.textContent,el.dataset.tip])'),[['M','Modified'],['D','Deleted'],['A','Added']]);
+  await q(`(() => {
+    window.localSnapshot.texts['local-00.md']='content for local-00.md';
+    window.localSnapshot.tree.files['local-01.md']={kind:'text'};
+    window.localSnapshot.texts['local-01.md']='content for local-01.md';
+    delete window.localSnapshot.tree.files['new.md'];
+    delete window.localSnapshot.texts['new.md'];
+  })()`);
   await q('window.nestedFiles=window.nestedFiles.filter(file=>!file.path_display.endsWith("/remote.md"))');
   const writesBeforeDelete=await q('window.projectChanges.length');
   await q('document.querySelector(".dropbox-header button").click()');
-  await until('remote deletion found',()=>q('[...document.querySelectorAll(".dropbox-changes .path")].some(path=>path.textContent.trim()==="remote.md")'));
-  assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),true,'unresolved remote deletion blocks sync');
-  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-remote.md"]'); select.value='deleteLocal'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
-  assert.equal(await q('document.querySelector(".dropbox-apply").textContent.includes("1")'),true,'only the selected deletion remains active');
-  await q('document.querySelector(".dropbox-apply").click()');
+  await clickText('Pull 1 file to LibrePaper');
   await until('deletion confirmation',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'));
   assert.match(await q('document.querySelector("[role=dialog][data-state=open]").textContent'),/Delete 1 file from LibrePaper/);
   await q('[...document.querySelectorAll("[role=dialog][data-state=open] button")].find(button=>button.textContent.trim()==="Cancel").click()');
@@ -214,7 +243,7 @@ try {
   await q('document.querySelector(".dropbox-header button").click()');
   await until('expired Dropbox session',()=>q('Boolean(document.querySelector("[role=alert]")?.textContent.toLowerCase().includes("expired"))'));
   assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),true,'expired session offers contextual reconnect');
-  assert.equal(await q('!document.querySelector(".dropbox-apply") || document.querySelector(".dropbox-apply").disabled'),true,'expired preview cannot be applied');
+  assert.equal(await q('!document.querySelector(".sync-pull .main") || document.querySelector(".sync-pull .main").disabled'),true,'expired preview cannot be applied');
   await q(`(() => {
     window.expireRemote=false;
     window.localSnapshot.texts['conflict.md']='remote content';
@@ -225,7 +254,7 @@ try {
   })()`);
   await clickText('Reconnect Dropbox');
   await until('up-to-date Dropbox preview',()=>q('Boolean(document.querySelector(".dropbox-empty")) && !document.querySelector(".dropbox-loading")'));
-  assert.equal(await q('document.querySelectorAll(".dropbox-changes").length'),0,'up-to-date project has no change list');
+  assert.equal(await q('document.querySelectorAll(".dropbox-sync").length'),0,'up-to-date project has no change list');
   assert.equal(await q('document.querySelectorAll(".dropbox-footer").length'),0,'up-to-date project has no sync footer');
   assert.equal(await q('document.querySelector(".dropbox-header button").getAttribute("aria-label")'),'Check for changes','refresh remains available while up to date');
   await q('window.folderMissing=true');

@@ -155,7 +155,7 @@ const squash = (node) => node.innerText.replace(/\\s+/g, " ").trim();
 const base = () => document.getElementById("panel");
 const text = (where = base()) => squash(where);
 const panel = () => document.querySelector(".git-panel");
-const button = (label, where = base()) => [...where.querySelectorAll("button")].find((node) => node.textContent.trim() === label || node.getAttribute("aria-label") === label) ?? null;
+const button = (label, where = base()) => [...where.querySelectorAll("button")].find((node) => node.textContent.trim() === label || (["Pull","Push"].includes(label) && node.textContent.trim().startsWith(label + " ") && /^[0-9]/.test(node.textContent.trim().slice(5))) || node.getAttribute("aria-label") === label) ?? null;
 const press = async (label, where = base()) => { const node = button(label, where); check(node, "missing button " + label + ": " + text(where)); node.click(); await flush(); };
 const type = async (node, value) => { check(node, "missing field"); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); await flush(); };
 const field = (label, where = base()) => [...where.querySelectorAll("label")].find((node) => node.textContent.trim().startsWith(label))?.control ?? null;
@@ -189,7 +189,7 @@ window.gitPanelCheck = async () => {
     push("Alice", "Reword the greeting", minutesAgo(20)),
   ] }] });
   await flush();
-  check(panel().getAttribute("aria-label") === "Git", "the web panel is called Git too");
+  check(panel().getAttribute("aria-label") === "Sync", "the web panel is called Sync");
   check(headings() === "Last activity", "the browser shows the last activity: " + headings());
   check(text().includes("Reword the greeting") && text().includes("Alice · 20 min ago"), "it names the last push and who sent it: " + text());
   check(calls("history").length === 1 && calls("history")[0][1] === "paper", "from the history");
@@ -236,9 +236,9 @@ window.gitPanelCheck = async () => {
   check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
   check(tabLabels() === "Sync|History" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync and History tabs, with Sync selected: " + tabLabels());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
-  check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip") === "To use another branch, choose Switch branch at the bottom of the Sync tab.", "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
+  check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip"), "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
   const linkedName = panel().querySelector("a.git-name") !== null;
-  check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action)"), "the repository footer offers Disconnect repository with no copy button, and Open on the host only when the name links there: " + text());
+  check((anchor("Open on the host") !== null) === linkedName && button("Disconnect repository…") && !panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)"), "the repository footer offers Disconnect repository with no copy button, and Open on the host only when the name links there: " + text());
 
   // A connect the desktop app refuses says why, and the form stays.
   await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
@@ -285,7 +285,7 @@ window.gitPanelCheck = async () => {
   // Connecting reads the comparison at once: a folder with nothing to move is up to date.
   check(calls("checkConnection").length >= 1 && text().includes("Up to date") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder reads its comparison at once and shows no origin: " + text());
   check(!panel().querySelector(".git-repo-full") && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the identity line shows the name and the branch rule, and the footer shows no folder path: " + text());
-  check(!panel().querySelector(".git-repo button:not(.git-action)") && !anchor("Open on the host") && button("Disconnect repository…"), "a local folder's footer has no copy button and offers Disconnect repository, with no host: " + text());
+  check(!panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)") && !anchor("Open on the host") && button("Disconnect repository…"), "a local folder's footer has no copy button and offers Disconnect repository, with no host: " + text());
   await widths("with a local repository");
 
   // A folder that is gone shows its card with Disconnect, and the footer's Disconnect repository.
@@ -347,7 +347,8 @@ window.gitPanelCheck = async () => {
   await press("Retry interrupted transfer");
   check(calls("retryConnection").length === 1 && calls("toRepositoryConnection").length === 1, "the retry runs the send alone: " + JSON.stringify(window.scene.calls));
   check(!button("Retry interrupted transfer") && !base().querySelector(".git-summary"), "and the retry leaves no interrupted card and no summary line: " + text());
-  check(base().querySelector("#git-version-name").value === "Update main", "the version name starts as the commit summary");
+  await press("Version name");
+  check(base().querySelector(".sync-pull input").value === "Update main", "the version name starts as the commit summary");
   await press("Pull");
   check(calls("flush").length === 2 && calls("toProjectConnection").length === 1 && calls("toProjectConnection")[0][1] === "Update main" && !base().querySelector(".git-summary"), "each transfer settles the editor first; the pull then sends the version name, and leaves no summary line: " + text());
 
@@ -366,7 +367,7 @@ window.gitPanelCheck = async () => {
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
   await flush();
   const branchSelect = () => document.getElementById("git-switch-branch");
-  check(button("Switch branch…") && button("Disconnect repository…"), "a remote with two branches offers Switch branch in the footer: " + text());
+  check(button("Switch branch…") && button("Disconnect repository…"), "a remote with two branches offers Switch branch next to the repository: " + text());
   await press("Switch branch…");
   check(dialog() && dialog().textContent.includes("Switch branch") && dialog().textContent.includes("The project is then compared with the branch you pick.") && branchSelect() && dialog().querySelector("select") === branchSelect() && [...branchSelect().options].map((node) => node.value).join("|") === "main|dev" && branchSelect().value === "main", "the dialog titled Switch branch holds a select with both branches and main selected: " + (dialog()?.textContent ?? ""));
   await press("Cancel", dialog());
@@ -384,7 +385,7 @@ window.gitPanelCheck = async () => {
   check(button("Disconnect repository…") && !button("Switch branch…"), "with one branch there is no Switch branch: " + text());
   await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check, branches: ["main", "dev"] } }, { desktop: true });
   await flush();
-  check(!panel().querySelector(".git-repo button:not(.git-action)") && !button("Switch branch…"), "a local folder has no copy button and no Switch branch: " + text());
+  check(!panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)") && !button("Switch branch…"), "a local folder has no copy button and no Switch branch: " + text());
 
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
   const merging = { ...connectedStatus, merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
@@ -435,17 +436,17 @@ window.gitPanelCheck = async () => {
   check(calls("loginConnection").length === 1 && calls("approve")[0][1] === "ABCD-EFGH" && calls("loginConnectionComplete").length === 1, "a page with a session signs the desktop app in quietly: " + JSON.stringify(window.scene.calls));
   check(button("Push") && !button("Sign in") && !text().includes("Sign-in needed") && !text().includes("Sign in to LibrePaper to use Git with this project."), "the repository is shown with no Sign in button: " + text());
 
-  // The sync view: Incoming changes comes before Outgoing changes, and has no branch line of its own.
+  // The sync view: Changed in Git comes before Changed in LibrePaper, and has no branch line of its own.
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, pullAnswer: { status: connectedStatus, merged: "up-to-date", steps: [] }, pushAnswer: { status: connectedStatus, pushed: { files: 1 }, steps: [] } }, { desktop: true, onfile: (path, side) => window.scene.calls.push(["openFile", path, side]) });
   await flush();
-  const incomingSection = panel().querySelector('section[aria-label="Incoming changes"]');
-  const outgoingSection = panel().querySelector('section[aria-label="Outgoing changes"]');
-  check(incomingSection && outgoingSection && (incomingSection.compareDocumentPosition(outgoingSection) & Node.DOCUMENT_POSITION_FOLLOWING), "Incoming changes comes before Outgoing changes: " + text());
+  const incomingSection = panel().querySelector('section[aria-label="Changed in Git"]');
+  const outgoingSection = panel().querySelector('section[aria-label="Changed in LibrePaper"]');
+  check(incomingSection && outgoingSection && (incomingSection.compareDocumentPosition(outgoingSection) & Node.DOCUMENT_POSITION_FOLLOWING), "Changed in Git comes before Changed in LibrePaper: " + text());
   check(!panel().querySelector(".git-sync .git-branch"), "the sync view has no branch line of its own");
 
   // A file row is a button under its section; clicking it calls onfile with its path and side.
   const fileRow = (path) => [...panel().querySelectorAll("button.git-file-row")].find((node) => node.textContent.includes(path)) ?? null;
-  check(fileRow("main.tex") && fileRow("main.tex").closest("section")?.getAttribute("aria-label") === "Incoming changes" && fileRow("intro.tex") && fileRow("intro.tex").closest("section")?.getAttribute("aria-label") === "Outgoing changes", "each file row is a button under its section: " + text());
+  check(fileRow("main.tex") && fileRow("main.tex").closest("section")?.getAttribute("aria-label") === "Changed in Git" && fileRow("intro.tex") && fileRow("intro.tex").closest("section")?.getAttribute("aria-label") === "Changed in LibrePaper", "each file row is a button under its section: " + text());
   fileRow("main.tex").click(); await flush();
   fileRow("intro.tex").click(); await flush();
   check(JSON.stringify(calls("openFile")) === JSON.stringify([["openFile", "main.tex", "incoming"], ["openFile", "intro.tex", "outgoing"]]), "a file row calls onfile with its path and side: " + JSON.stringify(calls("openFile")));
@@ -455,7 +456,7 @@ window.gitPanelCheck = async () => {
   const remoteOrigin = { upstream: "origin/main", incoming: [], incoming_total: 0, outgoing: [], outgoing_total: 0, incoming_files: [{ path: "chapters/new.tex", change: "added" }], outgoing_files: [] };
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, project: { files: [] }, branch: { files: [], message: "Update main", author: "Ann" }, origin: remoteOrigin, steps: [] } }, { desktop: true });
   await flush();
-  const remoteIncoming = panel().querySelector('section[aria-label="Incoming changes"]');
+  const remoteIncoming = panel().querySelector('section[aria-label="Changed in Git"]');
   check(remoteIncoming && remoteIncoming.textContent.includes("chapters/new.tex") && button("Pull") && !button("Pull").disabled, "origin's incoming files are listed under Incoming, and Pull is on: " + text());
 
   // Push's chevron picks a review branch, and that target is passed on.

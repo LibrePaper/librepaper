@@ -3887,17 +3887,10 @@
   "dropbox_never_synced": "Noch nicht synchronisiert",
   "dropbox_preview_loading": "Dateien werden geprüft…",
   "dropbox_preview_empty": "Alles ist auf dem neuesten Stand.",
-  "dropbox_action": "Für {path}",
-  "dropbox_keep_local": "LibrePaper behalten",
-  "dropbox_keep_remote": "Dropbox behalten",
   "dropbox_view_diff": "Textänderungen anzeigen",
   "dropbox_diff_local": "Lokale Version",
   "dropbox_diff_remote": "Dropbox-Version",
   "dropbox_delete_choice": "Datei auf {side} gelöscht",
-  "dropbox_delete_restore_local": "Lokale Kopie behalten",
-  "dropbox_delete_remote": "Aus Dropbox löschen",
-  "dropbox_delete_local": "Lokale Kopie löschen",
-  "dropbox_confirm": "Synchronisierung anwenden",
   "dropbox_busy": "Synchronisierung läuft…",
   "dropbox_sync_failed": "Die Synchronisierung wurde angehalten. Sieh dir die Dateivorschau erneut an, bevor du eine weitere Synchronisierung anwendest.",
   "dropbox_close_diff": "Vergleich schließen",
@@ -3906,11 +3899,8 @@
   "dropbox_blocked_files": "Einige Dateien müssen bearbeitet werden, bevor sie synchronisiert werden können.",
   "dropbox_blocked_label": "Blockierte Datei",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_confirm_title": "Dropbox-Synchronisierung bestätigen",
-  "dropbox_choose_resolution": "Wähle aus, wie dieser Unterschied aufgelöst werden soll.",
   "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen.",
   "dropbox_folder_scope_error": "Aktiviere {scope} in den Einstellungen deiner Dropbox-App und trenne dann die Verbindung und verbinde dich erneut.",
-  "dropbox_folder_error_detail": "Ordner konnten nicht geladen werden (Status {status}, {tag}).",
   "dropbox_check": "Änderungen prüfen",
   "dropbox_intro": "Synchronisiere deine Projektdateien mit einem Dropbox-Ordner.",
   "dropbox_disconnect_title": "Dropbox trennen?",
@@ -3931,96 +3921,6 @@
       "match": {
         "countPlural=one": "{count} Datei vor dem Stopp synchronisiert",
         "countPlural=*": "{count} Dateien vor dem Stopp synchronisiert"
-      }
-    }
-  ],
-  "dropbox_uploads": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Upload",
-        "countPlural=*": "{count} Uploads"
-      }
-    }
-  ],
-  "dropbox_downloads": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Download",
-        "countPlural=*": "{count} Downloads"
-      }
-    }
-  ],
-  "dropbox_skipped": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} übersprungen",
-        "countPlural=*": "{count} übersprungen"
-      }
-    }
-  ],
-  "dropbox_deletions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Löschung",
-        "countPlural=*": "{count} Löschungen"
-      }
-    }
-  ],
-  "dropbox_unresolved": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Löse {count} Konflikt, um fortzufahren.",
-        "countPlural=*": "Löse {count} Konflikte, um fortzufahren."
-      }
-    }
-  ],
-  "dropbox_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} Datei synchronisieren",
-        "countPlural=*": "{count} Dateien synchronisieren"
       }
     }
   ],
@@ -4054,10 +3954,23 @@
       }
     }
   ],
-  "dropbox_pending": "Ausstehende Änderungen",
-  "dropbox_conflicts": "Konflikte",
-  "dropbox_other": "Weitere Änderungen",
-  "dropbox_files": [
+  "dropbox_failed": "Synchronisierung fehlgeschlagen.",
+  "dropbox_use_folder": "Diesen Ordner verwenden",
+  "dropbox_filter_folders": "Ordner filtern",
+  "dropbox_no_matches": "Keine passenden Ordner.",
+  "dropbox_manage": "Verbindung verwalten",
+  "sync_conflicts": "Dateikonflikte",
+  "sync_keep": "Behalten:",
+  "sync_all": "Alle Dateien",
+  "sync_changed_dropbox": "In Dropbox geändert",
+  "sync_changed_project": "In LibrePaper geändert",
+  "sync_changed_git": "In Git geändert",
+  "sync_version": "Versionsname",
+  "sync_default_version": "Aus Dropbox geholt",
+  "sync_empty_target": "Dropbox zeigt keine Dateien in diesem Ordner. Prüfe, ob es der richtige Ordner ist.",
+  "sync_manual": "Es wird nichts übertragen, bis du auf „Holen“ oder „Senden“ klickst.",
+  "sync_with": "Synchronisieren mit",
+  "sync_pull_count": [
     {
       "declarations": [
         "input count",
@@ -4067,21 +3980,39 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count} Datei",
-        "countPlural=*": "{count} Dateien"
+        "countPlural=one": "{count} Datei zu LibrePaper holen",
+        "countPlural=*": "{count} Dateien zu LibrePaper holen"
       }
     }
   ],
-  "dropbox_upload": "Hochladen",
-  "dropbox_differ": "Die Versionen unterscheiden sich. Eine sichere Richtung ist unbekannt.",
-  "dropbox_bulk": "Sammelaktionen",
-  "dropbox_upload_all": "Alle geeigneten Dateien hochladen",
-  "dropbox_download_all": "Alle geeigneten Dateien herunterladen",
-  "dropbox_skip_all": "Alle überspringen",
-  "dropbox_reset": "Aktionen zurücksetzen",
-  "dropbox_failed": "Synchronisierung fehlgeschlagen.",
-  "dropbox_use_folder": "Diesen Ordner verwenden",
-  "dropbox_filter_folders": "Ordner filtern",
-  "dropbox_no_matches": "Keine passenden Ordner.",
-  "dropbox_manage": "Verbindung verwalten"
+  "sync_push_dropbox": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei zu Dropbox senden",
+        "countPlural=*": "{count} Dateien zu Dropbox senden"
+      }
+    }
+  ],
+  "sync_push_git": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} Datei zu Git senden",
+        "countPlural=*": "{count} Dateien zu Git senden"
+      }
+    }
+  ]
 }

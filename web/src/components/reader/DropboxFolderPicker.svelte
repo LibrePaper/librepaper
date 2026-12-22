@@ -74,7 +74,7 @@
       {#each breadcrumbs as crumb, index (crumb.path)}
         {#if index}<Icon name="chevron-right" />{/if}
         <button type="button" class:current={index === breadcrumbs.length - 1}
-          title={crumb.path || m.dropbox_folder_root()} aria-current={index === breadcrumbs.length - 1 ? "location" : undefined}
+          data-tip={crumb.path || m.dropbox_folder_root()} aria-current={index === breadcrumbs.length - 1 ? "location" : undefined}
           onclick={() => browse(crumb.path)}>{crumb.label}</button>
       {/each}
     </nav>
@@ -102,7 +102,7 @@
     {:else}
       <ul class="folder-list" aria-label={m.dropbox_choose_folder()}>
         {#each visibleFolders as item (item.path)}
-          <li><button type="button" class="folder-row explorer-row" title={item.path} onclick={() => browse(item.path)}>
+          <li><button type="button" class="folder-row explorer-row" data-tip={item.path} onclick={() => browse(item.path)}>
             <Icon name="folder" /><span class="explorer-name">{item.name}</span><Icon name="chevron-right" />
           </button></li>
         {/each}

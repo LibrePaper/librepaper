@@ -46,7 +46,7 @@ export async function differences(slug, client, folder, row, linkKey = "") {
   };
 }
 
-async function syncTask(slug, client, folder, rows, linkKey, state) {
+async function syncTask(slug, client, folder, rows, linkKey, state, versionName) {
   const [localFiles, remoteFiles] = await Promise.all([projectFiles(slug, linkKey), client.listFiles(folder)]);
   const localMap = new Map(localFiles.map((file) => [file.path, file]));
   const remoteMap = new Map(remoteFiles.map((file) => [file.path, file]));
@@ -114,7 +114,7 @@ async function syncTask(slug, client, folder, rows, linkKey, state) {
   // no baseline is advanced; successful Dropbox writes are discoverable on retry.
   if (selected.length) {
     state.failedPath = selected.length === 1 ? selected[0].path : null;
-    await applyChanges(slug, selected, linkKey);
+    await applyChanges(slug, selected, linkKey, versionName);
     state.completed += selected.length;
     state.failedPath = null;
   }
@@ -123,10 +123,10 @@ async function syncTask(slug, client, folder, rows, linkKey, state) {
   return output;
 }
 
-export async function sync(slug, client, folder, rows, linkKey = "") {
+export async function sync(slug, client, folder, rows, linkKey = "", versionName = undefined) {
   const state = { completed: 0, failedPath: null };
   try {
-    return await syncTask(slug, client, folder, rows, linkKey, state);
+    return await syncTask(slug, client, folder, rows, linkKey, state, versionName);
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);
     const failure = Object.assign(error instanceof Error ? error : new Error(String(error)), {

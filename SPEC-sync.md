@@ -37,10 +37,10 @@ A project has one **Sync** panel. The person picks where to sync from a
 dropdown, sees what differs, and moves changes one way at a time:
 
 - **Pull to LibrePaper** brings the target's changes into the project.
-- **Push to Dropbox**, **Push to [branch]** or **Push to folder** sends the
+- **Push to Dropbox**, **Push N files to Git** or **Push to folder** sends the
   project's changes to the target.
-- A file changed on both sides is settled per file, with a diff. For normal
-  sync, every conflict must be settled before either action can run.
+- A file changed on both sides is settled per file, with a diff. Whole-file conflicts default to
+  **Skip**. Git merges still require explicit resolution.
 
 There are four targets: Dropbox, Git on a server, Git on this computer, and
 Folder on this computer. Dropbox works on the website and in the desktop app.
@@ -60,10 +60,10 @@ Nothing moves until the person clicks a button.
 | A3 | Conflicts are resolved per file, with a diff where the file is text. |
 | A4 | Target names and order: Dropbox, Git on a server, Git on this computer, Folder on this computer. |
 | A5 | On the website the last three are greyed out. The dropdown ends with "Git and folder sync need the desktop app.", where "desktop app" is a link. |
-| A6 | A transfer moves everything in its list. There is no partial sync: no per-file checkboxes and no Skip. Only file types LibrePaper supports are synced. |
+| A6 | A transfer moves everything in its list. Skipped conflicts belong to neither list. Only file types LibrePaper supports are synced. |
 | A7 | A transfer that deletes files asks first and names them, for all four targets. |
 | A8 | One active target per project on each computer. Switching does not disconnect the other one, except as noted in 11.1. |
-| A9 | Normal Pull and Push wait until every conflict is settled, for all four targets. Publishing to a separate new Git branch is a reviewed exception; it does not change the normal baseline or selection. |
+| A9 | Skipped whole-file conflicts do not block Pull or Push. An open Git merge still needs resolution. Publishing to a separate new Git branch is a reviewed exception; it does not change the normal baseline or selection. |
 | A10 | For signed-in people, the server stores Dropbox sync history: folder path, file paths, fingerprints and dates. Never file contents or a Dropbox credential. |
 | A11 | A `.librepaperignore` file at the top of a target, with `.gitignore` syntax, keeps files out. Dropbox and Folder can edit it through a checked, target-only panel action; Git uses the versioned file in its repository. See [7.5](#75-ignored-files). |
 | A12 | Push never waits for pending suggestions. It sends the accepted text. Pull waits only when it would change a file that has them. |
@@ -73,7 +73,7 @@ Nothing moves until the person clicks a button.
 
 | # | Decision | Why |
 | --- | --- | --- |
-| P1 | Conflicts have their own section, **Needs your decision**. Choosing a side moves the file to the Pull or Push list. | A conflict belongs to neither direction until a side is chosen. |
+| P1 | Conflicts have their own section, **File conflicts**. Choosing a side updates the relevant button count in place. | A conflict belongs to neither direction until a side is chosen. |
 
 ## 3. Goals and non-goals
 
@@ -215,34 +215,27 @@ linked, checked-out branch as read-only. It has no branch menu.
 ### 6.3 Connected layout
 
 ```
-Sync                                             [refresh]
-Sync with  [ Dropbox                                v ]
-/Papers/thesis                                       [...]
-Last checked 2 minutes ago
-Nothing moves until you click Pull or Push.
+Sync with  [ Dropbox                v ]  [refresh]
+/Papers/thesis ▾
 
-[ Sync | History ]
+File conflicts
+Keep:                       LibrePaper   Dropbox   Skip
+All files                        ○          ○        ●
+paper.qmd ±                      ○          ○        ●
 
-Needs your decision (1)
-  paper.qmd          Changed on both sides       View diff
-                     ( Keep LibrePaper file | Keep Dropbox file )
-  Settle this file to pull or push.
+Changed in Dropbox                                    2
+  references.bib                                      M
+  old-figure.png                                      D
+                      [ Pull 2 files to LibrePaper | v ]
 
-Changed in Dropbox (2)
-  references.bib     edited
-  old-figure.png     deleted
-  Version name  [ Pulled from Dropbox          ]
-                       [ Pull to LibrePaper ] (disabled)
-
-Changed in LibrePaper (1)
-  intro.qmd          edited
-                          [ Push to Dropbox ] (disabled)
+Changed in LibrePaper                                 1
+  intro.qmd                                           M
+                             [ Push 1 file to Dropbox ]
 
 3 files left out                                  Show
 Last synced yesterday at 16:20
+Nothing moves until you click Pull or Push.
 ```
-
-Both buttons are disabled here because `paper.qmd` is not settled yet.
 
 The order is fixed: conflicts, then target changes, then project changes, then
 files left out. Conflicts come first because they are the only part that needs
@@ -254,17 +247,17 @@ reason. Files of other types and ignored files are not listed.
 
 | Target | Identity line | Section titles | Push button |
 | --- | --- | --- | --- |
-| Dropbox | Folder path | Changed in Dropbox | Push to Dropbox |
-| Git on a server | `owner/repo`, branch selector | Changed in Git | Push to [branch] |
-| Git on this computer | Folder name, checked-out branch (read-only) | Changed in Git | Push to [branch] |
+| Dropbox | Folder path | Changed in Dropbox | Push N files to Dropbox |
+| Git on a server | `owner/repo`, branch selector | Changed in Git | Push N files to Git |
+| Git on this computer | Folder name, checked-out branch (read-only) | Changed in Git | Push N files to Git |
 | Folder on this computer | Folder name | Changed in folder | Push to folder |
 
 The project's section is always **Changed in LibrePaper**, and the pull button
-is always **Pull to LibrePaper**.
+is always **Pull N files to LibrePaper**. Use the singular for one file.
 
 ### 6.4 The target menu
 
-The `...` menu holds what belongs to one target:
+Click the Dropbox folder name to open its connection menu. The account email appears only in that menu.
 
 | Target | Entries |
 | --- | --- |
@@ -276,10 +269,9 @@ The `...` menu holds what belongs to one target:
 For **Git on a server**, the primary actions use the selected branch.
 
 ```
-Repository   owner/paper
-Branch       [ main                ▾ ]
-             [ Pull to LibrePaper    ]
-             [ Push to main        ▾ ]
+Repository   owner/paper   [ main ▾ ]
+             [ Pull 2 files to LibrePaper ]
+             [ Push 1 file to Git  ▾ ]
                Push to another branch…
                Push to a new branch…
 ```
@@ -290,44 +282,38 @@ can bypass unresolved upstream differences. See [11.6](#116-comparing-and-reconc
 
 ### 6.5 Rows
 
-Each row has an icon, the path, a one-word change, and a click target that opens
-the diff in the editor area.
+Each row has an icon, the path, a colored status letter, and a click target that opens
+the diff. Dropbox opens a comparison dialog. Git uses the editor area.
 
-- The change is `added`, `edited`, `deleted` or `renamed`.
+- Use green A for added, amber M for modified, red D for deleted and muted R for renamed. Include the full word for tooltips and screen readers.
 - Long paths shorten in the middle, keep the file name, and show the full path
   in a tooltip.
-- Five rows show, then **Show more**.
-- Commits still appear above the files for Git on a server.
+- Show five rows per list, then **Show N more**. Expanded lists offer **Show less**.
+- Use plain section headings without arrows. The short hash beside **Changed in Git** expands incoming commits.
 - A binary file opens a view with both sizes, and both images when the browser
   can draw them. It has no text diff.
 
 ### 6.6 Settling a conflict
 
-Dropbox and folders offer **View diff** and a choice of whole files.
+For Dropbox and folders, keep the rows in place. The filename and adjacent ±
+icon open **View diff**. Under **Keep**, each row has three radio buttons.
 
-- **Keep LibrePaper file** moves the row to **Changed in LibrePaper**.
-- **Keep Dropbox file** or **Keep folder file** moves it to the target list.
-
-- The moved row says "Keeping LibrePaper's version" or the equivalent and has an
-  **Undo** button.
-- Choosing a side writes nothing. The next Pull or Push does.
-- Pull and Push are disabled until every conflict has a choice. A line below the
-  section says so.
-- A Pull moves the files settled for the target's version and leaves the ones
-  settled for LibrePaper alone. Those wait in the Push list, and the reverse.
-- A choice is kept in memory for the exact pair of versions it was made on. If
-  either side changes, the choice is dropped and the row returns.
-- With two or more conflicts, **Keep all LibrePaper** and **Keep all [target]**
-  appear above the list.
+- **LibrePaper** includes the file in Push. The target includes it in Pull.
+- **Skip** is the default. It leaves both copies and their baseline untouched.
+- **All files** applies to every conflict, including collapsed rows. Individual
+  choices override it. Mixed choices leave the bulk row unselected.
+- Show only the transfer totals on the buttons. Choosing a side writes nothing.
+  A transfer leaves skipped files and choices for the opposite direction alone.
+- Preserve choices for the same pair of versions. Reset changed pairs to **Skip**.
 
 When one side deleted the file, the row says so:
 
 | Situation | Text | Choices |
 | --- | --- | --- |
-| Edited here, deleted there | Edited in LibrePaper, deleted in Dropbox | Keep the file, Delete it |
-| Deleted here, edited there | Deleted in LibrePaper, edited in Dropbox | Keep the file, Delete it |
+| Edited here, deleted there | Edited in LibrePaper, deleted in Dropbox | LibrePaper, Dropbox, Skip |
+| Deleted here, edited there | Deleted in LibrePaper, edited in Dropbox | LibrePaper, Dropbox, Skip |
 
-The wait applies to Git too, but Git also merges lines itself and finds its
+Git merges lines itself and finds its
 conflicts during the transfer. See [11.3](#113-conflicts).
 
 ### 6.7 Confirming deletions
@@ -364,8 +350,7 @@ empty project can delete the files in LibrePaper.
 
 ### 6.8 Version names
 
-Every Pull is recorded as one named version in the project's History. The name
-field starts with:
+Every Pull is recorded as one named version in the project's History. The chevron beside Pull reveals the name field. Its default depends on the target:
 
 - Git: the commit summary, as today.
 - Dropbox: "Pulled from Dropbox".
@@ -403,7 +388,7 @@ file in that repository.
 | First check | "Checking for changes..." |
 | Up to date | A check mark and the last sync time |
 | Changes | The layout in 6.3 |
-| Conflicts | Pull and Push disabled until each file is settled |
+| Conflicts | Skip by default for whole files. Git merges require resolution |
 | Suggestions in the way of a Pull | The files named, with a link to Changes. Pull disabled, Push available |
 | Transferring | The active button shows progress, everything else is disabled |
 | Signed out or expired | One card with **Reconnect**, lists hidden |
@@ -427,8 +412,7 @@ of a Pull is the project's History.
 
 ### 6.14 Accessibility and small screens
 
-- Every action works from the keyboard, and focus moves to the next conflict
-  after one is settled.
+- Every action works from the keyboard, and changing a radio choice keeps focus in that group.
 - Status changes use a polite live region. Failures use `role="alert"`.
 - Colour is never the only signal: conflicts, deletions and failures also have
   an icon and a word.
@@ -753,7 +737,7 @@ This removes #168's download of every asset on every check.
 
 ### 9.7 Pull to LibrePaper
 
-1. Refuse if the check is out of date, a conflict is unsettled, a file in the list
+1. Refuse if the check is out of date, a file in the list
    has pending suggestions, the version name is empty, or the empty target check
    applies.
 2. Read both sides again and compare with the checked versions. Any difference
@@ -771,7 +755,7 @@ patches, so comments and cursors elsewhere in the file stay attached.
 
 ### 9.8 Push to Dropbox
 
-1. Refuse if the check is out of date or a conflict is unsettled, then read both
+1. Refuse if the check is out of date. Otherwise read both
    sides again as in Pull.
 2. Upload new and changed files one at a time. A new file uses mode `add`. An
    existing file uses `update` with its checked revision, so a file changed in
@@ -914,7 +898,7 @@ Git could not combine these files. Settle them to finish pushing.
 [ Cancel ]                              [ Finish push ]
 ```
 
-As with the other targets, nothing moves until every file is settled. These parts
+During a Git merge, nothing moves until every file is settled. These parts
 differ, because Git is in the middle of a merge:
 
 - The Pull and Push buttons are replaced by **Finish push** or **Finish pull**.
@@ -1114,7 +1098,7 @@ on `features: 3` when Phase 3 ships. Older pages retain the existing routes.
 | Git compare and transfer routes | Return the visible remote/branch and pinned refs; reject stale refs. Push requests name the compared destination. New-branch previews identify the shared commit and project revision. The companion verifies both before creating the branch. |
 
 `keep` lists the conflicted paths settled for this direction, and `leave` those
-settled for the other. A conflict in neither list is refused. `expect` maps each
+settled for the other or skipped. A conflict in neither list is refused. `expect` maps each
 path in the list to the versions the check returned.
 
 New refusal reasons: `not-a-folder`, `in-repository`, `too-broad`,
@@ -1177,8 +1161,7 @@ references.bib                       ( Replace | Skip )
 - Two chosen files with the same destination path are reported before the dialog
   opens. Neither is uploaded.
 
-"Skip" is right here and wrong for sync. A skipped upload is finished, while an
-unsettled sync conflict comes back at the next check.
+A skipped upload is finished. A skipped sync conflict returns at the next check.
 
 View diff is left out of the first version of the upload dialog.
 
@@ -1228,7 +1211,7 @@ Each message says what happened, whether anything moved, and what to do.
 | Folder gone | "The folder /Papers/thesis is no longer in Dropbox." | Change folder |
 | Dropbox full | "Your Dropbox is full. 4 of 7 files were pushed." | Check again |
 | Target empty | See [6.7](#67-confirming-deletions) | Change folder |
-| Unsettled conflict | "Settle these files to pull or push." | The choices in the list |
+| Open Git merge | "Settle these files to pull or push." | The choices in the list |
 | Pending suggestions, Pull only | "To pull, first accept or reject the suggestions in paper.qmd." | Open Changes |
 | Not valid text | "notes.txt is not UTF-8 text." | Listed under left out |
 | Too many files | "This project can hold 200 files. Pulling would make 320." | None. Uses the server's own limit |
@@ -1255,16 +1238,16 @@ strings where the meaning is the same.
 | `sync_target_folder` | Folder on this computer |
 | `sync_needs_desktop` | Git and folder sync need the {link}. |
 | `sync_manual_note` | Nothing moves until you click Pull or Push. |
-| `sync_conflicts` | Needs your decision |
+| `sync_conflicts` | File conflicts |
 | `sync_settle_first` | Settle these files to pull or push. (plural) |
 | `sync_changed_librepaper` | Changed in LibrePaper |
 | `sync_changed_dropbox` | Changed in Dropbox |
 | `sync_changed_git` | Changed in Git |
 | `sync_changed_folder` | Changed in folder |
-| `sync_pull` | Pull to LibrePaper |
-| `sync_push_dropbox` | Push to Dropbox |
+| `sync_pull_count` | Pull {count} files to LibrePaper (plural) |
+| `sync_push_dropbox` | Push {count} files to Dropbox (plural) |
 | `sync_branch` | Branch |
-| `sync_push_git` | Push to {branch} |
+| `sync_push_git` | Push {count} files to Git (plural) |
 | `sync_push_another_branch` | Push to another branch… |
 | `sync_push_folder` | Push to folder |
 | `sync_keep_librepaper` | Keep LibrePaper file |
@@ -1390,8 +1373,8 @@ Run against a mock Dropbox server that enforces revisions:
 10. A second browser with server history, and a guest without an account.
 11. Pending suggestions: Push sends the accepted text. Pull waits when it would
     change that file, and goes ahead when it would not.
-12. Two conflicts settled in opposite directions, then Pull, then Push. Neither
-    button works before both are settled.
+12. Select all six conflicts, expand, override the sixth row, then collapse and expand again.
+    Pull, then Push. Skipped conflicts remain and neither operation changes them.
 13. An ignored file on each side, a synced file that becomes ignored, and an
     ignore file that cannot be read.
 14. A Dropbox conflicted copy is pulled as a new file. Deleting it in LibrePaper

@@ -2,7 +2,7 @@
   // The work area of the Git panel: two sections, Incoming changes first, then Outgoing changes.
   // Incoming is what the project would receive: Pull brings it in as one named
   // version. Outgoing is what the repository would receive: Push sends the
-  // project's versions to it. Each section's button sits in its heading row, and
+  // project's versions to it. Each section’s button follows the files, and
   // a disabled reason is said under the section's list. For a remote, the
   // comparison already includes origin's commits and files, and Push goes all
   // the way to the host. Its chevron pushes to a review branch instead, after
@@ -16,6 +16,7 @@
   import { gitMoves } from "../../../lib/reader/git-moves.js";
   import Icon from "../../Icon.svelte";
   import IconButton from "../../IconButton.svelte";
+  import SyncPull from "../SyncPull.svelte";
   import GitList from "./GitList.svelte";
   import GitSignInHelp from "./GitSignInHelp.svelte";
 
@@ -68,6 +69,7 @@
     ? m.gitsync_push_review_tip({ review: reviewBranch, repository })
     : m.gitsync_push_tip({ repository, branch }));
 
+  let showCommits = $state(false);
   let menu = $state(false);
 
   // What a refused transfer is called in the sentence about a pending suggestion.
@@ -109,8 +111,8 @@
   });
 </script>
 
-{#snippet head(icon, label, count)}
-  <span class="git-head-icon"><Icon name={icon} size={14} /></span><span>{label}</span>{#if count !== undefined}<span class="panel-meta git-count">{count}</span>{/if}
+{#snippet head(label, count)}
+  <span>{label}</span>{#if count !== undefined}<span class="panel-meta git-count">{count}</span>{/if}
 {/snippet}
 
 {#snippet transfer(icon, label, busyLabel, name, tip, reason, onclick)}
@@ -147,24 +149,23 @@
     <p class="panel-meta git-plain">{m.gitsync_checking_changes()}</p>
   {:else}
     {#if incomingShown}
-      <section class="git-group" aria-label={m.gitsync_incoming()}>
+      <section class="git-group" aria-label={m.sync_changed_git()}>
         <div class="git-head">
-          {@render head("arrow-down", m.gitsync_incoming(), moves.known ? moves.incoming.length : undefined)}
-          {#if incomingButton}
-            <div class="git-actions">
-              {@render transfer("arrow-down", m.gitsync_pull(), m.gitactions_push_busy(), "to-project", pullTip, reasons.incoming, pullFromRepository)}
-            </div>
+          {@render head(m.sync_changed_git(), moves.known ? moves.incoming.length : undefined)}
+          {#if origin?.upstream && origin.incoming.length}
+            <button class="git-action panel-meta" aria-expanded={showCommits} onclick={() => showCommits = !showCommits}>
+              {origin.incoming[0].short}<Icon name={showCommits ? "chevron-up" : "chevron-down"} size={14} />
+            </button>
           {/if}
         </div>
-        {#if origin?.upstream && origin.incoming.length}
+        {#if showCommits && origin?.upstream && origin.incoming.length}
           <GitList commits={origin.incoming} total={origin.incoming_total} remoteWeb={web} limit={3} />
         {/if}
         <GitList files={moves.incoming} limit={5} onopen={onfile ? (path) => onfile(path, "incoming") : null} />
-        {#if moves.incoming.length}
-          <input id="git-version-name" class="input git-version" type="text" autocomplete="off"
-                 placeholder={m.gitsync_version_name()} aria-label={m.gitsync_version_name()}
-                 bind:value={versionName} oninput={() => (versionEdited = true)} />
-          {#if plan?.author}<p class="panel-meta git-author">{m.gitpreview_author({ author: plan.author })}</p>{/if}
+        {#if incomingButton}
+          <SyncPull label={moves.incoming.length ? m.sync_pull_count({count:moves.incoming.length}) : m.gitsync_pull()}
+            tip={pullTip} bind:versionName onedit={() => versionEdited = true}
+            disabled={busy || dirty || Boolean(originMessage) || !plan} onclick={pullFromRepository} />
         {/if}
         {@render reasonLine(reasons.incoming)}
         {#if refusal?.reason === "changed"}
@@ -180,22 +181,9 @@
     {/if}
 
     {#if outgoingShown}
-      <section class="git-group" aria-label={m.gitsync_outgoing()}>
+      <section class="git-group" aria-label={m.sync_changed_project()}>
         <div class="git-head">
-          {@render head("arrow-up", m.gitsync_outgoing(), moves.known ? moves.outgoing.length : undefined)}
-          {#if local}
-            {#if outgoingButton}
-              <div class="git-actions">
-                {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
-              </div>
-            {/if}
-          {:else}
-            <div class="git-actions">
-              {@render transfer("arrow-up", m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
-              <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
-                          disabled={busy} onclick={() => (menu = !menu)} />
-            </div>
-          {/if}
+          {@render head(m.sync_changed_project(), moves.known ? moves.outgoing.length : undefined)}
         </div>
         {#if project?.versions_total}
           {#if project.versions_total > 1}<p class="panel-meta git-sub">{m.gitsync_versions_label({ count: project.versions_total })}</p>{/if}
@@ -208,6 +196,19 @@
         {#if origin && !origin.upstream}
           <p class="panel-meta git-plain">{m.gitstatus_no_upstream()}</p>
         {/if}
+          {#if local}
+            {#if outgoingButton}
+              <div class="git-actions">
+                {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+              </div>
+            {/if}
+          {:else}
+            <div class="git-actions">
+              {@render transfer("arrow-up", moves.outgoing.length ? m.sync_push_git({count: moves.outgoing.length}) : m.gitsync_push(), m.gitactions_pull_busy(), "to-repository", pushTip, reasons.outgoing, pushToRepository)}
+              <IconButton icon="chevron-down" size="btn-icon-sm" label={m.gitactions_sync_choose()} expanded={menu}
+                          disabled={busy} onclick={() => (menu = !menu)} />
+            </div>
+          {/if}
         {@render reasonLine(reasons.outgoing)}
         {#if !local}
           {#if menu}
@@ -268,10 +269,7 @@
   .git-warning p { margin: 0; display: flex; gap: calc(var(--spacing) * 1.5); align-items: flex-start; }
   .git-group { padding-block: calc(var(--spacing) * 2); border-top: 1px solid var(--color-divider); }
   .git-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--spacing) * 2); min-width: 0; margin: 0; font-weight: 500; }
-  .git-head-icon { display: inline-flex; flex: none; color: var(--panel-muted); }
   .git-actions { display: flex; align-items: center; gap: calc(var(--spacing) * 1); margin-inline-start: auto; }
-  .git-version { margin-top: calc(var(--spacing) * 2); }
-  .git-author { margin: calc(var(--spacing) * 1.5) 0 0; overflow-wrap: anywhere; }
   .git-sub { margin: calc(var(--spacing) * 1.5) 0 0; }
   .git-plain { margin: calc(var(--spacing) * 2) 0 0; }
   .git-sync .btn { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); }
@@ -294,6 +292,5 @@
   @media (max-width: 767px) {
     .git-action { min-height: 2.75rem; }
     .git-sync .btn { min-height: 2.75rem; }
-    .git-version { min-height: 2.75rem; }
   }
 </style>

@@ -31,8 +31,7 @@ export const TABS = [
   { id: "history", says: m.common_history(), icon: "history" },
   // Every project that can be edited has a Git panel. A web project cannot
   // run git: its panel sets up the GitHub Action that does.
-  { id: "git", says: m.panels_git(), icon: "git-branch", when: (who) => who.mayEdit && !who.suggestOnly },
-  { id: "dropbox", says: m.dropbox_title(), icon: "cloud", when: (who) => who.mayEdit && !who.suggestOnly && who.dropboxConfigured },
+  { id: "git", says: m.gitweb_tab_sync(), icon: "refresh-cw", when: (who) => who.mayEdit && !who.suggestOnly },
   { id: "share", says: m.common_share(), icon: "users", when: (who) => who.canSeeSharing || who.canPublish },
   // Last, because it comes and goes with the source pane: at the end of the
   // rail its arrival moves nothing else.

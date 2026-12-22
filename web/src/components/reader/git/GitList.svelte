@@ -45,6 +45,8 @@
   </ul>
   {#if commits.length > shownCommits.length}
     <button type="button" class="git-more-button" onclick={() => (commitsOpen = true)}>{m.gitlist_show_more({ count: commits.length - shownCommits.length })}</button>
+  {:else if limit && commitsOpen && commits.length > limit}
+    <button type="button" class="git-more-button" onclick={() => (commitsOpen = false)}>{m.changes_show_less()}</button>
   {/if}
   {#if hidden}<p class="panel-meta git-more">{m.gitlist_more_commits({ count: hidden })}</p>{/if}
 {/if}
@@ -72,6 +74,8 @@
   </ul>
   {#if entries.length > shownEntries.length}
     <button type="button" class="git-more-button" onclick={() => (filesOpen = true)}>{m.gitlist_show_more({ count: entries.length - shownEntries.length })}</button>
+  {:else if limit && filesOpen && entries.length > limit}
+    <button type="button" class="git-more-button" onclick={() => (filesOpen = false)}>{m.changes_show_less()}</button>
   {/if}
 {/if}
 

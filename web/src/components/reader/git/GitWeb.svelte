@@ -410,9 +410,16 @@
       {/if}
     </div>
     {#if status.branch}
-      <span class="git-branch panel-meta" data-tip-wait="long" data-tip={local ? m.gitrepository_branch_local() : m.gitrepository_branch_url()}>
-        <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span>
-      </span>
+      {#if !local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1}
+        <button type="button" class="git-branch git-branch-button panel-meta" data-tip-wait="long" data-tip={m.gitweb_switch_menu()} disabled={busy}
+                aria-label={m.gitweb_switch_menu()} onclick={() => { picked = status?.branch ?? ""; switching = true; }}>
+          <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span><Icon name="chevron-down" size={14} />
+        </button>
+      {:else}
+        <span class="git-branch panel-meta" data-tip-wait="long" data-tip={local ? m.gitrepository_branch_local() : m.gitrepository_branch_url()}>
+          <Icon name="git-branch" size={14} /><span class="git-branch-name">{status.branch}</span>
+        </span>
+      {/if}
     {/if}
   </section>
 {/snippet}
@@ -424,10 +431,6 @@
     <div class="git-repo-actions">
       {#if hostLink}
         <a class="git-action" href={hostLink} target="_blank" rel="noopener noreferrer">{m.gitweb_open_host()}</a>
-      {/if}
-      {#if !local && usable && !firstSync && !merging && (check?.branches?.length ?? 0) > 1}
-        <button type="button" class="git-action" disabled={busy}
-                onclick={() => { picked = status?.branch ?? ""; switching = true; }}>{m.gitweb_switch_menu()}</button>
       {/if}
       <a class="git-action" href={DOCS} target="_blank" rel="noopener noreferrer">{m.gitweb_git_documentation()}</a>
     </div>
@@ -601,6 +604,8 @@
   .git-name { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-branch { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1); flex: 0 1 auto; min-width: 0; max-width: 45%; font-family: var(--font-mono, monospace); }
   .git-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .git-branch-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .git-branch-button:hover:not(:disabled) { color: var(--color-link); }
   .git-check { display: flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .git-label { display: block; }
   .git-select { width: 100%; max-width: 100%; margin-top: calc(var(--spacing) * 1); }

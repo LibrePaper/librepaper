@@ -1,188 +1,169 @@
 <script>
+  import { locale } from "../../lib/locale.js";
   import { m } from "../../lib/paraglide/messages.js";
   import Icon from "../Icon.svelte";
-  import { Menu } from "@skeletonlabs/skeleton-svelte";
-  import MenuIconButton from "../MenuIconButton.svelte";
-  import ExplorerMenu from "../ExplorerMenu.svelte";
+  import { resolve } from "../../lib/dropbox/plan.js";
+  import SyncPull from "./SyncPull.svelte";
 
-  let { rows = $bindable([]), disabled = false, onDiff = undefined, failedPath = "" } = $props();
-  let expanded = $state("");
-  const conflicts = $derived(rows.filter((row) => ["conflict", "deletedLocal", "deletedRemote"].includes(row.kind)));
-  const ordinary = $derived(rows.filter((row) => !["conflict", "deletedLocal", "deletedRemote", "same"].includes(row.kind)));
-  const eligible = $derived(rows.filter((row) => ["import", "export"].includes(row.kind)));
+  let { rows = $bindable([]), disabled = false, emptyTarget = false, onDiff, failedPath = "", versionName = $bindable(""), onTransfer } = $props();
 
-  function chooseAll(action) {
-    for (const row of rows) {
-      if (row.kind === "blocked" || row.kind === "same") continue;
-      if (action === "export" && row.kind === "export" || action === "import" && row.kind === "import" || action === "skip") row.action = action;
-    }
+  const limit = 5;
+  let expanded = $state({ conflicts: false, incoming: false, outgoing: false, blocked: false });
+  const conflicts = $derived(rows.filter((row) => row.kind === "conflict"));
+  const incoming = $derived(rows.filter((row) => row.action === "import" || row.action === "deleteLocal"));
+  const outgoing = $derived(rows.filter((row) => row.action === "export" || row.action === "deleteRemote"));
+  const blocked = $derived(rows.filter((row) => row.kind === "blocked"));
+  const bulkSide = (side) => conflicts.length > 0 && conflicts.every((row) => row.action === resolve(row, side));
+  const pullLabel = $derived(m.sync_pull_count({ count: incoming.length }));
+  const pushLabel = $derived(m.sync_push_dropbox({ count: outgoing.length }));
+  const incomingFiles = $derived(incoming.filter(row => row.kind !== "conflict"));
+  const outgoingFiles = $derived(outgoing.filter(row => row.kind !== "conflict"));
+
+  function setAll(side) {
+    for (const row of conflicts) row.action = side === "skip" ? "skip" : resolve(row, side);
   }
-
-  function reset() {
-    for (const row of rows) if (row.kind !== "blocked") row.action = row.recommended;
+  function setOne(row, side) {
+    row.action = resolve(row, side);
   }
-
-  function label(row) {
-    if (row.kind === "conflict") return m.dropbox_differ();
-    if (row.kind === "deletedLocal" || row.kind === "deletedRemote") return m.gitconflicts_resolve_row();
-    return row.kind === "export" ? m.dropbox_upload() : m.common_download();
+  function sideLabel(row, side) {
+    if (side === "skip") return m.common_skip();
+    const entry = side === "local" ? row.local : row.remote;
+    return entry ? (side === "local" ? m.dropbox_local_side() : m.dropbox_title()) : m.gitlist_deleted();
   }
-
-  function iconFor(row) {
-    if (row.local?.kind === "asset" || row.remote?.kind === "asset") return "image";
-    return "file-text";
+  function changeMark(row) {
+    if (row.action.startsWith("delete")) return { letter: "D", label: m.gitlist_deleted(), tone: "deleted" };
+    if (row.local && row.remote) return { letter: "M", label: m.gitlist_modified(), tone: "modified" };
+    return { letter: "A", label: m.gitlist_added(), tone: "added" };
   }
-
-  function currentText(row) {
-    if (row.kind === "blocked") return m.common_skip();
-    if (row.action === "skip") return m.common_skip();
-    if (["deleteLocal", "deleteRemote"].includes(row.action)) return row.action === "deleteLocal" ? m.dropbox_delete_local() : m.dropbox_delete_remote();
-    if (row.action === "export") return row.kind === "export" ? m.dropbox_upload() : m.dropbox_keep_local();
-    if (row.action === "import") return row.kind === "import" ? m.common_download() : m.dropbox_keep_remote();
-    return m.gitconflicts_resolve_row();
-  }
-
-  function disclosureLabel(row) {
-    if (row.kind === "deletedLocal" || row.kind === "conflict" && !row.local) return m.dropbox_delete_choice({ side: m.dropbox_local_side() });
-    if (row.kind === "deletedRemote" || row.kind === "conflict" && !row.remote) return m.dropbox_delete_choice({ side: m.dropbox_title() });
-    return m.dropbox_differ();
-  }
-
-  function iconForAction(row) {
-    if (row.action == null) return "triangle-alert";
-    if (row.action === "skip") return "x";
-    if (row.action === "deleteLocal" || row.action === "deleteRemote") return "trash";
-    if (row.action === "export") return "arrow-up";
-    return "arrow-down";
-  }
-
-  function bulkSelect(value) {
-    if (value === "upload") chooseAll("export");
-    else if (value === "download") chooseAll("import");
-    else if (value === "skip") chooseAll("skip");
-    else reset();
+  function fileIcon(row) {
+    return row.local?.kind === "asset" || row.remote?.kind === "asset" ? "image" : "file";
   }
 </script>
 
-{#snippet rowItem(row)}
-  <li class="explorer-row" class:failed={failedPath === row.path}>
-    <div class="row-main">
-      {#if ["conflict", "deletedLocal", "deletedRemote"].includes(row.kind)}
-        <button class="row-help" title={row.path} aria-expanded={expanded === row.path}
-          onclick={() => expanded = expanded === row.path ? "" : row.path}>
-          <Icon name="chevron-right" /><span class="path explorer-name">{row.path}</span>
-        </button>
-      {:else}
-        <Icon name={iconFor(row)} />
-        <span class="path explorer-name" title={row.path}>{row.path}</span>
-      {/if}
-      {#if failedPath === row.path}<span class="failure" role="img" aria-label={m.dropbox_failed()} title={m.dropbox_failed()}><Icon name="x" /></span>{/if}
-    </div>
-    {#if row.kind === "blocked"}
-      <span class="blocked-choice"><Icon name="x" />{m.common_skip()}</span>
-    {:else}
-      <div class="row-choice">
-        <label class="sr-only" for={`dropbox-action-${row.path}`}>{label(row)}: {row.path}</label>
-        <span class="choice-face" title={currentText(row)} class:unresolved={row.action == null} class:deleting={row.action === "deleteLocal" || row.action === "deleteRemote"}><Icon name={iconForAction(row)} /><span>{currentText(row)}</span><Icon name="chevron-down" /></span>
-        <select id={`dropbox-action-${row.path}`} bind:value={row.action} disabled={disabled}>
-          {#if row.kind === "conflict" || row.kind === "deletedLocal" || row.kind === "deletedRemote"}
-            <option value={null}>{m.gitconflicts_resolve_row()}</option>
-          {/if}
-          {#if row.kind === "deletedLocal" || row.kind === "conflict" && !row.local}
-            <option value="deleteRemote">{m.dropbox_delete_remote()}</option>
-            <option value="import">{m.dropbox_keep_remote()}</option>
-          {:else if row.kind === "deletedRemote" || row.kind === "conflict" && !row.remote}
-            <option value="export">{m.dropbox_delete_restore_local()}</option>
-            <option value="deleteLocal">{m.dropbox_delete_local()}</option>
-          {:else if row.kind === "conflict"}
-            <option value="export">{m.dropbox_keep_local()}</option>
-            <option value="import">{m.dropbox_keep_remote()}</option>
-          {:else if row.kind === "export"}
-            <option value="export">{m.dropbox_upload()}</option>
-          {:else}
-            <option value="import">{m.common_download()}</option>
-          {/if}
-          <option value="skip">{m.common_skip()}</option>
-        </select>
-      </div>
-    {/if}
-    {#if expanded === row.path}
-      <div class="explanation panel-meta">
-        <p>{disclosureLabel(row)}</p>
-        {#if row.local && row.remote}
-          {#if row.local.kind === "asset" || row.remote.kind === "asset"}
-            <p>{m.dropbox_diff_binary()}</p>
-          {:else}
-            <button class="diff-button" type="button" onclick={() => onDiff?.(row)} disabled={disabled}>{m.dropbox_view_diff()}</button>
-          {/if}
-        {/if}
-      </div>
-    {/if}
-  </li>
+{#snippet disclosure(group, count)}
+  {#if count > limit}
+    <button type="button" class="more-files" aria-expanded={expanded[group]}
+      onclick={() => expanded[group] = !expanded[group]}>
+      {expanded[group] ? m.changes_show_less() : m.gitlist_show_more({ count: count - limit })}
+    </button>
+  {/if}
 {/snippet}
 
-<section class="dropbox-changes" aria-label={m.dropbox_pending()}>
-  <header class="changes-heading">
-    <h3>{m.dropbox_pending()}</h3>
-    <span class="change-count">{m.dropbox_files({ count: rows.length })}</span>
-    <Menu onSelect={(chosen) => bulkSelect(chosen.value)} positioning={{ placement: "bottom-end", gutter: 4, flip: true, fitViewport: true, overflowPadding: 8 }}>
-      <MenuIconButton icon="ellipsis" buttonSize="btn-icon-sm" label={m.dropbox_bulk()} disabled={disabled} />
-      <ExplorerMenu>
-        <Menu.Item value="upload" class="menuitem" disabled={!eligible.some((row) => row.kind === "export")}><Icon name="arrow-up" />{m.dropbox_upload_all()}</Menu.Item>
-        <Menu.Item value="download" class="menuitem" disabled={!eligible.some((row) => row.kind === "import")}><Icon name="arrow-down" />{m.dropbox_download_all()}</Menu.Item>
-        <Menu.Item value="skip" class="menuitem" disabled={!rows.some((row) => row.kind !== "blocked" && row.kind !== "same")}><Icon name="x" />{m.dropbox_skip_all()}</Menu.Item>
-        <Menu.Item value="reset" class="menuitem" disabled={!rows.some((row) => row.kind !== "blocked" && row.action !== row.recommended)}><Icon name="refresh-cw" />{m.dropbox_reset()}</Menu.Item>
-      </ExplorerMenu>
-    </Menu>
-  </header>
-
+<div class="dropbox-sync">
   {#if conflicts.length}
-    <section class="change-group" aria-labelledby="dropbox-conflicts-heading">
-      <h4 id="dropbox-conflicts-heading">{m.dropbox_conflicts()} <span>{m.dropbox_files({ count: conflicts.length })}</span></h4>
-      <ul>
-        {#each conflicts as row (row.path)}{@render rowItem(row)}{/each}
+    <section class="conflicts" aria-label={m.sync_conflicts()}>
+      <header class="conflict-heading"><h3>{m.sync_conflicts()}</h3></header>
+      <div class="conflict-labels"><strong>{m.sync_keep()}</strong><span>{m.dropbox_local_side()}</span><span>{m.dropbox_title()}</span><span>{m.common_skip()}</span></div>
+      <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each ["local", "remote", "skip"] as side (side)}<label class="radio-cell"><input type="radio" name="dropbox-conflict-all" value={side} checked={bulkSide(side)} disabled={disabled} onchange={() => setAll(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? m.dropbox_title() : m.common_skip()}</span></label>{/each}</div>
+      <ul class="conflict-list">
+        {#each expanded.conflicts ? conflicts : conflicts.slice(0, limit) as row (row.path)}
+          <li class:failed={failedPath === row.path}>
+            <button class="conflict-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })} aria-label={m.gitlist_open_changes({ path: row.path })} onclick={() => onDiff?.(row)} disabled={disabled}>
+              <span>{row.path}</span><Icon name="diff" size={14} />
+            </button>
+            {#each ["local", "remote", "skip"] as side (side)}
+              <label class="radio-cell"><input type="radio" name={`dropbox-conflict-file-${row.path}`} value={side} checked={row.action === (side === "skip" ? "skip" : resolve(row, side))} disabled={disabled} onchange={() => setOne(row, side)} /><span class="sr-only">{sideLabel(row, side)}: {row.path}</span></label>
+            {/each}
+            {#if !row.local || !row.remote}
+              <span class="deleted-side">{m.dropbox_delete_choice({ side: row.local ? m.dropbox_title() : m.dropbox_local_side() })}</span>
+            {/if}
+          </li>
+        {/each}
       </ul>
+      {@render disclosure("conflicts", conflicts.length)}
     </section>
   {/if}
 
-  {#if ordinary.length}
-    <section class="change-group" aria-labelledby={conflicts.length ? "dropbox-other-heading" : undefined}>
-      {#if conflicts.length}<h4 id="dropbox-other-heading">{m.dropbox_other()} <span>{m.dropbox_files({ count: ordinary.length })}</span></h4>{/if}
+  {#each [true, false] as pull}
+    {@const files = pull ? incomingFiles : outgoingFiles}
+    {@const group = pull ? "incoming" : "outgoing"}
+    {#if pull ? incoming.length : outgoing.length}
+      <section class="change-section">
+        {#if files.length}
+          <header>
+            <h3>{pull ? m.sync_changed_dropbox() : m.sync_changed_project()}</h3>
+            <span class="panel-meta">{files.length.toLocaleString(locale())}</span>
+          </header>
+          <ul>
+            {#each expanded[group] ? files : files.slice(0, limit) as row (row.path)}
+              {@const mark = changeMark(row)}
+              <li class:failed={failedPath === row.path}>
+                <button class="ordinary-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })}
+                  aria-label={m.gitlist_open_changes({path: row.path})} onclick={() => onDiff(row)} {disabled}>
+                  <Icon name={fileIcon(row)} size={14} /><span class="path">{row.path}</span>
+                </button>
+                <span class="kind sync-mark-{mark.tone}" data-tip={mark.label}>
+                  <span aria-hidden="true">{mark.letter}</span><span class="sr-only">{mark.label}</span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+          {@render disclosure(group, files.length)}
+        {/if}
+        {#if pull}
+          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget} onclick={() => onTransfer("pull")} />
+        {:else}
+          <div class="push-action">
+            <button class="btn btn-sm lp-control-tonal-brand" {disabled} onclick={() => onTransfer("push")}>
+              <Icon name="arrow-up" size={14} />{pushLabel}
+            </button>
+          </div>
+        {/if}
+      </section>
+    {/if}
+  {/each}
+  {#if blocked.length}
+    <section class="change-section blocked">
       <ul>
-        {#each ordinary as row (row.path)}{@render rowItem(row)}{/each}
+        {#each expanded.blocked ? blocked : blocked.slice(0, limit) as row (row.path)}
+          <li>
+            <Icon name="triangle-alert" size={14} />
+            <span class="path">{row.path}</span>
+            <span>{m.dropbox_blocked_label()}</span>
+          </li>
+        {/each}
       </ul>
+      {@render disclosure("blocked", blocked.length)}
     </section>
   {/if}
-</section>
+</div>
 
 <style>
-  .dropbox-changes { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: calc(var(--spacing) * 1.5); overflow: auto; }
-  .dropbox-changes :global(svg) { width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4); }
-  .changes-heading { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); padding-block: var(--spacing); background: var(--color-sidebar); }
-  h3, h4 { min-width: 0; margin: 0; font-size: var(--panel-meta-size); font-weight: var(--panel-title-weight); }
-  .changes-heading h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .change-count, h4 span { color: var(--color-text-secondary); font-size: var(--panel-meta-size); font-weight: 400; white-space: nowrap; }
-  .change-count { margin-inline-start: auto; }
-  .change-group { display: grid; grid-template-columns: minmax(0, 1fr); flex: none; min-width: 0; gap: var(--spacing); }
-  .change-group > h4 { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--color-divider); padding-block-end: var(--spacing); }
-  ul { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
-  li.explorer-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(70%); align-items: center; column-gap: calc(var(--spacing) * 2); row-gap: var(--spacing); min-width: 0; cursor: default; }
-  li.failed { color: var(--color-error-text); }
-  .row-main, .row-choice { display: flex; min-width: 0; align-items: center; gap: var(--spacing); }
-  .row-main > :global(svg) { flex: none; color: var(--color-text-secondary); }
-  .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-choice { position: relative; min-width: 0; }
-  .choice-face { display: flex; min-width: 0; align-items: center; gap: var(--spacing); border: 1px solid transparent; border-radius: var(--radius-base); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
-  .choice-face > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .choice-face :global(svg) { flex: none; }
-  .row-choice select { position: absolute; inset: 0; width: 100%; min-width: 0; opacity: 0; cursor: pointer; }
-  .row-choice:focus-within .choice-face { border-color: var(--color-brand); outline: 2px solid var(--color-brand); outline-offset: 1px; }
-  .blocked-choice { display: flex; align-items: center; gap: var(--spacing); color: var(--color-text-secondary); font-size: var(--panel-meta-size); }
-  .row-help { display: flex; min-width: 0; align-items: center; gap: var(--spacing); cursor: pointer; }
-  .row-help[aria-expanded="true"] :global(svg) { transform: rotate(90deg); }
-  .unresolved { color: var(--color-warning-text); }
-  .deleting { color: var(--color-error-text); }
-  .explanation { grid-column: 1 / -1; padding-inline-start: calc(var(--spacing) * 5); }
-  .failure { display: inline-flex; flex: none; color: var(--color-error-text); }
-  .diff-button { border: 0; padding: 0; background: transparent; color: var(--color-link); font: inherit; text-decoration: underline; }
+  .dropbox-sync { display:grid; gap:calc(var(--spacing) * 3); min-width:0; color:var(--color-text); font-size:var(--panel-meta-size); }
+  h3 { margin:0; font-size:var(--panel-font-size); font-weight:var(--panel-title-weight); }
+  .conflict-heading,.change-section header { display:flex; align-items:center; justify-content:space-between; min-height:2rem; }
+
+  .conflict-labels,.conflict-bulk,.conflict-list li { display:grid; grid-template-columns:minmax(0,1fr) 76px 62px 42px; align-items:center; }
+  .conflict-labels { min-height:1.8rem; color:var(--panel-muted); }
+  .conflict-labels strong { color:var(--color-text); font-weight:500; }
+  .conflict-labels span { text-align:center; }
+  .conflict-bulk { min-height:1.8rem; border-bottom:1px solid var(--color-divider); }
+  .conflict-bulk strong { font-weight:600; }
+  .conflict-list,.change-section ul { display:grid; margin:0; padding:0; list-style:none; }
+  .conflict-list li { min-height:30px; }
+  .conflict-file, .ordinary-file { display:flex; align-items:center; gap:var(--spacing); min-width:0; overflow:hidden; padding:0; border:0; background:transparent; color:var(--color-link); font:inherit; text-align:left; cursor:pointer; }
+  .conflict-file span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .radio-cell { display:grid; place-items:center; }
+  .radio-cell input { appearance:none; display:grid; place-items:center; width:13px; height:13px; margin:0; border:1px solid var(--panel-muted); border-radius:50%; background:var(--color-raised); cursor:pointer; }
+  .radio-cell input:checked { border-color:var(--color-brand); background:var(--color-brand); }
+  .radio-cell input:checked::after { width:5px; height:5px; border-radius:50%; background:var(--color-on-brand); content:""; }
+  .radio-cell input:focus-visible,.conflict-file:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
+  .change-section { display:grid; gap:var(--spacing); padding-top:var(--spacing); border-top:1px solid var(--color-divider); }
+  .change-section li { display:flex; align-items:center; gap:var(--spacing); min-height:30px; }
+  .change-section li > :global(svg) { flex:none; color:var(--panel-muted); }
+  .path { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .kind { margin-left:auto; min-width:1ch; text-align:center; font-family:var(--font-mono,monospace); font-weight:600; }
+  .sync-mark-added { color:var(--color-success-text); }
+  .sync-mark-modified { color:var(--color-warning-text); }
+  .sync-mark-deleted { color:var(--color-error-text); }
+  .more-files { justify-self:start; padding:var(--spacing); border:0; background:transparent; color:var(--color-link); font:inherit; cursor:pointer; }
+  .push-action { display:flex; justify-content:flex-end; }
+  .push-action .btn { display:inline-flex; align-items:center; gap:var(--spacing); }
+
+  .failed { color:var(--color-error-text); }
+  .deleted-side { grid-column:1/-1; color:var(--color-warning-text); }
+  .ordinary-file:hover, .conflict-file:hover { text-decoration:underline; }
+  .change-section, .dropbox-sync { grid-template-columns:minmax(0,1fr); }
+  .radio-cell { min-height:1.875rem; cursor:pointer; }
+  .conflict-labels { overflow-wrap:anywhere; }
 </style>

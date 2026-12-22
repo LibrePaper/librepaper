@@ -46,7 +46,7 @@ export async function projectFiles(slug, key = "") {
 }
 
 /** Apply selected Dropbox imports and local deletions as one checked change. */
-export async function applyChanges(slug, rows, key = "") {
+export async function applyChanges(slug, rows, key = "", versionName = undefined) {
   const imports = rows.filter((row) => row.action === "import");
   const deletes = rows.filter((row) => row.action === "deleteLocal");
   if (!imports.length && !deletes.length) return;
@@ -100,7 +100,7 @@ export async function applyChanges(slug, rows, key = "") {
     body: JSON.stringify({
       operation: `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`,
       change: { dependencies, patches, create, delete: deleteFiles, put_binary: putBinary },
-      sync: { provider: "dropbox", message: "Dropbox sync" },
+      sync: { provider: "dropbox", message: versionName?.trim() || "Dropbox sync" },
     }),
     headers: authHeaders(key, "application/json"),
   });

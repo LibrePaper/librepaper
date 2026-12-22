@@ -3872,17 +3872,10 @@
   "dropbox_never_synced": "未同期",
   "dropbox_preview_loading": "ファイルを確認中…",
   "dropbox_preview_empty": "すべて最新です。",
-  "dropbox_action": "対象: {path}",
-  "dropbox_keep_local": "LibrePaperを保持",
-  "dropbox_keep_remote": "Dropboxを保持",
   "dropbox_view_diff": "テキストの変更を表示",
   "dropbox_diff_local": "ローカル版",
   "dropbox_diff_remote": "Dropbox版",
   "dropbox_delete_choice": "{side}でファイルが削除されました",
-  "dropbox_delete_restore_local": "ローカルコピーを保持",
-  "dropbox_delete_remote": "Dropboxから削除",
-  "dropbox_delete_local": "ローカルコピーを削除",
-  "dropbox_confirm": "同期を適用",
   "dropbox_busy": "同期中…",
   "dropbox_sync_failed": "同期を停止しました。次の同期を適用する前に、ファイルを再度プレビューしてください。",
   "dropbox_close_diff": "比較を閉じる",
@@ -3891,11 +3884,8 @@
   "dropbox_blocked_files": "同期する前に対応が必要なファイルがあります。",
   "dropbox_blocked_label": "ブロックされたファイル",
   "dropbox_local_side": "LibrePaper",
-  "dropbox_confirm_title": "Dropbox同期を確認",
-  "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
   "dropbox_diff_binary": "このファイルには比較できるテキストがありません。",
   "dropbox_folder_scope_error": "Dropboxアプリの設定で{scope}を有効にし、接続を解除してから再接続してください。",
-  "dropbox_folder_error_detail": "フォルダーを読み込めませんでした（status {status}、{tag}）。",
   "dropbox_check": "変更を確認",
   "dropbox_intro": "プロジェクトファイルをDropboxのフォルダーと同期します。",
   "dropbox_disconnect_title": "Dropboxの接続を解除しますか？",
@@ -3915,90 +3905,6 @@
       ],
       "match": {
         "countPlural=*": "停止前に{count}件のファイルを同期しました"
-      }
-    }
-  ],
-  "dropbox_uploads": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "アップロード{count}件"
-      }
-    }
-  ],
-  "dropbox_downloads": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "ダウンロード{count}件"
-      }
-    }
-  ],
-  "dropbox_skipped": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "スキップ{count}件"
-      }
-    }
-  ],
-  "dropbox_deletions": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "削除{count}件"
-      }
-    }
-  ],
-  "dropbox_unresolved": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "続行するには{count}件の競合を解決してください。"
-      }
-    }
-  ],
-  "dropbox_sync_files": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=*": "{count}件のファイルを同期"
       }
     }
   ],
@@ -4030,10 +3936,23 @@
       }
     }
   ],
-  "dropbox_pending": "保留中の変更",
-  "dropbox_conflicts": "競合",
-  "dropbox_other": "その他の変更",
-  "dropbox_files": [
+  "dropbox_failed": "同期に失敗しました。",
+  "dropbox_use_folder": "このフォルダーを使用",
+  "dropbox_filter_folders": "フォルダーを絞り込む",
+  "dropbox_no_matches": "一致するフォルダーはありません。",
+  "dropbox_manage": "接続を管理",
+  "sync_conflicts": "ファイルの競合",
+  "sync_keep": "保持:",
+  "sync_all": "すべてのファイル",
+  "sync_changed_dropbox": "Dropboxで変更",
+  "sync_changed_project": "LibrePaperで変更",
+  "sync_changed_git": "Gitで変更",
+  "sync_version": "バージョン名",
+  "sync_default_version": "Dropboxから取り込み",
+  "sync_empty_target": "Dropboxにはこのフォルダ内のファイルが表示されていません。正しいフォルダか確認してください。",
+  "sync_manual": "PullまたはPushをクリックするまで何も移動しません。",
+  "sync_with": "同期先",
+  "sync_pull_count": [
     {
       "declarations": [
         "input count",
@@ -4043,20 +3962,39 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=*": "ファイル{count}件"
+        "countPlural=one": "LibrePaperにファイルを{count}件取り込む",
+        "countPlural=*": "LibrePaperにファイルを{count}件取り込む"
       }
     }
   ],
-  "dropbox_upload": "アップロード",
-  "dropbox_differ": "バージョンが異なり、安全な方向を判断できません。",
-  "dropbox_bulk": "一括操作",
-  "dropbox_upload_all": "対象ファイルをすべてアップロード",
-  "dropbox_download_all": "対象ファイルをすべてダウンロード",
-  "dropbox_skip_all": "すべてスキップ",
-  "dropbox_reset": "操作をリセット",
-  "dropbox_failed": "同期に失敗しました。",
-  "dropbox_use_folder": "このフォルダーを使用",
-  "dropbox_filter_folders": "フォルダーを絞り込む",
-  "dropbox_no_matches": "一致するフォルダーはありません。",
-  "dropbox_manage": "接続を管理"
+  "sync_push_dropbox": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Dropboxにファイルを{count}件送信",
+        "countPlural=*": "Dropboxにファイルを{count}件送信"
+      }
+    }
+  ],
+  "sync_push_git": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Gitにファイルを{count}件送信",
+        "countPlural=*": "Gitにファイルを{count}件送信"
+      }
+    }
+  ]
 }
