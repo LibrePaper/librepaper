@@ -38,6 +38,10 @@
   let dialog = $state(null);
   let destination = $state("");
   let conflict = $state(null);
+  // Apply to all: offered only when a later item in the same upload also
+  // conflicts, and unticked each time a conflict dialog opens.
+  let applyOffered = $state(false);
+  let applyToAll = $state(false);
   let settleConflict;
   const dragType = "application/x-librepaper-files";
   const dragToken = crypto.randomUUID();
@@ -177,7 +181,17 @@
     if (event.key === "Delete" && targets.length) { event.preventDefault(); ask("delete", targets); }
   }
   export function choose(path = currentFolder) { uploadTarget = path; chooser?.click(); }
-  function resolveConflict(replace) { conflict = null; settleConflict?.(replace); settleConflict = null; }
+  // Closing the dialog skips this file only. A button can answer for the rest.
+  function resolveConflict(replace, all = false) { conflict = null; settleConflict?.({ replace, all: all && applyOffered }); settleConflict = null; }
+  function existingAt(kind, path) {
+    return files.find((entry) => entry.kind === kind && collisionKey(entry.path) === collisionKey(path));
+  }
+  // Whether a later item of the upload, placed under target, will also ask.
+  function takenLater(target, relative) {
+    const path = [target, relative].filter(Boolean).join("/");
+    const answer = checkPath(rules, path);
+    return !answer.error && existingAt(answer.kind, path) !== undefined;
+  }
   async function upload(items, target, incomingFolders = []) {
     if (!mayEdit || busy) return;
     busy = true;
@@ -201,7 +215,9 @@
         const path = [target, folder].filter(Boolean).join("/");
         if (!directories.includes(path)) await onmkdir?.(path);
       }
-      for (const { file, path: relative } of items) {
+      // The choice made under Apply to all, for the rest of this upload.
+      let remembered = null;
+      for (const [index, { file, path: relative }] of items.entries()) {
         try {
           let path = [target, relative].filter(Boolean).join("/");
           const answer = checkPath(rules, path);
@@ -211,11 +227,17 @@
             if (!checkDirectoryPath(rules, path)) { skipped.push(relative); continue; }
             throw new Error(answer.error);
           }
-          const existing = files.find((entry) => entry.kind === answer.kind && collisionKey(entry.path) === collisionKey(path));
+          const existing = existingAt(answer.kind, path);
           if (existing) {
-            conflict = existing.path;
-            const replacement = await new Promise((resolve) => { settleConflict = resolve; });
-            if (!replacement) continue;
+            let choice = remembered;
+            if (!choice) {
+              conflict = existing.path;
+              applyOffered = items.slice(index + 1).some((later) => takenLater(target, later.path));
+              applyToAll = false;
+              choice = await new Promise((resolve) => { settleConflict = resolve; });
+              if (choice.all) remembered = choice;
+            }
+            if (!choice.replace) continue;
             path = existing.path;
           } else {
             path = checkPlacement(rules, { kind: answer.kind, path }, files, folders);
@@ -473,8 +495,14 @@
 </Modal>
 <Modal open={conflict !== null} onclose={() => resolveConflict(false)} title={m.files_name_in_use()}
   cancelLabel={m.common_skip()}
-  confirm={{ label: m.common_replace(), onclick: () => resolveConflict(true), oncancel: () => resolveConflict(false) }}>
+  confirm={{ label: m.common_replace(), onclick: () => resolveConflict(true, applyToAll), oncancel: () => resolveConflict(false, applyToAll) }}>
   <p>{conflict}</p><p>{m.files_replace_note()}</p>
+  {#if applyOffered}
+    <label class="flex items-start gap-2">
+      <input type="checkbox" class="checkbox" bind:checked={applyToAll} />
+      {m.files_apply_to_all()}
+    </label>
+  {/if}
 </Modal>
 
 <style>

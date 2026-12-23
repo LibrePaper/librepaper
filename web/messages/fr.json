@@ -1164,6 +1164,7 @@
   "files_enter_name": "Saisissez un nom.",
   "files_expand_all": "Déplier tous les dossiers",
   "files_replace_note": "Remplacer le fichier existant par le fichier importé ?",
+  "files_apply_to_all": "Appliquer à tous",
   "files_manager_label": "Gestionnaire de fichiers",
   "files_move": "Déplacer",
   "files_move_to": "Déplacer vers…",

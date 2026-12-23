@@ -1164,6 +1164,7 @@
   "files_enter_name": "Digite um nome.",
   "files_expand_all": "Expandir todas as pastas",
   "files_replace_note": "Substituir o arquivo existente pelo arquivo carregado?",
+  "files_apply_to_all": "Aplicar a todos",
   "files_manager_label": "Gerenciador de arquivos",
   "files_move": "Mover",
   "files_move_to": "Mover para…",
