@@ -39,7 +39,7 @@ const pageSource = [
     if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
     const host = document.createElement("main"); document.body.append(host);
     const session = joinSession({ send: () => {}, mayEdit: true });
-    const file = session.addText("paper.qmd", source);
+    const file = session.addText(format === "html" ? "paper.html" : "paper.qmd", source);
     const props = { ...extraProps };
     if (props.testAssets) {
       const fixtures = props.testAssets; delete props.testAssets;
