@@ -2694,7 +2694,6 @@ dependencies = [
 name = "librepaper-base"
 version = "0.0.105"
 dependencies = [
- "async-trait",
  "axum",
  "base64 0.23.1",
  "governor",
@@ -2709,7 +2708,6 @@ dependencies = [
  "serde",
  "serde_jcs",
  "serde_json",
- "serde_yaml",
  "sha2",
  "subtle",
  "tempfile",
@@ -2790,7 +2788,6 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.23.1",
- "clap",
  "futures-util",
  "governor",
  "hex",
