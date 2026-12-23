@@ -355,3 +355,14 @@ test("a throwing progress observer cannot fail a transfer", async () => {
   await sync.refresh();
   await sync.apply(sync.plan("toProject"), { onProgress: () => { throw new Error("observer"); } });
 });
+
+test("a combined row is planned in both directions and sent without deletions", async () => {
+  const applied = [];
+  const sync = createSync(adapter({ apply: (plan) => applied.push([plan.direction, plan.rows.map((row) => row.path), plan.deletions]) }));
+  const combined = { path: "both.tex", kind: "combined", local: { path: "both.tex", hash: "a" }, remote: { path: "both.tex", hash: "b" } };
+  for (const direction of ["toProject", "toTarget"]) {
+    sync.review(comparison("one", [combined, conflict("clash.tex")]));
+    await sync.apply(sync.plan(direction));
+  }
+  assert.deepEqual(applied, [["toProject", ["both.tex"], []], ["toTarget", ["both.tex"], []]]);
+});

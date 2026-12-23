@@ -9,10 +9,12 @@
 //! brings the project's named versions in: in a git repository as commits on
 //! `refs/librepaper/main` that git merges, elsewhere as files written into the
 //! folder. `push` sends what the directory changed since, as one named
-//! version, and is refused when the web changed a file it touches. Nothing
-//! here merges text, holds a credential for a forge, or speaks the git
-//! protocol.
+//! version, and is refused when the web changed a file it touches. `branch`
+//! needs no directory: it treats a fetched branch as a set of files, and is
+//! the only part that merges text itself. Nothing here holds a credential for
+//! a forge or speaks the git protocol.
 
+pub mod branch;
 mod chain;
 mod client;
 mod diff;

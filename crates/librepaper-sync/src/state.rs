@@ -406,6 +406,11 @@ impl FileStore {
         Self::for_canonical_dir(state_home, &canonical)
     }
 
+    /// The store that keeps the state at `path` itself.
+    pub(crate) fn at(path: PathBuf) -> FileStore {
+        FileStore { path }
+    }
+
     /// The store for a previously resolved directory, even if it no longer exists.
     pub fn for_canonical_dir(state_home: &Path, dir: &Path) -> FileStore {
         let key = Digest::of(dir.to_string_lossy().as_bytes()).to_hex();

@@ -21,7 +21,8 @@
   } = $props();
 
   // Made once: a sign-in may live in it.
-  const sync = untrack(() => createSync(target.createAdapter({ project, slug, linkKey })));
+  const adapter = untrack(() => target.createAdapter({ project, slug, linkKey }));
+  const sync = createSync(adapter);
   // SyncFolderChanges names the target and its radio groups by these.
   const labels = $derived({ id: target.id, name: target.name, ...target.labels });
 
@@ -258,6 +259,12 @@
   const stamp = (at) => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 </script>
 
+{#snippet pathList(paths)}
+  <ul class="list-disc pl-5">
+    {#each paths as path}<li>{path}</li>{/each}
+  </ul>
+{/snippet}
+
 {#snippet refreshButton()}
   {#if status?.connected}
     <IconButton size="btn-icon-sm" tone="plain" icon="refresh-cw" label={m.dropbox_check()}
@@ -269,7 +276,7 @@
   <Tabs.Content value="sync">
     <section class="sync-target" aria-label={labels.name()}>
       {#if status}
-        <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {connect} {disconnect}
+        <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {adapter} {connect} {disconnect}
           login={connection ? login : null} onfailure={(failure) => fail(describe(failure, m.syncprovider_connect_failed()))} {refreshButton} />
       {/if}
       <div class="sync-target-body">
@@ -281,11 +288,7 @@
         {#if error}
           <div class="lp-text-error" role="alert">
             <p>{error.message}</p>
-            {#if error.paths.length}
-              <ul class="list-disc pl-5">
-                {#each error.paths as path}<li>{path}</li>{/each}
-              </ul>
-            {/if}
+            {#if error.paths.length}{@render pathList(error.paths)}{/if}
           </div>
         {/if}
         {#if stopped}
@@ -295,6 +298,12 @@
           <p role="alert">{status.missing ? m.localfolder_pending_missing() : m.localfolder_pending()}</p>
           <button type="button" class="btn btn-sm lp-control-tonal-brand" disabled={Boolean(busy)}
             onclick={() => retry(status.pending_id)}>{m.common_retry()}</button>
+        {/if}
+        {#if snapshot?.uncommitted?.length && !stale && !error?.paths.length}
+          <div class="lp-text-warning" role="status">
+            <p>{m.branchsync_uncommitted()}</p>
+            {@render pathList(snapshot.uncommitted)}
+          </div>
         {/if}
         {#if snapshot && !snapshot.rows.length && !stale}
           <div class="sync-target-empty"><Icon name="circle-check" size={16} /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>
@@ -326,7 +335,8 @@
   <Tabs.Content value="ignore">
     <SyncIgnore active={tab === "ignore"} disabled={Boolean(busy) || blocker === "pending"}
       identity={JSON.stringify([project, target.id, status?.account, status?.root])} target={status?.root || labels.name()}
-      unavailable={!status?.connected || status.missing ? m.syncignore_connect() : ""}
+      unavailable={!adapter.readIgnore ? m.syncignore_in_repository()
+        : !status?.connected || status.missing ? m.syncignore_connect() : ""}
       read={() => sync.readIgnore()} save={saveIgnore} />
   </Tabs.Content>
 {/if}

@@ -1058,8 +1058,7 @@ async fn remote_bytes(
                 .get(path)
                 .ok_or_else(|| Error::Invalid(format!("the version has no text for {path}")))?;
             let ending = existing
-                .and_then(|file| file.disk())
-                .and_then(|file| std::fs::read(file).ok())
+                .and_then(|file| file.bytes(path).ok())
                 .map_or(LineEnding::Lf, |current| LineEnding::detect(&current));
             ending.apply(text).into_bytes()
         }

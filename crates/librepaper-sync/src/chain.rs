@@ -137,7 +137,7 @@ impl<'a> Chain<'a> {
         };
         let commit = match pushed {
             Some(own) if adopted => own.to_string(),
-            _ => self.create(&tree, &parents, meta)?,
+            _ => self.create(&tree, &parents, meta, &[])?,
         };
         self.tip = Some(commit.clone());
         self.known.extend(
@@ -171,9 +171,7 @@ impl<'a> Chain<'a> {
                 .map(Vec::as_slice)
                 .ok_or_else(|| Error::Invalid(format!("the version has no bytes for {path}")))?,
         };
-        let id = self
-            .git
-            .text(&["hash-object", "-w", "--stdin"], Some(bytes), &[])?;
+        let id = write_blob(self.git, bytes)?;
         self.blobs.insert(record.sha.clone(), id.clone());
         Ok(id)
     }
@@ -186,7 +184,7 @@ impl<'a> Chain<'a> {
     /// The tree of `base` with `entries` written over it and `removals`
     /// taken out, built in a scratch index so the repository's own is never
     /// touched. A file that was executable stays executable.
-    fn overlay(
+    pub(crate) fn overlay(
         &self,
         base: Option<&str>,
         entries: &[(String, String)],
@@ -232,7 +230,14 @@ impl<'a> Chain<'a> {
         self.git.text(&["write-tree"], None, &env)
     }
 
-    fn create(&self, tree: &str, parents: &[String], meta: &Meta<'_>) -> Result<String, Error> {
+    /// The commit of `tree`. Each of `with` is credited beside the author.
+    pub(crate) fn create(
+        &self,
+        tree: &str,
+        parents: &[String],
+        meta: &Meta<'_>,
+        with: &[String],
+    ) -> Result<String, Error> {
         let mut args: Vec<&str> = vec!["commit-tree", tree];
         for parent in parents {
             args.push("-p");
@@ -256,12 +261,25 @@ impl<'a> Chain<'a> {
             .find(|line| !line.is_empty())
             .unwrap_or("LibrePaper version")
             .replace('\0', "");
-        let mut message = format!("{subject}\n");
+        let mut trailers = Vec::new();
         if let Some(version) = meta.version {
-            message.push_str(&format!("\nLibrePaper-Version: {version}\n"));
+            trailers.push(format!("LibrePaper-Version: {version}"));
+        }
+        for by in with {
+            let (name, email) = identity(by, &self.host);
+            trailers.push(format!("Co-authored-by: {name} <{email}>"));
+        }
+        let mut message = format!("{subject}\n");
+        if !trailers.is_empty() {
+            message.push_str(&format!("\n{}\n", trailers.join("\n")));
         }
         self.git.text(&args, Some(message.as_bytes()), &env)
     }
+}
+
+/// Writes a blob and answers its name.
+pub(crate) fn write_blob(git: &Git, bytes: &[u8]) -> Result<String, Error> {
+    git.text(&["hash-object", "-w", "--stdin"], Some(bytes), &[])
 }
 
 /// The author name and address for a version made by `by`: the handle the web

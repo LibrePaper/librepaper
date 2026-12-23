@@ -172,6 +172,16 @@ impl Client {
         Ok(self.legacy_actor())
     }
 
+    /// The name the web shows for the person signed in, when there is one.
+    pub(crate) async fn person(&self) -> Result<Option<String>, Error> {
+        let me = self.get_json("/api/me").await?;
+        Ok(["handle", "name"]
+            .iter()
+            .filter_map(|key| me.get(key).and_then(Value::as_str))
+            .find(|name| !name.trim().is_empty())
+            .map(str::to_owned))
+    }
+
     /// The credential fingerprint saved by older sync versions. It remains
     /// accepted when settling their pending request after an upgrade.
     pub(crate) fn legacy_actor(&self) -> String {

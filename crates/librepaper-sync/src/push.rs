@@ -554,6 +554,7 @@ async fn push_inner(
         changes: &changes,
         bases: &bases,
         commit: source_commit,
+        agreed: None,
     };
     let context = PushContext {
         client,
@@ -576,6 +577,22 @@ struct PushSource<'a> {
     changes: &'a LocalChanges,
     bases: &'a BTreeMap<String, String>,
     commit: Option<String>,
+    /// The records the baseline takes for the paths sent, where they are not
+    /// what was sent.
+    agreed: Option<&'a BTreeMap<String, FileRecord>>,
+}
+
+/// The reviewed paths a transfer into the project sends.
+pub(crate) struct Transfer<'a> {
+    pub found: &'a Scan,
+    pub web: &'a Snapshot,
+    pub paths: &'a [String],
+    /// The project revision the review read.
+    pub revision: &'a str,
+    /// What the other side holds at each path, when the text sent is a merge
+    /// it has not seen. The baseline must then name what it holds: a record of
+    /// the merge would make the next comparison take that side for the newer.
+    pub agreed: Option<&'a BTreeMap<String, FileRecord>>,
 }
 
 /// What a person approved: the project revision to send against and the
@@ -599,15 +616,13 @@ impl PushContext<'_> {
     pub(crate) async fn send_folder(
         &self,
         state: &mut State,
-        found: &Scan,
-        web: &Snapshot,
-        paths: &[String],
-        revision: &str,
+        transfer: &Transfer<'_>,
         recheck: impl Fn() -> Result<(), Error>,
     ) -> Result<PushOutcome, Error> {
+        let Transfer { found, web, .. } = *transfer;
         validate_sync_metadata(self.options)?;
         let mut changes = LocalChanges::default();
-        for path in paths {
+        for path in transfer.paths {
             match (found.files.get(path), web.files.get(path)) {
                 (Some(local), Some(project))
                     if local.kind == project.kind
@@ -626,9 +641,10 @@ impl PushContext<'_> {
             changes: &changes,
             bases: &web.texts,
             commit: None,
+            agreed: transfer.agreed,
         };
         let reviewed = Reviewed {
-            revision,
+            revision: transfer.revision,
             deletions: &changes.deleted,
         };
         self.send(state, source, Some(reviewed), recheck).await
@@ -700,14 +716,9 @@ impl PushContext<'_> {
                 .iter()
                 .chain(&source.changes.changed)
                 .map(|path| {
-                    let file = &source.found.files[path];
-                    (
-                        path.clone(),
-                        FileRecord {
-                            kind: file.kind,
-                            sha: file.sha.clone(),
-                        },
-                    )
+                    let agreed = source.agreed.and_then(|agreed| agreed.get(path)).cloned();
+                    let record = agreed.unwrap_or_else(|| source.found.files[path].record());
+                    (path.clone(), record)
                 })
                 .collect();
             let pending = PendingPush {

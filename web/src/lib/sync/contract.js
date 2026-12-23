@@ -1,10 +1,12 @@
 /**
  * @typedef {"toProject" | "toTarget"} SyncDirection
- * @typedef {"import" | "export" | "deleteLocal" | "deleteRemote" | "skip"} SyncAction
- * @typedef {"import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "same" | "blocked"} SyncKind
+ * @typedef {"import" | "export" | "deleteLocal" | "deleteRemote" | "combined" | "skip"} SyncAction
+ * @typedef {"import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "combined" | "same" | "blocked"} SyncKind
  * @typedef {{path?: string, hash?: string, blocked?: boolean, [key: string]: any}} SyncFile
  * The adapter reports `kind`; the orchestrator alone fills in `action` and
- * `emptyTarget`. Adapters leave ignored files out.
+ * `emptyTarget`. Adapters leave ignored files out. A `combined` row is a file
+ * both sides changed in different places: it moves in either direction, with
+ * no choice and no deletion.
  * @typedef {{
  *   path: string,
  *   kind: SyncKind,
@@ -17,13 +19,15 @@
  * }} SyncRow
  * @typedef {ReadonlyMap<string, SyncAction | null>} SyncChoices
  * `transfers` is for a target that moves everything in a direction at once or
- * nothing (Git): it lists the rows of each direction.
+ * nothing (Git): it lists the rows of each direction. `uncommitted` lists the files
+ * the target cannot compare until the person commits them.
  * @typedef {{
  *   revision: string,
  *   rows?: readonly SyncRow[],
  *   emptyTarget?: boolean,
  *   unavailable?: boolean,
  *   transfers?: {toProject?: readonly SyncRow[], toTarget?: readonly SyncRow[]},
+ *   uncommitted?: readonly string[],
  *   [key: string]: any,
  * }} SyncSnapshot
  * @typedef {Readonly<SyncSnapshot & {rows: readonly Readonly<SyncRow>[]}>} SyncReview
@@ -77,9 +81,10 @@
  *   history: (...args: any[]) => any,
  *   recordHistory?: (plan: SyncPlan) => void | Promise<void>,
  *   retry: (operationId: string, operation: SyncOperationContext) => any,
- *   readIgnore: (...args: any[]) => any,
- *   saveIgnore: (text: string, revision: string | null, ...args: any[]) => any,
+ *   readIgnore?: (...args: any[]) => any,
+ *   saveIgnore?: (text: string, revision: string | null, ...args: any[]) => any,
  * }} SyncAdapter
+ * A target that keeps its ignore rules elsewhere leaves out the last two.
  *
  * The adapter pins snapshot revisions to its target and validates them before reads
  * and writes. It checks provider preconditions at the point of mutation, including

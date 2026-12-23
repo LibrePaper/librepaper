@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { compare, DEFAULT_ACTIONS, resolve } from "../../src/lib/sync/plan.js";
+import { choose, compare, DEFAULT_ACTIONS, resolve, selection } from "../../src/lib/sync/plan.js";
 
 const file = (path, hash, extra = {}) => ({ path, hash, ...extra });
 const base = (hashes) => Object.fromEntries(Object.entries(hashes).map(([path, hash]) => [path, { hash }]));
@@ -22,7 +22,7 @@ test("rows describe the comparison and leave the action to the orchestrator", ()
   assert.deepEqual(Object.keys(row).sort(), ["kind", "local", "path", "remote"]);
   assert.deepEqual(DEFAULT_ACTIONS, {
     import: "import", export: "export", deletedLocal: "deleteRemote",
-    deletedRemote: "deleteLocal", conflict: "skip", blocked: null,
+    deletedRemote: "deleteLocal", conflict: "skip", combined: "combined", blocked: null,
   });
 });
 
@@ -106,4 +106,19 @@ test("the planner follows the shared sync contract", () => {
     const result = compare(project, target, baseline)[0];
     assert.equal(result.kind, expectedKind[item.expected], item.name);
   }
+});
+
+test("a combined row moves in both directions, with no choice and no deletion", () => {
+  const row = { path: "a.md", kind: "combined", action: DEFAULT_ACTIONS.combined, local: file("a.md", "l"), remote: file("a.md", "r") };
+  for (const direction of ["toProject", "toTarget"]) {
+    const { rows, deletions } = selection([row], direction);
+    assert.deepEqual(rows.map(({ path }) => path), ["a.md"]);
+    assert.deepEqual(deletions, []);
+  }
+  // Choosing a side belongs to conflicts; a combined row ignores it.
+  assert.equal(choose([row], new Map(), "local").size, 0);
+  assert.equal(choose([row], new Map(), "remote").size, 0);
+  // Without both sides there is nothing to combine.
+  assert.deepEqual(selection([{ ...row, remote: null }], "toProject").rows, []);
+  assert.deepEqual(selection([{ ...row, local: null }], "toTarget").rows, []);
 });

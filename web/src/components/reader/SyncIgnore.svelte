@@ -107,7 +107,7 @@
 
 <section class="sync-ignore" aria-label={m.syncignore_tab()}>
   {#if target && !unavailable}<strong class="target" data-tip={target}>{target}</strong>{/if}
-  <p>{m.syncignore_description()}</p>
+  {#if !unavailable}<p>{m.syncignore_description()}</p>{/if}
   <a class="docs-link" href={IGNORE_DOCS_URL} target="_blank" rel="noopener noreferrer">
     {m.syncignore_docs()}<Icon name="link" size={14} />
   </a>
