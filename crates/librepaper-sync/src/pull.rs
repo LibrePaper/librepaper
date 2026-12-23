@@ -36,11 +36,6 @@ pub struct PullOptions {
     /// Outside a repository, files changed on both sides that take the web
     /// version.
     pub theirs: Vec<String>,
-    /// Paths the pull leaves alone, as if the directory did not hold them:
-    /// exact paths, and directories with everything in them, relative to the
-    /// directory with `/` between the parts. A version's file at such a path
-    /// is never written, trashed or put in a commit.
-    pub exclude: Vec<String>,
     /// In a repository, the branch to sync. An unbound repository needs it on
     /// the first transfer; a bound one accepts only its own.
     pub branch: Option<String>,
@@ -52,7 +47,6 @@ impl Default for PullOptions {
             merge: true,
             mine: Vec::new(),
             theirs: Vec::new(),
-            exclude: Vec::new(),
             branch: None,
         }
     }
@@ -124,63 +118,9 @@ pub async fn pull(
         store.save(&state)?;
     }
     match store.repository() {
-        Some(root) => pull_repository(client, root, store, options, state, None).await,
+        Some(root) => pull_repository(client, root, store, options, state).await,
         None => pull_folder(client, dir, store, options, state).await,
     }
-}
-
-/// Fetches Git versions only if the current snapshot is the one reviewed.
-pub async fn pull_reviewed(
-    client: &Client,
-    store: &dyn StateStore,
-    options: &PullOptions,
-    revision: &str,
-) -> Result<PullOutcome, Error> {
-    let root = store.repository().ok_or(Error::BranchNeedsRepository)?;
-    let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    state.refuse_while_pending()?;
-    if state.pin_branch(Some(root), options.branch.as_deref())? {
-        store.save(&state)?;
-    }
-    pull_repository(client, root, store, options, state, Some(revision)).await
-}
-
-/// Merges the saved project tip by object ID, without reading newer versions.
-pub fn merge_reviewed(
-    store: &dyn StateStore,
-    reference: Option<&str>,
-) -> Result<PullOutcome, Error> {
-    let root = store.repository().ok_or(Error::BranchNeedsRepository)?;
-    let git = Git::at(root);
-    let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    state.refuse_while_pending()?;
-    recheck_branch(&git, &mut state)?;
-    if git.rev(MAIN_REF).as_deref() != reference {
-        return Err(Error::ReviewStale);
-    }
-    let Some(tip) = reference else {
-        return Ok(PullOutcome::UpToDate);
-    };
-    let Some(fetched) = &state.fetched else {
-        return Ok(PullOutcome::UpToDate);
-    };
-    if fetched.commit != tip {
-        return Err(Error::ReviewStale);
-    }
-    check_fetched_exclusions(&git, &[])?;
-    let merge = merge_fetched(&git, tip)?;
-    if matches!(
-        merge,
-        MergeOutcome::FastForward | MergeOutcome::Merged | MergeOutcome::AlreadyMerged
-    ) {
-        promote(&git, &mut state);
-        store.save(&state)?;
-    }
-    Ok(PullOutcome::Repository {
-        versions: Vec::new(),
-        merge,
-        trimmed: false,
-    })
 }
 
 // ---------------------------------------------------------------- versions
@@ -315,23 +255,11 @@ async fn pull_repository(
     store: &dyn StateStore,
     options: &PullOptions,
     mut state: State,
-    revision: Option<&str>,
 ) -> Result<PullOutcome, Error> {
     let git = Git::at(root);
     let settled = settle(&git, &mut state);
     let slug = state.link.slug.clone();
     let found = discover(client, &slug, state.pulled, state.web_head.as_deref()).await?;
-    // Read the snapshot after discovery so a concurrently created named
-    // version cannot be imported under an approval for an older file map.
-    let snapshot = if let Some(revision) = revision {
-        let (snapshot, found_revision) = client.head_with_revision(&slug).await?;
-        if found_revision != revision {
-            return Err(Error::ReviewStale);
-        }
-        Some(snapshot)
-    } else {
-        None
-    };
     let nothing_new = found.is_quiet(&state);
     let pending = state.fetched.is_some();
     // A trim is said even when the project holds what the chain already has,
@@ -373,16 +301,7 @@ async fn pull_repository(
 
     let mut versions = Vec::new();
     if !nothing_new {
-        versions = fetch(
-            client,
-            store,
-            &mut state,
-            &found,
-            &rules,
-            &options.exclude,
-            snapshot,
-        )
-        .await?;
+        versions = fetch(client, store, &mut state, &found, &rules).await?;
         if versions.is_empty() && state.fetched.is_none() {
             // The project as it stands is what the branch already has. The
             // head it was read at is recorded, so the next pull can skip it.
@@ -399,7 +318,7 @@ async fn pull_repository(
     let merge = if options.merge {
         recheck_branch(&git, &mut state)?;
         if git.rev(MAIN_REF).is_some() {
-            check_fetched_exclusions(&git, &options.exclude)?;
+            check_fetched_exclusions(&git)?;
         }
         merge_fetched(&git, MAIN_REF)?
     } else {
@@ -434,8 +353,6 @@ async fn fetch(
     state: &mut State,
     found: &Discovery,
     rules: &Rules,
-    exclude: &[String],
-    current: Option<Snapshot>,
 ) -> Result<Vec<VersionCommit>, Error> {
     let git = Git::at(store.repository().ok_or(Error::BranchNeedsRepository)?);
     let slug = state.link.slug.clone();
@@ -445,7 +362,7 @@ async fn fetch(
         .host_str()
         .unwrap_or("librepaper.org")
         .to_string();
-    let local = scan(git.dir(), rules, Some(&git), exclude)?;
+    let local = scan(git.dir(), rules, Some(&git))?;
     state.trust_legacy(|path, record| local.holds(path, record));
     let mut known: BTreeSet<String> = state.files.keys().cloned().collect();
     known.extend(state.synced.iter().cloned());
@@ -521,10 +438,7 @@ async fn fetch(
     // The project as it stands comes after the named versions, so an edit
     // nobody named still lands, and lands last. The history page was read
     // first, so its identity cannot be newer than what is read here.
-    let mut snapshot = match current {
-        Some(snapshot) => snapshot,
-        None => client.head(&slug).await?,
-    };
+    let mut snapshot = client.head(&slug).await?;
     snapshot.retain_synced(rules);
     excluded.extend(git_exclusions(&git, &local, snapshot.files.keys())?);
     leave_excluded_out(&mut snapshot, &local, git.dir(), &mut excluded);
@@ -630,8 +544,8 @@ fn leave_excluded_out(
 
 /// A fetch may have preceded edits to the checkout's ignore rules. Check the
 /// incoming changes against the rules that apply immediately before merging.
-fn check_fetched_exclusions(git: &Git, exclude: &[String]) -> Result<(), Error> {
-    let exclusions = Exclusions::for_directory(git.dir(), exclude)?;
+fn check_fetched_exclusions(git: &Git) -> Result<(), Error> {
+    let exclusions = Exclusions::for_directory(git.dir())?;
     let changed = |before: &str| {
         git.read(&[
             "diff",
@@ -714,7 +628,7 @@ fn said(output: &crate::git::Output) -> String {
 }
 
 fn merge_fetched(git: &Git, tip: &str) -> Result<MergeOutcome, Error> {
-    crate::check_merge_ignored(git.dir(), tip)?;
+    crate::git::check_merge_ignored(git.dir(), tip)?;
     let before = git.rev("HEAD");
     let mut output = git.output(
         &["merge", "--no-edit", "--no-overwrite-ignore", tip],
@@ -880,11 +794,11 @@ async fn pull_folder(
     let slug = state.link.slug.clone();
     let found = discover(client, &slug, state.pulled, state.web_head.as_deref()).await?;
     let rules = client.rules().await?;
-    let here = scan(dir, &rules, None, &options.exclude)?;
+    let here = scan(dir, &rules, None)?;
     state.trust_legacy(|path, record| here.holds(path, record));
     let known = state.files.keys().chain(&state.uncertain);
     let unavailable = here.unavailable(dir, known.clone());
-    if found.is_quiet(&state) && unavailable.is_empty() && options.exclude.is_empty() {
+    if found.is_quiet(&state) && unavailable.is_empty() {
         store.save(&state)?;
         return Ok(PullOutcome::UpToDate);
     }
@@ -1270,7 +1184,7 @@ fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) ->
 /// Moves a file or a folder to the operating system trash, which the person
 /// can undo.
 #[cfg(not(test))]
-pub fn move_to_trash(path: &Path) -> Result<(), Error> {
+fn move_to_trash(path: &Path) -> Result<(), Error> {
     #[cfg(target_os = "macos")]
     let moved = {
         use trash::macos::{DeleteMethod, TrashContextExtMacos};
@@ -1287,7 +1201,7 @@ pub fn move_to_trash(path: &Path) -> Result<(), Error> {
 
 /// Tests cannot rely on a desktop trash being present.
 #[cfg(test)]
-pub fn move_to_trash(path: &Path) -> Result<(), Error> {
+fn move_to_trash(path: &Path) -> Result<(), Error> {
     std::fs::remove_file(path).map_err(|error| Error::io(path, error))
 }
 
@@ -1598,7 +1512,7 @@ mod tests {
             ("main.tex", same.as_str()),
             ("new.tex", "1"),
         ]);
-        let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
         assert!(
             here.excludes("build/out.tex"),
             "ignore rules cover absent candidates too"
@@ -1651,7 +1565,7 @@ mod tests {
         let Some(_locked) = crate::walk::testing::lock(&root.join("locked")) else {
             return;
         };
-        let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
         assert!(here.files.keys().all(|path| path == "main.tex"));
         let excluded = here.left_out(root, web.keys());
         assert_eq!(
@@ -1680,7 +1594,7 @@ mod tests {
         std::fs::create_dir_all(root.join("build")).unwrap();
         std::fs::write(root.join("build/out.tex"), "mine\n").unwrap();
         std::fs::write(root.join("main.tex"), "main\n").unwrap();
-        let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
 
         let listed = files(&[("main.tex", "1"), ("build/out.tex", "1"), ("new.tex", "1")]);
         let mut snapshot = Snapshot {
@@ -1712,7 +1626,7 @@ mod tests {
         std::fs::write(root.join("old.tex"), "old").unwrap();
         let recorded = files(&[("old.tex", "1")]);
         let web = files(&[("new.tex", "2")]);
-        let here = scan(root, &Rules::default(), None, &[]).unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
         assert!(here.files.is_empty());
         let excluded = here.unavailable(root, recorded.keys().chain(web.keys()));
         let plan = reconcile(&recorded, &hashes(&[]), &web, &excluded, &none(), &[], &[]);
@@ -1737,8 +1651,8 @@ mod tests {
             ("main_files/libs/x.css", "1"),
             ("new.tex", "1"),
         ]);
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        let here = scan(root, &Rules::default(), None, &exclude).unwrap();
+        std::fs::write(root.join(".librepaperignore"), "/main.pdf\n/main_files/\n").unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
         let excluded = here.unavailable(root, recorded.keys().chain(listed.keys()));
         let local: BTreeMap<String, String> = here
             .files
@@ -1762,9 +1676,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         std::fs::write(root.join("main.tex"), "main\n").unwrap();
-        // Not in the folder at all: only the exclusion keeps it out.
-        let exclude = ["main.pdf".to_string()];
-        let here = scan(root, &Rules::default(), None, &exclude).unwrap();
+        // Not in the folder at all: only the ignore file keeps it out.
+        std::fs::write(root.join(".librepaperignore"), "/main.pdf\n").unwrap();
+        let here = scan(root, &Rules::default(), None).unwrap();
 
         let listed = files(&[("main.tex", "1"), ("main.pdf", "1")]);
         let mut snapshot = Snapshot {
@@ -1792,7 +1706,7 @@ mod tests {
         std::fs::write(root.join("main.tex"), "main\n").unwrap();
         let base = commit_all(&git, "base");
         let rules = Rules::default();
-        let here = scan(root, &rules, Some(&git), &[]).unwrap();
+        let here = scan(root, &rules, Some(&git)).unwrap();
         assert_eq!(here.files.keys().collect::<Vec<_>>(), ["main.tex"]);
 
         // The web version holds the excluded path under a hash of its own.
@@ -2698,9 +2612,7 @@ mod tests {
             let send = PushOptions {
                 message: "Local update".into(),
                 author: None,
-                exclude: Vec::new(),
                 branch: None,
-                from_commit: None,
             };
             assert_eq!(
                 push(&client, root, &store, &send).await.unwrap(),

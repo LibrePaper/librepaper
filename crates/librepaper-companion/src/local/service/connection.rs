@@ -139,12 +139,12 @@ fn conflict_leaf(repo: &Path, path: &str) -> Result<ConflictLeaf, Failure> {
     Ok(ConflictLeaf::Missing)
 }
 
-/// The refusal for a file the page cannot edit as text, such as a symlink.
+/// The refusal for an ignore file the page cannot edit, such as a symlink.
 fn not_text() -> Failure {
     refuse_because(
         409,
         "not-text",
-        "This file cannot be edited here. Keep one side for the whole file.",
+        "The ignore file cannot be edited here. It must be a plain text file, not a link or a folder.",
     )
 }
 
@@ -382,7 +382,7 @@ struct ProjectOnly {
 
 /// Authenticates the request and reads its body.
 #[allow(clippy::result_large_err)] // as `read_json_body`: the error is a response
-pub(super) async fn read_route<T: for<'de> serde::Deserialize<'de>>(
+async fn read_route<T: for<'de> serde::Deserialize<'de>>(
     inner: &Inner,
     headers: &HeaderMap,
     origin: Option<&str>,
@@ -458,7 +458,7 @@ pub(super) fn read_ignore_file(root: &Path) -> Result<(bool, String), Failure> {
 /// The bytes of the rules file `name` at the top of `root`, or `None` when
 /// there is no regular file there. A link is not followed, as the sync scanner
 /// does not follow one to `.librepaperignore` and Git does not to its own.
-pub(super) fn read_rules_file(root: &Path, name: &str) -> Result<Option<Vec<u8>>, Failure> {
+fn read_rules_file(root: &Path, name: &str) -> Result<Option<Vec<u8>>, Failure> {
     let path = root.join(name);
     let failed = |error: std::io::Error| refuse(500, &format!("could not read {name}: {error}"));
     match std::fs::symlink_metadata(&path) {

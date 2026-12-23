@@ -5,8 +5,8 @@
 //! not the directory is a repository. Of what remains, a path is synced when
 //! the server's path rules accept it and its extension names a text file or an
 //! asset. A file git marks `-librepaper` is left out, and so is a path the
-//! caller names (`exclude`) or the root `.librepaperignore` matches, such as a file a local render wrote into the
-//! folder. Everything else is never read, written or deleted.
+//! root `.librepaperignore` matches, such as a file a local render wrote into
+//! the folder. Everything else is never read, written or deleted.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
@@ -84,10 +84,10 @@ fn blob(git: &Git, path: &str, oid: &str) -> Result<Vec<u8>, Error> {
 
 pub(crate) struct Scan {
     pub files: BTreeMap<String, Local>,
-    /// For a scan of a commit, every path the commit holds, whatever it is,
+    /// For a scan of a branch, every path its commit holds, whatever it is,
     /// and how its tree spells that path.
     committed: Option<BTreeMap<String, String>>,
-    /// The paths the scan was asked to leave out, in the server's spelling.
+    /// What the ignore file and the attributes keep out of the scan.
     exclusions: Exclusions,
     folder_ignores: BTreeMap<PathBuf, Gitignore>,
     /// For a scan of a branch, the files whose contents are in Git LFS. The
@@ -180,13 +180,13 @@ impl Scan {
 
     /// The paths among `paths` that sit in the directory although the scan
     /// does not list them: ignored by git, hidden, not UTF-8, not readable,
-    /// named in `exclude`, or below a directory that cannot be read. The walk
+    /// excluded from sync, or below a directory that cannot be read. The walk
     /// never yields what is ignored or hidden, so these are found by asking
-    /// for each path itself. For a scan of a commit the commit answers: a path
+    /// for each path itself. For a scan of a branch the commit answers: a path
     /// it holds but the scan leaves out has left the sync, and a path it does
-    /// not hold is gone, whatever the disk has. A path is absent only when the disk says it is
-    /// not found; any other answer leaves it counted, so a failure to look is
-    /// never taken for a deletion.
+    /// not hold is gone, whatever the disk has. A path is absent only when the
+    /// disk says it is not found; any other answer leaves it counted, so a
+    /// failure to look is never taken for a deletion.
     pub(crate) fn left_out<'a>(
         &self,
         dir: &Path,
@@ -262,8 +262,8 @@ pub(crate) struct Exclusions {
 }
 
 impl Exclusions {
-    pub(crate) fn for_directory(dir: &Path, exclude: &[String]) -> Result<Self, Error> {
-        Self::new(exclude, &read_ignore(dir)?)
+    pub(crate) fn for_directory(dir: &Path) -> Result<Self, Error> {
+        Self::new(&[], &read_ignore(dir)?)
     }
 
     fn new(exclude: &[String], contents: &str) -> Result<Self, Error> {
@@ -316,16 +316,9 @@ fn read_ignore(dir: &Path) -> Result<String, Error> {
 }
 
 /// Reads the directory. `git` is given for a repository, so that its
-/// attributes are asked. A path in `exclude`, or below a directory in it, is
-/// treated as if the walk had not yielded it. Entries are relative to `dir`
-/// and use `/`.
-pub(crate) fn scan(
-    dir: &Path,
-    rules: &Rules,
-    git: Option<&Git>,
-    exclude: &[String],
-) -> Result<Scan, Error> {
-    let exclusions = Exclusions::for_directory(dir, exclude)?;
+/// attributes are asked. Entries are relative to `dir` and use `/`.
+pub(crate) fn scan(dir: &Path, rules: &Rules, git: Option<&Git>) -> Result<Scan, Error> {
+    let exclusions = Exclusions::for_directory(dir)?;
     let mut folder_ignores = BTreeMap::new();
     let mut walk = ignore::WalkBuilder::new(dir);
     walk.standard_filters(true)
@@ -573,42 +566,11 @@ fn read_entries(
     Ok(files)
 }
 
-/// Reads the files a commit holds, with the same filters as `scan`. Only
-/// regular files count: a symbolic link or a submodule is left out. The disk is
-/// not looked at, so what is untracked or edited since the commit is not here.
-/// Attributes are those git reports for the paths in the work tree.
-pub(crate) fn scan_commit(
-    git: &Git,
-    commit: &str,
-    rules: &Rules,
-    exclude: &[String],
-) -> Result<Scan, Error> {
-    let mut tree = read_tree(git, commit, rules)?;
-    let exclusions = Exclusions::new(exclude, &tree.ignore)?;
-    tree.found.retain(|entry| !exclusions.matches(&entry.path));
-
-    // The walk of a working tree skips what git ignores, a tracked file
-    // included, and so does a commit.
-    let spelled: Vec<String> = tree.found.iter().map(|one| one.spelled.clone()).collect();
-    let ignored = git.ignored(&spelled)?;
-    let unset = git.unset_librepaper(&spelled)?;
-    tree.found
-        .retain(|entry| !ignored.contains(&entry.spelled) && !unset.contains(&entry.spelled));
-
-    Ok(Scan {
-        files: read_entries(git, tree.found, |_, _| true)?,
-        exclusions,
-        folder_ignores: BTreeMap::new(),
-        committed: Some(tree.committed),
-        pointers: BTreeSet::new(),
-    })
-}
-
 /// How the file Git LFS keeps in a commit in place of the contents begins.
 const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 /// Reads the files a branch holds at `tip` from a repository without a work
-/// tree, with the filters of `scan_commit`. The ignore files and attributes
+/// tree, with the filters of `scan`. The ignore files and attributes
 /// are the commit's own, and they are asked about the `known` paths too, so a
 /// project file the branch has no copy of yet is kept out by them as well. A
 /// file stored with Git LFS is only named, since its contents are elsewhere.
@@ -764,7 +726,7 @@ mod tests {
         write(root, "Makefile", b"all:\n");
         write(root, "a/b/c/d/e/f/g/h/deep.tex", b"too deep\n");
 
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(
             names(&scan),
             ["chapters/one.tex", "fig/plot.PNG", "main.tex"]
@@ -779,7 +741,7 @@ mod tests {
         let root = dir.path();
         write(root, ".gitignore", b"ignored/\n!ignored/a.tex\n");
         write(root, "one/.gitignore", b"*.tex\n");
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert!(scan.excludes("ignored/a.tex"));
         assert!(scan.excludes("one/absent.tex"));
         assert!(!scan.excludes("two/absent.tex"));
@@ -800,7 +762,7 @@ mod tests {
             b"!.librepaper-sync-recovery/**\n",
         );
         write(root, ".librepaper-sync-recovery/key/a.tex", b"preimage");
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert!(scan.excludes(".librepaper-sync-recovery/key/a.tex"));
         assert!(scan.files.is_empty());
     }
@@ -817,10 +779,10 @@ mod tests {
         let commit = crate::git::testing::commit_all(&git, "initial");
         write(root, IGNORE_FILE, b"main.tex\n");
 
-        let found = scan_commit(&git, &commit, &Rules::default(), &[]).unwrap();
+        let found = scan_branch(&git, Some(&commit), &Rules::default(), &BTreeSet::new()).unwrap();
         assert_eq!(names(&found), ["main.tex"]);
         assert!(found.excludes("gone.tex"));
-        let here = scan(root, &Rules::default(), Some(&git), &[]).unwrap();
+        let here = scan(root, &Rules::default(), Some(&git)).unwrap();
         assert_eq!(names(&here), ["draft.tex"]);
     }
 
@@ -832,7 +794,7 @@ mod tests {
         write(root, "main.tex", b"main");
         write(root, ".other", b"*.tex");
         std::os::unix::fs::symlink(".other", root.join(IGNORE_FILE)).unwrap();
-        let found = scan(root, &Rules::default(), None, &[]).unwrap();
+        let found = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(names(&found), ["main.tex"]);
     }
 
@@ -841,7 +803,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "crlf.tex", b"a\r\nb\r\n");
         write(dir.path(), "lf.tex", b"a\nb\n");
-        let scan = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let scan = scan(dir.path(), &Rules::default(), None).unwrap();
         assert_eq!(scan.files["crlf.tex"].sha, scan.files["lf.tex"].sha);
         assert_eq!(scan.files["crlf.tex"].text.as_deref(), Some("a\nb\n"));
         assert_eq!(scan.files["lf.tex"].sha, Digest::of(b"a\nb\n").to_hex());
@@ -873,7 +835,7 @@ mod tests {
     }
 
     #[test]
-    fn a_scan_leaves_out_the_paths_it_is_asked_to() {
+    fn a_scan_leaves_out_the_paths_the_ignore_file_names() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         write(root, "main.tex", b"main\n");
@@ -882,7 +844,7 @@ mod tests {
         write(root, "main_files2/y.tex", b"not a render output\n");
         write(root, "fig/main.pdf", b"%PDF figure");
 
-        let all = scan(root, &Rules::default(), None, &[]).unwrap();
+        let all = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(
             names(&all),
             [
@@ -894,8 +856,8 @@ mod tests {
             ]
         );
 
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        let scan = scan(root, &Rules::default(), None, &exclude).unwrap();
+        write(root, IGNORE_FILE, b"/main.pdf\n/main_files/\n");
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(
             names(&scan),
             ["fig/main.pdf", "main.tex", "main_files2/y.tex"]
@@ -924,8 +886,12 @@ mod tests {
         // The file is spelled composed (NFC), the entry decomposed (NFD).
         write(dir.path(), "r\u{e9}sum\u{e9}.pdf", b"%PDF");
         write(dir.path(), "main.tex", b"main\n");
-        let exclude = ["re\u{301}sume\u{301}.pdf".to_string()];
-        let scan = scan(dir.path(), &Rules::default(), None, &exclude).unwrap();
+        write(
+            dir.path(),
+            IGNORE_FILE,
+            "re\u{301}sume\u{301}.pdf\n".as_bytes(),
+        );
+        let scan = scan(dir.path(), &Rules::default(), None).unwrap();
         assert_eq!(names(&scan), ["main.tex"]);
         assert!(scan.excludes("r\u{e9}sum\u{e9}.pdf"));
     }
@@ -951,11 +917,11 @@ mod tests {
         ]);
 
         // Listed, the render output has changed since it was recorded.
-        let listed = scan(root, &Rules::default(), None, &[]).unwrap();
+        let listed = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(compare(root, &recorded, &listed).changed, ["main.pdf"]);
 
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        let kept = scan(root, &Rules::default(), None, &exclude).unwrap();
+        write(root, IGNORE_FILE, b"/main.pdf\n/main_files/\n");
+        let kept = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(names(&kept), ["main.tex"]);
         let changes = compare(root, &recorded, &kept);
         assert!(changes.is_empty(), "{changes:?}");
@@ -974,9 +940,10 @@ mod tests {
                 sha: Digest::of(b"main\n").to_hex(),
             },
         )]);
-        let listed = scan(root, &Rules::default(), None, &[]).unwrap();
+        let listed = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(compare(root, &recorded, &listed).added, ["main.pdf"]);
-        let kept = scan(root, &Rules::default(), None, &["main.pdf".to_string()]).unwrap();
+        write(root, IGNORE_FILE, b"/main.pdf\n");
+        let kept = scan(root, &Rules::default(), None).unwrap();
         assert!(compare(root, &recorded, &kept).is_empty());
     }
 
@@ -985,7 +952,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "good.tex", b"fine\n");
         write(dir.path(), "latin.tex", &[b'c', b'a', b'f', 0xe9]);
-        let scan = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let scan = scan(dir.path(), &Rules::default(), None).unwrap();
         assert_eq!(names(&scan), ["good.tex"]);
 
         let recorded = BTreeMap::from([(
@@ -1010,7 +977,7 @@ mod tests {
         write(root, "build/out.tex", b"ignored by directory\n");
         write(root, "refs.bib", b"ignored by pattern\n");
         write(root, "latin.tex", &[b'c', b'a', b'f', 0xe9]);
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(names(&scan), ["main.tex"]);
 
         let asked: Vec<String> = [
@@ -1041,7 +1008,7 @@ mod tests {
         write(dir.path(), "same.tex", b"same\n");
         write(dir.path(), "edited.tex", b"after\n");
         write(dir.path(), "new.tex", b"new\n");
-        let scan = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let scan = scan(dir.path(), &Rules::default(), None).unwrap();
         let record = |text: &str| FileRecord {
             kind: Kind::Text,
             sha: Digest::of(text.as_bytes()).to_hex(),
@@ -1068,7 +1035,7 @@ mod tests {
         write(root, "build/out.tex", b"built\n");
         write(root, "refs.bib", b"@book{}\n");
         write(root, "latin.tex", &[b'c', b'a', b'f', 0xe9]);
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(names(&scan), ["main.tex"]);
 
         let record = |text: &str| FileRecord {
@@ -1116,7 +1083,7 @@ mod tests {
         let Some(_locked) = testing::lock(&root.join("locked")) else {
             return;
         };
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert_eq!(names(&scan), ["main.tex"]);
 
         let asked = ["locked/inner.tex".to_string(), "locked/new.tex".to_string()];
@@ -1147,7 +1114,7 @@ mod tests {
             ("kept/gone.tex".to_string(), record("gone\n")),
             ("vanished/gone.tex".to_string(), record("gone\n")),
         ]);
-        let scan = scan(root, &Rules::default(), None, &[]).unwrap();
+        let scan = scan(root, &Rules::default(), None).unwrap();
         assert!(scan.left_out(root, recorded.keys()).is_empty());
         let changes = compare(root, &recorded, &scan);
         assert_eq!(changes.deleted, ["kept/gone.tex", "vanished/gone.tex"]);
@@ -1162,7 +1129,7 @@ mod tests {
         write(dir.path(), ".gitattributes", b"private/** -librepaper\n");
         write(dir.path(), "main.tex", b"main\n");
         write(dir.path(), "private/draft.tex", b"draft\n");
-        let scan = scan(git.dir(), &Rules::default(), Some(&git), &[]).unwrap();
+        let scan = scan(git.dir(), &Rules::default(), Some(&git)).unwrap();
         assert_eq!(names(&scan), ["main.tex"]);
 
         let record = |text: &str| FileRecord {
@@ -1184,9 +1151,9 @@ mod tests {
         write(dir.path(), ".gitattributes", b"private/** -librepaper\n");
         write(dir.path(), "main.tex", b"main\n");
         write(dir.path(), "private/draft.tex", b"draft\n");
-        let with_git = scan(git.dir(), &Rules::default(), Some(&git), &[]).unwrap();
+        let with_git = scan(git.dir(), &Rules::default(), Some(&git)).unwrap();
         assert_eq!(names(&with_git), ["main.tex"]);
-        let without = scan(git.dir(), &Rules::default(), None, &[]).unwrap();
+        let without = scan(git.dir(), &Rules::default(), None).unwrap();
         assert_eq!(names(&without), ["main.tex", "private/draft.tex"]);
     }
 }
