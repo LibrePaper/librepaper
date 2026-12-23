@@ -334,7 +334,7 @@ async fn a_pull_after_someone_else_pushed_changes_nothing_until_checked_again() 
     let (code, refused) = fixture.apply(&review, &["other.tex"], "toProject").await;
     assert_eq!(
         (code, &refused["reason"]),
-        (409, &json!("changed")),
+        (409, &json!("review-stale")),
         "{refused}"
     );
     assert_eq!(fixture.site.posted(), 0);
