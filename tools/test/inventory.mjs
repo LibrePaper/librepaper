@@ -16,7 +16,7 @@ const integration = {
     "typst-embedded-fonts.mjs", "typst-pdf.mjs",
   ],
   deployment: [
-    "agent-bridge.mjs", "agent-token.mjs", "agent-withdraw.mjs", "lp-helper.mjs",
+    "agent-bridge.mjs", "agent-token.mjs", "agent-withdraw.mjs", "branch-sync.mjs", "lp-helper.mjs",
     "pending-budget-recovery.mjs", "slow-subscriber-recovery.mjs",
     "sync-cli.mjs", "templates-http.mjs", "tracked-changes.mjs",
   ],
