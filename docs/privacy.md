@@ -74,6 +74,7 @@ Administrators are able to read every account and document. They open a document
 - **Local backups:** The desktop app downloads your projects, including those shared with you, and writes ZIP files to a folder you choose. The desktop app shows the folder's path in its backup settings. The path is not sent to librepaper.org. The ZIP files stay on your computer when you turn backups off or delete a project. See [local backups](backups.html).
 - **Moderation review:** When a document is reported, or the operator suspects that it breaks the [terms of service](terms.html), the operator may send its files to a third party for a first assessment. That third party is a moderation or copyright specialist, or the provider of a large language model. It sees the document, and it handles it under its own terms. The operator sends files to a third party for this assessment only. The operator never opens suspected child sexual abuse material for review and never sends it to an AI service or outside reviewer.
 - **Git hosts:** When you connect a project to a Git repository, your computer sends the project's files to that repository's host, such as GitHub, and reads its changes, under the host's terms. The desktop app asks before a project may reach a given remote. LibrePaper never receives your Git sign-in, which stays with Git on your computer. See [Git](git.html).
+- **Dropbox:** If you connect a project to Dropbox, your browser exchanges files directly with Dropbox. Files move only when you click **Pull** or **Push**, and only to or from the folder you choose. Files you pull become project content and history. The permission Dropbox asks for covers your whole account. LibrePaper uses it to show your folders while you choose one, and to list and exchange files in the chosen folder. Dropbox sees your IP address and handles your files under its own terms. The access token stays in the browser's memory and is never sent to librepaper.org. Disconnecting revokes it. See [Dropbox](dropbox.html).
 - **Email:** A message you send to admin@librepaper.org is ordinary email. It is kept in the administrator's mailbox, not on librepaper.org, for as long as the administrator needs it. There is no fixed period.
 - **Embedded resources:** A document can load images, fonts, scripts or data from other websites. Those sites see your IP address, your browser and when you opened the document, so an author can learn who read it. Authors can avoid this with PDFs or `embed-resources: true` in Quarto.
 
@@ -89,6 +90,7 @@ The browser also keeps data of its own on your device.
 - **Settings** remember your recent documents, layout and editor keys.
 - **Caches** hold the typesetting engines, LaTeX packages, figures and your last preview.
 - **Projects you open as an editor** are saved in the browser, so your edits survive a lost connection. Clear the site's data to remove them from a shared computer.
+- **Dropbox sync** keeps the chosen folder, fingerprints of the synced files and the latest transfers for each project.
 - **Share link keys** keep a link working in this browser. The browser sends the key with each request for its document.
 
 ## Data retention
