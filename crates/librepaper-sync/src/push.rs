@@ -562,6 +562,9 @@ pub(crate) struct Transfer<'a> {
 struct Reviewed<'a> {
     revision: &'a str,
     deletions: &'a [String],
+    /// The send replaces project edits this side never took in, so the server
+    /// saves a version of them first.
+    replaces_edits: bool,
 }
 
 pub(crate) struct PushContext<'a> {
@@ -606,6 +609,11 @@ impl PushContext<'_> {
         let reviewed = Reviewed {
             revision: transfer.revision,
             deletions: &changes.deleted,
+            replaces_edits: changes
+                .changed
+                .iter()
+                .chain(&changes.deleted)
+                .any(|path| state.files.get(path) != web.files.get(path)),
         };
         self.send(state, source, Some(reviewed), recheck).await
     }
@@ -661,6 +669,10 @@ impl PushContext<'_> {
                 .filter(|author| !author.is_empty())
             {
                 sync["author"] = json!(author);
+            }
+            // Named only when set: older servers refuse the key.
+            if reviewed.is_some_and(|reviewed| reviewed.replaces_edits) {
+                sync["save_previous"] = json!(true);
             }
             let actor = self.client.actor().await?;
             if let Some(Reviewed { revision, .. }) = reviewed {

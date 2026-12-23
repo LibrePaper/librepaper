@@ -48,7 +48,7 @@ are in the next release.
 - The editor font size setting applies to Visual mode.
 - The Git panel is now called Sync. Git, Dropbox and Local folder work the same way there: review the changed files, choose a side for each conflict, then Pull or Push. Deletions need your confirmation.
 - Git and Local folder sync only in the desktop app. The browser shows them greyed out.
-- Desktop app: Git sync is simpler. It compares files with one branch, saves one version per pull and makes one commit per push. Edits to different parts of a text file are still combined. Connect your repository again after the update. Your files and commits stay as they are.
+- Desktop app: Git sync is simpler. It compares files with one branch, saves one version per pull and makes one commit per push. Edits to different parts of a text file are still combined. Connect your repository again after the update, and choose the same branch. Your files and commits stay as they are.
 - The Sync panel checks for changes when you open it, when you come back to it after editing, and every five minutes while it is open. Nothing moves until you click Pull or Push.
 - Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file. Apply to all uses your choice for the other files in the same upload.
 - `librepaper pull` keeps a recovery copy of each file it replaces or deletes in a plain folder, under `.librepaper-sync-recovery`.

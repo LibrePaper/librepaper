@@ -301,6 +301,26 @@ try {
     assert.equal((await texts()).texts["paper.md"], onBranch("paper.md"));
   });
 
+  await scenario("keeping the branch's side leaves the web text in History", async () => {
+    const start = onBranch("paper.md");
+    annPushes("Ann edits the fourth line", { "paper.md": start.replace("Fourth line.", "Fourth line, Ann.") });
+    await editOnWeb("paper.md", "Fourth line.", "Fourth line, unsaved.");
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "paper.md": "conflict" });
+    await moves(review, "toProject", ["paper.md"]);
+    assert.ok((await texts()).texts["paper.md"].includes("Fourth line, Ann."));
+    const history = `${base}/api/documents/${slug}/history`;
+    const { labels } = await (await fetch(history, { headers: owner })).json();
+    const before = labels.find((label) => label.label?.startsWith("Before sync "));
+    assert.ok(before, JSON.stringify(labels));
+    const version = await (await fetch(`${history}/${before.sha}`, { headers: owner })).json();
+    assert.ok(version.texts["paper.md"].includes("Fourth line, unsaved."));
+    // Back to the text the later scenarios edit.
+    annPushes("Ann restores the fourth line", { "paper.md": start });
+    await moves(await ok("check"), "toProject");
+    assert.deepEqual((await ok("check")).rows, []);
+  });
+
   await scenario("an answer that is lost does not undo the person's edit", async () => {
     const start = onBranch("paper.md");
     annPushes("Ann edits the third line", { "paper.md": start.replace("Third line.", "Third line, Ann.") });

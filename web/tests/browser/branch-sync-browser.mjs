@@ -205,6 +205,11 @@ try {
   await tab.evaluate(`[...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push 1 file')).click()`);
   await until("push refused", () => tab.evaluate("[...document.querySelectorAll('.sync-target .lp-text-error')].some((node) => node.textContent.includes('Commit your changes first') && [...node.querySelectorAll('li')].some((item) => item.textContent.trim() === 'draft.md'))"), 5000);
   assert.equal((await calls("apply")).at(-1).direction, "toTarget");
+
+  // A dropped connection is not called a refusal.
+  await tab.evaluate(`window.mock.applyError = { error: 'x', reason: 'network' }`);
+  await tab.evaluate(`[...document.querySelectorAll('button')].find((item) => item.textContent.includes('Push 1 file')).click()`);
+  await until("dropped connection explained", () => panelText("The connection to the repository failed."), 5000);
 } finally {
   await tab?.close();
   server?.close();

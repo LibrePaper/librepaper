@@ -43,6 +43,10 @@ struct SyncInput {
     provider: String,
     message: String,
     author: Option<String>,
+    /// Save the project as it stands as a version of its own first, because
+    /// the change replaces edits its sender did not take in.
+    #[serde(default)]
+    save_previous: bool,
 }
 
 #[derive(Deserialize)]
@@ -117,6 +121,7 @@ impl Server {
             Err(error) => return refused("open the room", &error),
         };
         let provider = input.sync.provider;
+        let save_previous = input.sync.save_previous || provider == "dropbox";
         let scope = format!("sync:{}:{principal}", room.document_id);
         let change = SourceChange {
             operation: OperationKey {
@@ -178,7 +183,10 @@ impl Server {
                     }
                     room.apply_source_change(
                         change,
-                        Origin::Sync { provider },
+                        Origin::Sync {
+                            provider,
+                            save_previous,
+                        },
                         authority,
                         Some(operation_receipt),
                         recheck,
