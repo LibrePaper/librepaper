@@ -4004,7 +4004,6 @@
   "syncignore_load_failed": "Could not load the ignore rules. Try again.",
   "syncignore_save_failed": "Could not save the ignore rules. They may have changed elsewhere. Reload before trying again.",
   "syncignore_connect": "Connect a sync target to edit its ignore rules.",
-  "branchsync_title": "Git (experiment)",
   "branchsync_intro": "Sync your project files with a branch of a Git repository.",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "Change repository…",

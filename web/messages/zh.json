@@ -3986,7 +3986,6 @@
   "syncignore_load_failed": "无法加载忽略规则，请重试。",
   "syncignore_save_failed": "无法保存忽略规则。它们可能已在其他位置更改。请重新加载后再试。",
   "syncignore_connect": "连接同步目标后即可编辑其忽略规则。",
-  "branchsync_title": "Git（实验）",
   "branchsync_intro": "将项目文件与 Git 仓库的某个分支同步。",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "更改仓库…",

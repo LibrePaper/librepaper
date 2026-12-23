@@ -3986,7 +3986,6 @@
   "syncignore_load_failed": "除外ルールを読み込めませんでした。もう一度お試しください。",
   "syncignore_save_failed": "除外ルールを保存できませんでした。別の場所で変更された可能性があります。再試行する前に再読み込みしてください。",
   "syncignore_connect": "同期先を接続すると、その除外ルールを編集できます。",
-  "branchsync_title": "Git（実験）",
   "branchsync_intro": "プロジェクトのファイルを Git リポジトリのブランチと同期します。",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "リポジトリを変更…",

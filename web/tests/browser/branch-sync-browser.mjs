@@ -87,7 +87,8 @@ try {
   // The target is the experimental one, and it starts with a field for the address.
   await tab.evaluate(`document.querySelector('.sync-provider select').value = 'branch'; document.querySelector('.sync-provider select').dispatchEvent(new Event('change', { bubbles: true }));`);
   await until("branch provider selected", () => tab.evaluate("Boolean(document.querySelector('#branch-address'))"), 5000);
-  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select option[value=branch]').textContent.trim()"), "Git (experiment)");
+  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select option[value=branch]').textContent.trim()"), "Git");
+  assert.equal(await tab.evaluate("Boolean(document.querySelector('.sync-provider select option[value=git]'))"), false);
   assert.equal(await tab.evaluate("document.querySelector('label[for=branch-address]')?.textContent.trim()"), "Repository");
   await tab.evaluate(`window.mock.rows = [
     { path: 'incoming.md', kind: 'import', local: false, remote: true },

@@ -4004,7 +4004,6 @@
   "syncignore_load_failed": "Impossible de charger les règles d’exclusion. Réessayez.",
   "syncignore_save_failed": "Impossible d’enregistrer les règles d’exclusion. Elles ont peut-être été modifiées ailleurs. Rechargez-les avant de réessayer.",
   "syncignore_connect": "Connectez une cible de synchronisation pour modifier ses règles d’exclusion.",
-  "branchsync_title": "Git (expérience)",
   "branchsync_intro": "Synchronisez les fichiers de votre projet avec une branche d’un dépôt Git.",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "Changer de dépôt…",

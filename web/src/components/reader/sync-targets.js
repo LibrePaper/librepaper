@@ -27,7 +27,7 @@ import GitWeb from "./git/GitWeb.svelte";
  * @typedef {{
  *   id: string,
  *   name: () => string,
- *   available: (context: {desktop: boolean, dropbox: boolean}) => boolean,
+ *   available: (context: {desktop: boolean, dropbox: boolean, linked: boolean}) => boolean,
  *   repeats?: boolean,
  *   createAdapter: (context: any) => import("../../lib/sync/contract.js").SyncAdapter,
  *   connection: import("svelte").Component<any>,
@@ -37,7 +37,7 @@ import GitWeb from "./git/GitWeb.svelte";
  * @typedef {{
  *   id: string,
  *   name: () => string,
- *   available: (context: {desktop: boolean}) => boolean,
+ *   available: (context: {desktop: boolean, linked: boolean}) => boolean,
  *   component: import("svelte").Component<any>,
  * }} GitTarget
  */
@@ -93,11 +93,13 @@ function explainDropbox(failure) {
 
 /** @type {(GitTarget | FileTarget)[]} */
 export const syncTargets = [
-  { id: "git", name: m.panels_git, available: () => true, component: GitWeb },
+  // The older Git. The browser shows the last change it brought, and the desktop
+  // app keeps it only for a project already connected with it (`linked`).
+  { id: "git", name: m.panels_git, available: ({ desktop, linked }) => !desktop || linked, component: GitWeb },
   {
     id: "branch",
-    name: m.branchsync_title,
-    available: ({ desktop }) => desktop,
+    name: m.panels_git,
+    available: ({ desktop, linked }) => desktop && !linked,
     createAdapter: createBranchAdapter,
     connection: BranchConnection,
     explain: explainBranch,
