@@ -374,6 +374,7 @@ In a git repository each version becomes a commit on refs/librepaper/main, which
 * `--mine <PATH>`: Outside a repository, keep this file as it is when both sides changed it
 * `--theirs <PATH>`: Outside a repository, take the web version of this file when both sides changed it
 * `--preview`: Show how the project and this folder differ, without linking or writing anything; only for a folder that is not linked yet
+* `--rebind`: Outside a repository, link a folder that was replaced or restored again and compare every file
 * `--branch <BRANCH>`: In a git repository, the branch to sync; needed the first time, then it must match the checkout
 * `--token <TOKEN>`: A login token or a project token to use instead of the stored sign-in
 
