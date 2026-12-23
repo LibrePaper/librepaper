@@ -13,6 +13,10 @@ pub enum Error {
     /// markers.
     #[error("a merge is in progress; resolve the conflicts and commit, then push")]
     Merging,
+    /// What these paths were last agreed to hold is unknown, so they cannot be
+    /// sent until a pull has compared them.
+    #[error("pull to compare these paths again: {}", .0.join(", "))]
+    MustCompare(Vec<String>),
     /// The folder at this path is not the one the state was bound to.
     #[error("this folder is not the one that was synced here before (it was replaced or restored); run `librepaper pull --rebind` to link it again and compare every file")]
     ReplacedDirectory,

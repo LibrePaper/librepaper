@@ -1608,6 +1608,7 @@
   "gitsync_review_changed": "The comparison changed. Review the latest changes before syncing.",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Push to repository first",
+  "gitsync_uncompared": "Pull is off until these files have been compared with the project. Push first: it merges the project’s changes into the repository.",
   "gitsync_pull_tip": "From {repository} ({branch}) into this project",
   "gitsync_push_tip": "From this project into {repository} ({branch})",
   "gitsync_push_review_tip": "From this project into the review branch {review} of {repository}",

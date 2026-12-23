@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "La comparaison a changé. Consultez les dernières modifications avant de synchroniser.",
   "gitsync_pull": "Obtenir",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
+  "gitsync_uncompared": "Obtenir reste désactivé tant que ces fichiers n’ont pas été comparés avec le projet. Envoyez d’abord : cela fusionne les modifications du projet dans le dépôt.",
   "gitsync_pull_tip": "Depuis {repository} ({branch}) vers ce projet",
   "gitsync_push_tip": "De ce projet vers {repository} ({branch})",
   "gitsync_push_review_tip": "De ce projet vers la branche de revue {review} de {repository}",

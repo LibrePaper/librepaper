@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "比較結果が変わりました。同期する前に最新の変更を確認してください。",
   "gitsync_pull": "プル",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
+  "gitsync_uncompared": "これらのファイルをプロジェクトと比較するまで、プルは使えません。先にプッシュしてください。プロジェクトの変更がリポジトリにマージされます。",
   "gitsync_pull_tip": "{repository}（{branch}）からこのプロジェクトへ",
   "gitsync_push_tip": "このプロジェクトから{repository}（{branch}）へ",
   "gitsync_push_review_tip": "このプロジェクトから{repository}のレビューブランチ{review}へ",

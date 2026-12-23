@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "比较结果已更改。请先查看最新更改，再进行同步。",
   "gitsync_pull": "pull",
   "gitsync_pull_first": "请先 push 到仓库",
+  "gitsync_uncompared": "在这些文件与项目完成比较之前，无法 pull。请先 push：这会将项目的更改合并到仓库中。",
   "gitsync_pull_tip": "从 {repository}（{branch}）到此项目",
   "gitsync_push_tip": "从此项目到 {repository}（{branch}）",
   "gitsync_push_review_tip": "从此项目到 {repository} 的审阅分支 {review}",

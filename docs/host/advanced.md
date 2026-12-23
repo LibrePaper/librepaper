@@ -211,6 +211,12 @@ restic restore --no-lock latest --target /tmp/replica-test
 
 `list` and `show` change nothing.
 
+### Roll back an upgrade
+
+An older release refuses to start on a database that a newer one has changed, and `./manage upgrade` does not move back. To return to an older release, restore a backup taken before the upgrade. Everything changed after that backup is lost.
+
+Follow the [restore drill](#restore-drill) with the older release's kit, `https://github.com/LibrePaper/librepaper/releases/download/vX.Y.Z/librepaper-deploy.tar.gz`, and the snapshot taken before the upgrade. To serve from the restored copy, put your domain and sign-in settings in its `librepaper.toml`, keep its database settings, and point your domain at that machine.
+
 ### Restore drill
 
 Restore a snapshot into a fresh copy of LibrePaper on another machine, to check that your backups work. Practice this before you need it. The copy publishes ports 80 and 443, so it needs a machine of its own.
