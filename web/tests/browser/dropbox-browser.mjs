@@ -23,6 +23,16 @@ try {
     import SyncFileWorkspace from ${JSON.stringify(join(root, "web/src/components/reader/git/GitFileWorkspace.svelte"))};
     import { contentHash } from ${JSON.stringify(join(root, "web/src/lib/dropbox/api.js"))};
     import { mount, unmount } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};
+    import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};
+    import { setHostSwitches } from ${JSON.stringify(join(root, "web/src/lib/host-switches.js"))};
+    setHostSwitches({dropbox:{app_key:'test-key'}});
+    // The panel's half-minute tick runs fast, and the clock can be moved ahead.
+    const realInterval = window.setInterval.bind(window);
+    window.setInterval = (run, delay, ...rest) => realInterval(run, delay === 30000 ? 100 : delay, ...rest);
+    const realNow = Date.now.bind(Date);
+    window.clockOffset = 0;
+    Date.now = () => realNow() + window.clockOffset;
+    window.stallPopup = true;
     window.testErrors = [];
     addEventListener('error', event => window.testErrors.push(event.message));
     addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
@@ -59,6 +69,13 @@ try {
       }
       if (path === 'https://api.dropboxapi.com/2/auth/token/revoke') return new Response(null,{status:200});
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user',email:'researcher@example.org'});
+      if (path === 'https://api.dropboxapi.com/2/files/get_metadata') {
+        const wanted = JSON.parse(init.body).path;
+        const target = wanted === 'id:nested' ? '/Projects/Nested' : wanted;
+        if (window.folderMissing && target==='/Projects/Nested') return json({error:{'.tag':'path',path:{'.tag':'not_found'}}},409);
+        if (window.expireRemote) return json({error:{'.tag':'invalid_access_token'}},401);
+        return json({'.tag':'folder',id:target==='/Projects/Nested'?'id:nested':'id:'+target,path_display:target});
+      }
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
         const args=JSON.parse(init.body);
         if (window.folderMissing && args.path==='/Projects/Nested') return json({error:{'.tag':'path',path:{'.tag':'not_found'}}},409);
@@ -100,6 +117,7 @@ try {
       if (window.desktopMode) { window.desktopAuthorizationUrls.push(String(url)); return null; }
       const popup = {closed:false, close(){this.closed=true}, location:{assign(url){
         const state = new URL(url).searchParams.get('state');
+        if (window.stallPopup) return;
         setTimeout(() => { const channel=new NativeBroadcastChannel('librepaper-dropbox:'+state); channel.postMessage({type:'librepaper-dropbox-oauth',state,code:'fake-code'}); channel.close(); },20);
       }}};
       return popup;
@@ -111,19 +129,21 @@ try {
       workspace = null;
     }
     const web = {state:{}, refresh:async()=>{}};
-    window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', open:true, web, onfile(file) {
+    const view = createClassComponent({component:Sync, target:document.getElementById('sidebar'), props:{slug:'paper', open:true, web, revision:'saved', onfile(file) {
       closeFile();
       workspace = mount(SyncFileWorkspace, {target:source, props:{file, onclose:closeFile}});
     }}});
+    window.editSaved = () => view.$set({revision:'edited'});
+    window.sync = view;
     window.mountDesktop = async () => {
-      await unmount(window.sync);
+      view.$destroy();
       window.folderMissing = false;
       window.desktopMode = true;
       window.desktopTokenCodes = [];
       window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', open:true, web, desktop:true}});
     };
   `);
-  await build({configFile:false,define:{'import.meta.env.VITE_DROPBOX_APP_KEY':JSON.stringify('test-key')},root:join(root,'web'),resolve:{alias:loroAlias},plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
+  await build({configFile:false,root:join(root,'web'),resolve:{alias:loroAlias},plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
   server=createServer((req,res)=>{
     const path=new URL(req.url,'http://127.0.0.1').pathname;
     if(path==='/' ){res.setHeader('content-type','text/html');res.end('<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><style>html,body{height:100%;margin:0}main{display:grid;grid-template-columns:20rem minmax(0,1fr);height:100vh}#sidebar,#reader-source{min-width:0;min-height:0}.git-panel{height:100%}@media(max-width:767px){main{display:block}#sidebar{height:100%}#reader-source:has(.git-file-workspace){position:absolute;inset:0;background:var(--color-background)}}</style><link rel="stylesheet" href="/check.css"></head><body><main><aside id="sidebar"></aside><section id="reader-source"></section></main><script type="module" src="/check.js"></script></body></html>');return;}
@@ -144,6 +164,12 @@ try {
     await until('connection menu opened',()=>q('[...document.querySelectorAll("[role=menuitem]")].some(item=>item.textContent.includes("Change"))'));
   };
   await until('Dropbox panel',()=>q('Boolean(document.querySelector("section[aria-label=Dropbox]"))'));
+  // A closed popup answers nothing, so Cancel is the way out of the wait.
+  await clickText('Connect Dropbox');
+  await clickText('Cancel');
+  await until('sign-in cancelled',()=>q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Connect Dropbox" && !button.disabled) && !document.querySelector(".sync-target-loading")'));
+  assert.equal(await q('Boolean(document.querySelector("[role=alert]"))'),false,'cancelling is not a failure');
+  await q('window.stallPopup=false');
   await clickText('Connect Dropbox');
   await until('folder picker modal',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'));
   await until('folder load error',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open] [role=alert]"))'));
@@ -151,6 +177,7 @@ try {
   await clickText('Retry');
   await until('folder picker retry',()=>q('[...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].some(button=>button.textContent.trim()==="Projects")'));
   assert.deepEqual(await q('[...document.querySelectorAll(".breadcrumbs button")].map(button=>button.textContent.trim())'),['Dropbox root']);
+  assert.equal(await q('[...document.querySelectorAll(\'[role="dialog"][data-state="open"] button\')].find(button=>button.textContent.trim()==="Use this folder").disabled'),true,'the account root cannot be chosen');
   await q(`(() => { const filter=document.querySelector('.folder-filter input'); filter.value='proJ'; filter.dispatchEvent(new Event('input',{bubbles:true})); })()`);
   assert.equal(await q('document.querySelectorAll(".folder-list li").length'),1,'filter narrows the current directory');
   await clickOpenDialogText('Projects');
@@ -201,6 +228,12 @@ try {
   await q('window.refreshButton().click()');
   await until('manual Check for changes refreshed preview',()=>q('window.projectReads>' + readsBeforeCheck + ' && !document.querySelector(".sync-target-loading")'));
   assert.equal(await q('window.projectChanges.length+window.remoteUploads.length'),0,'manual refresh makes no transfer');
+  const readsBeforeSchedule=await q('window.projectReads');
+  await q('window.clockOffset += 5*60*1000');
+  await until('check repeated after five minutes',()=>q('window.projectReads>' + readsBeforeSchedule + ' && !document.querySelector(".sync-target-loading")'));
+  const readsBeforeEdit=await q('window.projectReads');
+  await q('window.editSaved()');
+  await until('check after saved edits',()=>q('window.projectReads>' + readsBeforeEdit + ' && !document.querySelector(".sync-target-loading")'), 15000);
   assert.equal(await q('document.querySelectorAll(".change-section li").length'),6);
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'skip','Skip resolves conflicts by default');
   await q(`for (let i=0; i<5; i++) {

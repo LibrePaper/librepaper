@@ -17,8 +17,13 @@
 
   let {
     active = true, open = false, tab = "sync", project, slug, linkKey, desktop = false, connection = null,
-    revision = "", pending = false, onfile = null, onhistory = null, target,
+    revision = "", pending = false, onfile = null, onhistory = null, fileReviewOpen = false, target,
   } = $props();
+
+  // A target that repeats compares again this often while the panel is open,
+  // and once the project has been saved and quiet for a moment.
+  const REPEAT_AFTER = 5 * 60_000;
+  const QUIET_AFTER_EDIT = 5_000;
 
   // Made once: a sign-in may live in it.
   const adapter = untrack(() => target.createAdapter({ project, slug, linkKey }));
@@ -45,6 +50,11 @@
   let history = $state.raw([]);
   let now = $state(Date.now());
   let versionName = $state(untrack(() => labels.version()));
+  // Whether deletions are being confirmed, which a new comparison would close.
+  let confirming = $state(false);
+  let checkedAt = 0;
+  // Whether the error on screen is from a check, which the next good one clears.
+  let checkFailed = false;
 
   const Connection = $derived(target.connection);
   // The one thing that keeps the target from being used.
@@ -80,6 +90,24 @@
 
   $effect(() => {
     if (checkWanted && open && active && !blocker && !busy && !pending) untrack(() => void check());
+  });
+
+  // A page that is hidden skips its turn. An open comparison or confirmation is
+  // left alone, because a new check would close it.
+  $effect(() => {
+    if (!target.repeats || !open || !active) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "hidden" || busy || blocker || pending || fileReviewOpen || confirming) return;
+      if (Date.now() - checkedAt >= REPEAT_AFTER) checkWanted = true;
+    }, 30_000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    if (!target.repeats || !open || !active || !stale || pending || busy) return;
+    void revision; // Each edit starts the wait again.
+    const timer = setTimeout(() => { checkWanted = true; }, QUIET_AFTER_EDIT);
+    return () => clearTimeout(timer);
   });
 
   $effect(() => {
@@ -118,7 +146,7 @@
     busy = name;
     checkWanted = true;
     snapshot = progress = error = null;
-    refused = settling = false;
+    refused = settling = checkFailed = false;
   }
 
   async function act(name, action, fallback = "") {
@@ -187,16 +215,21 @@
   }
 
   // A failure from the last action stays on screen: the person sees both what
-  // failed and what is left.
+  // failed and what is left. So does the old list, until the new one arrives.
   async function check() {
     const source = revision;
     busy = "check";
     checkWanted = false;
-    snapshot = null;
+    checkedAt = Date.now();
     try {
       snapshot = await sync.refresh();
       reviewedRevision = source;
+      if (snapshot.target) status = { ...status, ...snapshot.target };
+      if (checkFailed) error = null;
+      checkFailed = false;
     } catch (failure) {
+      snapshot = null;
+      checkFailed = true;
       fail(describe(failure, m.syncprovider_preview_failed()));
     } finally {
       busy = "";
@@ -251,6 +284,11 @@
     begin("ignore");
     try {
       return await sync.saveIgnore(text, rulesRevision);
+    } catch (failure) {
+      // A folder that is gone, or a sign-in that ended, blocks the panel too.
+      const told = describe(failure, "");
+      if (told.change) fail(told);
+      throw failure;
     } finally {
       busy = "";
     }
@@ -311,7 +349,7 @@
           {#if snapshot.rows.some((row) => row.kind === "blocked")}<p class="lp-text-error" role="alert">{m.dropbox_blocked_files()}</p>{/if}
           {#if snapshot.emptyTarget}<p class="lp-text-warning" role="alert">{labels.empty()}</p>{/if}
         {/if}
-        <SyncFolderReview {sync} {snapshot} {labels} {disabled} {progress} bind:versionName
+        <SyncFolderReview {sync} {snapshot} {labels} {disabled} {progress} bind:versionName bind:reviewing={confirming}
           onDiff={onfile ? showDiff : undefined}
           onApply={(plan) => transfer((options) => sync.apply(plan, options), plan.direction === "toProject")}
           onCancel={sync.cancellable ? () => sync.cancel() : undefined}
@@ -334,7 +372,7 @@
   </Tabs.Content>
   <Tabs.Content value="ignore">
     <SyncIgnore active={tab === "ignore"} disabled={Boolean(busy) || blocker === "pending"}
-      identity={JSON.stringify([project, target.id, status?.account, status?.root])} target={status?.root || labels.name()}
+      identity={JSON.stringify([project, target.id, status?.account, status?.folderId ?? status?.root])} target={status?.root || labels.name()}
       unavailable={!adapter.readIgnore ? m.syncignore_in_repository()
         : !status?.connected || status.missing ? m.syncignore_connect() : ""}
       read={() => sync.readIgnore()} save={saveIgnore} />

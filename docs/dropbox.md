@@ -2,21 +2,36 @@
 title: "Dropbox sync"
 ---
 
-Dropbox sync lets you manually exchange files between one LibrePaper project and a folder in your Dropbox. It is a per-project operation: LibrePaper does not watch Dropbox or synchronize changes in the background.
+Dropbox sync lets you exchange files between one LibrePaper project and a folder in your Dropbox. It is a per-project operation, and no file moves until you click **Pull** or **Push**.
 
-## Configure the Dropbox app
+## Set up the Dropbox app
 
-The deployment needs a Dropbox app key at build time. Set `VITE_DROPBOX_APP_KEY` in the environment used to build the web app. Choose **Full Dropbox** for access to existing folders. This permission covers the whole account even though LibrePaper exchanges files only in the chosen folder. Enable the `files.metadata.read`, `files.content.read`, `files.content.write` and `account_info.read` scopes, and add the exact same-origin redirect URI `https://paper.example/dropbox-callback.html` (replace the host with the deployed origin). The callback page must be served at `/dropbox-callback.html`.
+This is for whoever runs the server. Without it, Dropbox is not offered.
 
-The browser opens a popup for OAuth authorization code flow with PKCE. The access token is temporary and held in browser memory only. It is lost on reload and expires according to Dropbox's returned lifetime. Disconnect revokes the token. It is not stored in LibrePaper's database.
+1. In the [Dropbox App Console](https://www.dropbox.com/developers/apps), create an app with **Scoped access** and **Full Dropbox** access. Full Dropbox is what lets people pick a folder they already have. It covers the whole account, even though LibrePaper exchanges files only in the chosen folder.
+2. On the **Permissions** tab, enable `files.metadata.read`, `files.content.read`, `files.content.write` and `account_info.read`, then submit.
+3. On the **Settings** tab, add the redirect URI `https://paper.example/dropbox-callback.html`, with your app origin in place of the host.
+4. On the same tab, set **Allow public clients (Implicit Grant & PKCE)** to **Allow**.
+5. Copy the **App key** into `librepaper.toml`, restart the server (`./manage apply` with the Compose kit), and reload the page.
+
+```toml
+[dropbox]
+app_key = "your-app-key"
+```
+
+The key is public: the server sends it to every browser. LibrePaper never uses the **App secret**, and the server refuses to start if one is set under `[dropbox]`. Like other settings, the key may come from `{ env = "NAME" }` or `{ file = "/path" }`.
+
+A new Dropbox app is in development status, which limits how many accounts may connect. Apply for production status in the App Console before opening it to more people.
+
+The browser opens a popup for OAuth authorization code flow with PKCE. While it waits, **Cancel** ends the attempt, for instance after closing the popup. In the desktop app, Dropbox opens in the system browser and you paste the code it shows. The access token is temporary and held in browser memory only. It is lost on reload and expires according to Dropbox's returned lifetime. Disconnect revokes the token. It is not stored in LibrePaper's database.
 
 ## Sync a project
 
-Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync with**. Connect, then select a Dropbox folder. Nested folders are supported. For later changes, click the folder name to open **Manage connection**. The menu shows your account email. Choose **Change folder…** to open the folder picker, or **Disconnect Dropbox** to open a confirmation. The selected folder and common Dropbox file hashes are remembered in that browser's local storage for the project. The access token remains in memory only, so reloading the page requires reconnecting. Opening the panel, selecting a folder or reconnecting automatically checks for changes. If the token expires while you work, **Reconnect Dropbox** appears in context.
+Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync with**. Connect, then select a Dropbox folder. Nested folders are supported. The top level of your Dropbox cannot be selected. For later changes, click the folder name to open **Manage connection**. The menu shows your account email. Choose **Change folder…** to open the folder picker, or **Disconnect Dropbox** to open a confirmation. Renaming or moving the folder in Dropbox keeps the connection and its history. If the folder is deleted, the panel offers **Change folder**. The selected folder and common Dropbox file hashes are remembered in that browser's local storage for the project. The access token remains in memory only, so reloading the page requires reconnecting. Opening the panel, selecting a folder or reconnecting automatically checks for changes. If the token expires while you work, **Reconnect Dropbox** appears in context.
 
 Use **Sync** to compare and transfer files and **History** to review transfers. In **Ignore**, edit [the ignore rules](ignore.html) for this folder. **Save** writes `.librepaperignore` immediately at the top of the selected Dropbox folder. You can also edit it directly in Dropbox.
 
-Choose **Check for changes** to refresh the lists. Select a filename or its ± icon to compare versions. The letters **A**, **M** and **D** mean added, modified and deleted. Each list starts with up to five files. **Show more** and **Show less** preserve your choices.
+While the panel is open and the window visible, it checks again every five minutes, and a few seconds after your edits are saved. Choose **Check for changes** to refresh the lists at any time. Select a filename or its ± icon to compare versions. The letters **A**, **M** and **D** mean added, modified and deleted. Each list starts with up to five files. **Show more** and **Show less** preserve your choices.
 
 Under **File conflicts**, each file starts on **Skip**. Choose **LibrePaper** to send its version on the next push or **Dropbox** to use its version on the next pull. **All files** sets the entire conflict list, including hidden rows. You can then change individual choices. Skipped files stay untouched and appear again on the next check.
 

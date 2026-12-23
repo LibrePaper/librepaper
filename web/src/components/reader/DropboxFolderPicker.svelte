@@ -56,7 +56,8 @@
   }
 
   function choose() {
-    if (!loaded || loading || error) return;
+    // The top of the account would offer all of it to the project.
+    if (!path || !loaded || loading || error) return;
     onchoose?.(path);
   }
 
@@ -68,7 +69,7 @@
 </script>
 
 <Modal bind:open title={m.dropbox_choose_folder()} compact onclose={close}
-  confirm={{ label: m.dropbox_use_folder(), disabled: busy || !loaded || loading || Boolean(error), onclick: choose, oncancel: close }}>
+  confirm={{ label: m.dropbox_use_folder(), disabled: busy || !path || !loaded || loading || Boolean(error), onclick: choose, oncancel: close }}>
   <div class="picker-body">
     <nav class="breadcrumbs" bind:this={breadcrumbNav} aria-label={m.dropbox_folder_label()}>
       {#each breadcrumbs as crumb, index (crumb.path)}

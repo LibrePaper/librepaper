@@ -148,8 +148,8 @@ command depends on them.
 1. **#168 used a popup.** The desktop window handler sends external addresses
    to the system browser. The desktop panel uses a one-time authorization code
    from that browser. See [9.3](#93-sign-in-in-the-desktop-app).
-2. **Dropbox is currently configured when the web app is built** (`VITE_DROPBOX_APP_KEY`).
-   Self-hosters use a published image and cannot set it. See
+2. **Dropbox was configured when the web app was built.** It is now
+   configured on the server, so self-hosters can use a published image. See
    [9.1](#91-configuration).
 3. **#168 downloads every project asset on each check** in order to compute
    Dropbox's hash. See [9.6](#96-check).

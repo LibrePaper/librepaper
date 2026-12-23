@@ -354,6 +354,9 @@ pub struct Server {
     /// `/api/me` under `legal`.
     pub legal_terms_url: Option<String>,
     pub legal_privacy_url: Option<String>,
+    /// The public key of the operator's Dropbox app, or nothing. Reported by
+    /// `/api/config` under `dropbox`.
+    pub dropbox_app_key: Option<String>,
     pub cost: Arc<cost::CostMeter>,
     /// Operational measurements exported only on the optional private listener.
     pub metrics: Arc<metrics::Metrics>,
@@ -937,6 +940,7 @@ impl Server {
             site: None,
             legal_terms_url: None,
             legal_privacy_url: None,
+            dropbox_app_key: None,
             cost,
             metrics: Arc::new(metrics::Metrics::new()),
             metrics_listener_slots: Arc::new(tokio::sync::Semaphore::new(

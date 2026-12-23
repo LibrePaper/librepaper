@@ -416,6 +416,10 @@ Every limit and the retention settings are listed, with their defaults, at the e
 - `erase_inactive_after` in `[retention]` erases accounts, and their documents, after that long without a sign-in. It is off by default and must be at least 60 days. The admin console shows how many accounts it would erase in the next 30 days.
 - `[legal]` sets `terms_url` and `privacy_url`, which the sign-in page and the share-link notice then link to. Leave them out and no notice is shown.
 
+## Dropbox
+
+`[dropbox]` sets `app_key`, the key of your own Dropbox app, and turns on [Dropbox sync](../dropbox.html). Without it the choice is not offered. See [the Dropbox setup](../dropbox.html#set-up-the-dropbox-app), then run `./manage apply`. There is no app secret: the server refuses to start if one is set there.
+
 ## Other apps on the same server
 
 Another web app can share the kit's Caddy. It then needs no host ports of its own, so it gets HTTPS and nothing skips Caddy. Join the app to LibrePaper's edge network in the app's own compose file:
