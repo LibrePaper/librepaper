@@ -5,7 +5,7 @@ import { parseDocument } from "./source/parse.js";
 import { planEdit } from "./source/model.js";
 import { escapeParagraphStart } from "../prosemirror-shared/native.js";
 import { escapeInlineText } from "../prosemirror-shared/escapes.js";
-import { markdownInlineAt } from "./source/markdown-native.js";
+import { keepsCitationKey, markdownInlineAt } from "./source/markdown-native.js";
 
 // The edit owns only [from,to). Refuse a new block marker if disarming it
 // would require rewriting a neighbouring character outside that interval.
@@ -39,10 +39,21 @@ export function encode(project, file, from, to, text, run) {
   }
   const line = left + encoded + right;
   const escaped = escapeParagraphStart(line, format);
-  if (line === escaped || escapeParagraphStart(left + source.slice(from, to) + right, format) !==
-      left + source.slice(from, to) + right) return encoded;
-  if (!escaped.startsWith(left) || !escaped.endsWith(right) || !encoded) return null;
-  return escaped.slice(left.length, escaped.length - right.length);
+  if (line !== escaped && escapeParagraphStart(left + source.slice(from, to) + right, format) ===
+      left + source.slice(from, to) + right) {
+    if (!escaped.startsWith(left) || !escaped.endsWith(right) || !encoded) return null;
+    encoded = escaped.slice(left.length, escaped.length - right.length);
+  }
+  return format === "typst" || keepsCitation(source, from, to, encoded) ? encoded : null;
+}
+
+// Punctuation after a bare key is not part of it until a key character follows.
+function keepsCitation(source, from, to, insert) {
+  let end = from;
+  while (/[.:]/.test(source[end - 1] ?? "")) end--;
+  return keepsCitationKey(source, { from: end }, {
+    changes: [{ from, to, insert }], source: source.slice(0, from) + insert + source.slice(to),
+  });
 }
 
 function sourceText(project, file) {
@@ -58,9 +69,11 @@ function seamGuard(source, from, to, insert, format) {
   const next = insert || tail;
   if (format === "latex" && /^[A-Za-z]/.test(next) &&
       /(?<!\\)(?:\\\\)*\\[A-Za-z@]+$/.test(lineBefore)) return insert ? "{}" + insert : null;
-  if (format === "typst" && /^[\p{L}\p{N}_]/u.test(next)) {
+  // "-" continues a name, and so does "." before a letter (field access).
+  if (format === "typst" && /^(?:[\p{L}\p{N}_-]|\.[\p{L}_])/u.test(next)) {
     const sigil = /(?<!\\)(?:#[\p{L}_][\p{L}\p{N}_.-]*|(?<![\p{L}\p{N}])@[\p{L}\p{N}_:.-]+)$/u.exec(lineBefore);
-    if (sigil && !insert) return null;
+    // ";" after "#name." would be printed; the period is outside this edit.
+    if (sigil && (!insert || (sigil[0][0] === "#" && sigil[0].endsWith(".")))) return null;
     if (sigil) return (sigil[0][0] === "#" ? ";" : "\\") + insert;
   }
   if (insert && format === "typst" && /^\(/.test(insert) && /(?<!\\)(?:\\\\)*#[A-Za-z_][\w.-]*(?:\[[^\]]*\])?$/.test(lineBefore)) return "\\(" + insert.slice(1);

@@ -20,6 +20,7 @@ export async function q2VisualAssets() {
   if (process.env.LIBREPAPER_Q2_VISUAL === "stress") {
     worker = worker.replace("const result = await render(data.args);", `
         if (self.q2Hold) await new Promise(resolve => { self.q2Release = resolve; });
+        if (self.q2Fail) { self.q2Fail--; throw Error("test render failure"); }
         const result = await render(data.args);`);
   }
   assets.set("/q2-preview-worker.js", Buffer.from(worker));
@@ -818,27 +819,54 @@ async function stress(page, exercise) {
       await paper.locator("h3").getByText(title, { exact: true }).waitFor();
       await verify(changed, titleAt + 1, "reconciled undo and redo");
     } else if (exercise === "locked-input") {
+      const rejected = page.getByText("This edit wasn’t applied", { exact: false });
+      // A peer edit inside the caret's own run forces a lock.
+      const lockWith = async (text, at) => {
+        await worker.evaluate(() => { self.q2Hold = true; });
+        await page.evaluate(({ text, at }) => window.remoteInsert(text, at), { text, at });
+        await waitPending();
+      };
       await clickText(paper.getByText(paragraph, { exact: true }), paragraph, offset);
-      const caret = paragraphAt;
-      // Changing the active run forces a lock. A new peer paragraph
-      // outside it can be rebased immediately and wouldn't exercise this path.
-      await page.evaluate(at => window.remoteInsert("peer", at), caret + 2);
-      await waitPending();
-      const queued = await page.evaluate(() => {
-        const editor = document.querySelector(".compiler-visual");
-        if (!editor) return { canceled: false };
-        const event = new InputEvent("beforeinput", {
-          bubbles: true, cancelable: true, inputType: "insertText", data: "queued",
-        });
-        return { canceled: !editor.dispatchEvent(event) || event.defaultPrevented };
-      });
+      // Before the caret, so its old source offset is no longer valid.
+      await lockWith("peer", paragraphAt - 2);
+      await page.keyboard.type("teh");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("he");
+      // A second peer edit while locked moves the queue instead of dropping it.
+      const prefix = "Peer prefix.\n\n";
+      await page.evaluate(text => window.remoteInsert(text, 0), prefix);
+      const peered = prefix + splice(original, paragraphAt - 2, "peer");
+      assert.equal(await read(page), peered, "nothing is written while locked");
       await release();
-      await paper.getByText("peerle target", { exact: false }).waitFor();
-      const without = splice(original, caret + 2, "peer");
-      const withQueued = splice(without, caret, "queued");
-      const actual = await read(page);
-      assert.equal(queued.canceled, true, "locked text input is intercepted before ProseMirror mutates");
-      assert.equal(actual, withQueued, "replay text at the verified caret after the peer edit");
+      await paper.getByText("peeritthe", { exact: false }).waitFor();
+      let at = prefix.length + paragraphAt + 4;
+      let expected = splice(peered, at, "the");
+      await verify(expected, at + 3, "queued text follows both peer edits");
+
+      // Enter cannot be queued: what came before is kept, the rest refused.
+      await lockWith("X", at - 2);
+      expected = splice(expected, at - 2, "X");
+      at += 4;
+      await page.keyboard.type("one");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("two");
+      await rejected.waitFor();
+      await release();
+      expected = splice(expected, at, "one");
+      await paper.getByText("theone", { exact: false }).waitFor();
+      await verify(expected, at + 3, "nothing after Enter is written");
+
+      // A failed render leaves the pane locked until a retry succeeds.
+      // Let the compile that follows the flush finish first.
+      await page.waitForTimeout(1_000);
+      await worker.evaluate(() => { self.q2Fail = 1; });
+      await page.evaluate(at => window.remoteInsert("Y", at), at - 2);
+      expected = splice(expected, at - 2, "Y");
+      await page.getByText("Could not update Visual mode", { exact: false }).waitFor();
+      await paper.getByText("Yheone", { exact: false }).waitFor();
+      await page.locator(".compiler-visual[aria-readonly=false]").waitFor();
+      assert.equal(await read(page), expected, "the retry writes nothing");
       assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0,
         "locked input must not eject Visual");
     } else {
@@ -849,11 +877,36 @@ async function stress(page, exercise) {
       const prefix = "Peer prefix.\n\n";
       await page.evaluate(text => window.remoteInsert(text, 0), prefix);
       await page.keyboard.type("cd");
-      const expected = prefix + splice(original, paragraphAt, "abcd");
+      let expected = prefix + splice(original, paragraphAt, "abcd");
       await verify(expected, prefix.length + paragraphAt + 4, "peer edit during typing");
       await release();
       await paper.getByText("Peer prefix.", { exact: true }).waitFor();
       await verify(expected, prefix.length + paragraphAt + 4, "reconciled peer edit");
+
+      // Enter still works while a peer's edit elsewhere is being compiled.
+      await page.keyboard.press("End");
+      await worker.evaluate(() => { self.q2Hold = true; });
+      const suffix = "\nPeer paragraph.\n";
+      await page.evaluate(({ text, at }) => window.remoteInsert(text, at), { text: suffix, at: expected.length });
+      await waitPending();
+      await page.keyboard.press("Enter");
+      await release();
+      // The compile omits the empty paragraph; the local one must survive it.
+      await page.waitForTimeout(1_000);
+      await page.keyboard.type("two");
+      const end = expected.indexOf("target.") + "target.".length;
+      expected = splice(expected + suffix, end, "\n\ntwo");
+      await paper.locator("p").getByText("Peer paragraph.", { exact: true }).waitFor();
+      await verify(expected, end + 5, "split during a peer's edit");
+
+      // A collaborator's failing render must not make an unlocked pane read-only.
+      await worker.evaluate(() => { self.q2Fail = 100; });
+      const broken = "Broken. ";
+      await page.evaluate(text => window.remoteInsert(text, 0), broken);
+      await page.getByText("Could not update Visual mode", { exact: false }).waitFor();
+      await page.keyboard.type("z");
+      assert.equal(await read(page), broken + splice(expected, end + 5, "z"), "editable after a failed render");
+      await worker.evaluate(() => { self.q2Fail = 0; });
     }
   } finally {
     await release();

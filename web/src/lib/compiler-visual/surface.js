@@ -534,7 +534,7 @@ function isVisualTextblock($pos) {
   return $pos.depth === 1 || ($pos.depth === 2 && $pos.node(1).type === schema.nodes.visualWindow);
 }
 
-export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null, proofing = "off", dialect = "american" }) {
+export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onLockedBackspace = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null, proofing = "off", dialect = "american" }) {
   let localCaret, lastEscape, partial = false;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
@@ -746,7 +746,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     return true;
   }
   function boundaryEdit(action) {
-    if (disposed || locked || partial || view.composing) return;
+    if (disposed || locked || view.composing) return false;
     // Include the neighbouring wrapper when joining its first or last paragraph.
     const initial = view.state.selection.$head;
     const adjacent = initial.depth === 1 && action !== "split" &&
@@ -755,33 +755,43 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
         (initial.depth === 2 && initial.node(1).type === schema.nodes.visualWindow)) {
       const from = initial.before() - (action === "join" ? 2 : 0);
       const to = initial.after() + (action === "next" ? 2 : 0);
-      if (!unwrapVisualWindows(from, to)) return;
+      if (!unwrapVisualWindows(from, to)) return false;
     }
     const { empty, $head } = view.state.selection;
     const item = $head.depth === 3 && $head.node(2).type === schema.nodes.li;
-    if (!empty || (!item && !isVisualTextblock($head)) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
+    if (!empty || (!item && !isVisualTextblock($head)) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return false;
     const r = hit($head.pos, $head.pos);
     if (!r || r.inlineCode ||
-        snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
+        snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return false;
     const file = r.file, offset = r.from + $head.pos - r.lo;
+    if (partial && action !== "split") {
+      // A peer may have put text between the blocks that the DOM does not show.
+      const at = action === "join" ? $head.before() - 1 : $head.after() + 1;
+      const other = !item && hit(at, at);
+      if (!other || other.file !== file) return false;
+      const text = snapshot.texts[file];
+      const [a, b] = action === "join" ? [other.to, r.from] : [r.to, other.from];
+      if (a > b || !/^\s*$/.test(text.slice(a, b)) ||
+          text.slice(other.from, other.to) !== view.state.doc.textBetween(other.lo, other.hi)) return false;
+    }
     const append = action === "split" && !item && $head.pos === $head.end();
     const title = r.origin === "q2-title";
     const after = append && (title ? q2TitleParagraph(snapshot.texts[file], r) : paragraphAfter(snapshot, file, offset));
-    if (title && !after) return;
+    if (title && !after) return false;
     if (action !== "split" && !item) {
       const neighbor = action === "next" ? $head.after() + 1 : $head.before() - 1;
-      if (hit(neighbor, neighbor)?.origin === "q2-title") return;
+      if (hit(neighbor, neighbor)?.origin === "q2-title") return false;
     }
     const plan = after ? { changes: [{ from: after.at, to: after.at, insert: after.insert, expected: "" }],
       source: snapshot.texts[file].slice(0, after.at) + after.insert + snapshot.texts[file].slice(after.at),
       caret: after.caret } : structure(snapshot, file, offset, action);
-    if (!plan) return;
+    if (!plan) return false;
     const tr = view.state.tr;
     let pos, caret = plan.caret;
     if (plan.result === "paragraph") {
-      if (!item || $head.node(2).childCount !== 1) return;
+      if (!item || $head.node(2).childCount !== 1) return false;
       const range = $head.blockRange($head, parent => parent.type === schema.nodes.li);
-      if (!range) return;
+      if (!range) return false;
       tr.lift(range, 0);
       pos = tr.mapping.map($head.pos);
     } else if (action === "split") {
@@ -805,22 +815,22 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
         if (before) caret = change.from;
       }
     } else {
-      if (item) return;
+      if (item) return false;
       const at = action === "next" ? $head.after() : $head.before();
       const { nodeBefore, nodeAfter } = tr.doc.resolve(at);
       if (plan.result === "mergeList") {
-        if (!nodeBefore || $head.parent.content.size || !["ul", "ol"].includes(nodeBefore.type.name)) return;
+        if (!nodeBefore || $head.parent.content.size || !["ul", "ol"].includes(nodeBefore.type.name)) return false;
         tr.delete(at, $head.after());
         const next = tr.doc.resolve(at).nodeAfter;
         if (next?.type === nodeBefore.type) tr.join(at);
         pos = at - 3;
       } else {
-        if (!nodeBefore?.isTextblock || !nodeAfter?.isTextblock) return;
+        if (!nodeBefore?.isTextblock || !nodeAfter?.isTextblock) return false;
         tr.join(at);
         pos = at - 1;
       }
     }
-    if (pos < 0 || !tr.doc.resolve(pos).parent.isTextblock) return;
+    if (pos < 0 || !tr.doc.resolve(pos).parent.isTextblock) return false;
     tr.setSelection(TextSelection.create(tr.doc, pos));
     const native = new StepMap(plan.changes.flatMap(c => [c.from, c.to - c.from, c.insert.length]));
     const mapped = [];
@@ -839,8 +849,8 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
         marks: [schema.mark("run", { id: 0 })], origin: "literal" });
       mapped.sort((a,b) => a.lo - b.lo);
     }
-    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === caret)) return;
-    if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return;
+    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === caret)) return false;
+    if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return false;
     intervals = mapped;
     jumps = jumps.map(j => {
       if (!j || j.file !== file) return j;
@@ -849,8 +859,11 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     });
     snapshot.texts[file] = plan.source;
     pending = lastEscape = null;
-    localCaret = { file, offset: caret };
+    // Compilers omit the new empty block, so even a partial projection has to
+    // stay until something is typed into it.
+    localCaret = { file, offset: caret, keep: !tr.selection.$head.parent.content.size };
     view.updateState(view.state.apply(tr.scrollIntoView()));
+    return true;
   }
   function deleteTransformedGlyph() {
     const selection = view.state.selection, head = selection.$head;
@@ -1323,6 +1336,13 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
         [a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return null;
     return () => view.state === state && edit(from, to, "");
   }
+  function structuralKey(action) {
+    const { doc, selection } = view.state;
+    // There is nothing to join at either end of the document.
+    if ((action === "join" && selection.head === Selection.atStart(doc).head) ||
+        (action === "next" && selection.head === Selection.atEnd(doc).head)) return;
+    if (!boundaryEdit(action)) onEditRejected?.({ reason: "pm_edit_not_applied" });
+  }
   const input = new Plugin({
     view: () => ({ update(current, previous) {
       if (!current.state.selection.eq(previous.selection) || current.state.storedMarks !== previous.storedMarks) onSelect?.();
@@ -1349,10 +1369,10 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       }
       const cluster = empty && key === "backspace" && compoundBefore($head);
       if (cluster) edit($head.pos - cluster, $head.pos, "");
-      else if (key === "enter") boundaryEdit("split");
+      else if (key === "enter") structuralKey("split");
       else if (empty && key === "backspace" && deleteTransformedGlyph()) return true;
-      else if (empty && key === "backspace" && !$head.parentOffset) boundaryEdit("join");
-      else if (empty && key === "delete" && $head.pos === $head.end()) boundaryEdit("next");
+      else if (empty && key === "backspace" && !$head.parentOffset) structuralKey("join");
+      else if (empty && key === "delete" && $head.pos === $head.end()) structuralKey("next");
       else return false;
       return true;
     },
@@ -1450,17 +1470,35 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     event.stopPropagation();
     onHistory?.(event.inputType === "historyUndo" ? -1 : 1);
   }
+  // While locked, only typed text and Backspace over it can be queued. Every
+  // other edit is refused here so that none disappears from the middle.
   function lockedInput(event) {
-    if (!locked || event.isComposing || event.inputType !== "insertText" || typeof event.data !== "string" ||
-        !event.data || /[\r\n]/.test(event.data)) return;
-    const selection = getSelection();
+    if (!locked || event.isComposing || /^history/.test(event.inputType)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    onLockedInput?.(event.data, selection);
+    flushPendingSelection(view);
+    if (event.inputType === "insertText" && event.data && !/[\r\n]/.test(event.data)) onLockedInput?.(event.data);
+    else if (event.inputType === "deleteContentBackward") onLockedBackspace?.();
+    else onEditRejected?.({ reason: "locked" });
+  }
+  function lockedKey(event) {
+    const mod = event.ctrlKey || event.metaKey;
+    if (!locked || event.isComposing || !["Enter", "Backspace", "Delete"].includes(event.key) ||
+        (mod && event.key === "Enter")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    flushPendingSelection(view);
+    if (event.key === "Backspace" && !mod && !event.altKey) onLockedBackspace?.();
+    else onEditRejected?.({ reason: "locked" });
+  }
+  function lockedPaste() {
+    if (locked) onEditRejected?.({ reason: "locked" });
   }
   view.dom.addEventListener("keydown", historyKey, true);
   view.dom.addEventListener("beforeinput", historyInput, true);
   view.dom.addEventListener("beforeinput", lockedInput, true);
+  view.dom.addEventListener("keydown", lockedKey, true);
+  view.dom.addEventListener("paste", lockedPaste, true);
   function lock() {
     if (disposed) return;
     localCaret = lastEscape = null;
@@ -1481,7 +1519,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     // Compilers can trim a final space or transform a quote. Replacing PM
     // then moves the next keystroke to an earlier position. Keep the
     // verified local ranges until the compiler represents that caret.
-    if (!locked && !partial && localCaret && saved?.file === localCaret.file &&
+    if (!locked && (!partial || localCaret?.keep) && localCaret && saved?.file === localCaret.file &&
         saved.anchor === saved.head && saved.head === localCaret.offset &&
         locate(saved.file, saved.head, projection.intervals) == null &&
         identity(snapshot) === identity(project)) return 0;
@@ -1607,6 +1645,8 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       view.dom.removeEventListener("keydown", historyKey, true);
       view.dom.removeEventListener("beforeinput", historyInput, true);
       view.dom.removeEventListener("beforeinput", lockedInput, true);
+      view.dom.removeEventListener("keydown", lockedKey, true);
+      view.dom.removeEventListener("paste", lockedPaste, true);
       view.destroy();
     } };
 }
