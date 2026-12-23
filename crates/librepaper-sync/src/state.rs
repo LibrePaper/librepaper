@@ -433,22 +433,16 @@ pub trait StateStore: Send + Sync {
     }
 }
 
-/// The branch a repository's work tree is on, which may have no commit yet.
-/// Detached HEAD is an error.
-pub fn current_branch(dir: &Path) -> Result<String, Error> {
-    Git::at(dir).branch()
-}
-
 const STATE_REF: &str = "refs/librepaper/state";
 
 /// The state as a blob that `refs/librepaper/state` points at.
-pub struct GitRefStore {
+pub(crate) struct GitRefStore {
     git: Git,
 }
 
 impl GitRefStore {
     /// The store for `dir` when it is the top level of a git work tree.
-    pub fn open(dir: &Path) -> Option<GitRefStore> {
+    pub(crate) fn open(dir: &Path) -> Option<GitRefStore> {
         Git::toplevel(dir).map(|git| GitRefStore { git })
     }
 }

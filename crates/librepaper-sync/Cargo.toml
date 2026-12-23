@@ -21,11 +21,8 @@ reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true
-sha2.workspace = true
-hex.workspace = true
-# Text diffs, and the walk that honours .gitignore.
+# The walk that honours .gitignore.
 ignore.workspace = true
-# Paths are compared in the form the server stores them.
 # The scratch index a version commit is built in.
 tempfile.workspace = true
 # A file the web deleted goes to the operating system trash.

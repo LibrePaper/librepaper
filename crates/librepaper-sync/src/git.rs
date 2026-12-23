@@ -70,7 +70,7 @@ pub(crate) struct Output {
 /// Refuses a merge that would replace an ignored, untracked file in `dir`.
 /// Git's `--no-overwrite-ignore` does not protect these files in every merge
 /// shape, so check the incoming tree explicitly before merging.
-pub fn check_merge_ignored(dir: &Path, incoming_commit: &str) -> Result<(), Error> {
+pub(crate) fn check_merge_ignored(dir: &Path, incoming_commit: &str) -> Result<(), Error> {
     let git = Git::at(dir);
     let ignored = git.read(&[
         "ls-files",

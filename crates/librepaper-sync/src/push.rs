@@ -15,7 +15,7 @@ use crate::link::Link;
 use crate::pull::settle;
 use crate::rules::Rules;
 use crate::state::{PendingPush, Pushed, State, StateStore};
-use crate::walk::{compare, scan, scan_commit, Local, LocalChanges, Scan};
+use crate::walk::{compare, scan, Local, LocalChanges, Scan};
 use crate::Error;
 
 /// How many pushed versions a state remembers until a pull meets them.
@@ -31,21 +31,9 @@ pub struct PushOptions {
     /// Who made the change, as git would say it. The account behind the
     /// credentials is recorded beside it.
     pub author: Option<String>,
-    /// Paths the push leaves out, as if the directory did not hold them: exact
-    /// paths, and directories with everything in them, relative to the
-    /// directory with `/` between the parts. A file the caller makes in the
-    /// directory that is not part of the project, such as a local render's
-    /// output, goes here.
-    pub exclude: Vec<String>,
     /// In a repository, the branch to sync. An unbound repository needs it on
     /// the first transfer; a bound one accepts only its own.
     pub branch: Option<String>,
-    /// A commit of the repository to send instead of the working tree, such as
-    /// `HEAD`. The files are read from that commit, so an edit saved since or
-    /// a file git does not track is never sent, and a file the commit no
-    /// longer holds is deleted on the web whatever the disk has. A directory
-    /// that is not a repository refuses it.
-    pub from_commit: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -443,39 +431,10 @@ pub async fn push(
     store: &dyn StateStore,
     options: &PushOptions,
 ) -> Result<PushOutcome, Error> {
-    push_inner(client, dir, store, options, None).await
-}
-
-/// Sends only the committed source and checked project snapshot that were approved.
-pub async fn push_reviewed(
-    client: &Client,
-    dir: &Path,
-    store: &dyn StateStore,
-    options: &PushOptions,
-    revision: &str,
-    deletions: &[String],
-) -> Result<PushOutcome, Error> {
-    let reviewed = Reviewed {
-        revision,
-        deletions,
-    };
-    push_inner(client, dir, store, options, Some(reviewed)).await
-}
-
-async fn push_inner(
-    client: &Client,
-    dir: &Path,
-    store: &dyn StateStore,
-    options: &PushOptions,
-    reviewed: Option<Reviewed<'_>>,
-) -> Result<PushOutcome, Error> {
     let mut state = store.load()?.ok_or(Error::NotLinked)?;
     if store.repository().is_none() {
         state.bind_directory(dir)?;
         crate::pull::recover_folder_step(dir, store, &mut state)?;
-    }
-    if reviewed.is_some() {
-        state.refuse_while_pending()?;
     }
     let git = store.repository().map(Git::at);
     // A merge that stopped with conflicts leaves markers in the files.
@@ -508,9 +467,7 @@ async fn push_inner(
             store.save(&state)?;
         }
     }
-    // The commit a push from a commit reads. The pending push records this
-    // one, not whatever HEAD is once the network has answered.
-    let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
+    let found = scan(dir, &rules, git.as_ref())?;
     let previous = (state.uncertain.clone(), state.legacy.clone());
     state.mark_uncertain(found.unavailable(dir, state.files.keys()));
     let refused: Vec<String> = state
@@ -524,13 +481,7 @@ async fn push_inner(
     if previous != (state.uncertain.clone(), state.legacy.clone()) {
         store.save(&state)?;
     }
-    let changes = sync_changes(
-        dir,
-        &state,
-        &found,
-        git.as_ref(),
-        options.from_commit.is_some(),
-    )?;
+    let changes = sync_changes(dir, &state, &found, git.as_ref())?;
     if let Some(git) = &git {
         let unverified = state.legacy.len();
         trust_recorded_commit(git, &mut state, &changes);
@@ -568,7 +519,6 @@ async fn push_inner(
         found: &found,
         changes: &changes,
         bases: &bases,
-        commit: source_commit,
         agreed: None,
     };
     let context = PushContext {
@@ -577,10 +527,7 @@ async fn push_inner(
         store,
         options,
     };
-    match context
-        .send(&mut state, source, reviewed, || Ok(()))
-        .await?
-    {
+    match context.send(&mut state, source, None, || Ok(())).await? {
         PushOutcome::Nothing => Ok(settled.unwrap_or(PushOutcome::Nothing)),
         outcome => Ok(outcome),
     }
@@ -591,7 +538,6 @@ struct PushSource<'a> {
     found: &'a Scan,
     changes: &'a LocalChanges,
     bases: &'a BTreeMap<String, String>,
-    commit: Option<String>,
     /// The records the baseline takes for the paths sent, where they are not
     /// what was sent.
     agreed: Option<&'a BTreeMap<String, FileRecord>>,
@@ -655,7 +601,6 @@ impl PushContext<'_> {
             found,
             changes: &changes,
             bases: &web.texts,
-            commit: None,
             agreed: transfer.agreed,
         };
         let reviewed = Reviewed {
@@ -742,11 +687,10 @@ impl PushContext<'_> {
                 request,
                 upsert_files,
                 deleted_paths: source.changes.deleted.clone(),
-                commit: source.commit.clone().or_else(|| {
-                    self.store
-                        .repository()
-                        .and_then(|root| Git::at(root).rev("HEAD"))
-                }),
+                commit: self
+                    .store
+                    .repository()
+                    .and_then(|root| Git::at(root).rev("HEAD")),
             };
             // Saved before the post, so an answer that never arrives can be settled
             // by the next push. When the save fails nothing has been sent.
@@ -789,32 +733,6 @@ pub async fn retry_pending(
         .map(Some)
 }
 
-/// Reads the files a push or its plan looks at: the working tree, or the
-/// commit `options.from_commit` names. Returns the scan and that commit.
-fn scan_source(
-    dir: &Path,
-    rules: &Rules,
-    git: Option<&Git>,
-    options: &PushOptions,
-) -> Result<(Scan, Option<String>), Error> {
-    match &options.from_commit {
-        Some(commit) => {
-            let git = git.ok_or_else(|| {
-                Error::Invalid(
-                    "a push from a commit needs a git repository, and this directory is a plain folder"
-                        .into(),
-                )
-            })?;
-            let commit = git.rev(commit).ok_or_else(|| {
-                Error::Invalid(format!("{commit} is not a commit in this repository"))
-            })?;
-            let found = scan_commit(git, &commit, rules, &options.exclude)?;
-            Ok((found, Some(commit)))
-        }
-        None => Ok((scan(dir, rules, git, &options.exclude)?, None)),
-    }
-}
-
 /// The text each edited file was last agreed on, read from the project, and
 /// the edited files whose project text is no longer what was recorded.
 async fn read_bases(
@@ -844,118 +762,6 @@ async fn read_bases(
         }
     }
     Ok((bases, moved))
-}
-
-/// One file a push would send.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlannedChange {
-    pub path: String,
-    /// `"added"`, `"modified"`, `"deleted"` or `"renamed"` (the path is the new one).
-    pub change: String,
-}
-
-/// The files `push` would send now, from the same inputs. Sends nothing and
-/// saves nothing: a push left pending is not settled, and the branch is
-/// checked but not bound.
-pub async fn plan(
-    client: &Client,
-    dir: &Path,
-    store: &dyn StateStore,
-    options: &PushOptions,
-) -> Result<Vec<PlannedChange>, Error> {
-    let mut state = store.load()?.ok_or(Error::NotLinked)?;
-    if store.repository().is_none() {
-        state.bind_directory(dir)?;
-        if state.folder_step.is_some() {
-            return Err(Error::Invalid(
-                "run pull to recover the interrupted folder transfer".into(),
-            ));
-        }
-    }
-    let git = store.repository().map(Git::at);
-    if let Some(git) = &git {
-        if git.succeeds(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
-            || !git.unmerged()?.is_empty()
-        {
-            return Err(Error::Merging);
-        }
-    }
-    state.pin_branch(store.repository(), options.branch.as_deref())?;
-    let rules = client.rules().await?;
-    state.pin_branch(store.repository(), None)?;
-    if let Some(git) = &git {
-        settle(git, &mut state);
-    }
-    let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
-    state.trust_legacy(|path, record| found.holds(path, record));
-    let changes = sync_changes(
-        dir,
-        &state,
-        &found,
-        git.as_ref(),
-        options.from_commit.is_some(),
-    )?;
-    if let Some(git) = &git {
-        trust_recorded_commit(git, &mut state, &changes);
-    }
-    let unknown = uncertain_changes(&state, &changes);
-    if !unknown.is_empty() {
-        return Err(Error::MustCompare(unknown));
-    }
-    if changes.is_empty() {
-        return Ok(Vec::new());
-    }
-    validate_sync_metadata(options)?;
-    if !changes.added.is_empty() && found.files.len() > rules.max_files {
-        return Err(too_many(&rules, found.files.len()));
-    }
-    let slug = state.link.slug.clone();
-    let (bases, _) = read_bases(client, &slug, &state, &found, &changes).await?;
-    let renames = find_renames(&state.files, &found, &changes);
-    let mut planned = Vec::new();
-    let mut add = |path: &String, change: &str| {
-        planned.push(PlannedChange {
-            path: path.clone(),
-            change: change.to_string(),
-        });
-    };
-    for (_, to) in &renames {
-        add(to, "renamed");
-    }
-    for path in changes
-        .added
-        .iter()
-        .filter(|path| !renames.iter().any(|(_, to)| to == *path))
-    {
-        add(path, "added");
-    }
-    for path in &changes.changed {
-        let file = &found.files[path];
-        if !state.files.contains_key(path) {
-            continue;
-        }
-        if file.kind == Kind::Text {
-            // A text file with no patch to send is not part of the push. One
-            // the project moved is refused by the push, and listed here.
-            if let Some(base) = bases.get(path) {
-                if diff::patches(path, base, file.text.as_deref().unwrap_or_default()).is_empty() {
-                    continue;
-                }
-            }
-        }
-        add(path, "modified");
-    }
-    for path in changes
-        .deleted
-        .iter()
-        .filter(|path| !renames.iter().any(|(from, _)| from == *path))
-    {
-        if state.files.contains_key(path) {
-            add(path, "deleted");
-        }
-    }
-    planned.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(planned)
 }
 
 /// Whether a refusal is an older server's answer to a body it could not
@@ -1015,13 +821,11 @@ fn upload_list(found: &Scan, rules: &Rules) -> Result<Vec<(String, Vec<u8>)>, Er
 }
 
 /// Creates a web project from the directory and links the directory to it.
-/// Paths in `exclude` (see `PushOptions`) are not sent.
 pub async fn publish(
     client: &Client,
     dir: &Path,
     store: &dyn StateStore,
     title: &str,
-    exclude: &[String],
 ) -> Result<Link, Error> {
     if store.load()?.is_some() {
         return Err(Error::Invalid(
@@ -1030,7 +834,7 @@ pub async fn publish(
     }
     let rules = client.rules().await?;
     let git = store.repository().map(Git::at);
-    let found = scan(dir, &rules, git.as_ref(), exclude)?;
+    let found = scan(dir, &rules, git.as_ref())?;
     let sent = upload_list(&found, &rules)?;
     let slug = client.publish(title, &sent).await?;
     let link = Link::at(client.site(), slug.clone());
@@ -1099,7 +903,6 @@ fn sync_changes(
     state: &State,
     found: &Scan,
     git: Option<&Git>,
-    from_commit: bool,
 ) -> Result<LocalChanges, Error> {
     let mut changes = compare(dir, &state.files, found);
     // Legacy Git state can contain paths it never imported or sent.
@@ -1109,7 +912,7 @@ fn sync_changes(
     // A scan can name a previously synced path as deleted even when the
     // current checkout leaves that path out of sync. Check exclusions against
     // deletion candidates directly: ignored and -librepaper paths need not
-    // be present in the selected commit or on disk to carry those rules.
+    // be present on disk to carry those rules.
     if let Some(git) = git {
         let ignored = git.ignored(&changes.deleted)?;
         let unset = git.unset_librepaper(&changes.deleted)?;
@@ -1117,11 +920,9 @@ fn sync_changes(
             .deleted
             .retain(|path| !ignored.contains(path) && !unset.contains(path));
     }
-    if !from_commit {
-        if let Some(git) = git {
-            let sparse = git.skip_worktree(&changes.deleted)?;
-            changes.deleted.retain(|path| !sparse.contains(path));
-        }
+    if let Some(git) = git {
+        let sparse = git.skip_worktree(&changes.deleted)?;
+        changes.deleted.retain(|path| !sparse.contains(path));
     }
     if git.is_none() && !changes.deleted.is_empty() && found.files.is_empty() {
         return Err(Error::Invalid(
@@ -1129,61 +930,6 @@ fn sync_changes(
         ));
     }
     Ok(changes)
-}
-
-/// How many synced files differ from what the project last agreed on. Reads
-/// the directory and nothing else. Paths in `exclude` (see `PushOptions`) are
-/// not counted.
-pub fn changes_here(
-    dir: &Path,
-    state: &State,
-    rules: &Rules,
-    exclude: &[String],
-) -> Result<usize, Error> {
-    let git = Git::toplevel(dir);
-    let found = scan(dir, rules, git.as_ref(), exclude)?;
-    let changes = sync_changes(dir, state, &found, git.as_ref(), false)?;
-    Ok(changes.count())
-}
-
-/// Whether the project has something this directory has not taken in: a named
-/// version past `pulled`, or accepted files that differ from the ones the
-/// state represents. The project's files are read only when its head identity
-/// differs from the recorded one. A read that finds nothing new records the
-/// identity in `store`, so the next check is cheap.
-pub async fn web_changed(
-    client: &Client,
-    store: &dyn StateStore,
-    state: &State,
-) -> Result<bool, Error> {
-    let page = client.labels(&state.link.slug, true, 1, None).await?;
-    let named = page.labels.first().is_some_and(|label| match state.pulled {
-        Some(pulled) => label.sequence > pulled,
-        None => true,
-    });
-    if named {
-        return Ok(true);
-    }
-    if page.head.is_some() && page.head == state.web_head {
-        return Ok(false);
-    }
-    let rules = client.rules().await?;
-    let mut current = client.head(&state.link.slug).await?;
-    current.retain_synced(&rules);
-    // A fetch not yet merged is what the directory is about to agree with.
-    let recorded = match &state.fetched {
-        Some(fetched) => &fetched.files,
-        None => &state.files,
-    };
-    if current.files != *recorded {
-        return Ok(true);
-    }
-    if page.head.is_some() {
-        let mut seen = state.clone();
-        seen.web_head = page.head;
-        store.save(&seen)?;
-    }
-    Ok(false)
 }
 
 /// The latest commit of a repository, as a push's default message and author.
@@ -1275,7 +1021,7 @@ mod tests {
         write(dir.path(), "fig/new.png", b"new-figure");
         write(dir.path(), "fig/changed.png", b"after");
         write(dir.path(), "same.tex", b"same\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([
             (
                 "edited.tex".to_string(),
@@ -1352,7 +1098,7 @@ mod tests {
     fn a_line_ending_only_edit_sends_nothing() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "a.tex", b"one\r\ntwo\r\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([("a.tex".to_string(), record(Kind::Text, b"one\ntwo\n"))]);
         let changes = compare(dir.path(), &recorded, &found);
         assert!(changes.is_empty(), "the hashes are of the LF text");
@@ -1363,7 +1109,7 @@ mod tests {
     #[test]
     fn a_deleted_asset_needs_no_dependency() {
         let dir = tempfile::tempdir().unwrap();
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([("fig/a.png".to_string(), record(Kind::Asset, b"x"))]);
         let changes = compare(dir.path(), &recorded, &found);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
@@ -1376,7 +1122,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "new.tex", b"same\n");
         write(dir.path(), "kept.tex", b"kept\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([
             ("old.tex".to_string(), record(Kind::Text, b"same\n")),
             ("kept.tex".to_string(), record(Kind::Text, b"kept\n")),
@@ -1411,7 +1157,7 @@ mod tests {
     fn a_renamed_and_edited_file_is_still_a_delete_and_a_create() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "new.tex", b"alpha\nbeta\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([("old.tex".to_string(), record(Kind::Text, b"alpha\n"))]);
         let changes = compare(dir.path(), &recorded, &found);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
@@ -1432,7 +1178,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "a.tex", b"same\n");
         write(dir.path(), "b.tex", b"same\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::from([
             ("x.tex".to_string(), record(Kind::Text, b"same\n")),
             ("y.tex".to_string(), record(Kind::Text, b"same\n")),
@@ -1453,7 +1199,7 @@ mod tests {
     fn a_push_without_a_rename_sends_no_rename_key() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "new.tex", b"fresh\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let recorded = BTreeMap::new();
         let changes = compare(dir.path(), &recorded, &found);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
@@ -1467,7 +1213,7 @@ mod tests {
         write(dir.path(), ".gitignore", b"refs.bib\n");
         write(dir.path(), "main.tex", b"main\n");
         write(dir.path(), "refs.bib", b"@book{}\n");
-        let found = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let mut recorded = BTreeMap::from([
             ("main.tex".to_string(), record(Kind::Text, b"main\n")),
             ("refs.bib".to_string(), record(Kind::Text, b"@book{}\n")),
@@ -1496,16 +1242,20 @@ mod tests {
         write(dir.path(), "fig/new.png", b"new-figure");
         let recorded = BTreeMap::from([("main.tex".to_string(), record(Kind::Text, b"main\n"))]);
 
-        let listed = scan(dir.path(), &Rules::default(), None, &[]).unwrap();
+        let listed = scan(dir.path(), &Rules::default(), None).unwrap();
         let changes = compare(dir.path(), &recorded, &listed);
         assert_eq!(
             changes.added,
             ["fig/new.png", "main.pdf", "main_files/libs/x.css"],
-            "without the exclusion the render's files are a push"
+            "without the ignore file the render's files are a push"
         );
 
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        let found = scan(dir.path(), &Rules::default(), None, &exclude).unwrap();
+        write(
+            dir.path(),
+            ".librepaperignore",
+            b"/main.pdf\n/main_files/\n",
+        );
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
         let changes = compare(dir.path(), &recorded, &found);
         assert_eq!(changes.added, ["fig/new.png"]);
         let plan = plan_change(&recorded, &found, &changes, &BTreeMap::new(), true);
@@ -1527,8 +1277,8 @@ mod tests {
         write(dir.path(), "main.pdf", b"%PDF rendered");
         write(dir.path(), "main_files/libs/x.css", b"body {}\n");
         let rules = Rules::default();
-        let paths = |exclude: &[String]| -> Vec<String> {
-            let found = scan(dir.path(), &rules, None, exclude).unwrap();
+        let paths = || -> Vec<String> {
+            let found = scan(dir.path(), &rules, None).unwrap();
             upload_list(&found, &rules)
                 .unwrap()
                 .into_iter()
@@ -1536,7 +1286,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            paths(&[]),
+            paths(),
             [
                 "chapters/one.tex",
                 "main.pdf",
@@ -1544,11 +1294,15 @@ mod tests {
                 "main_files/libs/x.css"
             ]
         );
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        assert_eq!(paths(&exclude), ["chapters/one.tex", "main.tex"]);
+        write(
+            dir.path(),
+            ".librepaperignore",
+            b"/main.pdf\n/main_files/\n",
+        );
+        assert_eq!(paths(), ["chapters/one.tex", "main.tex"]);
 
         // The bytes sent are the files' own.
-        let found = scan(dir.path(), &rules, None, &exclude).unwrap();
+        let found = scan(dir.path(), &rules, None).unwrap();
         let sent = upload_list(&found, &rules).unwrap();
         assert_eq!(sent[1], ("main.tex".to_string(), b"main\n".to_vec()));
     }
@@ -1562,33 +1316,9 @@ mod tests {
         state
             .files
             .insert("private/gone.tex".into(), record(Kind::Text, b"old"));
-        let changes = changes_here(dir.path(), &state, &Rules::default(), &[]).unwrap();
-        assert_eq!(changes, 0);
-    }
-
-    #[test]
-    fn the_changes_here_leave_out_what_the_caller_excludes() {
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "main.tex", b"main\n");
-        write(dir.path(), "main.pdf", b"%PDF rendered");
-        write(dir.path(), "main_files/libs/x.css", b"body {}\n");
-        let mut state = State::new(Link::parse("https://app.librepaper.org/docs/paper").unwrap());
-        state.files = BTreeMap::from([("main.tex".to_string(), record(Kind::Text, b"main\n"))]);
-        let rules = Rules::default();
-
-        assert_eq!(changes_here(dir.path(), &state, &rules, &[]).unwrap(), 2);
-        let exclude = ["main.pdf".to_string(), "main_files".to_string()];
-        assert_eq!(
-            changes_here(dir.path(), &state, &rules, &exclude).unwrap(),
-            0
-        );
-
-        // A real edit is still counted beside them.
-        write(dir.path(), "main.tex", b"edited\n");
-        assert_eq!(
-            changes_here(dir.path(), &state, &rules, &exclude).unwrap(),
-            1
-        );
+        let found = scan(dir.path(), &Rules::default(), None).unwrap();
+        let changes = sync_changes(dir.path(), &state, &found, None).unwrap();
+        assert!(changes.is_empty(), "{changes:?}");
     }
 
     #[test]
@@ -1668,9 +1398,7 @@ mod tests {
         let options = PushOptions {
             message: "Edits".into(),
             author: None,
-            exclude: Vec::new(),
             branch: None,
-            from_commit: None,
         };
         let outcome = push(&client, dir.path(), &store, &options).await;
         assert!(matches!(outcome, Err(Error::Merging)), "{outcome:?}");
@@ -1682,9 +1410,7 @@ mod tests {
         PushOptions {
             message: "Edits".into(),
             author: None,
-            exclude: Vec::new(),
             branch: branch.map(str::to_string),
-            from_commit: None,
         }
     }
 
@@ -1794,49 +1520,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_plan_lists_what_a_push_would_send_and_sends_nothing() {
+    async fn a_push_leaves_excluded_missing_paths_out_and_sends_deletions() {
         let server = Fake::start().await;
-        server.set_current(fake::files(&[("a.tex", "one\n"), ("gone.tex", "bye\n")]));
-        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
-            return;
-        };
-        let mut state = store.load().unwrap().unwrap();
-        state.files = BTreeMap::from([
-            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
-            ("gone.tex".to_string(), record(Kind::Text, b"bye\n")),
-        ]);
-        store.save(&state).unwrap();
-        write(dir.path(), "a.tex", b"two\n");
-        write(dir.path(), "new.tex", b"fresh\n");
-        let client = server.client();
-
-        let planned = plan(&client, dir.path(), &store, &options(None))
-            .await
-            .unwrap();
-        let listed: Vec<(&str, &str)> = planned
-            .iter()
-            .map(|item| (item.path.as_str(), item.change.as_str()))
-            .collect();
-        assert_eq!(
-            listed,
-            [
-                ("a.tex", "modified"),
-                ("gone.tex", "deleted"),
-                ("new.tex", "added")
-            ]
-        );
-        assert!(server.posted().is_empty());
-        assert_eq!(store.load().unwrap().unwrap(), state);
-    }
-
-    #[tokio::test]
-    async fn a_plan_from_an_older_commit_leaves_excluded_missing_paths_out_but_lists_deletions() {
-        let server = Fake::start().await;
-        server.set_current(fake::files(&[("a.tex", "one\n"), ("gone.tex", "bye\n")]));
+        server.script(vec![accepted("l1", 1)]);
         let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
             return;
         };
-        let older = git.rev("HEAD").unwrap();
         write(dir.path(), "private.tex", b"secret\n");
         write(dir.path(), "ignored.tex", b"local\n");
         write(dir.path(), "gone.tex", b"bye\n");
@@ -1852,36 +1541,20 @@ mod tests {
         state.synced.extend(state.files.keys().cloned());
         store.save(&state).unwrap();
 
-        // The selected older commit predates both files. Current attributes
-        // still leave private.tex out of sync, while gone.tex is an intended
-        // deletion. The working tree has the same intended deletions.
+        // Current attributes leave private.tex out of sync and git ignores
+        // ignored.tex, while gone.tex is an intended deletion.
         write(dir.path(), ".gitattributes", b"private.tex -librepaper\n");
         write(dir.path(), ".gitignore", b"ignored.tex\n");
         std::fs::remove_file(dir.path().join("private.tex")).unwrap();
         std::fs::remove_file(dir.path().join("ignored.tex")).unwrap();
         std::fs::remove_file(dir.path().join("gone.tex")).unwrap();
-        let commit_options = PushOptions {
-            from_commit: Some(older),
-            ..options(Some("main"))
-        };
-        let planned = plan(&server.client(), dir.path(), &store, &commit_options)
-            .await
-            .unwrap();
-        let listed: Vec<(&str, &str)> = planned
-            .iter()
-            .map(|item| (item.path.as_str(), item.change.as_str()))
-            .collect();
-        assert_eq!(listed, [("gone.tex", "deleted")]);
 
-        let working_tree = plan(&server.client(), dir.path(), &store, &options(None))
-            .await
-            .unwrap();
-        let working_listed: Vec<(&str, &str)> = working_tree
-            .iter()
-            .map(|item| (item.path.as_str(), item.change.as_str()))
-            .collect();
-        assert_eq!(working_listed, [("gone.tex", "deleted")]);
-        assert!(server.posted().is_empty());
+        let sent = push(&server.client(), dir.path(), &store, &options(None)).await;
+        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
+        let posted = server.posted();
+        let delete = posted[0]["change"]["delete"].as_array().unwrap();
+        assert_eq!(delete.len(), 1, "{posted:?}");
+        assert_eq!(delete[0]["path"], "gone.tex");
     }
 
     #[tokio::test]
@@ -2403,89 +2076,12 @@ mod tests {
         assert!(matches!(outcome, Err(Error::PendingPush)), "{outcome:?}");
         assert_eq!(store.load().unwrap(), Some(state));
     }
-    // ------------------------------------------------------- web_changed
 
     fn records(entries: &[(&str, &str)]) -> BTreeMap<String, FileRecord> {
         entries
             .iter()
             .map(|(path, text)| (path.to_string(), record(Kind::Text, text.as_bytes())))
             .collect()
-    }
-
-    #[tokio::test]
-    async fn an_unchanged_head_answers_without_reading_the_project() {
-        let home = tempfile::tempdir().unwrap();
-        let store = FileStore::for_dir(home.path(), home.path());
-        let fake = Fake::start().await;
-        fake.name(1, fake::files(&[("a.tex", "one\n")]));
-        fake.set_current(fake::files(&[("a.tex", "unnamed\n")]));
-        fake.set_head(Some("h1"));
-        let mut state = State::new(fake.link());
-        state.pulled = Some(1);
-        state.files = records(&[("a.tex", "one\n")]);
-        state.web_head = Some("h1".into());
-
-        assert!(!web_changed(&fake.client(), &store, &state).await.unwrap());
-        assert_eq!(fake.count("/project"), 0);
-    }
-
-    #[tokio::test]
-    async fn an_unnamed_accepted_edit_is_a_web_change() {
-        let home = tempfile::tempdir().unwrap();
-        let store = FileStore::for_dir(home.path(), home.path());
-        let fake = Fake::start().await;
-        fake.name(1, fake::files(&[("a.tex", "one\n")]));
-        fake.set_current(fake::files(&[("a.tex", "unnamed\n")]));
-        fake.set_head(Some("h2"));
-        let mut state = State::new(fake.link());
-        state.pulled = Some(1);
-        state.files = records(&[("a.tex", "one\n")]);
-        state.web_head = Some("h1".into());
-
-        assert!(web_changed(&fake.client(), &store, &state).await.unwrap());
-        assert_eq!(store.load().unwrap(), None, "nothing is recorded as seen");
-    }
-
-    #[tokio::test]
-    async fn a_moved_head_over_the_same_files_is_recorded_and_not_read_again() {
-        let home = tempfile::tempdir().unwrap();
-        let store = FileStore::for_dir(home.path(), home.path());
-        let fake = Fake::start().await;
-        fake.name(1, fake::files(&[("a.tex", "one\r\n")]));
-        fake.set_current(fake::files(&[("a.tex", "one\r\n")]));
-        fake.set_head(Some("h2"));
-        let mut state = State::new(fake.link());
-        state.pulled = Some(1);
-        state.files = records(&[("a.tex", "one\n")]);
-        state.web_head = None;
-        store.save(&state).unwrap();
-
-        assert!(!web_changed(&fake.client(), &store, &state).await.unwrap());
-        assert_eq!(fake.count("/project"), 1);
-        let state = store.load().unwrap().unwrap();
-        assert_eq!(state.web_head.as_deref(), Some("h2"));
-
-        assert!(!web_changed(&fake.client(), &store, &state).await.unwrap());
-        assert_eq!(fake.count("/project"), 1);
-    }
-
-    #[tokio::test]
-    async fn a_pending_fetch_is_what_the_current_files_are_compared_with() {
-        let home = tempfile::tempdir().unwrap();
-        let store = FileStore::for_dir(home.path(), home.path());
-        let fake = Fake::start().await;
-        fake.name(1, fake::files(&[("a.tex", "two\n")]));
-        fake.set_current(fake::files(&[("a.tex", "two\n")]));
-        fake.set_head(Some("h2"));
-        let mut state = State::new(fake.link());
-        state.pulled = Some(1);
-        state.files = records(&[("a.tex", "one\n")]);
-        state.fetched = Some(crate::state::Fetched {
-            commit: "c".into(),
-            files: records(&[("a.tex", "two\n")]),
-        });
-
-        assert!(!web_changed(&fake.client(), &store, &state).await.unwrap());
     }
 
     #[tokio::test]
@@ -2523,9 +2119,7 @@ mod tests {
         let options = PushOptions {
             message: "Edits".into(),
             author: None,
-            exclude: Vec::new(),
             branch: None,
-            from_commit: None,
         };
         let outcome = push(&fake.client(), dir.path(), &store, &options)
             .await
@@ -2552,15 +2146,6 @@ mod tests {
         assert_eq!(fake.count("/project"), 1);
     }
 
-    // ------------------------------------------------------- push from a commit
-
-    fn from_head() -> PushOptions {
-        PushOptions {
-            from_commit: Some("HEAD".into()),
-            ..options(Some("main"))
-        }
-    }
-
     fn created(server: &Fake) -> Vec<(String, String)> {
         let posted = server.posted();
         let create = posted[0]["change"]["create"].as_array().unwrap();
@@ -2576,108 +2161,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_push_from_a_commit_sends_what_was_committed() {
-        let server = Fake::start().await;
-        server.script(vec![accepted("l1", 1)]);
-        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
-            return;
-        };
-        write(dir.path(), ".gitattributes", b"secret.tex -librepaper\n");
-        write(dir.path(), "secret.tex", b"private\n");
-        #[cfg(unix)]
-        std::os::unix::fs::symlink("a.tex", dir.path().join("link.tex")).unwrap();
-        commit_all(&git, "More");
-        // Saved after the commit: an edit and a file git does not track.
-        write(dir.path(), "a.tex", b"edited since\n");
-        write(dir.path(), "untracked.tex", b"never committed\n");
-
-        let sent = push(&server.client(), dir.path(), &store, &from_head()).await;
-        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
-        assert_eq!(
-            created(&server),
-            [("a.tex".to_string(), "one\n".to_string())]
-        );
-    }
-
-    #[tokio::test]
-    async fn a_push_from_a_commit_deletes_a_file_whose_deletion_was_committed() {
-        let server = Fake::start().await;
-        server.script(vec![accepted("l1", 1)]);
-        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
-            return;
-        };
-        write(dir.path(), "b.tex", b"two\n");
-        commit_all(&git, "Add b");
-        let mut state = store.load().unwrap().unwrap();
-        state.files = BTreeMap::from([
-            ("a.tex".to_string(), record(Kind::Text, b"one\n")),
-            ("b.tex".to_string(), record(Kind::Text, b"two\n")),
-        ]);
-        store.save(&state).unwrap();
-        std::fs::remove_file(dir.path().join("b.tex")).unwrap();
-        commit_all(&git, "Drop b");
-        // The copy stays in the folder, now untracked.
-        write(dir.path(), "b.tex", b"two\n");
-        assert!(dir.path().join("b.tex").exists());
-
-        let sent = push(&server.client(), dir.path(), &store, &from_head()).await;
-        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
-        let posted = server.posted();
-        let delete = posted[0]["change"]["delete"].as_array().unwrap();
-        assert_eq!(delete.len(), 1, "{posted:?}");
-        assert_eq!(delete[0]["path"], "b.tex");
-    }
-
-    #[tokio::test]
-    async fn a_push_from_an_older_commit_records_that_commit() {
-        let server = Fake::start().await;
-        server.script(vec![accepted("l1", 1)]);
-        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
-            return;
-        };
-        let mut state = store.load().unwrap().unwrap();
-        state.files = BTreeMap::from([("a.tex".to_string(), record(Kind::Text, b"one\n"))]);
-        store.save(&state).unwrap();
-        write(dir.path(), "b.tex", b"two\n");
-        let older = commit_all(&git, "Older");
-        write(dir.path(), "c.tex", b"three\n");
-        let newer = commit_all(&git, "Newer");
-
-        let options = PushOptions {
-            from_commit: Some("HEAD~1".into()),
-            ..options(Some("main"))
-        };
-        let sent = push(&server.client(), dir.path(), &store, &options).await;
-        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
-        let head = store.load().unwrap().unwrap().head;
-        assert_eq!(head.as_deref(), Some(older.as_str()));
-        assert_ne!(head.as_deref(), Some(newer.as_str()));
-        let paths: Vec<String> = created(&server).into_iter().map(|item| item.0).collect();
-        assert_eq!(paths, ["b.tex"]);
-    }
-
-    #[tokio::test]
-    async fn a_push_from_a_commit_leaves_out_a_committed_file_git_now_ignores() {
-        let server = Fake::start().await;
-        server.script(vec![accepted("l1", 1)]);
-        let Some((dir, git, store)) = on_main(server.link(), Some("main")) else {
-            return;
-        };
-        write(dir.path(), "private.tex", b"secret\n");
-        write(dir.path(), "shared.tex", b"open\n");
-        commit_all(&git, "Both");
-        write(dir.path(), ".gitignore", b"private.tex\n");
-        commit_all(&git, "Ignore private");
-
-        let sent = push(&server.client(), dir.path(), &store, &from_head()).await;
-        assert!(matches!(sent, Ok(PushOutcome::Pushed { .. })), "{sent:?}");
-        let paths: Vec<String> = created(&server).into_iter().map(|item| item.0).collect();
-        assert!(paths.contains(&"shared.tex".to_string()), "{paths:?}");
-        assert!(!paths.contains(&"private.tex".to_string()), "{paths:?}");
-    }
-
-    #[tokio::test]
-    async fn a_push_without_a_commit_still_sends_the_working_tree() {
+    async fn a_push_sends_the_working_tree() {
         let server = Fake::start().await;
         server.script(vec![accepted("l1", 1)]);
         let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
@@ -2849,23 +2333,6 @@ mod tests {
             "{outcome:?}"
         );
         assert!(store.load().unwrap().unwrap().pending.is_none());
-    }
-
-    #[tokio::test]
-    async fn a_push_from_a_commit_needs_a_repository() {
-        let dir = tempfile::tempdir().unwrap();
-        let home = tempfile::tempdir().unwrap();
-        let store = FileStore::for_dir(home.path(), dir.path());
-        let fake = Fake::start().await;
-        store.save(&State::new(fake.link())).unwrap();
-        write(dir.path(), "new.tex", b"mine\n");
-        let options = PushOptions {
-            from_commit: Some("HEAD".into()),
-            ..options(None)
-        };
-        let outcome = push(&fake.client(), dir.path(), &store, &options).await;
-        assert!(matches!(outcome, Err(Error::Invalid(_))), "{outcome:?}");
-        assert!(fake.posted().is_empty());
     }
 
     // ------------------------------------------------- a record from v0.0.105
