@@ -2806,6 +2806,7 @@ impl Sequencer {
                 }
             });
         }
+        drop(transient_reservation);
         Ok(Cache { doc, reservation })
     }
 

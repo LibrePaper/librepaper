@@ -635,6 +635,8 @@ try {
     // Back to the address the other scenarios use, already allowed.
     await ok("disconnect");
     await ok("connect", { url: ADDRESS });
+    // The first check records what both sides share, so the deletion shows as one.
+    assert.deepEqual((await ok("check")).rows, []);
     annPushes("Ann drops the page", {}, ["edge.md"]);
     await moves(await ok("check"), "toProject");
     assert.equal((await texts()).texts["edge.md"], undefined);
