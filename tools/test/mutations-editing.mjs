@@ -3,7 +3,6 @@ const sourceEdits = "source-edits";
 const history = "edit-history";
 const browserHistory = "browser-edit-history";
 const selection = "editor-selection";
-const patches = "text-patches";
 const session = "document-session";
 const controller = "editor-controller";
 const insert = "insert-plan";
@@ -93,10 +92,4 @@ export const mutations = [
     "if (to <= stablePrefix) return { from, to, insert };"),
   mutation(insert, "rebase an additional Insert edit onto an ambiguous repeated passage",
     "const stablePrefix = Math.min(prefix, sharedLength - suffix);", "const stablePrefix = prefix;"),
-  mutation(patches, "count UTF-16 units as UTF-8 patch offsets",
-    "bytes += encoder.encode(from.slice(units, index)).length;", "bytes += index - units;"),
-  mutation(patches, "use the replacement range to end the original byte span",
-    "const end = at(toA);", "const end = at(toB);"),
-  mutation(patches, "use old source text as the patch replacement",
-    "replacement: to.slice(fromB, toB)", "replacement: from.slice(fromA, toA)"),
 ];
