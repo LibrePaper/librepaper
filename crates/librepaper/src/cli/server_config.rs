@@ -2696,7 +2696,10 @@ client_secret = { file = "missing-oauth-secret" }
     fn a_dropbox_app_secret_is_refused() {
         let error =
             load_text("[dropbox]\napp_key = \"abc123\"\napp_secret = \"s3cret\"\n").unwrap_err();
-        assert!(error.contains("dropbox.app_secret must not be set"), "{error}");
+        assert!(
+            error.contains("dropbox.app_secret must not be set"),
+            "{error}"
+        );
         assert!(!error.contains("s3cret"), "{error}");
     }
     #[test]
