@@ -321,6 +321,26 @@ const preview = (values = {}) => {
   return harness;
 };
 
+// A peer's draft is shown, but is not recorded as a build of this browser.
+{
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", everPainted: true },
+    tree: () => ({ main: "main.tex", texts: { "main.tex": "x" }, digests: {} }),
+    renderers: {
+      formatOf: () => "latex", previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async () => ({ html: "<p>peer</p>", diagnostics: [], shared: true }),
+    },
+  });
+  harness.state.lastLog = "own log";
+  harness.state.failure = true;
+  await harness.paint();
+  assert.equal(harness.published.at(-1).html, "<p>peer</p>");
+  assert.equal(harness.state.lastLog, "own log");
+  assert.equal(harness.state.failure, true);
+  assert.deepEqual(harness.diagnostics, []);
+  assert.deepEqual(harness.remembered, []);
+}
+
 // The finished preview retains the project digest captured before the
 // asynchronous render, even if the live project metadata changes meanwhile.
 {

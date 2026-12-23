@@ -209,7 +209,12 @@ local function send_next(state)
       end
       if status then status("error", err) end
       if not stale then return end
-      if state.rebased then return end
+      -- One rebase per attempt. The draft stays queued and in the buffer until
+      -- the person types again or saves.
+      if state.rebased then
+        state.edit_error = err
+        return
+      end
       state.rebased = true
       state.reading = true
       request("read", { file = state.id }, function(snapshot, read_err)
@@ -224,6 +229,9 @@ local function send_next(state)
           set_buffer_text(state, rebased)
           state.queued = rebased
           send_next(state)
+        else
+          state.edit_error = read_err or "could not read file"
+          if status then status("error", state.edit_error) end
         end
       end)
       return
@@ -390,7 +398,10 @@ function M.flush(buf, callback)
   end
   -- An explicit save can retry once after a transient error. Never replay
   -- a draft against a replacement file or retry from the polling loop.
-  if not state.binding_changed then state.edit_error = nil end
+  if state.edit_error and not state.binding_changed then
+    state.edit_error = nil
+    state.rebased = false
+  end
   local done = callback or function() end
   local function wait_for_idle()
     if not buffers[buf] then return done("buffer was closed") end

@@ -6,6 +6,67 @@ assert(runtime and runtime ~= "", "LIBREPAPER_NVIM_RUNTIME is required")
 vim.opt.rtp:prepend(runtime)
 vim.cmd("runtime plugin/librepaper.lua")
 
+-- A scripted bridge for the failures a real server cannot be made to repeat.
+-- It runs before the project is opened, which replaces the request function.
+do
+  local managed = require("librepaper.buffer")
+  local server = { text = "one\n", rev = 1 }
+  local stale, fail_read, reads, edits = 0, false, 0, 0
+  managed.setup({ status = function() end, request = function(method, params, callback)
+    vim.schedule(function()
+      if method == "read" then
+        reads = reads + 1
+        if fail_read then return callback(nil, "read failed") end
+        return callback({ text = server.text, rev = server.rev })
+      end
+      edits = edits + 1
+      if stale > 0 then
+        stale = stale - 1
+        return callback(nil, "stale revision")
+      end
+      server.text = server.text:sub(1, params.start) .. params.text .. server.text:sub(params["end"] + 1)
+      server.rev = server.rev + 1
+      callback({ text = server.text, rev = server.rev })
+    end)
+  end })
+
+  local buf
+  managed.open({ id = "scripted", path = "scripted.txt" }, function(opened) buf = opened end)
+  assert(vim.wait(2000, function() return buf ~= nil end, 10), "scripted file did not open")
+  local function type_line(line) vim.api.nvim_buf_set_lines(buf, 0, -1, false, { line }) end
+  local function line() return vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] end
+  local function flush()
+    local finished, failure = false, nil
+    managed.flush(buf, function(err) finished, failure = true, err end)
+    assert(vim.wait(2000, function() return finished end, 10), "flush did not finish")
+    return failure
+  end
+
+  -- A second stale answer ends the flush and keeps the draft.
+  stale, reads, edits = math.huge, 0, 0
+  type_line("draft")
+  assert(tostring(flush()):find("stale", 1, true), "second stale answer was not reported")
+  assert(edits == 2 and reads == 1 and line() == "draft", "stale edit was retried or the draft was lost")
+
+  -- A later save makes one fresh attempt, including a new read.
+  stale, reads = 1, 0
+  assert(flush() == nil, "save did not recover from the stale answer")
+  assert(reads == 1 and server.text == "draft\n", "save did not read again before resending")
+
+  -- A failed read ends the flush too, and typing afterwards recovers.
+  stale, fail_read, edits = math.huge, true, 0
+  type_line("second draft")
+  assert(flush() == "read failed", "failed read was not reported")
+  assert(edits == 1 and line() == "second draft", "failed read retried or lost the draft")
+  stale, fail_read = 1, false
+  type_line("third draft")
+  assert(vim.wait(2000, function() return server.text == "third draft\n" end, 10), "typing did not recover")
+  assert(line() == "third draft")
+
+  managed.reset()
+  vim.api.nvim_buf_delete(buf, { force = true })
+end
+
 local lp = require("librepaper")
 local bridge_cli = vim.env.LIBREPAPER_NVIM_BRIDGE_CLI
 if bridge_cli and bridge_cli ~= "" then
