@@ -87,6 +87,9 @@ pub struct ServeOptions {
     /// sign-in page and the share-link notice link to them.
     pub legal_terms_url: Option<String>,
     pub legal_privacy_url: Option<String>,
+    /// The public key of the operator's Dropbox app, or nothing. The page
+    /// offers Dropbox sync only with it.
+    pub dropbox_app_key: Option<String>,
     /// HTTPS static mirror URL published to browsers. Renderer and LaTeX
     /// distribution bytes are fetched directly by the browser and never pass
     /// through this process.
@@ -636,6 +639,7 @@ pub async fn serve(options: ServeOptions) {
     instance.erase_inactive_after = inactive_after;
     instance.legal_terms_url = options.legal_terms_url;
     instance.legal_privacy_url = options.legal_privacy_url;
+    instance.dropbox_app_key = options.dropbox_app_key;
     // The history behind the graphs page opens only when the page has a name.
     // A file that cannot be opened costs the graphs and nothing else: the
     // server never refuses to start over disposable measurements.

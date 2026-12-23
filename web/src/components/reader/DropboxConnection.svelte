@@ -2,6 +2,7 @@
   // Dropbox's own part of the sync panel: the sign-in (a popup, or a pasted
   // code in the desktop app) and the folder picker. The account and its folder
   // are the adapter's; its status says which.
+  import { onDestroy } from "svelte";
   import Modal from "../Modal.svelte";
   import DropboxDesktopConnect from "./DropboxDesktopConnect.svelte";
   import DropboxFolderPicker from "./DropboxFolderPicker.svelte";
@@ -12,6 +13,9 @@
   let pasting = $state(false);
   let picking = $state(false);
   let disconnecting = $state(false);
+  // The browser popup cannot be seen to close, so the person ends the wait.
+  let waiting = $state.raw(null);
+  onDestroy(() => waiting?.abort());
 
   const chosen = $derived(status.root !== null);
   const signedOut = $derived(status.signed_in === false);
@@ -23,7 +27,10 @@
   /** @param {any} [client] the client the desktop dialog signed in */
   async function connectAccount(client) {
     pasting = false;
-    const next = await connect({ client });
+    const popup = client ? null : new AbortController();
+    waiting = popup;
+    const next = await connect({ client, signal: popup?.signal });
+    waiting = null;
     // This account has no remembered folder for the project yet.
     picking = Boolean(next?.client) && next.root === null;
   }
@@ -38,7 +45,7 @@
   <p>{m.dropbox_intro()}</p>
   <button type="button" class="btn btn-sm lp-control-brand" disabled={busy} onclick={signIn}>{m.dropbox_connect()}</button>
 {:else}
-  <SyncTargetMenu name={chosen ? status.root || m.dropbox_folder_root() : m.dropbox_manage()}
+  <SyncTargetMenu name={chosen ? status.root : m.dropbox_manage()}
     note={status.accountName || status.account} disabled={busy} {items} {refreshButton} />
   {#if signedOut}
     <p class="lp-text-error" role="alert">{m.dropbox_expired()}</p>
@@ -53,6 +60,10 @@
     confirm={{ label: m.dropbox_disconnect(), tone: "error", disabled: busy, onclick: () => { disconnecting = false; disconnect(); } }}>
     <p>{m.dropbox_disconnect_body()}</p>
   </Modal>
+{/if}
+
+{#if waiting}
+  <button type="button" class="btn btn-sm lp-control-tonal" onclick={() => waiting.abort()}>{m.common_cancel()}</button>
 {/if}
 
 {#if pasting}

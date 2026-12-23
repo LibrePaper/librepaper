@@ -406,7 +406,7 @@ test("Dropbox is connected once a folder is chosen and remembers it for each acc
   const sync = createSync(createDropboxAdapter(context));
   const shape = ({ connected, root, account }) => [connected, root, account];
   assert.deepEqual(shape(await sync.connect({ client })), [false, null, "account"]);
-  assert.deepEqual(shape(await sync.connect({ folder: "" })), [true, "", "account"], "the root is a folder too");
+  await assert.rejects(sync.connect({ folder: "" }), /root/);
   assert.deepEqual(shape(await sync.connect({ folder })), [true, folder, "account"]);
   assert.deepEqual(shape(await sync.disconnect()), [false, null, ""]);
   assert.deepEqual(shape(await sync.connect({ client })), [true, folder, "account"]);

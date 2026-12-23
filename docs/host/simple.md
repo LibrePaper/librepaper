@@ -194,6 +194,12 @@ trusted_networks = ["172.29.0.0/16"]
 # [legal]
 # terms_url = "https://example.org/terms.html"
 # privacy_url = "https://example.org/privacy.html"
+
+# Optional. Lets people sync a project with a folder in their Dropbox. The key of
+# your own Dropbox app; it is public, so never put the app secret here.
+# Setup: https://librepaper.org/docs/dropbox.html
+# [dropbox]
+# app_key = "replace"
 ```
 
 ### Update configuration

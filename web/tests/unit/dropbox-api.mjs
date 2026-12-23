@@ -2,21 +2,23 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { contentHash, configured, createDropboxClient } from '../../src/lib/dropbox/api.js';
+import { beginDesktopConnect, configured, connect, contentHash, createDropboxClient } from '../../src/lib/dropbox/api.js';
+import { setHostSwitches } from '../../src/lib/host-switches.js';
 
-async function loadConfiguredApi() {
-  const source = await readFile(new URL('../../src/lib/dropbox/api.js', import.meta.url), 'utf8');
-  const configuredSource = source.replace("import.meta.env?.VITE_DROPBOX_APP_KEY ?? ''", "'test-app-key'");
-  assert.notEqual(configuredSource, source, 'test app key injection point should exist');
-  return import(`data:text/javascript;base64,${Buffer.from(configuredSource).toString('base64')}`);
-}
+const configure = () => setHostSwitches({ dropbox: { app_key: 'test-app-key' } });
 
-test('Dropbox API remains unconfigured without an app key', () => {
-  assert.equal(configured, false);
+test('Dropbox is configured by the server answer, not by the build', async () => {
+  setHostSwitches({});
+  assert.equal(configured(), false);
+  await assert.rejects(beginDesktopConnect(), /not configured/);
+  configure();
+  assert.equal(configured(), true);
+  const pending = await beginDesktopConnect();
+  assert.equal(new URL(pending.url).searchParams.get('client_id'), 'test-app-key');
 });
 
 test('desktop Dropbox authorization uses PKCE and exchanges one trimmed code without a redirect URI', async (context) => {
-  const { beginDesktopConnect } = await loadConfiguredApi();
+  configure();
   const originalFetch = globalThis.fetch;
   context.after(() => { globalThis.fetch = originalFetch; });
   const calls = [];
@@ -47,14 +49,14 @@ test('desktop Dropbox authorization uses PKCE and exchanges one trimmed code wit
 });
 
 test('desktop Dropbox authorization validates empty codes and cannot be reused', async () => {
-  const { beginDesktopConnect } = await loadConfiguredApi();
+  configure();
   const pending = await beginDesktopConnect();
   await assert.rejects(pending.finish('  '), /code is required/);
   await assert.rejects(pending.finish('valid'), /already been finished/);
 });
 
 test('desktop Dropbox authorization expires after five minutes', async (context) => {
-  const { beginDesktopConnect } = await loadConfiguredApi();
+  configure();
   const originalNow = Date.now;
   let now = 1000;
   Date.now = () => now;
@@ -183,4 +185,62 @@ test('Dropbox accepts a same-revision upload only when the returned hash matches
 
   assert.deepEqual(await client.upload('/doc.tex', bytes, 'r1'), { rev: 'r1', hash });
   await assert.rejects(client.upload('/doc.tex', new Uint8Array([4]), 'r1'), /Dropbox upload did not create a new revision/);
+});
+
+test('cancelling a popup sign-in ends the wait and closes its channel', async (context) => {
+  configure();
+  const originals = [globalThis.window, globalThis.location, globalThis.BroadcastChannel];
+  context.after(() => { [globalThis.window, globalThis.location, globalThis.BroadcastChannel] = originals; });
+  let closed = 0;
+  globalThis.location = { origin: 'https://paper.example' };
+  globalThis.window = { open: () => ({ location: { assign() {} }, close() {} }) };
+  globalThis.BroadcastChannel = class { close() { closed++; } };
+  const controller = new AbortController();
+  const attempt = connect({ signal: controller.signal });
+  controller.abort();
+  await assert.rejects(attempt, { name: 'AbortError' });
+  assert.equal(closed, 1);
+});
+
+test('a folder is found by id, and anything but a folder is not found', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  let answer = { '.tag': 'folder', id: 'id:one', path_display: '/Renamed' };
+  let sent;
+  globalThis.fetch = async (url, options) => { sent = { url: String(url), body: JSON.parse(options.body) }; return Response.json(answer); };
+  const client = createDropboxClient('token', 'account', Date.now() + 60_000);
+  assert.deepEqual(await client.folder('id:one'), { id: 'id:one', path: '/Renamed' });
+  assert.ok(sent.url.endsWith('/files/get_metadata'));
+  assert.deepEqual(sent.body, { path: 'id:one' });
+  answer = { '.tag': 'file', id: 'id:one', path_display: '/Renamed' };
+  await assert.rejects(client.folder('id:one'), { tag: 'not_found' });
+});
+
+test('reads carry a deadline and the caller\'s signal; writes only the signal', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const signals = [];
+  globalThis.fetch = async (url, options) => {
+    signals.push(options.signal);
+    if (String(url).endsWith('/files/download')) return new Response('x', { headers: { 'Dropbox-API-Result': '{"rev":"r"}' } });
+    if (String(url).endsWith('/files/upload')) return Response.json({ rev: 'r2', content_hash: 'h' });
+    return Response.json({ entries: [], has_more: false });
+  };
+  const client = createDropboxClient('token', 'account', Date.now() + 60_000);
+  await client.listFiles('/a');
+  await client.download('/a/f', 'r');
+  await client.upload('/a/f', new Uint8Array(), 'r');
+  await client.remove('/a/f', 'r');
+  assert.ok(signals[0] instanceof AbortSignal);
+  assert.ok(signals[1] instanceof AbortSignal);
+  assert.deepEqual(signals.slice(2), [undefined, undefined]);
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  signals.length = 0;
+  await client.listFolders('/a', options);
+  await client.download('/a/f', 'r', null, options);
+  await client.upload('/a/f', new Uint8Array(), 'r', options);
+  await client.remove('/a/f', 'r', options);
+  controller.abort();
+  assert.ok(signals.every((signal) => signal.aborted));
 });

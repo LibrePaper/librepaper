@@ -9,7 +9,8 @@ const PREFIX = "librepaper.dropbox.base.";
 const DIFF_SIZE_LIMIT = 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const keyFor = ({ slug, client, folder }) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folder)}`;
+// By the folder's lasting id, so a renamed folder keeps its history.
+const keyFor = ({ slug, client, folder, folderId = folder }) => `${PREFIX}${encodeURIComponent(client.accountId)}:${encodeURIComponent(slug)}:${encodeURIComponent(folderId)}`;
 function readBase(target) {
   try { return JSON.parse(localStorage.getItem(keyFor(target)) || "{}"); }
   catch (error) { throw new Error(`Dropbox sync baseline is unreadable: ${error.message}`); }
@@ -143,10 +144,11 @@ function withoutBytes(file) {
  * @param {ReturnType<typeof import("./api.js").createDropboxClient>} client
  * @param {string} folder
  * @param {string} [linkKey]
+ * @param {string} [folderId] what the baseline is kept under
  * @returns {Promise<{ rows: import("../sync/plan.js").ComparedRow[], emptyTarget: boolean, ignoreRevision: string | null }>}
  */
-export async function previewSnapshot(slug, client, folder, linkKey = "") {
-  const target = { slug, client, folder, linkKey };
+export async function previewSnapshot(slug, client, folder, linkKey = "", folderId = folder) {
+  const target = { slug, client, folder, folderId, linkKey };
   const base = readBase(target);
   const { rows: compared, filteredBase, emptyTarget, ignoreRevision } = await readCurrent(target, base);
   const rows = compared.map((row) => {
@@ -377,10 +379,10 @@ async function transfer(target, rows, message, options, state) {
  * change; Dropbox is then written one file at a time. Resolves to the imports
  * left out as not UTF-8 and whether the sync history could not be saved; a
  * failure carries the same two.
- * @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string>, projectChange?: ProjectChange, ignoreRevision?: string | null }} [options]
+ * @param {{ signal?: AbortSignal, onProgress?: (progress: { completed: number, total: number }) => void, completedPaths?: Set<string>, projectChange?: ProjectChange, ignoreRevision?: string | null, folderId?: string }} [options]
  */
 export async function sync(slug, client, folder, rows, linkKey = "", message = undefined, options = {}) {
-  const { onProgress, completedPaths = new Set(), projectChange = { request: null, refusal: null } } = options;
+  const { onProgress, completedPaths = new Set(), projectChange = { request: null, refusal: null }, folderId } = options;
   const state = {
     failedPath: null,
     /** @type {{ leftOut: string[], historyUnsaved: boolean }} */
@@ -393,7 +395,7 @@ export async function sync(slug, client, folder, rows, linkKey = "", message = u
   };
   const remaining = rows.filter((row) => !completedPaths.has(row.path));
   try {
-    await transfer({ slug, client, folder, linkKey }, remaining, message, { ...options, projectChange }, state);
+    await transfer({ slug, client, folder, folderId, linkKey }, remaining, message, { ...options, projectChange }, state);
     return state.outcome;
   } catch (error) {
     const details = /** @type {{ status?: number, tag?: string, stale?: boolean, failedPath?: string }} */ (error);

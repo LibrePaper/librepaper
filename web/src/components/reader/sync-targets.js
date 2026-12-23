@@ -1,4 +1,3 @@
-import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
 import { createDropboxAdapter } from "../../lib/sync/dropbox.js";
 import { createBranchAdapter } from "../../lib/sync/branch.js";
 import { createFolderAdapter } from "../../lib/sync/folder.js";
@@ -24,10 +23,12 @@ import GitWeb from "./git/GitWeb.svelte";
  * `stale` ends the comparison on screen.
  * @typedef {{message?: string, paths?: string[], status?: Record<string, any>, stale?: boolean}} Explanation
  * `connection` is drawn above the comparison. `explain` reads a failure.
+ * `repeats` compares again by itself while the panel is open.
  * @typedef {{
  *   id: string,
  *   name: () => string,
- *   available: (context: {desktop: boolean}) => boolean,
+ *   available: (context: {desktop: boolean, dropbox: boolean}) => boolean,
+ *   repeats?: boolean,
  *   createAdapter: (context: any) => import("../../lib/sync/contract.js").SyncAdapter,
  *   connection: import("svelte").Component<any>,
  *   explain: (failure: any) => Explanation | null,
@@ -114,6 +115,7 @@ export const syncTargets = [
     id: "folder",
     name: m.localfolder_title,
     available: ({ desktop }) => desktop,
+    repeats: true,
     createAdapter: createFolderAdapter,
     connection: FolderConnection,
     explain: explainFolder,
@@ -129,7 +131,8 @@ export const syncTargets = [
   {
     id: "dropbox",
     name: m.dropbox_title,
-    available: () => dropboxConfigured,
+    available: ({ dropbox }) => dropbox,
+    repeats: true,
     createAdapter: createDropboxAdapter,
     connection: DropboxConnection,
     explain: explainDropbox,

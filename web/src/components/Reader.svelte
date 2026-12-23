@@ -31,7 +31,7 @@
   import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
   import { openPreviewSession } from "../lib/reader/preview-window.js";
-  import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
+  import { agentsAllowed, localBuildsAllowed, dropboxAppKey } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
   import { createReviewDecisions } from "../lib/reader/review-decisions.js";
@@ -543,6 +543,7 @@
   // loadRules has this visit's.
   let hostAgents = $state(agentsAllowed());
   let hostLocalBuilds = $state(localBuildsAllowed());
+  let hostDropbox = $state(Boolean(dropboxAppKey()));
   // Whether a build may be sent to this computer: in the desktop app, on a
   // server whose host allows it.
   const buildsHere = $derived(hasDesktop && hostLocalBuilds);
@@ -4361,6 +4362,7 @@
         // api.js has already handed this answer to lib/host-switches.js.
         hostAgents = agentsAllowed();
         hostLocalBuilds = localBuildsAllowed();
+        hostDropbox = Boolean(dropboxAppKey());
         if (remembered) configRetry = setTimeout(loadRules, 30_000);
         if (remembered && rulesRemembered) return;
         rulesRemembered = remembered;
@@ -5496,7 +5498,7 @@
     {#if lazy.git.component}
     {@const Git = lazy.git.component}
     <Git open={panel === "git" && shown.comments}
-      web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop}
+      web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
       connection={webConnection} onhistory={() => void openPanel("history")}
       onconflict={(path) => openGitConflict(path)}

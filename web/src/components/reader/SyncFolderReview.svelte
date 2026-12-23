@@ -7,7 +7,7 @@
 
   let {
     sync, snapshot = null, labels, disabled = false, progress = null,
-    versionName = $bindable(""), onDiff = undefined, onApply, onCancel = undefined, onRetry = undefined,
+    versionName = $bindable(""), reviewing = $bindable(false), onDiff = undefined, onApply, onCancel = undefined, onRetry = undefined,
   } = $props();
 
   // A new snapshot brings the choices that still hold for it.
@@ -30,6 +30,8 @@
   $effect(() => {
     if (disabled) confirming = "";
   });
+
+  $effect(() => { reviewing = Boolean(confirming); });
 
   function changeChoice(side, path = undefined) {
     choices = sync.chooseConflict(snapshot, side, path);
