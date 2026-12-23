@@ -10,7 +10,7 @@ are in the next release.
 ### Before upgrading from v0.0.105
 
 - Ask everyone with Suggest access to open their projects online and let unsent suggestions sync. After the upgrade, suggestions still waiting in a browser are not sent. The browser can only offer the older project text as a download.
-- Finish any interrupted `librepaper push` or Git panel push before the server is upgraded. An older command-line tool or desktop app can otherwise stay stuck on it.
+- Finish any interrupted `librepaper push` before the server is upgraded. An older command-line tool or desktop app can otherwise stay stuck on it. In the Git panel, finish any open merge and push what is waiting.
 - Upgrade the server before people update the desktop app. The new desktop app cannot sync with Git through an older server, and the new server's Sync panel cannot sync with Git through an older desktop app. Reload pages that are still open.
 - After the command-line tool or desktop app is updated, a push can say that some files must be compared once. Pull, then push. In a plain folder, a file that differs from the project may be listed as a conflict even if only one side changed. Choose a side with `--mine PATH` or `--theirs PATH`.
 - Self-hosters: if `[assets]` points to your own mirror, publish this release's files there first. Visual mode and previews need them.
@@ -30,7 +30,7 @@ are in the next release.
 - Harper can check spelling and grammar in Visual mode.
 - Pasting into an empty paragraph in Visual mode keeps headings, lists, quotes, links, code, basic text styles and tables from web pages, word processors and spreadsheets. Pasting inside other text keeps the links and basic styles of a single paragraph. Images and colors are not pasted, and Org documents get plain text. Ctrl+Shift+V (Cmd+Shift+V on a Mac) always pastes plain text.
 - Desktop app: sync a project with an ordinary folder on your computer, without Git. You review the changes first and choose which side to keep in a conflict.
-- Desktop app: Git now syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined. Projects already connected to a repository keep the older Git panel until you disconnect them.
+- Desktop app: Git now syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined. Projects already connected to a repository must connect it again, and nothing in the repository or project changes.
 - Dropbox: sync a project with a Dropbox folder. You review the changes before each Pull or Push. Self-hosters turn it on with the key of their own Dropbox app, `app_key` under `[dropbox]` in `librepaper.toml`.
 - `librepaper pull --rebind` links a plain folder again after it was replaced or restored from a backup.
 - A `.librepaperignore` file keeps chosen files out of syncing, in the app and on the command line. It uses the same patterns as `.gitignore` and can be edited in the Sync panel's Ignore tab. For Git, edit the file in the repository.
@@ -48,9 +48,8 @@ are in the next release.
 - Copying from Visual mode gives formatted text instead of the document's markup.
 - The editor font size setting applies to Visual mode.
 - The Git panel is now called Sync.
+- In the browser, the Sync menu lists Git and Local folder greyed out, because they need the desktop app.
 - Git pulls and pushes ask before deleting files, and stop if either side changed since you reviewed the comparison.
-- Committing a Git merge no longer continues the pull or push that stopped. Start it again yourself.
-- Disconnecting a Git remote moves the app's copy of the repository to the Trash instead of deleting it. It no longer refuses when that copy holds work you have not pushed.
 - Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file. Apply to all uses your choice for the other files in the same upload.
 - `librepaper pull` keeps a recovery copy of each file it replaces or deletes in a plain folder, under `.librepaper-sync-recovery`.
 - `librepaper push` from a plain folder refuses to delete project files when none of the synced files are left in the folder. Syncing also refuses when the folder was replaced by another one.
@@ -71,8 +70,6 @@ are in the next release.
 - Exporting a PDF while the preview is updating no longer returns a different version of the document.
 - Command line: a pull into a plain folder no longer overwrites a file you change while it runs. An interrupted pull is recovered on the next pull or push, and two syncs of the same folder cannot run at once.
 - Command line: a push no longer overwrites newer project text with a file that an earlier pull had skipped.
-- Switching the synced Git branch no longer treats files missing from the new branch as deleted. It starts a new first sync.
-- The Git conflict editor keeps unsaved edits when you open another file, and accepts Markdown headings underlined with `=======`.
 - Quarto: saved results stay with the right cells in included files, and output hidden in the project settings stays hidden.
 - Quarto: comments after a value in the document settings or cell options are ignored.
 - Quarto and Typst: errors from Run code show only for the document you ran.
