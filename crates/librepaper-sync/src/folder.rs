@@ -181,9 +181,7 @@ pub async fn apply_folder(
             let push = PushOptions {
                 message: options.message.clone(),
                 author: None,
-                exclude: Vec::new(),
                 branch: None,
-                from_commit: None,
             };
             recheck()?;
             recover_journal(dir, store)?;
@@ -225,7 +223,9 @@ pub async fn apply_folder(
                 &paths,
             )
             .await?;
-            if crate::project_revision(client, &review.state.link).await? != review.revision {
+            if crate::preview::project_revision(client, &review.state.link).await?
+                != review.revision
+            {
                 return Err(Error::ReviewStale);
             }
             recheck()?;
@@ -498,7 +498,7 @@ struct DiskReview {
 
 impl DiskReview {
     fn read(dir: &Path, rules: &Rules, state: &mut State, web: &Snapshot) -> Result<Self, Error> {
-        let here = scan(dir, rules, None, &[])?;
+        let here = scan(dir, rules, None)?;
         state.trust_legacy(|path, record| here.holds(path, record));
         let known: BTreeSet<&String> = state
             .files

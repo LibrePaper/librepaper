@@ -2,7 +2,6 @@
   "overlay_source_changed": "Le texte source a changé. Vous pouvez copier votre texte ici, mais vous ne pouvez pas l’appliquer.",
   "pm_edit_not_applied": "Cette modification n’a pas été appliquée. Essayez de modifier le texte source.",
   "pm_compile_failed_retained": "Impossible de mettre à jour le mode visuel. Le dernier rendu réussi est affiché.",
-  "pm_format_unavailable": "Cette mise en forme ne peut pas être appliquée ici sans modifier la structure du document. Essayez une sélection plus courte ou modifiez le texte source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Cette modification traverse un commentaire masqué. Votre source reste inchangée. Ouvrez le mode Source pour modifier autour du commentaire.",
   "pm_edit_in_source": "Modifier en mode Source",
@@ -345,7 +344,6 @@
       }
     }
   ],
-  "changes_accepting": "Acceptation…",
   "changes_all_changes": "Toutes les modifications",
   "changes_author_you": "{author} (vous)",
   "changes_clear_selection": "Désélectionner",
@@ -465,7 +463,6 @@
       }
     }
   ],
-  "changes_rejecting": "Refus…",
   "changes_review_label": "Révision des modifications",
   "changes_run": "Exécution {id}",
   "changes_select_addition": "Sélectionner l’ajout de {who}",
@@ -552,24 +549,6 @@
   "client_worker_failed": "Le processus de travail de Pandoc a échoué.",
   "client_wrong_digest": "Le générateur local a renvoyé une empreinte incorrecte pour {name}",
   "client_wrong_size": "Le générateur local a renvoyé une taille incorrecte pour {name}",
-  "codecells_not_in_output": "Absent de la sortie",
-  "codecells_code_hidden": "Code masqué dans la sortie",
-  "codecells_not_run": "Non exécuté",
-  "codecells_lines": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} ligne",
-        "countPlural=*": "{count} lignes"
-      }
-    }
-  ],
   "collaboration_clear_chat": "Effacer le clavardage",
   "collaboration_highlight_hint": "Sélectionnez du texte dans la fenêtre d’aperçu pour le surligner.",
   "collaboration_highlights": "Surlignages",
@@ -793,7 +772,6 @@
   "common_expand_all": "Tout développer",
   "common_favorites": "Favoris",
   "common_figure": "Figure",
-  "common_diagram": "Schéma",
   "common_file": "Fichier",
   "common_files": "Fichiers",
   "common_font": "Police",
@@ -876,7 +854,6 @@
   "common_settings": "Paramètres",
   "common_setup_instructions": "Instructions d’installation",
   "common_share": "Partager",
-  "common_show_source": "Afficher la source",
   "common_sign_in": "Se connecter",
   "common_sign_out": "Se déconnecter",
   "common_skip": "Ignorer",
@@ -1212,9 +1189,6 @@
       }
     }
   ],
-  "folds_comment": "Commentaire",
-  "folds_definitions": "Définitions",
-  "folds_include": "Inclusion",
   "folds_preamble": "Préambule",
   "generalsettings_close_description": "En arrière-plan, LibrePaper continue de fonctionner dans la zone de notification après la fermeture de sa dernière fenêtre.",
   "generalsettings_close_failed": "L’application de bureau n’a pas pu enregistrer ce choix.",
@@ -1230,54 +1204,21 @@
   "generalsettings_theme_light": "Clair",
   "generalsettings_theme_system": "Système",
   "git_url_empty": "Saisissez une adresse.",
-  "git_url_empty_input": "Saisissez l’adresse d’un dépôt ou le chemin d’un dossier.",
-  "git_url_file_scheme": "Saisissez le chemin du dossier sans file://.",
   "git_url_invalid": "Cette adresse n’est pas valide.",
   "git_url_no_host": "Cette adresse n’a pas d’hôte utilisable.",
   "git_url_password": "Cette adresse contient un mot de passe. Utilisez plutôt un assistant d’identification ou une clé SSH.",
-  "git_url_path_control": "Ce chemin contient un caractère de contrôle.",
-  "git_url_path_too_long": "Ce chemin est trop long.",
-  "git_url_relative_path": "Saisissez le chemin complet du dossier, et non un chemin relatif.",
   "git_url_space_or_control": "Cette adresse contient un espace ou un caractère de contrôle.",
   "git_url_ssh_form": "Une adresse SSH doit avoir la forme user@host:path.",
   "git_url_starts_dash": "Cette adresse ne peut pas commencer par un tiret.",
   "git_url_too_long": "Cette adresse est trop longue.",
-  "git_url_unrecognized": "Saisissez une adresse https:// ou ssh://, user@host:path, ou le chemin complet d’un dossier.",
   "git_url_use_scheme": "Utilisez une adresse https:// ou ssh://, ou user@host:path.",
   "gitactions_dirty_refusal": "Créez d’abord un commit de vos modifications. Ces fichiers ont des modifications qui ne font pas encore partie d’un commit :",
-  "gitactions_first_sync_refusal": "La première synchronisation n’a pas encore été faite.",
-  "gitactions_open_pull_request": "Ouvrir une demande d’extraction",
-  "gitactions_pull_busy": "Envoi vers le dépôt…",
-  "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
-  "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
-  "gitactions_sync_choose": "Choisir où envoyer",
-  "gitactions_target_branch": "Envoie vers {branch}",
-  "gitactions_target_review": "Envoie vers la branche de revue {review}",
-  "gitactions_to_branch": "Vers {branch}",
-  "gitactions_to_review": "Vers une branche de revue",
-  "gitactivity_synced_heading": "Dernier commit synchronisé",
   "gitactivity_recent_heading": "Activité récente",
   "gitactivity_today": "Aujourd’hui",
   "gitactivity_yesterday": "Hier",
   "gitactivity_none": "Aucune opération n’a encore été effectuée.",
-  "gitactivity_stopped": "Arrêtée : des fichiers ont changé des deux côtés.",
   "gitactivity_outcome_ok": "Réussi",
-  "gitactivity_outcome_stopped": "À résoudre",
-  "gitactivity_outcome_failed": "Échec",
-  "gitactivity_outcome_refused": "Refusé",
-  "gitactivity_aborted": "La fusion a été annulée.",
-  "gitactivity_pushed_review": "Envoyé au dépôt : la branche de revue a été envoyée.",
-  "gitactivity_pushed": "Envoyé au dépôt : la branche a été envoyée.",
-  "gitactivity_committed": "Le commit de fusion a été créé.",
-  "gitactivity_connected": "Le dépôt a été connecté.",
   "gitactivity_view_history": "Voir l’historique du projet",
-  "gitactivity_label_aborted": "Fusion annulée",
-  "gitactivity_label_connect_failed": "La connexion a échoué",
-  "gitactivity_label_connected": "Dépôt connecté",
-  "gitactivity_label_failed": "Échoué",
-  "gitactivity_label_first_sync": "Synchronisation initiale",
-  "gitactivity_label_first_sync_failed": "La synchronisation initiale a échoué",
-  "gitactivity_label_pull_failed": "L’obtention a échoué",
   "gitactivity_label_pulled": "Obtenu du dépôt",
   "gitactivity_label_pulled_files": [
     {
@@ -1294,7 +1235,6 @@
       }
     }
   ],
-  "gitactivity_label_push_failed": "L’envoi a échoué",
   "gitactivity_label_pushed": "Envoyé au dépôt",
   "gitactivity_label_pushed_files": [
     {
@@ -1311,208 +1251,9 @@
       }
     }
   ],
-  "gitactivity_label_pushed_review": "Envoyé à une branche de révision",
-  "gitactivity_label_resolved": "Conflits résolus",
-  "gitactivity_label_stopped": "Arrêtée à cause de conflits",
-  "gitactivity_label_synced": "Synchronisé avec origin",
-  "gitactivity_technical_details": "Détails techniques",
-  "gitrepository_repository": "Dépôt",
-  "gitrepository_branch_local": "Cette branche doit rester active.",
-  "gitrepository_branch_url": "Pour utiliser une autre branche, choisissez Changer de branche en bas de l’onglet Synchronisation.",
-  "gitrepository_missing_help": "Remettez le dossier là où il était et actualisez, ou déconnectez-le et connectez son nouvel emplacement.",
-  "gitconflicts_abort": "Annuler la fusion",
-  "gitconflicts_abort_origin": "La branche revient à son état d’avant la fusion avec origin. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_project": "La branche revient à son état d’avant la fusion des versions du projet. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_other": "La branche revient à son état d’avant le début de cette fusion. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_title": "Annuler la fusion?",
-  "gitconflicts_aborting": "Annulation…",
-  "gitconflicts_branch": "Branche",
-  "gitconflicts_incoming": "Entrant",
-  "gitconflicts_lead": "Ouvrez un fichier pour le résoudre.",
-  "gitconflicts_heading": "Modifications en conflit",
-  "gitconflicts_resolve_row": "Résoudre",
-  "gitconflicts_remaining": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier restant",
-        "countPlural=*": "{count} fichiers restants"
-      }
-    }
-  ],
-  "gitfirstsync_blocked": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier reste dans le dépôt (non envoyé)",
-        "countPlural=*": "{count} fichiers restent dans le dépôt (non envoyés)"
-      }
-    }
-  ],
-  "gitfirstsync_branch": "Branche",
-  "gitfirstsync_busy": "Synchronisation…",
-  "gitfirstsync_check_again": "Vérifier à nouveau",
-  "gitfirstsync_checking": "Comparaison du dépôt avec le projet…",
-  "gitfirstsync_choose": "En cas de différence",
-  "gitfirstsync_confirm": "Faire la première synchronisation",
-  "gitfirstsync_different": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère : votre choix ci-dessous décide",
-        "countPlural=*": "{count} fichiers diffèrent : votre choix ci-dessous décide"
-      }
-    }
-  ],
-  "gitfirstsync_equal": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier est identique",
-        "countPlural=*": "{count} fichiers sont identiques"
-      }
-    }
-  ],
-  "gitfirstsync_excluded": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier reste dans le dépôt (exclu)",
-        "countPlural=*": "{count} fichiers restent dans le dépôt (exclus)"
-      }
-    }
-  ],
-  "gitfirstsync_finish": "Terminer la première synchronisation",
-  "gitfirstsync_finish_lead": "La première synchronisation n’a pas abouti. Vous pouvez la relancer pour envoyer le résultat au projet.",
-  "gitfirstsync_keep_merge": "Fusionner ligne par ligne",
-  "gitfirstsync_keep_merge_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Les lignes modifiées des deux côtés vous seront laissées à régler.",
-        "countPlural=*": "{count} fichiers diffèrent. Les lignes modifiées des deux côtés vous seront laissées à régler."
-      }
-    }
-  ],
-  "gitfirstsync_keep_project": "Pour les fichiers des deux côtés : garder celle du projet",
-  "gitfirstsync_keep_project_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Ce sont les lignes du projet qui l’emportent.",
-        "countPlural=*": "{count} fichiers diffèrent. Ce sont les lignes du projet qui l’emportent."
-      }
-    }
-  ],
-  "gitfirstsync_keep_repository": "Pour les fichiers des deux côtés : garder celle du dépôt",
-  "gitfirstsync_keep_repository_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Ce sont les lignes du dépôt qui l’emportent.",
-        "countPlural=*": "{count} fichiers diffèrent. Ce sont les lignes du dépôt qui l’emportent."
-      }
-    }
-  ],
-  "gitfirstsync_lead": "Première synchronisation : un fichier présent d’un seul côté est copié de l’autre. Rien n’est supprimé.",
-  "gitfirstsync_local_branch": "Synchronise {branch}, la branche extraite dans ce dossier.",
-  "gitfirstsync_local_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier seulement dans le dépôt : ajouté au projet",
-        "countPlural=*": "{count} fichiers seulement dans le dépôt : ajoutés au projet"
-      }
-    }
-  ],
-  "gitfirstsync_project_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier seulement dans le projet : ajouté au dépôt",
-        "countPlural=*": "{count} fichiers seulement dans le projet : ajoutés au dépôt"
-      }
-    }
-  ],
-  "gitfirstsync_unread": "La comparaison a échoué. Vérifiez à nouveau, ou consultez l’erreur ci-dessous.",
   "gitlist_added": "Ajouté",
   "gitlist_deleted": "Supprimé",
   "gitlist_modified": "Modifié",
-  "gitlist_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} commit de plus non affiché",
-        "countPlural=*": "{count} commits de plus non affichés"
-      }
-    }
-  ],
   "gitlist_renamed": "Renommé",
   "gitlist_open_changes": "Afficher les modifications de {path}",
   "gitlist_show_more": [
@@ -1530,31 +1271,6 @@
       }
     }
   ],
-  "gitpreview_author": "Attribué à {author}",
-  "gitconflictworkspace_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflit restant",
-        "countPlural=*": "{count} conflits restants"
-      }
-    }
-  ],
-  "gitconflictworkspace_editor_label": "Conflits de fusion dans {path}",
-  "gitconflictworkspace_none": "Aucun conflit restant. Enregistrez pour terminer ce fichier.",
-  "gitconflictworkspace_use_both": "Garder les deux",
-  "gitconflictworkspace_use_side": "Utiliser {label}",
-  "gitconflictworkspace_side_project": "la version du projet",
-  "gitconflictworkspace_side_repository": "la version du dépôt",
-  "gitfileworkspace_says_incoming": "{path} : ce que le projet recevrait",
-  "gitfileworkspace_says_outgoing": "{path} : ce que le dépôt recevrait",
-  "gitfileworkspace_project": "La version du projet",
   "gitfileworkspace_repository": "La version du dépôt",
   "gitfileworkspace_too_large": "Ce fichier est trop volumineux pour être affiché.",
   "gitfileworkspace_binary": "Ce fichier n'est pas du texte, ses modifications ne peuvent donc pas être affichées.",
@@ -1562,136 +1278,19 @@
   "gitfileworkspace_removed": "Ce fichier serait supprimé.",
   "gitfileworkspace_editor_failed": "Les modifications n'ont pas pu être affichées. Vérifiez votre connexion et réessayez.",
   "gitfileworkspace_same": "Les deux versions sont identiques.",
-  "gitsigninhelp_copy_command": "Copier {command}",
-  "gitsigninhelp_dismiss": "Ignorer",
-  "gitsigninhelp_read_more": "En savoir plus",
-  "gitstatus_checking": "Vérification…",
-  "gitstatus_local_changes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier a des modifications qui ne font pas encore partie d’un commit. Créez un commit avant d’obtenir ou d’envoyer des modifications.",
-        "countPlural=*": "{count} fichiers ont des modifications qui ne font pas encore partie d’un commit. Créez un commit avant d’obtenir ou d’envoyer des modifications."
-      }
-    }
-  ],
-  "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
-  "gitstatus_refresh": "Vérifier à nouveau",
-  "gitsync_up_to_date": "À jour",
-  "gitsync_delete_project": "Supprimer les fichiers du projet ?",
   "gitsync_delete_repository": "Supprimer les fichiers du dépôt ?",
-  "gitsync_review_changed": "La comparaison a changé. Consultez les dernières modifications avant de synchroniser.",
-  "gitsync_pull": "Obtenir",
-  "gitsync_pull_first": "Envoyer d’abord au dépôt",
-  "gitsync_uncompared": "Obtenir reste désactivé tant que ces fichiers n’ont pas été comparés avec le projet. Envoyez d’abord : cela fusionne les modifications du projet dans le dépôt.",
-  "gitsync_pull_tip": "Depuis {repository} ({branch}) vers ce projet",
-  "gitsync_push_tip": "De ce projet vers {repository} ({branch})",
-  "gitsync_push_review_tip": "De ce projet vers la branche de revue {review} de {repository}",
-  "gitsync_push": "Envoyer",
-  "gitsync_checking_changes": "Vérification des modifications…",
-  "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
-  "gitsync_name_needed": "Saisissez un nom de version pour envoyer ces fichiers.",
-  "gitsync_nothing_to_move": "Aucune modification entrante ni sortante.",
-  "gitsync_versions_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versions du projet ({count})",
-        "countPlural=*": "Versions du projet ({count})"
-      }
-    }
-  ],
-  "gitsteps_heading": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commandes ({count})",
-        "countPlural=*": "Commandes ({count})"
-      }
-    }
-  ],
-  "gitweb_a_file": "un fichier",
-  "gitweb_action_pull": "l’envoi vers le dépôt",
-  "gitweb_action_push": "l’obtention depuis le dépôt",
-  "gitweb_activity_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} commit de plus",
-        "countPlural=*": "{count} commits de plus"
-      }
-    }
-  ],
-  "gitweb_activity_untitled": "Modifications d’un dépôt",
-  "gitweb_browse": "Parcourir…",
-  "gitweb_changed_files": "Le projet a modifié ces fichiers depuis la dernière lecture du dépôt :",
-  "gitweb_conflict_files": "Fichiers modifiés des deux côtés",
   "gitweb_connect": "Connecter",
-  "gitweb_connect_title": "Connecter un dépôt",
   "gitweb_repository_label": "Dépôt",
-  "gitweb_address_placeholder": "URL ou chemin local",
   "gitweb_disconnect": "Déconnecter",
-  "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
-  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et mettra à la corbeille sa copie du dépôt sur cet ordinateur. Ce que vous n’avez pas envoyé au dépôt ne se trouve que dans cette copie. Le dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_repository": "Déconnecter le dépôt…",
   "gitweb_disconnect_title": "Déconnecter le dépôt Git?",
-  "gitweb_disconnect_unlink": "Supprimer aussi le lien du dépôt",
-  "gitweb_folder_gone": "Le dossier du dépôt a disparu.",
-  "gitweb_git_documentation": "Documentation de Git",
-  "gitweb_interrupted_wait": "L’obtention et l’envoi attendent que tout soit réglé.",
-  "gitweb_last_activity": "Dernière activité",
   "gitweb_last_synced": "Dernière synchronisation {when}",
-  "gitweb_linked_lead": "Ce dépôt est déjà lié à un autre projet LibrePaper :",
-  "gitweb_open_desktop": "Pour envoyer et obtenir des modifications avec git, ouvrez ce projet dans l’application de bureau LibrePaper.",
-  "gitweb_open_host": "Ouvrir chez l’hébergeur",
-  "gitweb_push_problem": "La dernière modification envoyée depuis un dépôt n’a pas pu être lue.",
-  "gitweb_refresh_checked": "Vérifier à nouveau (dernière vérification {when})",
-  "gitweb_retry_busy": "Nouvelle tentative…",
-  "gitweb_retry_transfer": "Réessayer le transfert interrompu",
-  "gitweb_reveal": "Afficher le dossier",
-  "gitweb_sign_in_busy": "Connexion…",
-  "gitweb_signin_lead": "Connectez-vous à LibrePaper pour utiliser Git avec ce projet.",
-  "gitweb_status_missing": "Dossier introuvable",
-  "gitweb_status_sign_in": "Connexion requise",
-  "gitweb_suggestion_refusal": "Une suggestion en attente dans {path} bloque {action}. Acceptez-la ou refusez-la, puis réessayez.",
-  "gitweb_summary_failed": "Le transfert a échoué",
-  "gitweb_summary_first_sync_failed": "La première synchronisation a échoué",
-  "gitweb_summary_get_failed": "L’envoi vers le dépôt a échoué",
-  "gitweb_summary_send_failed": "L’obtention depuis le dépôt a échoué",
   "gitweb_switch_menu": "Changer de branche…",
   "gitweb_switch_title": "Changer de branche",
   "gitweb_switch_body": "Le projet est ensuite comparé à la branche choisie. Rien n’est obtenu ni envoyé tant que vous ne le faites pas.",
   "gitweb_switch_label": "Branche",
   "gitweb_switch_confirm": "Changer",
   "gitweb_tab_sync": "Synchronisation",
-  "gitweb_unlink_body": "LibrePaper supprimera le lien de l’autre projet dans ce dépôt (ses références refs/librepaper/) et reliera le dépôt à ce projet. L’autre projet et vos fichiers restent tels quels.",
-  "gitweb_unlink_connect": "Délier et connecter ici",
-  "gitweb_unlink_title": "Délier et connecter ici?",
-  "gitweb_view_history": "Voir l’historique",
   "history_all_short": "Tout",
   "history_authors": "Auteurs",
   "history_authors_agent": "Agent : {name}",
@@ -1886,9 +1485,7 @@
   "index_diagnostics_unused_bibliography": "Aucune citation n’utilise cette bibliographie",
   "index_diagnostics_unused_footnote": "La note de bas de page « {name} » n’est jamais appelée",
   "index_diagnostics_unused_target": "Rien ne renvoie à « {name} »",
-  "index_edit_in_source": "Modifier dans la source",
   "index_emoji_lualatex": "Le paquet emoji nécessite LuaLaTeX.",
-  "index_gloss_unknown": "Aucun acronyme nommé {key}",
   "insert_abstract": "Résumé",
   "insert_add_heading_before_toc": "Ajoutez un titre avant d’insérer une table des matières.",
   "insert_add_target_first": "Ajoutez d’abord un titre ou un élément étiqueté.",
@@ -2359,29 +1956,7 @@
   "livecompile_title": "Mettre à jour l’aperçu pendant la saisie",
   "machine_load_failed": "Impossible de charger les paramètres de cet ordinateur.",
   "machine_request_failed": "La requête n’a pas pu être effectuée.",
-  "markdown_widgets_frontmatter_keys": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "En-tête YAML : {count} clé",
-        "countPlural=*": "En-tête YAML : {count} clés"
-      }
-    }
-  ],
   "markdown_widgets_include_chip": "Inclure : {file}",
-  "markdown_widgets_shortcode_embed": "Incorporation",
-  "markdown_widgets_shortcode_env": "Environnement",
-  "markdown_widgets_shortcode_meta": "Métadonnées",
-  "markdown_widgets_shortcode_unknown": "Shortcode : {name}",
-  "markdown_widgets_shortcode_var": "Variable",
-  "markdown_widgets_shortcode_video": "Vidéo",
-  "markdown_widgets_shortcode_with_value": "{label} : {value}",
   "mathpalette_brackets_angle": "Chevrons",
   "mathpalette_brackets_ceil": "Plafond",
   "mathpalette_brackets_curly": "Accolades",
@@ -2597,22 +2172,6 @@
   "offline_projects_forgotten": "Les copies de ce navigateur ont été effacées à la déconnexion.",
   "offline_projects_unsupported": "Ce navigateur ne fournit pas de stockage hors ligne.",
   "offline_projects_wait_saving": "Attendez la fin de l’enregistrement du projet sur cet appareil.",
-  "org_widgets_drawer": "{name} : {count}",
-  "org_widgets_properties": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Propriétés : {count}",
-        "countPlural=*": "Propriétés : {count}"
-      }
-    }
-  ],
   "outline_document": "Plan du document",
   "outline_filter_all": "Tous les titres",
   "outline_filter_label": "Afficher les titres",
@@ -2665,36 +2224,6 @@
   "pendingannotations_section": "Commentaires non confirmés",
   "pendingannotations_text": "Texte non confirmé",
   "pendingannotations_waiting": "En attente de confirmation…",
-  "preamble_meta_class": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{documentClass} · {count} paquet",
-        "countPlural=*": "{documentClass} · {count} paquets"
-      }
-    }
-  ],
-  "preamble_meta_packages": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} paquet",
-        "countPlural=*": "{count} paquets"
-      }
-    }
-  ],
   "preview_notes_shown_inside": "{name} est affiché dans {path}.",
   "preview_render_could_not_render": "impossible de produire le rendu",
   "preview_render_no_output": "le compilateur n’a produit ni aperçu ni journal",
@@ -2883,8 +2412,6 @@
   "readerb_edit_find": "Rechercher…",
   "readerb_edit_replace": "Remplacer…",
   "readerb_edits_unsaved": "Vos dernières modifications n’ont pas encore atteint le serveur. Réessayez une fois qu’elles sont enregistrées.",
-  "readerb_git_merging": "Git : une fusion est en cours",
-  "readerb_git_says": "Git : {incoming} à obtenir, {outgoing} à envoyer",
   "readerb_preparing_export": "Préparation du {format}.",
   "readerb_quit_failed": "L’application de bureau n’a pas pu se fermer.",
   "readerb_run_failed": "L’exécution a échoué. Consultez le journal dans Diagnostics.",
@@ -2921,8 +2448,6 @@
   "readerc_insertion_changed": "Le document ou le texte sélectionné a changé. Fermez cette boîte de dialogue et choisissez de nouveau l’emplacement d’insertion.",
   "readerc_local_storage_failed": "{error} : ce navigateur ne peut plus garder sa propre copie du projet, donc un rechargement pendant une coupure de connexion ferait perdre ce qui n’est pas encore sur le serveur. Téléchargez le projet pour en avoir une copie indépendante de l’un et de l’autre.",
   "readerc_local_storage_edits_missing": "Les modifications enregistrées dans ce navigateur n’ont pas pu être lues et peuvent manquer ici. Elles sont conservées. Rechargez la page pour réessayer.",
-  "readerc_menu_edit": "Édition",
-  "readerc_menu_insert": "Insertion",
   "readerc_no_renderer": "Un document {format} se lit là où son moteur de rendu est installé, et ce navigateur n’en a aucun pour ce format.",
   "readerc_offline_pending": "Hors ligne : vos dernières modifications ne sont que dans ce navigateur et seront envoyées dès que la connexion reviendra.",
   "readerc_offline_saved": "Hors ligne : tout ce qui a été saisi jusqu’ici est déjà parvenu au serveur.",
@@ -3239,8 +2764,6 @@
   "share_revoke_link_title": "Révoquer le lien?",
   "share_revoke_token_body": "Ce jeton cessera de fonctionner. L’agent perd immédiatement l’accès.",
   "share_revoke_token_title": "Révoquer le jeton?",
-  "share_tab_links": "Liens",
-  "share_tab_tokens": "Agents",
   "shared_expired": "Expiré",
   "shared_expiry_180d": "6 mois",
   "shared_expiry_1d": "1 jour",
@@ -3285,21 +2808,6 @@
   "sidebar_sections": "{label} : sections",
   "sidebar_toggle_section": "Afficher ou masquer la section",
   "sidebar_workspace_controls": "Commandes de l’espace de travail",
-  "sign_in_help_github_install": "Installez GitHub CLI.",
-  "sign_in_help_github_login": "Connectez-vous une fois dans un terminal.",
-  "sign_in_help_github_setup": "Laissez Git utiliser cette connexion.",
-  "sign_in_help_github_title": "Git n’a pas pu se connecter à github.com.",
-  "sign_in_help_https_title": "Git n’a pas pu se connecter à {host}.",
-  "sign_in_help_linux_install": "Installez Git Credential Manager, qui conserve les connexions dans le trousseau du système.",
-  "sign_in_help_mac_keychain": "Enregistrez les identifiants dans le trousseau macOS.",
-  "sign_in_help_retry": "Puis réessayez.",
-  "sign_in_help_setup_remote": "Configurez un assistant d’identification ou une clé SSH pour ce dépôt distant, puis réessayez.",
-  "sign_in_help_ssh_add": "Ajoutez votre clé SSH à l’agent.",
-  "sign_in_help_ssh_check": "Vérifiez que {host} accepte la clé. Répondez « yes » si SSH demande de faire confiance à l’hôte.",
-  "sign_in_help_ssh_title": "Git n’a pas pu se connecter à {host} par SSH.",
-  "sign_in_help_title_remote": "Git n’a pas pu se connecter au dépôt distant.",
-  "sign_in_help_token_signin": "Connectez-vous une fois depuis un terminal. Utilisez un jeton d’accès de {host} comme mot de passe.",
-  "sign_in_help_windows_signin": "Git pour Windows inclut Git Credential Manager. Connectez-vous une fois depuis un terminal.",
   "signin_app_did_not_open": "Si LibrePaper ne s’est pas ouvert, copiez ce code et collez-le dans l’application :",
   "signin_app_link": "l’application de bureau",
   "signin_backups_link": "sauvegardes locales automatiques",
@@ -3383,29 +2891,6 @@
   "tag_colours_reddish_purple": "Pourpre rougeâtre",
   "tag_colours_sky_blue": "Bleu ciel",
   "tag_colours_vermillion": "Vermillon",
-  "task_widgets_assignee": "Assigné à {value}",
-  "task_widgets_assignees": "Assignés à {names}",
-  "task_widgets_cancelled_label": "Date d’annulation",
-  "task_widgets_created_label": "Date de création",
-  "task_widgets_date_chip": "{prefix} {date}",
-  "task_widgets_date_name": "{label} {date}",
-  "task_widgets_date_name_overdue": "{label} {date}, en retard",
-  "task_widgets_done_label": "Date d’achèvement",
-  "task_widgets_due_label": "Échéance",
-  "task_widgets_estimate": "Estimation {value}",
-  "task_widgets_field_warning_name": "{key}:{value}. {warning}",
-  "task_widgets_prefix_cancelled": "annulé",
-  "task_widgets_prefix_created": "créé",
-  "task_widgets_prefix_done": "fait",
-  "task_widgets_prefix_scheduled": "prév.",
-  "task_widgets_prefix_start": "début",
-  "task_widgets_priority_name": "Priorité {value}, {label}",
-  "task_widgets_priority_plain": "Priorité {value}",
-  "task_widgets_progress": "{done} sur {total}",
-  "task_widgets_scheduled_label": "Date prévue",
-  "task_widgets_start_label": "Date de début",
-  "task_widgets_tag_name": "Étiquette {tag}",
-  "task_widgets_task_box_name": "Tâche, {state}. Cliquer pour {next}.",
   "tasks_date_next_monday": "lundi prochain",
   "tasks_date_today": "aujourd’hui",
   "tasks_date_tomorrow": "demain",
@@ -3512,14 +2997,6 @@
   "wait_stage_packages": "Récupération des paquets LaTeX",
   "wait_stage_preparing": "Préparation de l’aperçu",
   "web_connection_code_not_approved": "Le code n’a pas été approuvé à temps. Connectez-vous de nouveau pour en obtenir un nouveau.",
-  "web_connection_desktop_read_failed": "L’application de bureau n’a pas pu lire la connexion.",
-  "web_connection_first_sync_done": "La première synchronisation est terminée. Le projet et la branche concordent désormais.",
-  "web_connection_interrupted_default": "Un envoi précédent au projet a été interrompu avant que son résultat soit connu.",
-  "web_connection_origin_pushed": "Synchronisé avec origin : la branche a été envoyée.",
-  "web_connection_origin_review_pushed": "Synchronisé avec origin : la branche de revue a été envoyée.",
-  "web_connection_origin_up_to_date": "Synchronisé avec origin : rien de nouveau à envoyer.",
-  "web_connection_pulled_project_fast_forward": "Envoi au dépôt : la branche a avancé jusqu’à la dernière version du projet.",
-  "web_connection_pulled_project_merged": "Envoi au dépôt : les versions du projet ont été fusionnées dans la branche.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3535,16 +3012,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Le projet est déjà à jour par rapport au dépôt.",
-  "web_connection_repository_up_to_date": "Le dépôt est à jour.",
   "web_connection_sign_in_again": "Connectez-vous pour continuer.",
-  "web_git_history_unreadable": "L’historique n’a pas pu être lu.",
-  "widgets_click_edit_caption_source": "Cliquez pour modifier la source de la légende",
-  "widgets_edit_caption": "Modifier la légende",
-  "widgets_edit_subcaption": "Modifier la sous-légende",
-  "widgets_figure_number": "Figure {number}.",
-  "widgets_image_missing": "{name} introuvable",
-  "widgets_show_table_source": "Afficher la source du tableau",
   "wordcount_scope": "dans {name}",
   "wordcount_scope_included": [
     {
@@ -3692,34 +3160,6 @@
   "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
   "desktop_step_percent": "{percent} % effectué",
   "desktop_step_percent_labeled": "{percent} % effectué : {label}",
-  "gitconflicts_title_both": "Le projet et le dépôt ont modifié les mêmes lignes.",
-  "gitconflicts_title_other": "Une fusion dans {branch} est en cours",
-  "gitconflicts_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflit",
-        "countPlural=*": "{count} conflits"
-      }
-    }
-  ],
-  "gitconflicts_commit": "Créer le commit de fusion",
-  "gitconflicts_committing": "Création du commit…",
-  "gitconflicts_settled_both": "Tous les fichiers sont réglés.",
-  "gitconflicts_settled_other": "Tous les conflits sont résolus. Créez le commit de fusion pour terminer.",
-  "pm_prototype": "Prototype local",
-  "pm_open": "Ouvrir un fichier",
-  "pm_download": "Télécharger la source",
-  "pm_reset": "Restaurer l’exemple",
-  "pm_format": "Format",
-  "pm_undo": "Annuler",
-  "pm_redo": "Rétablir",
   "pm_bold": "Gras",
   "pm_italic": "Italique",
   "pm_heading1": "Titre 1",
@@ -3740,13 +3180,11 @@
   "pm_math": "Équation affichée",
   "pm_source": "Source",
   "pm_native_source": "Source native",
-  "pm_source_note": "Modifiez ici le LaTeX ou Typst d’origine. Les changements restent dans ce brouillon jusqu’à leur application.",
   "pm_apply": "Appliquer les changements",
   "pm_discard": "Abandonner le brouillon",
   "pm_dialog_draft_recovered": "Vos modifications du code source n’ont pas été appliquées. Reprenez la modification ou abandonnez les changements.",
   "pm_dialog_draft_stale": "La source a changé pendant que cette modification était ouverte. Copiez le brouillon enregistré dans la source mise à jour. Il ne peut pas être appliqué ici.",
   "pm_resume_draft": "Reprendre la modification",
-  "pm_close": "Fermer",
   "pm_formatting": "Mise en forme",
   "pm_document": "Éditeur visuel de documents",
   "pm_edit_math": "Modifier l’équation",
@@ -3759,19 +3197,8 @@
   "pm_edit_source": "Modifier la source",
   "pm_figure": "Figure",
   "pm_card": "Carte",
-  "pm_saved": "Enregistré localement",
-  "pm_local_draft": "Brouillon local",
   "pm_source_outdated": "Le document visuel a changé. Appliquez ou abandonnez ce brouillon avant de continuer.",
-  "pm_source_unsaved": "Modifications de la source non appliquées",
-  "pm_source_unchanged": "La source correspond au document visuel",
-  "pm_source_applied": "Modifications de la source appliquées",
   "pm_source_invalid": "Ces modifications du code source n’ont pas pu être appliquées. Copiez le brouillon enregistré ou abandonnez-le.",
-  "pm_file_unsupported": "Choisissez un fichier .tex ou .typ.",
-  "pm_file_opened": "Fichier ouvert comme brouillon local",
-  "pm_reset_blocked": "Appliquez ou abandonnez le brouillon avant de restaurer l’exemple.",
-  "pm_resolve_source_first": "Appliquez ou abandonnez le brouillon avant de continuer.",
-  "pm_reset_confirm": "Restaurer l’exemple fourni pour ce format ? Le brouillon local enregistré sera remplacé.",
-  "pm_reset_done": "Exemple restauré",
   "pm_search": "Rechercher dans le document",
   "pm_search_placeholder": "Rechercher",
   "pm_search_no_matches": "Aucun résultat",
@@ -3948,7 +3375,9 @@
   "sync_default_version": "Récupéré depuis Dropbox",
   "sync_empty_target": "Dropbox n’affiche aucun fichier dans ce dossier. Vérifiez qu’il s’agit du bon dossier.",
   "sync_manual": "Rien ne sera déplacé avant que vous cliquiez sur Récupérer ou Envoyer.",
+  "sync_outdated": "Vos dernières modifications ne sont pas encore dans cette liste. Elle se met à jour quand vous revenez à ce panneau.",
   "sync_with": "Synchroniser avec",
+  "sync_desktop_only": "D’autres options de synchronisation sont disponibles dans l’application de bureau",
   "sync_pull_count": [
     {
       "declarations": [

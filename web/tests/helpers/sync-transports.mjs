@@ -6,7 +6,6 @@ const project = "https://example.test/docs/paper";
 const folder = "/folder";
 const ignorePath = ".librepaperignore";
 const folderPendingId = "native-folder-pending:opaque-approval";
-const gitPendingId = "native-git-pending:opaque-approval";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const bytesOf = (value) => typeof value === "string" ? encoder.encode(value) : Uint8Array.from(value);
@@ -35,7 +34,6 @@ function scene(t) {
   const baseline = new Map();
   const writes = [];
   const calls = [];
-  const history = [];
   const moves = new Map();
   const files = (side) => sides[side];
   const file = (side, path) => files(side).get(path);
@@ -161,16 +159,9 @@ function scene(t) {
     return { ...ignore };
   }
 
-  function noteTransfer(direction, count) {
-    history.unshift({
-      at: "2026-12-01T12:00:00Z", action: direction === "toProject" ? "to-project" : "to-repository",
-      summary: { files: count }, ok: true, steps: [],
-    });
-  }
-
   return {
     project, folder, files, file, put, remove, rename, moves, comparison, transfer, matchingDirection,
-    calls, writes, history, noteTransfer, revision, assertProject, assertReview, holdWrite, waitForWrite,
+    calls, writes, revision, assertProject, assertReview, holdWrite, waitForWrite,
     nativeApply, nativeRetry, saveIgnore, ignored,
     get ignore() { return { ...ignore }; },
     get pending() { return Boolean(pending); },
@@ -227,128 +218,6 @@ function folderTransport(state) {
     },
     async readFolderIgnore(address) { state.assertProject(address); return state.ignore; },
     async saveFolderIgnore(address, text, revision) { state.assertProject(address); return state.saveIgnore(text, revision); },
-  };
-}
-
-function gitTransport(state) {
-  let first = true;
-  let merging = null;
-  const status = () => ({
-    connected: state.connected, signed_in: true, features: 3, local: true, path: folder,
-    branch: "main", first_sync: first, missing: state.missing, merging,
-    pending_id: state.pending ? gitPendingId : null,
-    ...(merging ? { merge_review_token: "merge-token" } : {}),
-  });
-  function nativeRows(direction) {
-    const comparison = state.comparison();
-    const picked = comparison.filter(({ kind }) => state.matchingDirection(kind, direction));
-    if (direction !== "toProject") return picked;
-    return picked.filter(({ kind, path }) => kind !== "deletedRemote" ||
-      !picked.some(({ path: to, kind: change }) => change === "import" && state.moves.get(to) === path))
-      .map((row) => state.moves.has(row.path) ? { ...row, fromPath: state.moves.get(row.path) } : row);
-  }
-  function wireRows(direction) {
-    return nativeRows(direction).map(({ path, kind, local, remote, fromPath }) => ({
-      path, change: fromPath ? "renamed" : kind.startsWith("deleted") ? "deleted" : local && remote ? "modified" : "added",
-    }));
-  }
-  const result = (count) => ({ status: status(), pushed: { files: count }, merged: "merged", steps: [] });
-  function transfer(direction, token, deletions) {
-    const rows = nativeRows(direction);
-    const remove = rows.filter(({ kind }) => kind.startsWith("deleted")).map(({ path }) => path);
-    let stopped = false;
-    return state.nativeApply("apply", token, () => {
-      assert.deepEqual([...deletions].sort(), remove.sort());
-      const conflicts = rows.filter(({ kind }) => kind === "conflict");
-      if (conflicts.length) {
-        merging = { side: "repository", conflicts: conflicts.map(({ path }) => path), ready: false };
-        stopped = true;
-        return;
-      }
-      state.transfer(direction, rows);
-      state.noteTransfer(direction, rows.length);
-    }, () => stopped ? { ...result(0), stopped: "conflicts" } : result(rows.length), gitPendingId);
-  }
-  return {
-    panelSupported() { return true; },
-    async connectionStatus(address) { state.assertProject(address); return status(); },
-    async connectLocalRepository(address) { state.assertProject(address); state.connected = true; return status(); },
-    async disconnectConnection(address) { state.assertProject(address); state.connected = false; return status(); },
-    async checkConnection(address) {
-      state.assertProject(address);
-      const checked = { status: status(), review_token: state.revision(), branches: ["main"], origin: null, first_sync: null };
-      if (first) {
-        const rows = state.comparison();
-        const ofKind = (kind) => rows.filter((row) => row.kind === kind).map(({ path }) => path);
-        return {
-          ...checked, project: null, branch: null,
-          first_sync: { branch: "main", branches: ["main"], preview: {
-            project_only: ofKind("export"), local_only: ofKind("import"), different: ofKind("conflict"),
-            equal: [...state.files("project").keys()].filter((path) => !state.ignored(path) && sameBytes(state.file("project", path), state.file("target", path))),
-            blocked: [], excluded: [...state.files("target").keys()].filter(state.ignored),
-          } },
-        };
-      }
-      return {
-        ...checked, branch: { files: wireRows("toProject"), message: "Target changes", author: null },
-        project: { files: wireRows("toTarget"), versions: [], versions_total: 0 },
-      };
-    },
-    async firstSyncConnection(address, keep, branch, token) {
-      state.assertProject(address);
-      assert.equal(keep, "merge");
-      assert.equal(branch, "main");
-      const rows = state.comparison();
-      return state.nativeApply("first-sync", token, () => {
-        state.transfer("toProject", rows.filter(({ kind }) => kind === "import"));
-        state.transfer("toTarget", rows.filter(({ kind }) => kind === "export"));
-        state.noteTransfer("toTarget", rows.length);
-        first = false;
-      }, () => result(rows.length), gitPendingId);
-    },
-    async toProjectConnection(address, _message, token, deletions) {
-      state.assertProject(address);
-      return transfer("toProject", token, deletions);
-    },
-    async toRepositoryConnection(address, target, token, deletions) {
-      state.assertProject(address);
-      assert.equal(target, "branch");
-      return transfer("toTarget", token, deletions);
-    },
-    async readFileConnection(address, path, side, token) {
-      state.assertProject(address);
-      state.assertReview(token);
-      const from = side === "incoming" ? "project" : "target";
-      const to = side === "incoming" ? "target" : "project";
-      if (path.endsWith(".png")) return { path, side, binary: true, too_large: false };
-      return { path, side, old: textOf(state.file(from, path)), new: textOf(state.file(to, path)), binary: false, too_large: false };
-    },
-    async resolveConnection(address, path, keep, token) {
-      state.assertProject(address);
-      assert.ok(merging?.conflicts.includes(path));
-      assert.equal(keep, "incoming");
-      assert.equal(token, "merge-token");
-      merging = { ...merging, ready: true, conflicts: [] };
-      return { status: status() };
-    },
-    async commitConnection(address, token) {
-      state.assertProject(address);
-      assert.equal(token, "merge-token");
-      assert.ok(merging?.ready);
-      const rows = nativeRows("toProject");
-      state.transfer("toProject", rows);
-      state.noteTransfer("toProject", rows.length);
-      merging = null;
-      return { status: status() };
-    },
-    async activityConnection(address) { state.assertProject(address); return { entries: state.history }; },
-    async retryConnection(address, pendingId) {
-      state.assertProject(address);
-      if (pendingId !== gitPendingId) throw refusal("review-stale");
-      return state.nativeRetry();
-    },
-    async readConnectionIgnore(address) { state.assertProject(address); return state.ignore; },
-    async saveConnectionIgnore(address, text, revision) { state.assertProject(address); return state.saveIgnore(text, revision); },
   };
 }
 
@@ -483,28 +352,13 @@ function dropboxTransport(t, state) {
 }
 
 export const syncTransportFixtures = {
-  git(t) {
-    const state = scene(t);
-    return {
-      state, context: { project, api: gitTransport(state) },
-      connectArgs: [folder, { local: true }], whole: true,
-      firstDirection: "toProject",
-      firstOptions: { firstSync: { keep: "merge", branch: "main" } },
-      renameDeletions: [],
-      retryId: (failure) => {
-        assert.equal(failure.body?.pending_id, gitPendingId);
-        return failure.body.pending_id;
-      },
-    };
-  },
   folder(t) {
     const state = scene(t);
     const values = new Map();
     const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
     return {
       state, context: { project, transport: folderTransport(state), storage },
-      connectArgs: [], firstDirection: "toTarget", firstOptions: {},
-      renameDeletions: ["old.md"], retryId: (failure) => {
+      connectArgs: [], retryId: (failure) => {
         assert.equal(failure.body?.pending_id, folderPendingId);
         return failure.body.pending_id;
       },
@@ -514,8 +368,7 @@ export const syncTransportFixtures = {
     const state = scene(t);
     return {
       state, context: { slug: "paper" },
-      connectArgs: [{ client: dropboxTransport(t, state), folder }], firstDirection: "toTarget", firstOptions: {},
-      renameDeletions: ["old.md"], retryId: (_failure, plan) => plan.operationId,
+      connectArgs: [{ client: dropboxTransport(t, state), folder }], retryId: (_failure, plan) => plan.operationId,
     };
   },
 };

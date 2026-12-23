@@ -175,7 +175,6 @@ async fn run_pull(args: PullArgs) -> Result<bool, String> {
         merge: !args.no_merge,
         mine: args.mine,
         theirs: args.theirs,
-        exclude: Vec::new(),
         branch: args.branch,
     };
     let outcome = pull_files(&client, &workspace.dir, workspace.store.as_ref(), &options)
@@ -223,7 +222,7 @@ async fn run_preview(
     let link = Link::parse(url).map_err(|error| error.to_string())?;
     let token = require_token_for(&link.origin(), token);
     let client = Client::new(link.site.clone(), Credentials::token(&token));
-    let found = preview(&client, &workspace.dir, &link, &[])
+    let found = preview(&client, &workspace.dir, &link)
         .await
         .map_err(|error| error.to_string())?;
     show_preview(&found);
@@ -280,15 +279,9 @@ async fn run_push(args: PushArgs) -> Result<bool, String> {
         let site = url::Url::parse(&server).map_err(|error| format!("{server}: {error}"))?;
         let token = require_token_for(&server, args.deployment.token.as_deref());
         let client = Client::new(site, Credentials::token(&token));
-        let link = publish(
-            &client,
-            &workspace.dir,
-            workspace.store.as_ref(),
-            title,
-            &[],
-        )
-        .await
-        .map_err(|error| error.to_string())?;
+        let link = publish(&client, &workspace.dir, workspace.store.as_ref(), title)
+            .await
+            .map_err(|error| error.to_string())?;
         println!("Published {}.", link.project_url());
         return Ok(true);
     }
@@ -309,9 +302,7 @@ async fn run_push(args: PushArgs) -> Result<bool, String> {
     let options = PushOptions {
         message,
         author,
-        exclude: Vec::new(),
         branch: args.branch,
-        from_commit: None,
     };
     let outcome = push_files(&client, &workspace.dir, workspace.store.as_ref(), &options)
         .await

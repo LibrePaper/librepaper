@@ -40,20 +40,15 @@ pub use folder::{
     apply_folder, folder_diff, review_folder, FolderApplyOptions, FolderComparison, FolderDiff,
     FolderDirection, FolderRow, FolderRowKind,
 };
-pub use git::check_merge_ignored;
 pub use link::Link;
 pub use lock::{lock_folder, lock_repository, SyncLock};
-pub use preview::{preview, preview_with_revision, project_revision, Preview};
-pub use pull::{
-    merge_reviewed, move_to_trash, pull, pull_reviewed, MergeOutcome, PullOptions, PullOutcome,
-    VersionCommit,
-};
+pub use preview::{preview, Preview};
+pub use pull::{pull, MergeOutcome, PullOptions, PullOutcome, VersionCommit};
 pub use push::{
-    changes_here, commit_summary, plan, publish, push, push_reviewed, retry_pending, web_changed,
-    CommitSummary, PlannedChange, PushOptions, PushOutcome,
+    commit_summary, publish, push, retry_pending, CommitSummary, PushOptions, PushOutcome,
 };
 pub use rules::Rules;
 pub use state::{
-    current_branch, directory_identity, rebind_folder, same_directory, store_for, Fetched,
-    FileStore, GitRefStore, PendingPush, Pushed, State, StateStore,
+    directory_identity, rebind_folder, same_directory, store_for, Fetched, FileStore, PendingPush,
+    Pushed, State, StateStore,
 };

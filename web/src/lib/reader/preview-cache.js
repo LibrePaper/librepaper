@@ -186,7 +186,7 @@ export async function lastPreview(slug) {
 
 /// Writes a page that is waiting out its settling pause, for a key that is
 /// being left. Nothing depends on this arriving.
-export function flushPreview(slug) {
+function flushPreview(slug) {
   if (!timers.has(slug)) return;
   clearTimeout(timers.get(slug));
   return write(slug);

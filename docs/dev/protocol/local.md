@@ -26,94 +26,15 @@ ago. An older major stops being answered after that.
 | `3.5.0` | `0.0.98` | 2026-12-12 | `connections/to-repository` and `connections/to-project` (end-to-end transfers, `target` and `message`); `connections/file`; `connections/branch`; `origin.incoming_files` and `origin.outgoing_files` and a top-level `branches` in the `connections/check` answer |
 | `3.6.0` | Unreleased | — | `connections/ignore/read` and `connections/ignore/save` for the linked repository’s root `.librepaperignore` |
 | `3.7.0` | Unreleased | — | `folders/...` routes to connect, compare, and sync a plain local folder; every Git transfer and file read needs the `review_token` of a check; `pending_id` in the status |
-| `3.8.0` | Unreleased | — | Experiment: `branch/...` routes to sync a branch of a remote repository or a folder on this computer as a set of files |
+| `3.8.0` | Unreleased | — | `branch/...` routes to sync a branch of a remote repository or a folder on this computer as a set of files |
 
-## Git connection routes (3.4.0)
+## Retired `connections/...` routes
 
-Each route takes `project` (the page address). The panel needs `3.7.0`: an older app has no
-review tokens, so the page shows the connection and asks for a newer app. `check` answers a
-`review_token`, which `first-sync`, `to-project`, `to-repository` and `file` require. A missing
-token is refused with 409 `review-required`, a token that no longer matches with `review-stale`.
-
-A page from before `3.7.0` can connect and check, but its transfers and file reads send no token.
-Their `review-required` answer says the page is too old and to reload it, and such a page shows
-those words. A newer page does not check or transfer on an app older than `3.7.0`: it asks for a
-desktop app update first.
-
-The token covers the root `.librepaperignore`, `.gitignore` and `.gitattributes` when they are
-regular files. A link is not followed. A file over 4 MiB fails the check with 413.
-
-`connections/pull`, `connections/push`, `connections/project/pull`, `connections/project/push`
-and `connections/origin/sync` belong to pages that send no token. They answer 409
-`review-required` and do nothing else. They stay in the wire because removing a route needs a
-new major version.
-
-- `connections/check` `{branch?}`: fetches without merging. Before a URL connection's first sync, `branch` switches the clone to that branch first. Answers `status`, `first_sync` (preview,
-  `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
-  send), `origin` (incoming and outgoing commits) and `steps`. When some files cannot be sent
-  until they are compared with the project, `branch.files` is empty and `branch.uncompared`
-  lists those paths. The answer still has a `review_token`: `to-repository` merges the project
-  into the branch, which compares them, and the page offers no `to-project` until then. After the first sync, an origin that
-  cannot be fetched does not fail the check: `origin` is `{error}`, the failure's JSON body
-  (with its `reason` and `message`), and the other sides are still answered. Before the first
-  sync it fails the check. `origin` also carries `incoming_files` and `outgoing_files`, lists of
-  `{path, change}` from the diffs against `@{upstream}` (with no upstream, every file of the
-  branch is outgoing). The answer's top-level `branches` lists origin's branches, `[]` for a
-  local connection.
-- `connections/first-sync` `{keep: "repository" | "project" | "merge", branch?}`: merges the
-  project into the repository, sends the result to the project, then to origin. Nothing is
-  deleted. Conflicts answer `stopped: "conflicts"`; call it again with `keep: "merge"` to finish.
-- `connections/abort` and `connections/commit` work with local folders and managed clones.
-  `commit` answers 409 `conflicts` with `paths` while any are left.
-- `connections/retry` `{pending_id}`: settles only the identified send to the project that
-  was interrupted. Status includes `pending_id` while a send is pending. A retry for a
-  replaced or settled send returns 409 `pending-stale`. Older Git clients may omit the ID.
-  Start the original transfer again after the pending send settles.
-- `connections/activity`: the newest 20 entries of the connection's log, newest first.
-- `connections/conflict/read` `{path}` and `connections/conflict/save` `{path, text, revision}`
-  work with local folders and managed clones. `read` returns a revision bound to the merge
-  commits and current file bytes. `save` requires that revision and refuses conflict markers
-  (`markers`) or a stale revision (`stale-conflict`). After a stale refusal, read again and
-  reapply edits. For a whole-file choice, the `binary`, `not-text` and `too-large` errors
-  include a `revision`. Send it with `keep` to `connections/resolve`.
-- `connections/reveal`: opens the repository folder in the file manager.
-
-Since 3.6.0, POST `connections/ignore/read` with `{project}` to get
-`{text, revision}`. A missing file reads as empty. POST `connections/ignore/save`
-with `{project, text, revision}` for the updated pair. A changed file or branch
-returns 409 `stale-ignore`. Saving leaves a local folder edit unstaged and
-commits only this file in a managed clone, without pushing.
-
-Routes added in 3.5.0:
-
-- `connections/to-repository` and `connections/to-project`: end-to-end transfers, taking
-  `target` and `message`.
-- `connections/file` `{project, path, side}`, `side` `"incoming"` or `"outgoing"`: reads both
-  sides of one file for a diff and changes nothing. Answers `{path, side, old, new, binary,
-  too_large}`, where `old` and `new` are the file's text or `null` when absent on that side.
-  A side over 1 MiB answers `too_large: true` with both texts `null`; a side with a NUL in its
-  first 8000 bytes, or that is not UTF-8, answers `binary: true` with both texts `null`. A `path`
-  that is empty, absolute, has a `..` part or a NUL is refused with 400 and reason `path`.
-- `connections/branch` `{project, branch}`: URL connections only, after the first sync. Fetches
-  origin and switches the clone to `branch`, so the next check compares it. Answers
-  `{status}`. A local connection is refused with 409 `local`, a branch origin does not have with
-  400 `branch`.
-
-Changed routes:
-
-- `connections/resolve` also accepts `keep: "incoming"` and `"current"` for conflicting
-  hunks. Pass the `revision` from `connections/conflict/read` with the choice. Local folders
-  require it. Legacy `project` and `repository` choices commit the last resolution automatically.
-- `connections` (connect), `connections/local` and `connections/disconnect` accept `unlink`.
-  Connecting a repository linked to another project answers 409 `linked` with `linked_to`
-  unless `unlink` is true. Disconnect ignores it for URL connections, whose clone it
-  moves to the system trash. A pending send refuses it with 409 `pending`.
-- The `merging` status gains `ready` (no conflicts left) and `hunks` (conflict blocks per file).
-  The status also gains `remote_web`, `review_branch` and `clone_path`.
+Every `connections/...` route is retired except `connections/login` and `connections/login/complete`, which the desktop app uses to sign in. A retired route answers 409 with reason `review-required` and a sentence asking for the server to be updated. It does nothing else. The routes stay in the wire because removing a route needs a new major version. Use the `branch/...` routes for Git and the `folders/...` routes for local folders.
 
 Allowing a new remote through the desktop shell: the shell adds `X-LibrePaper-Shell-Ask: 1` to
 every request it forwards to the helper, which means it can show an Allow and Cancel dialog. When
-a connect needs the person's permission for a remote the project holds no grant for, the helper
+a `branch/connect` needs the person's permission for a remote the project holds no grant for, the helper
 answers 403 with `{"reason": "ask", "ask": "<id>", "question": "...", "error": "..."}` and keeps
 `<id>` as a pending ask for five minutes. The shell shows the question and, on Allow, sends the
 same request again with `X-LibrePaper-Shell-Answer: <id>`; the helper then keeps the grant. A
@@ -149,10 +70,10 @@ Choosing, checking, and applying use the canonical folder and the CLI's
 folder lock. A previous send awaiting confirmation stops a comparison,
 transfer, or change of folder until the saved request settles.
 
-### Branch routes (experiment)
+### Branch routes (3.8.0)
 
-An experiment, not part of the stable protocol: a project syncs with one branch
-of a Git repository as a set of files, beside `connections/*`. The repository is a
+A project syncs with one branch
+of a Git repository as a set of files. The repository is a
 remote or a folder on this computer; the status of a folder has `local: true`. All
 are authenticated POST routes whose body carries `project`.
 

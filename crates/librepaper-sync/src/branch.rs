@@ -377,9 +377,7 @@ pub async fn pull(
     let push = PushOptions {
         message: options.message.clone(),
         author: None,
-        exclude: Vec::new(),
         branch: None,
-        from_commit: None,
     };
     let store = copy.store();
     let context = PushContext {

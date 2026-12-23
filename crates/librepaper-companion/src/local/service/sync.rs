@@ -1,4 +1,4 @@
-//! Sign-in and link helpers the hidden Git connection of a project uses.
+//! Sign-in and link helpers of the sync routes.
 //!
 //! The work is `librepaper_sync`'s, the same pull and push the `librepaper`
 //! command line runs. This file holds the answer shapes, the link checks that
@@ -89,7 +89,6 @@ pub(super) fn failed(error: &Error) -> Failure {
         | Error::Link(_)
         | Error::Rules(_)
         | Error::Invalid(_)
-        | Error::MustCompare(_)
         | Error::ReplacedDirectory => refuse(400, &error.to_string()),
         Error::Network(_) | Error::Http { .. } | Error::Trimmed => refuse(502, &error.to_string()),
         Error::Io { .. }

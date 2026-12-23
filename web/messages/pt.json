@@ -2,7 +2,6 @@
   "overlay_source_changed": "O código-fonte mudou. Você pode copiar seu texto aqui, mas não pode aplicá-lo.",
   "pm_edit_not_applied": "Esta alteração não foi aplicada. Tente editar o código-fonte.",
   "pm_compile_failed_retained": "Não foi possível atualizar o modo visual. A última renderização bem-sucedida está sendo exibida.",
-  "pm_format_unavailable": "Não é possível aplicar esta formatação aqui sem alterar a estrutura do documento. Selecione um trecho menor ou edite o código-fonte.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Esta edição atravessa um comentário oculto. O código-fonte permanece inalterado. Abra o modo Código-fonte para editar em torno do comentário.",
   "pm_edit_in_source": "Editar no modo Código-fonte",
@@ -345,7 +344,6 @@
       }
     }
   ],
-  "changes_accepting": "Aceitando…",
   "changes_all_changes": "Todas as alterações",
   "changes_author_you": "{author} (você)",
   "changes_clear_selection": "Limpar",
@@ -465,7 +463,6 @@
       }
     }
   ],
-  "changes_rejecting": "Rejeitando…",
   "changes_review_label": "Revisão de alterações",
   "changes_run": "Execução {id}",
   "changes_select_addition": "Selecionar adição de {who}",
@@ -552,24 +549,6 @@
   "client_worker_failed": "O worker do Pandoc falhou",
   "client_wrong_digest": "O compilador local retornou o hash incorreto para {name}",
   "client_wrong_size": "O compilador local retornou o tamanho incorreto para {name}",
-  "codecells_not_in_output": "Não está na saída",
-  "codecells_code_hidden": "Código oculto na saída",
-  "codecells_not_run": "Não executado",
-  "codecells_lines": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} linha",
-        "countPlural=*": "{count} linhas"
-      }
-    }
-  ],
   "collaboration_clear_chat": "Limpar chat",
   "collaboration_highlight_hint": "Selecione texto na janela de pré-visualização para destacar.",
   "collaboration_highlights": "Destaques",
@@ -793,7 +772,6 @@
   "common_expand_all": "Expandir tudo",
   "common_favorites": "Favoritos",
   "common_figure": "Figura",
-  "common_diagram": "Diagrama",
   "common_file": "Arquivo",
   "common_files": "Arquivos",
   "common_font": "Fonte",
@@ -876,7 +854,6 @@
   "common_settings": "Configurações",
   "common_setup_instructions": "Instruções de configuração",
   "common_share": "Compartilhar",
-  "common_show_source": "Mostrar o código-fonte",
   "common_sign_in": "Entrar",
   "common_sign_out": "Sair",
   "common_skip": "Ignorar",
@@ -1212,9 +1189,6 @@
       }
     }
   ],
-  "folds_comment": "Comentário",
-  "folds_definitions": "Definições",
-  "folds_include": "Inclusão",
   "folds_preamble": "Preâmbulo",
   "generalsettings_close_description": "Com a bandeja, o LibrePaper continua em execução depois que a última janela é fechada.",
   "generalsettings_close_failed": "O aplicativo de desktop não conseguiu salvar isso.",
@@ -1230,54 +1204,21 @@
   "generalsettings_theme_light": "Claro",
   "generalsettings_theme_system": "Sistema",
   "git_url_empty": "Digite um endereço.",
-  "git_url_empty_input": "Digite a URL de um repositório ou o caminho de uma pasta.",
-  "git_url_file_scheme": "Digite o caminho da pasta sem file://.",
   "git_url_invalid": "Esse endereço não é válido.",
   "git_url_no_host": "Esse endereço não tem um host utilizável.",
   "git_url_password": "Esse endereço contém uma senha. Use um auxiliar de credenciais ou uma chave SSH.",
-  "git_url_path_control": "Esse caminho contém um caractere de controle.",
-  "git_url_path_too_long": "Esse caminho é longo demais.",
-  "git_url_relative_path": "Digite o caminho completo da pasta, e não um caminho relativo.",
   "git_url_space_or_control": "Esse endereço contém um espaço ou um caractere de controle.",
   "git_url_ssh_form": "Um endereço SSH precisa ter a forma usuário@host:caminho.",
   "git_url_starts_dash": "Esse endereço não pode começar com um hífen.",
   "git_url_too_long": "Esse endereço é longo demais.",
-  "git_url_unrecognized": "Digite um endereço https:// ou ssh://, usuário@host:caminho, ou o caminho completo de uma pasta.",
   "git_url_use_scheme": "Use um endereço https:// ou ssh://, ou usuário@host:caminho.",
   "gitactions_dirty_refusal": "Faça commit das suas alterações primeiro. Estes arquivos têm alterações sem commit:",
-  "gitactions_first_sync_refusal": "A primeira sincronização ainda não foi feita.",
-  "gitactions_open_pull_request": "Abrir pull request",
-  "gitactions_pull_busy": "Fazendo push para o repositório…",
-  "gitactions_reason_dirty": "Faça commit das suas alterações primeiro.",
-  "gitactions_review_moved": "O branch de revisão {review} no origin tem commits que esta cópia não tem. Exclua-o no origin ou mescle-o e tente novamente.",
-  "gitactions_sync_choose": "Escolha para onde enviar",
-  "gitactions_target_branch": "Envia para {branch}",
-  "gitactions_target_review": "Envia para o branch de revisão {review}",
-  "gitactions_to_branch": "Para {branch}",
-  "gitactions_to_review": "Para um branch de revisão",
-  "gitactivity_synced_heading": "Último commit sincronizado",
   "gitactivity_recent_heading": "Atividade recente",
   "gitactivity_today": "Hoje",
   "gitactivity_yesterday": "Ontem",
   "gitactivity_none": "Nada foi executado ainda.",
-  "gitactivity_stopped": "Interrompido em arquivos alterados dos dois lados.",
   "gitactivity_outcome_ok": "Concluído",
-  "gitactivity_outcome_stopped": "Precisa de resolução",
-  "gitactivity_outcome_failed": "Falhou",
-  "gitactivity_outcome_refused": "Recusado",
-  "gitactivity_aborted": "A mesclagem foi cancelada.",
-  "gitactivity_pushed_review": "Enviado ao repositório: o branch de revisão foi enviado.",
-  "gitactivity_pushed": "Enviado ao repositório: o branch foi enviado.",
-  "gitactivity_committed": "A mesclagem recebeu commit.",
-  "gitactivity_connected": "O repositório foi conectado.",
   "gitactivity_view_history": "Ver histórico do projeto",
-  "gitactivity_label_aborted": "Mesclagem cancelada",
-  "gitactivity_label_connect_failed": "Falha ao conectar",
-  "gitactivity_label_connected": "Repositório conectado",
-  "gitactivity_label_failed": "Falhou",
-  "gitactivity_label_first_sync": "Sincronização inicial",
-  "gitactivity_label_first_sync_failed": "Falha na sincronização inicial",
-  "gitactivity_label_pull_failed": "Falha no pull",
   "gitactivity_label_pulled": "Obtido do repositório",
   "gitactivity_label_pulled_files": [
     {
@@ -1294,7 +1235,6 @@
       }
     }
   ],
-  "gitactivity_label_push_failed": "Falha no push",
   "gitactivity_label_pushed": "Enviado ao repositório",
   "gitactivity_label_pushed_files": [
     {
@@ -1311,208 +1251,9 @@
       }
     }
   ],
-  "gitactivity_label_pushed_review": "Enviado a uma branch de revisão",
-  "gitactivity_label_resolved": "Conflitos resolvidos",
-  "gitactivity_label_stopped": "Interrompido por conflitos",
-  "gitactivity_label_synced": "Sincronizado com origin",
-  "gitactivity_technical_details": "Detalhes técnicos",
-  "gitrepository_repository": "Repositório",
-  "gitrepository_branch_local": "Este branch precisa continuar ativo.",
-  "gitrepository_branch_url": "Para usar outro branch, escolha Trocar de branch no fim da aba Sincronização.",
-  "gitrepository_missing_help": "Coloque a pasta de volta onde estava e atualize, ou desconecte e conecte o novo local dela.",
-  "gitconflicts_abort": "Cancelar mesclagem",
-  "gitconflicts_abort_origin": "O branch volta ao estado de antes da mesclagem com o origin. As escolhas feitas nos arquivos são perdidas.",
-  "gitconflicts_abort_project": "O branch volta ao estado de antes da mesclagem com as versões do projeto. As escolhas feitas nos arquivos são perdidas.",
-  "gitconflicts_abort_other": "O branch volta ao estado de antes do início desta mesclagem. As escolhas feitas nos arquivos são perdidas.",
-  "gitconflicts_abort_title": "Cancelar a mesclagem?",
-  "gitconflicts_aborting": "Cancelando…",
-  "gitconflicts_branch": "Branch",
-  "gitconflicts_incoming": "Entrante",
-  "gitconflicts_lead": "Abra um arquivo para resolvê-lo.",
-  "gitconflicts_heading": "Alterações em conflito",
-  "gitconflicts_resolve_row": "Resolver",
-  "gitconflicts_remaining": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Resta {count} arquivo",
-        "countPlural=*": "Restam {count} arquivos"
-      }
-    }
-  ],
-  "gitfirstsync_blocked": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo permanece no repositório (não enviado)",
-        "countPlural=*": "{count} arquivos permanecem no repositório (não enviados)"
-      }
-    }
-  ],
-  "gitfirstsync_branch": "Branch",
-  "gitfirstsync_busy": "Sincronizando…",
-  "gitfirstsync_check_again": "Verificar novamente",
-  "gitfirstsync_checking": "Comparando o repositório com o projeto…",
-  "gitfirstsync_choose": "Qual versão usar quando um arquivo é diferente",
-  "gitfirstsync_confirm": "Fazer a primeira sincronização",
-  "gitfirstsync_different": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo é diferente: a sua escolha abaixo decide",
-        "countPlural=*": "{count} arquivos são diferentes: a sua escolha abaixo decide"
-      }
-    }
-  ],
-  "gitfirstsync_equal": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo é idêntico",
-        "countPlural=*": "{count} arquivos são idênticos"
-      }
-    }
-  ],
-  "gitfirstsync_excluded": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo permanece no repositório (ignorado)",
-        "countPlural=*": "{count} arquivos permanecem no repositório (ignorados)"
-      }
-    }
-  ],
-  "gitfirstsync_finish": "Concluir a primeira sincronização",
-  "gitfirstsync_finish_lead": "A primeira sincronização não foi concluída. Você pode tentar de novo para enviar o resultado ao projeto.",
-  "gitfirstsync_keep_merge": "Mesclar linha por linha",
-  "gitfirstsync_keep_merge_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo é diferente. As linhas alteradas dos dois lados ficam para você resolver.",
-        "countPlural=*": "{count} arquivos são diferentes. As linhas alteradas dos dois lados ficam para você resolver."
-      }
-    }
-  ],
-  "gitfirstsync_keep_project": "Para arquivos dos dois lados: manter a do projeto",
-  "gitfirstsync_keep_project_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo é diferente. Nele, prevalecem as linhas do projeto.",
-        "countPlural=*": "{count} arquivos são diferentes. Neles, prevalecem as linhas do projeto."
-      }
-    }
-  ],
-  "gitfirstsync_keep_repository": "Para arquivos dos dois lados: manter a do repositório",
-  "gitfirstsync_keep_repository_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo é diferente. Nele, prevalecem as linhas do repositório.",
-        "countPlural=*": "{count} arquivos são diferentes. Neles, prevalecem as linhas do repositório."
-      }
-    }
-  ],
-  "gitfirstsync_lead": "Primeira sincronização: um arquivo que existe em apenas um dos lados é copiado para o outro. Nada é excluído.",
-  "gitfirstsync_local_branch": "Sincroniza {branch}, o branch extraído nesta pasta.",
-  "gitfirstsync_local_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo existe só no repositório: será adicionado ao projeto",
-        "countPlural=*": "{count} arquivos existem só no repositório: serão adicionados ao projeto"
-      }
-    }
-  ],
-  "gitfirstsync_project_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo existe só no projeto: será adicionado ao repositório",
-        "countPlural=*": "{count} arquivos existem só no projeto: serão adicionados ao repositório"
-      }
-    }
-  ],
-  "gitfirstsync_unread": "A comparação falhou. Verifique novamente ou veja o erro abaixo.",
   "gitlist_added": "Adicionado",
   "gitlist_deleted": "Excluído",
   "gitlist_modified": "Modificado",
-  "gitlist_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "mais {count} commit não exibido",
-        "countPlural=*": "mais {count} commits não exibidos"
-      }
-    }
-  ],
   "gitlist_renamed": "Renomeado",
   "gitlist_open_changes": "Mostrar as alterações em {path}",
   "gitlist_show_more": [
@@ -1530,31 +1271,6 @@
       }
     }
   ],
-  "gitpreview_author": "Creditado a {author}",
-  "gitconflictworkspace_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflito restante",
-        "countPlural=*": "{count} conflitos restantes"
-      }
-    }
-  ],
-  "gitconflictworkspace_editor_label": "Conflitos de mesclagem em {path}",
-  "gitconflictworkspace_none": "Nenhum conflito restante. Salve para concluir este arquivo.",
-  "gitconflictworkspace_use_both": "Usar as duas",
-  "gitconflictworkspace_use_side": "Usar {label}",
-  "gitconflictworkspace_side_project": "a versão do projeto",
-  "gitconflictworkspace_side_repository": "a versão do repositório",
-  "gitfileworkspace_says_incoming": "{path}: o que o projeto receberia",
-  "gitfileworkspace_says_outgoing": "{path}: o que o repositório receberia",
-  "gitfileworkspace_project": "A versão do projeto",
   "gitfileworkspace_repository": "A versão do repositório",
   "gitfileworkspace_too_large": "Este arquivo é grande demais para ser exibido.",
   "gitfileworkspace_binary": "Este arquivo não é texto, por isso suas alterações não podem ser exibidas.",
@@ -1562,136 +1278,19 @@
   "gitfileworkspace_removed": "Este arquivo seria removido.",
   "gitfileworkspace_editor_failed": "Não foi possível exibir as alterações. Verifique sua conexão e tente novamente.",
   "gitfileworkspace_same": "Os dois lados são iguais.",
-  "gitsigninhelp_copy_command": "Copiar {command}",
-  "gitsigninhelp_dismiss": "Dispensar",
-  "gitsigninhelp_read_more": "Saiba mais",
-  "gitstatus_checking": "Verificando…",
-  "gitstatus_local_changes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} arquivo tem alterações sem commit. Faça commit antes de fazer pull ou push.",
-        "countPlural=*": "{count} arquivos têm alterações sem commit. Faça commit antes de fazer pull ou push."
-      }
-    }
-  ],
-  "gitstatus_no_upstream": "Origin: o branch ainda não tem upstream",
-  "gitstatus_refresh": "Verificar novamente",
-  "gitsync_up_to_date": "Atualizado",
-  "gitsync_delete_project": "Excluir os arquivos do projeto?",
   "gitsync_delete_repository": "Excluir os arquivos do repositório?",
-  "gitsync_review_changed": "A comparação mudou. Revise as alterações mais recentes antes de sincronizar.",
-  "gitsync_pull": "Pull",
-  "gitsync_pull_first": "Faça push para o repositório primeiro",
-  "gitsync_uncompared": "O Pull fica desativado até que estes arquivos sejam comparados com o projeto. Faça push primeiro: isso mescla as alterações do projeto no repositório.",
-  "gitsync_pull_tip": "De {repository} ({branch}) para este projeto",
-  "gitsync_push_tip": "Deste projeto para {repository} ({branch})",
-  "gitsync_push_review_tip": "Deste projeto para a branch de revisão {review} de {repository}",
-  "gitsync_push": "Push",
-  "gitsync_checking_changes": "Verificando alterações…",
-  "gitsync_check_needed": "Verifique novamente para ver o que seria transferido.",
-  "gitsync_name_needed": "Informe um nome de versão para enviar estes arquivos.",
-  "gitsync_nothing_to_move": "Nenhuma alteração recebida nem enviada.",
-  "gitsync_versions_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versões do projeto ({count})",
-        "countPlural=*": "Versões do projeto ({count})"
-      }
-    }
-  ],
-  "gitsteps_heading": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Comandos ({count})",
-        "countPlural=*": "Comandos ({count})"
-      }
-    }
-  ],
-  "gitweb_a_file": "um arquivo",
-  "gitweb_action_pull": "fazendo push para o repositório",
-  "gitweb_action_push": "fazendo pull do repositório",
-  "gitweb_activity_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} commit a mais",
-        "countPlural=*": "{count} commits a mais"
-      }
-    }
-  ],
-  "gitweb_activity_untitled": "Alterações de um repositório",
-  "gitweb_browse": "Procurar…",
-  "gitweb_changed_files": "O projeto alterou estes arquivos desde a última leitura do repositório:",
-  "gitweb_conflict_files": "Arquivos que mudaram nos dois lados",
   "gitweb_connect": "Conectar",
-  "gitweb_connect_title": "Conectar um repositório",
   "gitweb_repository_label": "Repositório",
-  "gitweb_address_placeholder": "URL ou caminho local",
   "gitweb_disconnect": "Desconectar",
-  "gitweb_disconnect_local_body": "O LibrePaper vai parar de conectar este projeto a esta pasta. A pasta, o repositório e o projeto permanecem como estão.",
-  "gitweb_disconnect_remote_body": "O LibrePaper vai parar de conectar este projeto ao repositório e vai mover para a lixeira a cópia do repositório neste computador. O que você não enviou ao repositório está apenas nessa cópia. O repositório e o projeto permanecem como estão.",
   "gitweb_disconnect_repository": "Desconectar repositório…",
   "gitweb_disconnect_title": "Desconectar o repositório Git?",
-  "gitweb_disconnect_unlink": "Remover também o vínculo do repositório",
-  "gitweb_folder_gone": "A pasta do repositório não existe mais.",
-  "gitweb_git_documentation": "Documentação do Git",
-  "gitweb_interrupted_wait": "O pull e o push aguardam até que isso seja resolvido.",
-  "gitweb_last_activity": "Última atividade",
   "gitweb_last_synced": "Última sincronização {when}",
-  "gitweb_linked_lead": "Este repositório já está vinculado a outro projeto do LibrePaper:",
-  "gitweb_open_desktop": "Para enviar e obter alterações com o Git, abra este projeto no aplicativo de desktop do LibrePaper.",
-  "gitweb_open_host": "Abrir no servidor",
-  "gitweb_push_problem": "Não foi possível ler a última alteração enviada de um repositório.",
-  "gitweb_refresh_checked": "Verificar novamente (última verificação {when})",
-  "gitweb_retry_busy": "Tentando novamente…",
-  "gitweb_retry_transfer": "Tentar novamente a transferência interrompida",
-  "gitweb_reveal": "Mostrar pasta",
-  "gitweb_sign_in_busy": "Entrando…",
-  "gitweb_signin_lead": "Entre no LibrePaper para usar o Git com este projeto.",
-  "gitweb_status_missing": "Pasta não encontrada",
-  "gitweb_status_sign_in": "É preciso entrar",
-  "gitweb_suggestion_refusal": "Uma sugestão pendente em {path} impede {action}. Aceite ou rejeite a sugestão e tente novamente.",
-  "gitweb_summary_failed": "A transferência falhou",
-  "gitweb_summary_first_sync_failed": "A primeira sincronização falhou",
-  "gitweb_summary_get_failed": "Falha ao fazer push para o repositório",
-  "gitweb_summary_send_failed": "Falha ao fazer pull do repositório",
   "gitweb_switch_menu": "Trocar de branch…",
   "gitweb_switch_title": "Trocar de branch",
   "gitweb_switch_body": "Depois, o projeto é comparado com o branch escolhido. Nada é baixado nem enviado até você fazer isso.",
   "gitweb_switch_label": "Branch",
   "gitweb_switch_confirm": "Trocar",
   "gitweb_tab_sync": "Sincronização",
-  "gitweb_unlink_body": "O LibrePaper vai remover o vínculo do outro projeto com este repositório (as referências refs/librepaper/) e conectar o repositório a este projeto. O outro projeto e os seus arquivos permanecem como estão.",
-  "gitweb_unlink_connect": "Desvincular e conectar aqui",
-  "gitweb_unlink_title": "Desvincular e conectar aqui?",
-  "gitweb_view_history": "Ver histórico",
   "history_all_short": "Tudo",
   "history_authors": "Autores",
   "history_authors_agent": "Agente: {name}",
@@ -1886,9 +1485,7 @@
   "index_diagnostics_unused_bibliography": "Nenhuma citação usa esta bibliografia",
   "index_diagnostics_unused_footnote": "A nota de rodapé {name} nunca é usada",
   "index_diagnostics_unused_target": "Nada faz referência a {name}",
-  "index_edit_in_source": "Editar no código-fonte",
   "index_emoji_lualatex": "O pacote emoji precisa do LuaLaTeX.",
-  "index_gloss_unknown": "Nenhuma sigla chamada {key}",
   "insert_abstract": "Resumo",
   "insert_add_heading_before_toc": "Adicione um título antes de inserir um sumário.",
   "insert_add_target_first": "Adicione primeiro um título ou um elemento com rótulo.",
@@ -2359,29 +1956,7 @@
   "livecompile_title": "Atualizar a pré-visualização durante a digitação",
   "machine_load_failed": "Não foi possível carregar as configurações deste computador.",
   "machine_request_failed": "Não foi possível concluir a solicitação.",
-  "markdown_widgets_frontmatter_keys": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Front matter: {count} chave",
-        "countPlural=*": "Front matter: {count} chaves"
-      }
-    }
-  ],
   "markdown_widgets_include_chip": "Incluir: {file}",
-  "markdown_widgets_shortcode_embed": "Incorporar",
-  "markdown_widgets_shortcode_env": "Env",
-  "markdown_widgets_shortcode_meta": "Meta",
-  "markdown_widgets_shortcode_unknown": "Shortcode: {name}",
-  "markdown_widgets_shortcode_var": "Var",
-  "markdown_widgets_shortcode_video": "Vídeo",
-  "markdown_widgets_shortcode_with_value": "{label}: {value}",
   "mathpalette_brackets_angle": "Colchetes angulares",
   "mathpalette_brackets_ceil": "Teto",
   "mathpalette_brackets_curly": "Chaves",
@@ -2597,22 +2172,6 @@
   "offline_projects_forgotten": "As cópias deste navegador foram apagadas ao sair.",
   "offline_projects_unsupported": "Este navegador não oferece armazenamento offline.",
   "offline_projects_wait_saving": "Aguarde o projeto terminar de ser salvo neste dispositivo.",
-  "org_widgets_drawer": "{name}: {count}",
-  "org_widgets_properties": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Propriedades: {count}",
-        "countPlural=*": "Propriedades: {count}"
-      }
-    }
-  ],
   "outline_document": "Estrutura de tópicos do documento",
   "outline_filter_all": "Todos os títulos",
   "outline_filter_label": "Mostrar títulos",
@@ -2665,36 +2224,6 @@
   "pendingannotations_section": "Comentários não confirmados",
   "pendingannotations_text": "Texto não confirmado",
   "pendingannotations_waiting": "Aguardando confirmação…",
-  "preamble_meta_class": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{documentClass} · {count} pacote",
-        "countPlural=*": "{documentClass} · {count} pacotes"
-      }
-    }
-  ],
-  "preamble_meta_packages": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} pacote",
-        "countPlural=*": "{count} pacotes"
-      }
-    }
-  ],
   "preview_notes_shown_inside": "{name} é exibido dentro de {path}.",
   "preview_render_could_not_render": "não foi possível renderizar",
   "preview_render_no_output": "o compilador não produziu pré-visualização nem log",
@@ -2883,8 +2412,6 @@
   "readerb_edit_find": "Localizar…",
   "readerb_edit_replace": "Substituir…",
   "readerb_edits_unsaved": "Suas últimas edições ainda não chegaram ao servidor. Tente novamente quando elas forem salvas.",
-  "readerb_git_merging": "Git: há uma mesclagem aberta",
-  "readerb_git_says": "Git: {incoming} para fazer pull, {outgoing} para fazer push",
   "readerb_preparing_export": "Preparando o {format}.",
   "readerb_quit_failed": "Não foi possível encerrar o aplicativo de desktop.",
   "readerb_run_failed": "A execução falhou. Veja o registro em Diagnósticos.",
@@ -2921,8 +2448,6 @@
   "readerc_insertion_changed": "O documento ou o texto selecionado mudou. Feche esta caixa de diálogo e escolha o ponto de inserção novamente.",
   "readerc_local_storage_failed": "{error}. Este navegador não consegue mais manter a própria cópia do projeto, então recarregar a página enquanto a conexão estiver fora perderia o que ainda não está no servidor. Baixe o projeto para ter uma cópia que não dependa de nenhum dos dois.",
   "readerc_local_storage_edits_missing": "As alterações salvas neste navegador não puderam ser lidas e podem estar faltando aqui. Elas são mantidas. Recarregue a página para tentar novamente.",
-  "readerc_menu_edit": "Editar",
-  "readerc_menu_insert": "Inserir",
   "readerc_no_renderer": "Um documento {format} é lido onde seu renderizador está instalado, e este navegador não tem um para ele.",
   "readerc_offline_pending": "Offline. Suas últimas alterações estão apenas neste navegador e serão enviadas assim que a conexão voltar.",
   "readerc_offline_saved": "Offline. Tudo o que foi digitado até agora já chegou ao servidor.",
@@ -3239,8 +2764,6 @@
   "share_revoke_link_title": "Revogar link?",
   "share_revoke_token_body": "Este token deixará de funcionar. O agente perde o acesso imediatamente.",
   "share_revoke_token_title": "Revogar token?",
-  "share_tab_links": "Links",
-  "share_tab_tokens": "Agentes",
   "shared_expired": "Expirado",
   "shared_expiry_180d": "6 meses",
   "shared_expiry_1d": "1 dia",
@@ -3285,21 +2808,6 @@
   "sidebar_sections": "Seções de {label}",
   "sidebar_toggle_section": "Alternar seção",
   "sidebar_workspace_controls": "Controles da área de trabalho",
-  "sign_in_help_github_install": "Instale a CLI do GitHub.",
-  "sign_in_help_github_login": "Entre uma vez em um terminal.",
-  "sign_in_help_github_setup": "Faça o Git usar essa autenticação.",
-  "sign_in_help_github_title": "O Git não conseguiu se autenticar em github.com.",
-  "sign_in_help_https_title": "O Git não conseguiu se autenticar em {host}.",
-  "sign_in_help_linux_install": "Instale o Git Credential Manager, que guarda as credenciais no chaveiro do sistema.",
-  "sign_in_help_mac_keychain": "Salve as credenciais no chaveiro do macOS.",
-  "sign_in_help_retry": "Depois, tente novamente.",
-  "sign_in_help_setup_remote": "Configure um auxiliar de credenciais ou uma chave SSH para este repositório remoto e tente novamente.",
-  "sign_in_help_ssh_add": "Adicione sua chave SSH ao agente.",
-  "sign_in_help_ssh_check": "Verifique se {host} aceita a chave. Responda yes se o SSH pedir para confiar no host.",
-  "sign_in_help_ssh_title": "O Git não conseguiu se autenticar em {host} por SSH.",
-  "sign_in_help_title_remote": "O Git não conseguiu se autenticar no repositório remoto.",
-  "sign_in_help_token_signin": "Entre uma vez em um terminal. Use um token de acesso de {host} como senha.",
-  "sign_in_help_windows_signin": "O Git para Windows inclui o Git Credential Manager. Entre uma vez em um terminal.",
   "signin_app_did_not_open": "Se o LibrePaper não abrir, copie este código e cole-o no aplicativo:",
   "signin_app_link": "aplicativo de desktop",
   "signin_backups_link": "backups locais automáticos",
@@ -3383,29 +2891,6 @@
   "tag_colours_reddish_purple": "Roxo avermelhado",
   "tag_colours_sky_blue": "Azul-celeste",
   "tag_colours_vermillion": "Vermelhão",
-  "task_widgets_assignee": "Responsável {value}",
-  "task_widgets_assignees": "Responsáveis {names}",
-  "task_widgets_cancelled_label": "Data de cancelamento",
-  "task_widgets_created_label": "Data de criação",
-  "task_widgets_date_chip": "{prefix} {date}",
-  "task_widgets_date_name": "{label} {date}",
-  "task_widgets_date_name_overdue": "{label} {date}, atrasada",
-  "task_widgets_done_label": "Data de conclusão",
-  "task_widgets_due_label": "Data de vencimento",
-  "task_widgets_estimate": "Estimativa {value}",
-  "task_widgets_field_warning_name": "{key}:{value}. {warning}",
-  "task_widgets_prefix_cancelled": "cancelada",
-  "task_widgets_prefix_created": "criada",
-  "task_widgets_prefix_done": "concluída",
-  "task_widgets_prefix_scheduled": "agend.",
-  "task_widgets_prefix_start": "início",
-  "task_widgets_priority_name": "Prioridade {value}, {label}",
-  "task_widgets_priority_plain": "Prioridade {value}",
-  "task_widgets_progress": "{done} de {total}",
-  "task_widgets_scheduled_label": "Data agendada",
-  "task_widgets_start_label": "Data de início",
-  "task_widgets_tag_name": "Etiqueta {tag}",
-  "task_widgets_task_box_name": "Tarefa, {state}. Clique para {next}.",
   "tasks_date_next_monday": "próxima segunda-feira",
   "tasks_date_today": "hoje",
   "tasks_date_tomorrow": "amanhã",
@@ -3512,14 +2997,6 @@
   "wait_stage_packages": "Buscando pacotes LaTeX",
   "wait_stage_preparing": "Preparando a pré-visualização",
   "web_connection_code_not_approved": "O código não foi aprovado a tempo. Entre novamente para obter um novo.",
-  "web_connection_desktop_read_failed": "O aplicativo de desktop não conseguiu ler a conexão.",
-  "web_connection_first_sync_done": "A primeira sincronização foi feita. O projeto e o branch agora estão iguais.",
-  "web_connection_interrupted_default": "Um envio anterior ao projeto foi interrompido antes de o resultado ser conhecido.",
-  "web_connection_origin_pushed": "Sincronizado com o origin: o branch foi enviado.",
-  "web_connection_origin_review_pushed": "Sincronizado com o origin: o branch de revisão foi enviado.",
-  "web_connection_origin_up_to_date": "Sincronizado com o origin: nada novo para enviar.",
-  "web_connection_pulled_project_fast_forward": "Push para o repositório feito: o branch avançou para a versão mais recente do projeto.",
-  "web_connection_pulled_project_merged": "Push para o repositório feito: as versões do projeto foram mescladas ao branch.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3535,16 +3012,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "O projeto já está atualizado com o repositório.",
-  "web_connection_repository_up_to_date": "O repositório está atualizado.",
   "web_connection_sign_in_again": "Entre para continuar.",
-  "web_git_history_unreadable": "Não foi possível ler o histórico.",
-  "widgets_click_edit_caption_source": "Clique para editar o código-fonte da legenda",
-  "widgets_edit_caption": "Editar legenda",
-  "widgets_edit_subcaption": "Editar sublegenda",
-  "widgets_figure_number": "Figura {number}.",
-  "widgets_image_missing": "{name} não encontrado",
-  "widgets_show_table_source": "Mostrar o código-fonte da tabela",
   "wordcount_scope": "em {name}",
   "wordcount_scope_included": [
     {
@@ -3692,34 +3160,6 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "gitconflicts_title_both": "O projeto e o repositório alteraram as mesmas linhas.",
-  "gitconflicts_title_other": "Há uma mesclagem em andamento em {branch}",
-  "gitconflicts_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflito",
-        "countPlural=*": "{count} conflitos"
-      }
-    }
-  ],
-  "gitconflicts_commit": "Fazer commit da mesclagem",
-  "gitconflicts_committing": "Fazendo commit…",
-  "gitconflicts_settled_both": "Todos os arquivos foram resolvidos.",
-  "gitconflicts_settled_other": "Todos os conflitos foram resolvidos. Faça commit da mesclagem para concluir.",
-  "pm_prototype": "Protótipo local",
-  "pm_open": "Abrir arquivo",
-  "pm_download": "Baixar fonte",
-  "pm_reset": "Restaurar exemplo",
-  "pm_format": "Formato",
-  "pm_undo": "Desfazer",
-  "pm_redo": "Refazer",
   "pm_bold": "Negrito",
   "pm_italic": "Itálico",
   "pm_heading1": "Título 1",
@@ -3740,13 +3180,11 @@
   "pm_math": "Equação em bloco",
   "pm_source": "Fonte",
   "pm_native_source": "Fonte nativa",
-  "pm_source_note": "Edite o LaTeX ou Typst original aqui. As alterações ficam neste rascunho até serem aplicadas.",
   "pm_apply": "Aplicar alterações",
   "pm_discard": "Descartar rascunho",
   "pm_dialog_draft_recovered": "As alterações no código-fonte não foram aplicadas. Retome a edição ou descarte as alterações.",
   "pm_dialog_draft_stale": "O código-fonte mudou enquanto esta edição estava aberta. Copie o rascunho salvo para o código atualizado. Ele não pode ser aplicado aqui.",
   "pm_resume_draft": "Retomar edição",
-  "pm_close": "Fechar",
   "pm_formatting": "Formatação",
   "pm_document": "Editor visual de documentos",
   "pm_edit_math": "Editar equação",
@@ -3759,19 +3197,8 @@
   "pm_edit_source": "Editar fonte",
   "pm_figure": "Figura",
   "pm_card": "Cartão",
-  "pm_saved": "Salvo localmente",
-  "pm_local_draft": "Rascunho local",
   "pm_source_outdated": "O documento visual mudou. Aplique ou descarte este rascunho antes de continuar.",
-  "pm_source_unsaved": "Alterações da fonte não aplicadas",
-  "pm_source_unchanged": "A fonte corresponde ao documento visual",
-  "pm_source_applied": "Alterações da fonte aplicadas",
   "pm_source_invalid": "Não foi possível aplicar estas alterações no código-fonte. Copie o rascunho salvo ou descarte-o.",
-  "pm_file_unsupported": "Escolha um arquivo .tex ou .typ.",
-  "pm_file_opened": "Arquivo aberto como rascunho local",
-  "pm_reset_blocked": "Aplique ou descarte o rascunho antes de restaurar o exemplo.",
-  "pm_resolve_source_first": "Aplique ou descarte o rascunho antes de continuar.",
-  "pm_reset_confirm": "Restaurar o exemplo deste formato? O rascunho local salvo será substituído.",
-  "pm_reset_done": "Exemplo restaurado",
   "pm_search": "Localizar no documento",
   "pm_search_placeholder": "Buscar",
   "pm_search_no_matches": "Nenhum resultado",
@@ -3948,7 +3375,9 @@
   "sync_default_version": "Trazido do Dropbox",
   "sync_empty_target": "O Dropbox não mostra arquivos nesta pasta. Confira se é a pasta certa.",
   "sync_manual": "Nada será movido até você clicar em Trazer ou Enviar.",
+  "sync_outdated": "Suas últimas edições ainda não estão nesta lista. Ela é atualizada quando você volta a este painel.",
   "sync_with": "Sincronizar com",
+  "sync_desktop_only": "Outras opções de sincronização estão disponíveis no aplicativo de desktop",
   "sync_pull_count": [
     {
       "declarations": [

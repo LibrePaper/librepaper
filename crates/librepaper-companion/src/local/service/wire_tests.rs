@@ -222,14 +222,18 @@ async fn current_bodies(inner: &Arc<Inner>) -> Vec<(String, Value)> {
 }
 
 /// Every route the service dispatches, read from the match arms of `mod.rs`
-/// (`async fn dispatch`), as `"<METHOD> <path>"` keys whose values are the
-/// string `"route"`. A dynamic segment is `{}` and a catch-all tail is `{..}`.
+/// (`async fn dispatch`) and from `RETIRED_ROUTES`, as `"<METHOD> <path>"` keys
+/// whose values are the string `"route"`. A dynamic segment is `{}` and a
+/// catch-all tail is `{..}`.
 /// A new route must raise `wire::MINOR` and a removed one must raise
 /// `wire::MAJOR`. This fixture makes either change visible.
 fn dispatched_routes() -> Value {
     const SOURCE: &str = include_str!("mod.rs");
     const MARKER: &str = "] if *method == Method::";
     let mut routes = serde_json::Map::new();
+    for (method, path) in RETIRED_ROUTES {
+        routes.insert(format!("{method} {path}"), Value::String("route".into()));
+    }
     for line in SOURCE.lines() {
         let line = line.trim();
         if !line.starts_with('[') || !line.contains(MARKER) {

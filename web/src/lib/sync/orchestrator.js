@@ -20,7 +20,7 @@ let nextOperation = 0;
  * Errors raised before dispatch. Adapters retain their own failure details, such as
  * a rejected remote revision or a path that failed partway through an operation.
  */
-export class SyncError extends Error {
+class SyncError extends Error {
   constructor(code, message) {
     super(message);
     this.name = "SyncError";
@@ -34,7 +34,7 @@ function stale() {
 }
 
 /**
- * Snapshot evidence and plan options are plain data. Detach them from both the
+ * Snapshot evidence and plans are plain data. Detach them from both the
  * transport response and reactive inputs before showing or applying the review.
  * @template T
  * @param {T} value
@@ -50,8 +50,6 @@ function immutable(value) {
 }
 
 /**
- * Normalizing a review again gives the same review, so a caller can hand one it
- * already holds back to review().
  * @param {SyncSnapshot} snapshot
  * @returns {SyncReview}
  */
@@ -59,10 +57,10 @@ function normalize(snapshot) {
   if (typeof snapshot?.revision !== "string" || !snapshot.revision) {
     throw new SyncError("stale", "The sync comparison has no revision");
   }
-  const { rows = [], transfers, emptyTarget = false, unavailable = false, ...details } = snapshot;
+  const { rows = [], emptyTarget = false, ...details } = snapshot;
 
-  /** @param {readonly SyncRow[]} entries @param {boolean} [emptied] @returns {SyncRow[]} */
-  function normalizeRows(entries, emptied = false) {
+  /** @param {readonly SyncRow[]} entries @param {boolean} emptied @returns {SyncRow[]} */
+  function normalizeRows(entries, emptied) {
     const paths = new Set();
     return entries.filter((row) => row.kind !== "same").map((row) => {
       if (!Object.hasOwn(DEFAULT_ACTIONS, row.kind)) throw new SyncError("selection", `Unknown sync kind for ${row.path}`);
@@ -81,12 +79,7 @@ function normalize(snapshot) {
   return immutable({
     ...details,
     emptyTarget: Boolean(emptyTarget),
-    unavailable: Boolean(unavailable),
     rows: normalizeRows(rows, Boolean(emptyTarget)),
-    // These rows move together, so a deletion among them stays one for plan() to refuse.
-    ...(transfers ? {
-      transfers: Object.fromEntries(Object.entries(transfers).map(([direction, list]) => [direction, normalizeRows(list)])),
-    } : {}),
   });
 }
 
@@ -138,7 +131,6 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   /** @param {SyncReview} review */
   function requireCurrent(review) {
     if (!review || current !== review || now() >= review.expiresAt) throw stale();
-    if (review.unavailable) throw new SyncError("unavailable", "The sync target is unavailable");
     return review;
   }
 
@@ -146,9 +138,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   function review(snapshot) {
     ready();
     invalidate();
-    const fresh = normalize(snapshot);
-    const expiresAt = Math.min(now() + reviewTTL, fresh.expiresAt ?? Infinity);
-    current = Object.freeze({ ...fresh, expiresAt });
+    current = Object.freeze({ ...normalize(snapshot), expiresAt: now() + reviewTTL });
     // A deletion choice never survives, and an import or export only while the
     // same two files are still in conflict: the row's own revision says so.
     /** @type {typeof choices} */
@@ -165,12 +155,12 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     return current;
   }
 
-  async function refresh(...args) {
+  async function refresh() {
     ready();
     invalidate();
     const request = generation;
     let result;
-    try { result = await adapter.snapshot(...args); }
+    try { result = await adapter.snapshot(); }
     catch (error) {
       if (request !== generation) throw stale();
       throw error;
@@ -197,12 +187,12 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
     return conflictChoices(snapshot);
   }
 
-  /** @param {string} path @param {string} [revision] @param {...any} args */
-  async function read(path, revision = current?.revision, ...args) {
+  /** @param {string} path @param {string} [revision] */
+  async function read(path, revision = current?.revision) {
     const snapshot = requireCurrent(current);
     if (revision !== snapshot.revision || !snapshot.rows.some((row) => row.path === path)) throw stale();
     try {
-      const result = await adapter.read(path, revision, ...args);
+      const result = await adapter.read(path, revision);
       requireCurrent(snapshot);
       return result;
     } catch (error) {
@@ -212,24 +202,14 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   }
 
   /** @param {SyncDirection | string} direction @param {SyncPlanOptions} options */
-  function plan(direction, { reviewedDeletions = [], message = "", ...options } = {}) {
+  function plan(direction, { reviewedDeletions = [], message = "" } = {}) {
     ready();
     const snapshot = requireCurrent(current);
     if (direction !== "toProject" && direction !== "toTarget") {
       throw new SyncError("selection", "Choose a sync direction");
     }
-    /** @type {readonly SyncRow[]} */
-    let selected;
-    if (snapshot.transfers) {
-      if (!snapshot.transfers[direction]) throw new SyncError("selection", "This sync target has nothing to move that way");
-      selected = snapshot.transfers[direction];
-    } else {
-      selected = select(snapshot.rows, direction, conflictChoices(snapshot));
-      if (!selected.length) throw new SyncError("selection", "Choose files to sync");
-    }
-    if (snapshot.emptyTarget && selected.some((row) => row.action === "deleteLocal")) {
-      throw new SyncError("unavailable", "Review the empty sync target before deleting project files");
-    }
+    const selected = select(snapshot.rows, direction, conflictChoices(snapshot));
+    if (!selected.length) throw new SyncError("selection", "Choose files to sync");
     const deletions = confirmDeletions(
       selected.filter((row) => isDeletion(row.action)).map((row) => row.path), reviewedDeletions,
     );
@@ -241,7 +221,6 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
       message: message.trim(),
       rows: immutable(selected),
       deletions: Object.freeze(deletions),
-      options: immutable(options),
       snapshot,
     });
     issued.add(prepared);
@@ -281,10 +260,6 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
       controller.signal.throwIfAborted();
       const output = await (retrying ? adapter.retry(operationId, context) : adapter.apply(prepared, context));
       failure = null;
-      if (output?.stopped) {
-        report({ phase: "stopped", failedPath: null });
-        return output;
-      }
       if (prepared) {
         try { await adapter.recordHistory?.(prepared); } catch { /* history is optional */ }
       }
@@ -342,7 +317,7 @@ export function createSync(adapter, { now = Date.now, reviewTTL = REVIEW_TTL } =
   }
 
   return {
-    recover, cancellable, refresh, review, invalidate, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
+    recover, cancellable, refresh, review, conflictChoices, chooseConflict, read, plan, apply, retry, cancel,
     status: () => adapter.status(),
     connect: (...args) => change(() => adapter.connect(...args)),
     disconnect: (...args) => change(() => adapter.disconnect(...args)),

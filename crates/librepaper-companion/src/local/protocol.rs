@@ -211,18 +211,6 @@ pub enum JobState {
     Canceled,
 }
 
-/// How a pull from the repository came to rest. The wire spelling is
-/// kebab-case. A conflicting pull reports its paths in a separate
-/// `conflicts` array beside the status.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum PullOutcome {
-    FastForward,
-    Merged,
-    UpToDate,
-    Conflicts,
-}
-
 /// `GET jobs/<id>`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct JobStatus {
@@ -453,22 +441,6 @@ mod tests {
         for (state, text) in cases {
             assert_eq!(
                 serde_json::to_value(state).unwrap(),
-                serde_json::json!(text)
-            );
-        }
-    }
-
-    #[test]
-    fn pull_outcomes_serialize_to_their_wire_strings() {
-        let cases = [
-            (PullOutcome::FastForward, "fast-forward"),
-            (PullOutcome::Merged, "merged"),
-            (PullOutcome::UpToDate, "up-to-date"),
-            (PullOutcome::Conflicts, "conflicts"),
-        ];
-        for (outcome, text) in cases {
-            assert_eq!(
-                serde_json::to_value(outcome).unwrap(),
                 serde_json::json!(text)
             );
         }

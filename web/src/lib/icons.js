@@ -54,7 +54,6 @@ export const ICONS = {
   // panel only talks to GitHub, and it works with any Git remote.
   "git-branch": [["path", "M15 6a9 9 0 0 0-9 9V3"], ["circle", { cx: 18, cy: 6, r: 3 }], ["circle", { cx: 6, cy: 18, r: 3 }]],
   cloud: [["path", "M20 16.2A4.5 4.5 0 0 0 18 7.8 6 6 0 0 0 6.1 9.5 4 4 0 0 0 6 17.5h12a3.5 3.5 0 0 0 2-1.3Z"]],
-  "git-merge": [["circle", { cx: 18, cy: 18, r: 3 }], ["circle", { cx: 6, cy: 6, r: 3 }], ["path", "M6 21V9a9 9 0 0 0 9 9"]],
   github: [
     ["path", "M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"],
     ["path", "M9 18c-4.51 2-5-2-7-2"],
@@ -111,10 +110,6 @@ export const ICONS = {
   // itself, a figure to add to it, and the directory as a zip.
   folder: [
     ["path", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"],
-  ],
-  // Lucide folder-open, for the button that opens a folder.
-  "folder-open": [
-    ["path", "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"],
   ],
   image: [
     ["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }],
@@ -219,9 +214,7 @@ export const ICONS = {
   ],
   // Lucide's refresh-cw, for minting a share link's key again. The two arrows
   // chasing each other say "same link, new key", which is what a rotation
-  // is; an undo arrow would say the opposite. The Git panel's LibrePaper
-  // section uses it too: a folder and its web project, each catching up with
-  // the other.
+  // is; an undo arrow would say the opposite.
   "refresh-cw": [
     ["path", "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"],
     ["path", "M21 3v5h-5"],

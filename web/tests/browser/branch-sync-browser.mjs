@@ -52,7 +52,6 @@ _testing.inject({ fetch: async (input, init = {}) => {
 } });
 window.component = createClassComponent({ component: Git, target: document.body, props: {
   open: true, desktop: true, slug: "paper", revision: "r1", pending: false,
-  web: { state: {}, refresh: async () => {} },
   onfile: async (file) => { window.openedFile = file; window.openedFileResult = await file.read(); },
 } });
 `);
@@ -84,11 +83,11 @@ try {
   const calls = (step) => tab.evaluate(`window.calls.filter((call) => call.step === ${JSON.stringify(step)}).map((call) => call.body)`);
   const pull = () => tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Pull'))).click()`);
 
-  // The target is the experimental one, and it starts with a field for the address.
-  await tab.evaluate(`document.querySelector('.sync-provider select').value = 'branch'; document.querySelector('.sync-provider select').dispatchEvent(new Event('change', { bubbles: true }));`);
+  // The desktop app starts on Git, with every target enabled and a field for the address.
+  assert.deepEqual(await tab.evaluate("[...document.querySelectorAll('.sync-provider option')].map((option) => [option.textContent.trim(), option.disabled])"),
+    [["Dropbox", false], ["Git", false], ["Local folder", false]]);
+  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select').value"), "branch");
   await until("branch provider selected", () => tab.evaluate("Boolean(document.querySelector('#branch-address'))"), 5000);
-  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select option[value=branch]').textContent.trim()"), "Git");
-  assert.equal(await tab.evaluate("Boolean(document.querySelector('.sync-provider select option[value=git]'))"), false);
   assert.equal(await tab.evaluate("document.querySelector('label[for=branch-address]')?.textContent.trim()"), "Repository");
   await tab.evaluate(`window.mock.rows = [
     { path: 'incoming.md', kind: 'import', local: false, remote: true },
@@ -146,6 +145,15 @@ try {
   await tab.evaluate("window.mock.applyError = { error: 'The branch moved.', reason: 'changed' }");
   await pull();
   await until("a new check is asked for", async () => (await calls("apply")).length === 3 && (await calls("check")).length === beforeRefusal + 1, 5000);
+
+  // An edit contacts nobody. Coming back to the panel checks once.
+  await until("compared after the refusal", pullReady, 5000);
+  const beforeEdit = (await calls("check")).length;
+  await tab.evaluate("window.component.$set({ revision: 'r4' })");
+  await until("out of date list announced", () => tab.evaluate("document.body.innerText.includes('Your latest edits are not in this list yet') && !document.querySelector('.sync-target .lp-text-warning')"), 3000);
+  assert.equal((await calls("check")).length, beforeEdit);
+  await tab.evaluate("document.querySelector('.sync-target').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))");
+  await until("checked on coming back", async () => (await calls("check")).length === beforeEdit + 1 && await pullReady(), 5000);
 
   // The branch is chosen from the remote's list, and switching connects again with the same address.
   await until("panel idle", () => tab.evaluate("document.querySelector('.sync-target-trigger')?.disabled === false"), 5000);

@@ -20,10 +20,8 @@
     revision = "", pending = false, onfile = null, onhistory = null, fileReviewOpen = false, target,
   } = $props();
 
-  // A target that repeats compares again this often while the panel is open,
-  // and once the project has been saved and quiet for a moment.
+  // The target is compared again this often while the panel is open.
   const REPEAT_AFTER = 5 * 60_000;
-  const QUIET_AFTER_EDIT = 5_000;
 
   // Made once: a sign-in may live in it.
   const adapter = untrack(() => target.createAdapter({ project, slug, linkKey }));
@@ -98,7 +96,7 @@
   // A page that is hidden skips its turn. An open comparison or confirmation is
   // left alone, because a new check would close it.
   $effect(() => {
-    if (!target.repeats || !open || !active) return;
+    if (!open || !active) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "hidden" || busy || blocker || pending || fileReviewOpen || confirming) return;
       if (Date.now() - checkedAt >= REPEAT_AFTER) checkWanted = true;
@@ -106,12 +104,11 @@
     return () => clearInterval(timer);
   });
 
-  $effect(() => {
-    if (!target.repeats || !open || !active || !stale || pending || busy) return;
-    void revision; // Each edit starts the wait again.
-    const timer = setTimeout(() => { checkWanted = true; }, QUIET_AFTER_EDIT);
-    return () => clearTimeout(timer);
-  });
+  // Edits do not start a check: writing with the panel open would make many that
+  // nobody reads. Coming back to the panel does, when its list is out of date.
+  function returned() {
+    if (stale && !busy) checkWanted = true;
+  }
 
   $effect(() => {
     if (!open || !active || !lastSync) return;
@@ -318,14 +315,13 @@
 
 {#if active}
   <Tabs.Content value="sync">
-    <section class="sync-target" aria-label={labels.name()}>
+    <section class="sync-target" aria-label={labels.name()}
+      onpointermove={returned} onpointerdown={returned} onfocusin={returned}>
       {#if status}
         <Connection {status} {blocker} busy={Boolean(busy)} {desktop} {adapter} {connect} {disconnect}
           login={connection ? login : null} onfailure={(failure) => fail(describe(failure, m.syncprovider_connect_failed()))} {refreshButton} />
       {/if}
       <div class="sync-target-body">
-        {#if !blocker && pending}<p class="lp-text-warning" role="status">{m.readerb_edits_unsaved()}</p>
-        {:else if stale}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
         {#if busy && busy !== "transfer"}
           <p class="panel-meta sync-target-loading" role="status">{busy === "check" ? m.dropbox_preview_loading() : m.common_loading()}</p>
         {/if}
@@ -373,14 +369,14 @@
           {#if lastSync}
             <time datetime={lastSync} data-tip={stamp(lastSync)}>{m.gitweb_last_synced({ when: since(lastSync, new Date(now)) })}</time>
           {/if}
-          <p>{m.sync_manual()}</p>
+          <p role="status">{checkWanted && !busy && !blocker ? m.dropbox_preview_loading() : stale ? m.sync_outdated() : m.sync_manual()}</p>
         </div>
       {/if}
     </section>
   </Tabs.Content>
   <Tabs.Content value="history">
     <div class="sync-target-history">
-      <GitActivity status={null} entries={history} {now} {onhistory} />
+      <GitActivity entries={history} {now} {onhistory} />
     </div>
   </Tabs.Content>
   <Tabs.Content value="ignore">

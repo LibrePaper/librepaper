@@ -31,7 +31,7 @@ Open a project and open **Sync** in the sidebar. Choose **Dropbox** under **Sync
 
 Use **Sync** to compare and transfer files and **History** to review transfers. In **Ignore**, edit [the ignore rules](ignore.html) for this folder. **Save** writes `.librepaperignore` immediately at the top of the selected Dropbox folder. You can also edit it directly in Dropbox.
 
-While the panel is open and the window visible, it checks again every five minutes, and a few seconds after your edits are saved. Choose **Check for changes** to refresh the lists at any time. Select a filename or its ± icon to compare versions. The letters **A**, **M** and **D** mean added, modified and deleted. Each list starts with up to five files. **Show more** and **Show less** preserve your choices.
+While the panel is open and the window visible, it checks again every five minutes. After you edit the project, it checks when you come back to the panel. Choose **Check for changes** to refresh the lists at any time. Select a filename or its ± icon to compare versions. The letters **A**, **M** and **D** mean added, modified and deleted. Each list starts with up to five files. **Show more** and **Show less** preserve your choices.
 
 Under **File conflicts**, each file starts on **Skip**. Choose **LibrePaper** to send its version on the next push or **Dropbox** to use its version on the next pull. **All files** sets the entire conflict list, including hidden rows. You can then change individual choices. Skipped files stay untouched and appear again on the next check.
 

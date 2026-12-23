@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::client::Snapshot;
 use crate::files::inside;
 use crate::git::Git;
-use crate::walk::{scan, scan_commit, Scan};
+use crate::walk::{scan, Scan};
 use crate::{Client, Error, Kind, Link, Rules};
 
 /// The paths of a folder and of a project, sorted into how they relate. Every
@@ -27,50 +27,23 @@ pub struct Preview {
     pub equal: Vec<String>,
     /// Paths a pull could not take, and why.
     pub blocked: Vec<(String, String)>,
-    /// Project paths the folder keeps out of the sync: ignored, marked
-    /// `-librepaper`, or named in `exclude`.
+    /// Project paths the folder keeps out of the sync: ignored or marked
+    /// `-librepaper`.
     pub excluded: Vec<String>,
 }
 
 /// Compares the folder with the project's current accepted files. The folder
 /// need not be linked, and nothing is written anywhere.
-pub async fn preview(
-    client: &Client,
-    dir: &Path,
-    link: &Link,
-    exclude: &[String],
-) -> Result<Preview, Error> {
+pub async fn preview(client: &Client, dir: &Path, link: &Link) -> Result<Preview, Error> {
     let rules = client.rules().await?;
     let web = client.head(&link.slug).await?;
     let git = Git::toplevel(dir);
-    let here = scan(dir, &rules, git.as_ref(), exclude)?;
+    let here = scan(dir, &rules, git.as_ref())?;
     Ok(plan(dir, &web, &here, &rules))
 }
 
-/// Compares the committed repository with the exact project files it would take.
-pub async fn preview_with_revision(
-    client: &Client,
-    dir: &Path,
-    link: &Link,
-    exclude: &[String],
-) -> Result<(Preview, String), Error> {
-    let rules = client.rules().await?;
-    let (web, revision) = client.head_with_revision(&link.slug).await?;
-    let git = Git::toplevel(dir);
-    let mut here = scan(dir, &rules, git.as_ref(), exclude)?;
-    if let Some(git) = &git {
-        // Use Git blobs for the files that could be sent. Keep the working
-        // copy exclusions because a pull must still protect files on disk.
-        here.files = match git.rev("HEAD") {
-            Some(head) => scan_commit(git, &head, &rules, exclude)?.files,
-            None => Default::default(),
-        };
-    }
-    Ok((plan(dir, &web, &here, &rules), revision))
-}
-
-/// The current project file identity, as used by a reviewed preview.
-pub async fn project_revision(client: &Client, link: &Link) -> Result<String, Error> {
+/// The current project file identity, as used by a reviewed transfer.
+pub(crate) async fn project_revision(client: &Client, link: &Link) -> Result<String, Error> {
     client
         .head_with_revision(&link.slug)
         .await
@@ -159,9 +132,9 @@ mod tests {
         listed.iter().map(|path| path.to_string()).collect()
     }
 
-    fn compare(dir: &Path, web: &Snapshot, exclude: &[String]) -> Preview {
+    fn compare(dir: &Path, web: &Snapshot) -> Preview {
         let rules = Rules::default();
-        let here = scan(dir, &rules, None, exclude).unwrap();
+        let here = scan(dir, &rules, None).unwrap();
         plan(dir, web, &here, &rules)
     }
 
@@ -183,7 +156,7 @@ mod tests {
         write(dir.path(), ".librepaperignore", b"private/\n");
         let mut web = Snapshot::default();
         text(&mut web, "private/notes.tex", "notes");
-        let found = compare(dir.path(), &web, &[]);
+        let found = compare(dir.path(), &web);
         assert_eq!(found.excluded, ["private/notes.tex"]);
         assert!(found.project_only.is_empty());
     }
@@ -198,6 +171,7 @@ mod tests {
         write(root, "skipped.tex", b"kept out\n");
         write(root, "ignored/a.tex", b"x\n");
         write(root, ".gitignore", b"ignored/\n");
+        write(root, ".librepaperignore", b"skipped.tex\n");
         let mut web = Snapshot::default();
         text(&mut web, "same.tex", "one\ntwo\n");
         text(&mut web, "differs.tex", "theirs\n");
@@ -206,7 +180,7 @@ mod tests {
         text(&mut web, ".hidden.tex", "no\n");
         let before = listing(root);
 
-        let found = compare(root, &web, &names(&["skipped.tex"]));
+        let found = compare(root, &web);
         assert_eq!(found.equal, names(&["same.tex"]));
         assert_eq!(found.different, names(&["differs.tex"]));
         assert_eq!(found.local_only, names(&["mine.tex"]));
@@ -227,7 +201,7 @@ mod tests {
         write(dir.path(), "main.tex", b"one\r\ntwo\r\n");
         let mut web = Snapshot::default();
         text(&mut web, "main.tex", "one\ntwo\n");
-        let found = compare(dir.path(), &web, &[]);
+        let found = compare(dir.path(), &web);
         assert_eq!(found.equal, names(&["main.tex"]));
         assert!(found.different.is_empty());
     }
@@ -244,7 +218,7 @@ mod tests {
                 sha: "0".repeat(64),
             },
         );
-        let found = compare(dir.path(), &web, &[]);
+        let found = compare(dir.path(), &web);
         assert_eq!(found.different, names(&["a.png"]));
     }
 
@@ -254,7 +228,7 @@ mod tests {
         write(dir.path(), "main.tex", &[0xff, 0xfe, b'\n']);
         let mut web = Snapshot::default();
         text(&mut web, "main.tex", "fine\n");
-        let found = compare(dir.path(), &web, &[]);
+        let found = compare(dir.path(), &web);
         assert_eq!(
             found.blocked,
             [("main.tex".to_string(), "it is not valid UTF-8".to_string())]

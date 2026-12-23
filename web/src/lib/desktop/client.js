@@ -139,11 +139,6 @@ export async function openPdfInSystemViewer(name, bytes, { open = true } = {}) {
   throw new Error(message || m.client_action_failed({ status: response.status }));
 }
 
-// Shows a system notification from the desktop app. The browser has none.
-export async function notify(title, body) {
-  await shellAction("notify", { title, body });
-}
-
 // The desktop app's own part of the diagnostics report, as text.
 export async function desktopReport() {
   const shell = desktop();

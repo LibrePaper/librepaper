@@ -58,15 +58,12 @@ pub(crate) fn normalized_server(raw: &str) -> Result<String, String> {
     control::normalized_server(raw)
 }
 
-mod activity;
 mod branch_sync;
 mod connection;
-mod connection_plan;
 mod folder_sync;
 mod git;
 mod jobs;
 mod run_dir;
-mod steps;
 mod sync;
 #[cfg(test)]
 mod wire_tests;
@@ -85,9 +82,6 @@ pub(crate) enum ConflictReply {
     Suggestion { path: String },
     /// A merge is open in the clone. The body carries the words to show.
     Merging { error: String },
-    /// A merge is open in the clone. The body is the connection status with
-    /// the reason added.
-    MergingWithStatus { status: Value },
     /// Tracked files in the clone have changes the operation cannot keep.
     Dirty { paths: Vec<String> },
     /// The clone's branch cannot be used for this project as it stands.
@@ -103,11 +97,6 @@ impl ConflictReply {
             Self::Changed { paths } => json!({"reason": "changed", "paths": paths}),
             Self::Suggestion { path } => json!({"reason": "suggestion", "path": path}),
             Self::Merging { error } => json!({"reason": "merging", "error": error}),
-            Self::MergingWithStatus { status } => {
-                let mut body = status.clone();
-                body["reason"] = json!("merging");
-                body
-            }
             Self::Dirty { paths } => {
                 json!({"reason": "dirty", "paths": paths, "error": DIRTY_MESSAGE})
             }
@@ -427,10 +416,6 @@ pub(super) struct Inner {
     /// Asks the person to allow a Git remote. Holds `folder_dialog` while it
     /// asks.
     approver: Arc<dyn Approver>,
-    /// The folder most recently chosen through the Browse button, by the
-    /// connection key it was chosen for. A local connection to that folder
-    /// needs no second dialog.
-    picked: Mutex<HashMap<String, PathBuf>>,
     backups: Arc<backups::BackupManager>,
     instance: String,
     port: u16,
@@ -452,7 +437,7 @@ pub(super) struct Inner {
     admission: Mutex<()>,
     /// The sign-ins of connections waiting for their code to be approved.
     sync_logins: sync::Logins,
-    /// The connections with a git operation running.
+    /// The projects with a sync operation running.
     connections: connection::Busy,
     /// The remote asks the shell is answering, by the id each was given. See
     /// `connection::allow_remote`.
@@ -500,7 +485,6 @@ impl LocalService {
             state_home: state_home.to_path_buf(),
             folder_dialog: Mutex::new(()),
             approver: Arc::new(ChooserApprover),
-            picked: Mutex::new(HashMap::new()),
             backups: Arc::new(backups::BackupManager::new(state_home)),
             instance,
             port,
@@ -708,6 +692,37 @@ async fn handle(
     with_security_headers(response, &path)
 }
 
+/// The routes of the older Git, all answered by `connection::handle_retired`.
+/// They stay on the wire until a new major.
+const RETIRED_ROUTES: &[(Method, &str)] = &[
+    (Method::GET, "connections"),
+    (Method::POST, "connections"),
+    (Method::POST, "connections/local"),
+    (Method::POST, "connections/local/choose"),
+    (Method::POST, "connections/pull"),
+    (Method::POST, "connections/push"),
+    (Method::POST, "connections/project/pull"),
+    (Method::POST, "connections/project/push"),
+    (Method::POST, "connections/origin/sync"),
+    (Method::POST, "connections/abort"),
+    (Method::POST, "connections/commit"),
+    (Method::POST, "connections/activity"),
+    (Method::POST, "connections/conflict/read"),
+    (Method::POST, "connections/conflict/save"),
+    (Method::POST, "connections/ignore/read"),
+    (Method::POST, "connections/ignore/save"),
+    (Method::POST, "connections/reveal"),
+    (Method::POST, "connections/retry"),
+    (Method::POST, "connections/resolve"),
+    (Method::POST, "connections/check"),
+    (Method::POST, "connections/first-sync"),
+    (Method::POST, "connections/to-repository"),
+    (Method::POST, "connections/to-project"),
+    (Method::POST, "connections/file"),
+    (Method::POST, "connections/branch"),
+    (Method::POST, "connections/disconnect"),
+];
+
 async fn dispatch(
     inner: &Arc<Inner>,
     method: &Method,
@@ -781,89 +796,11 @@ async fn dispatch(
         ["run-directory", "open"] if *method == Method::POST => {
             run_dir::handle_open(inner, headers, origin, request).await
         }
-        ["connections"] if *method == Method::GET => {
-            connection::handle_status(inner, headers, origin, request).await
-        }
-        ["connections"] if *method == Method::POST => {
-            connection::handle_connect(inner, headers, origin, request).await
-        }
-        ["connections", "local"] if *method == Method::POST => {
-            connection::handle_connect_local(inner, headers, origin, request).await
-        }
-        ["connections", "local", "choose"] if *method == Method::POST => {
-            connection::handle_choose_local(inner, headers, origin, request).await
-        }
-        ["connections", "pull"] if *method == Method::POST => {
-            connection::handle_retired(inner, headers, origin, request).await
-        }
-        ["connections", "push"] if *method == Method::POST => {
-            connection::handle_retired(inner, headers, origin, request).await
-        }
-        ["connections", "project", "pull"] if *method == Method::POST => {
-            connection::handle_retired(inner, headers, origin, request).await
-        }
-        ["connections", "project", "push"] if *method == Method::POST => {
-            connection::handle_retired(inner, headers, origin, request).await
-        }
-        ["connections", "origin", "sync"] if *method == Method::POST => {
-            connection::handle_retired(inner, headers, origin, request).await
-        }
-        ["connections", "abort"] if *method == Method::POST => {
-            connection::handle_abort(inner, headers, origin, request).await
-        }
-        ["connections", "commit"] if *method == Method::POST => {
-            connection::handle_commit(inner, headers, origin, request).await
-        }
-        ["connections", "activity"] if *method == Method::POST => {
-            activity::handle_activity(inner, headers, origin, request).await
-        }
-        ["connections", "conflict", "read"] if *method == Method::POST => {
-            connection::handle_conflict_read(inner, headers, origin, request).await
-        }
-        ["connections", "conflict", "save"] if *method == Method::POST => {
-            connection::handle_conflict_save(inner, headers, origin, request).await
-        }
-        ["connections", "ignore", "read"] if *method == Method::POST => {
-            connection::handle_ignore_read(inner, headers, origin, request).await
-        }
-        ["connections", "ignore", "save"] if *method == Method::POST => {
-            connection::handle_ignore_save(inner, headers, origin, request).await
-        }
-        ["connections", "reveal"] if *method == Method::POST => {
-            connection::handle_reveal(inner, headers, origin, request).await
-        }
-        ["connections", "retry"] if *method == Method::POST => {
-            connection::handle_retry(inner, headers, origin, request).await
-        }
-        ["connections", "resolve"] if *method == Method::POST => {
-            connection::handle_resolve(inner, headers, origin, request).await
-        }
-        ["connections", "check"] if *method == Method::POST => {
-            Box::pin(connection_plan::handle_check(
-                inner, headers, origin, request,
-            ))
-            .await
-        }
-        ["connections", "first-sync"] if *method == Method::POST => {
-            Box::pin(connection_plan::handle_first_sync(
-                inner, headers, origin, request,
-            ))
-            .await
-        }
-        ["connections", "to-repository"] if *method == Method::POST => {
-            connection::handle_to_repository(inner, headers, origin, request).await
-        }
-        ["connections", "to-project"] if *method == Method::POST => {
-            connection::handle_to_project(inner, headers, origin, request).await
-        }
-        ["connections", "file"] if *method == Method::POST => {
-            connection_plan::handle_file(inner, headers, origin, request).await
-        }
-        ["connections", "branch"] if *method == Method::POST => {
-            connection_plan::handle_branch(inner, headers, origin, request).await
-        }
-        ["connections", "disconnect"] if *method == Method::POST => {
-            connection::handle_disconnect(inner, headers, origin, request).await
+        _ if RETIRED_ROUTES.iter().any(|(retired, path)| {
+            retired == method && path.split('/').eq(segs.iter().copied())
+        }) =>
+        {
+            connection::handle_retired(inner, headers, origin).await
         }
         ["connections", "login"] if *method == Method::POST => {
             connection::handle_login(inner, headers, origin, request).await
@@ -1464,7 +1401,6 @@ pub(super) mod test_support {
             state_home: state_home.to_path_buf(),
             folder_dialog: Mutex::new(()),
             approver,
-            picked: Mutex::new(HashMap::new()),
             backups: Arc::new(backups::BackupManager::new(state_home)),
             control: control::ControlAuth::create(state_home, &instance).unwrap(),
             instance,
@@ -2042,31 +1978,6 @@ mod conflict_reply_tests {
             (
                 409,
                 json!({"reason": "merging", "error": "Finish the merge."})
-            ),
-        );
-    }
-
-    #[test]
-    fn merging_with_status_keeps_the_status_and_adds_the_reason() {
-        let status = json!({
-            "connected": true,
-            "signed_in": true,
-            "url": "https://example.org",
-            "branch": "main",
-            "merging": {"side": "project", "conflicts": ["a.tex"]},
-        });
-        assert_eq!(
-            ConflictReply::MergingWithStatus { status }.reply(),
-            (
-                409,
-                json!({
-                    "connected": true,
-                    "signed_in": true,
-                    "url": "https://example.org",
-                    "branch": "main",
-                    "merging": {"side": "project", "conflicts": ["a.tex"]},
-                    "reason": "merging",
-                })
             ),
         );
     }
