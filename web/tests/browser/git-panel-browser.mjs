@@ -341,7 +341,7 @@ window.gitPanelCheck = async () => {
   check(!dialog() && calls("disconnectConnection").length === 0 && panel().querySelector(".git-name"), "Cancel keeps the connection");
   await press("Disconnect repository…");
   await press("Disconnect", dialog());
-  check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
+  check(calls("disconnectConnection").length === 1 && providers() === "branch|folder", "the confirm disconnects, and the other Git takes over: " + text());
 
   // A deletion confirmation belongs to the result that listed those paths.
   const deleteCheck = { status: connectedStatus, ...waiting.check, branch: {
