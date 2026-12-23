@@ -39,6 +39,9 @@
   // After a pull: its files reach the editor a moment after the transfer answers.
   let settling = $state(false);
   let progress = $state.raw(null);
+  // What the last transfer has to tell, successful or not: the files it left out
+  // and whether the browser could not save the sync history.
+  let outcome = $state.raw(null);
   let error = $state.raw(null);
   // Whether the last failure means the same transfer cannot be tried again.
   let refused = $state(false);
@@ -117,7 +120,7 @@
   function begin(name) {
     busy = name;
     checkWanted = true;
-    snapshot = progress = error = null;
+    snapshot = progress = error = outcome = null;
     refused = settling = false;
   }
 
@@ -208,9 +211,12 @@
   function transfer(move, pull) {
     return act("transfer", async () => {
       try {
-        await move({ onProgress: (update) => { progress = update; } });
+        outcome = await move({ onProgress: (update) => { progress = update; } });
         progress = null;
         settling = pull;
+      } catch (failure) {
+        outcome = failure;
+        throw failure;
       } finally {
         // The target knows whether the transfer is still pending.
         if (sync.recover) await readStatus();
@@ -291,6 +297,13 @@
             {#if error.paths.length}{@render pathList(error.paths)}{/if}
           </div>
         {/if}
+        {#if outcome?.leftOut?.length}
+          <div class="lp-text-warning" role="alert">
+            <p>{m.syncfiles_not_utf8()}</p>
+            {@render pathList(outcome.leftOut)}
+          </div>
+        {/if}
+        {#if outcome?.historyUnsaved}<p class="lp-text-warning" role="alert">{m.syncfiles_history_unsaved()}</p>{/if}
         {#if stopped}
           <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={refresh}>{m.common_retry()}</button>
         {/if}

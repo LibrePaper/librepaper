@@ -3995,5 +3995,8 @@
   "branchsync_detached": "此仓库未检出任何分支。请先检出一个分支，然后重试。",
   "branchsync_folder_missing": "仓库的文件夹已被移动或删除。请重新选择。",
   "branchsync_worktree_refused": "Git 无法更新此仓库中的文件。请先创建 commit，或移走妨碍的文件，然后重新检查。",
-  "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。"
+  "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。",
+  "syncfolderchanges_suggestions": "拉取正在等待：请先接受或拒绝 {files} 中待处理的建议。",
+  "syncfiles_not_utf8": "以下文件不是有效的 UTF-8 文本，已被略过：",
+  "syncfiles_history_unsaved": "无法在此浏览器中保存同步历史。请在下次传输前检查更改。"
 }

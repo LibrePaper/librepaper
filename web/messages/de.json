@@ -4013,5 +4013,8 @@
   "branchsync_detached": "In diesem Repository ist kein Branch ausgecheckt. Checken Sie einen Branch aus und versuchen Sie es erneut.",
   "branchsync_folder_missing": "Der Ordner des Repositorys wurde verschoben oder gelöscht. Wählen Sie ihn erneut aus.",
   "branchsync_worktree_refused": "Git konnte die Dateien in diesem Repository nicht aktualisieren. Committen Sie Ihre Änderungen oder verschieben Sie Dateien, die im Weg sind, und prüfen Sie dann erneut.",
-  "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository."
+  "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository.",
+  "syncfolderchanges_suggestions": "Pull wartet: Nehmen Sie zuerst die offenen Vorschläge in {files} an oder lehnen Sie sie ab.",
+  "syncfiles_not_utf8": "Diese Dateien wurden ausgelassen, weil sie kein gültiger UTF-8-Text sind:",
+  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen."
 }

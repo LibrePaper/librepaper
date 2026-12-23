@@ -4013,5 +4013,8 @@
   "branchsync_detached": "No branch is checked out in this repository. Check out a branch, then try again.",
   "branchsync_folder_missing": "The repository’s folder was moved or deleted. Choose it again.",
   "branchsync_worktree_refused": "Git could not update the files in this repository. Commit your changes or move files that are in the way, then check again.",
-  "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file."
+  "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file.",
+  "syncfolderchanges_suggestions": "Pull is waiting: accept or reject the pending suggestions in {files} first.",
+  "syncfiles_not_utf8": "These files were left out because they are not valid UTF-8 text:",
+  "syncfiles_history_unsaved": "Sync history could not be saved in this browser. Check for changes before the next transfer."
 }

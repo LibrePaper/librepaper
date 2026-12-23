@@ -15,7 +15,7 @@ function projectFetch(files, changes = []) {
     if (url.includes("/project?")) {
       return Response.json({
         tree: { files: Object.fromEntries(files.map(({ path }) => [path, { kind: "text" }])) },
-        texts: Object.fromEntries(files.map(({ path, bytes }) => [path, new TextDecoder().decode(bytes)])),
+        texts: Object.fromEntries(files.map(({ path, bytes }) => [path, new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)])),
         changes,
       });
     }
@@ -192,7 +192,7 @@ test("a Dropbox replacement ID invalidates the reviewed action", async () => {
   await assert.rejects(apply(client, snapshot, "import"), { stale: true, failedPath: "new.md", completed: 0 });
 });
 
-test("a restored Dropbox revision requires review and keeps pending paths blocked", async () => {
+test("a restored Dropbox revision requires review, also with a suggestion pending", async () => {
   storage();
   const original = await file("paper.md", "original\n");
   const raw = await file("paper.md", "original\r\n");
@@ -220,8 +220,8 @@ test("a restored Dropbox revision requires review and keeps pending paths blocke
   await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "export" }], "", undefined, { ignoreRevision: snapshot.ignoreRevision }),
     { stale: true, failedPath: changed.path, completed: 0 });
   // The same bytes under a new revision no longer share the baseline's history.
-  const [conflict, blocked] = await preview("paper", client, "/folder");
-  assert.deepEqual([conflict.kind, blocked.kind], ["conflict", "blocked"]);
+  const [conflict, suggested] = await preview("paper", client, "/folder");
+  assert.deepEqual([conflict.kind, suggested.kind], ["conflict", "conflict"]);
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY))[changed.path], record);
 });
 
@@ -278,7 +278,7 @@ test("export learns the existing line endings when the reviewed Dropbox bytes ar
   const calls = [];
   const client = {
     accountId: "acct", listFiles: async () => [remote],
-    async download(...args) { calls.push(args); return before.bytes; },
+    async download(...args) { calls.push(args.slice(0, 3)); return before.bytes; },
     async upload(path, bytes, rev) {
       calls.push([path, bytes, rev]);
       return { id: remote.id, rev: "new", hash: after.hash };
@@ -312,14 +312,12 @@ test("an empty filtered Dropbox target cannot authorize local deletions", async 
 test("blocked Dropbox entries cannot authorize project deletions", async () => {
   storage();
   const missing = await file("paper.md", "project");
-  const pending = await file("pending.md", "pending");
   const existing = await file("existing.custom", "existing");
   localStorage.setItem(BASE_KEY, JSON.stringify({ [missing.path]: record(missing.hash) }));
-  globalThis.fetch = projectFetch([missing, pending, existing], [{ path: pending.path }]);
+  globalThis.fetch = projectFetch([missing, existing]);
   const blocked = [
     { path: ".DS_Store", hash: "dotfile", rev: "r1" },
     { path: "build.log", hash: "log", rev: "r1" },
-    { path: pending.path, hash: pending.hash, rev: "r1" },
     { path: "Figure.md", hash: "figure-one", rev: "r1" },
     { path: "figure.md", hash: "figure-two", rev: "r1" },
   ];
@@ -330,7 +328,7 @@ test("blocked Dropbox entries cannot authorize project deletions", async () => {
   assert.equal(snapshot.emptyTarget, false);
   assert.equal(reviewed.kind, "deletedRemote");
 
-  // The last eligible file disappears after review. Metadata, pending paths
+  // The last eligible file disappears after review. Metadata
   // and case-colliding files still appear in the Dropbox listing.
   files.pop();
   await assert.rejects(sync("paper", client, "/folder", [{ ...reviewed, action: "deleteLocal" }], "", undefined, { ignoreRevision: snapshot.ignoreRevision }), {
@@ -375,16 +373,16 @@ test("a reviewed Dropbox move with a stable id becomes a checked project rename"
   assert.deepEqual((await preview("paper", client, "/folder")).map(({ kind }) => kind), ["same"]);
 });
 
-test("unsupported remote paths preserve shared history, pending changes, and case collisions", async () => {
+test("unsupported remote paths preserve shared history and case collisions", async () => {
   storage();
   const prior = { hash: "shared", remoteHash: "shared", remoteRev: "r1" };
   localStorage.setItem(BASE_KEY, JSON.stringify({ "prior.log": prior }));
-  globalThis.fetch = projectFetch([], [{ path: "pending.log" }]);
-  const files = ["prior.log", "pending.log", "Build.log", "build.log", ".DS_Store"]
+  globalThis.fetch = projectFetch([]);
+  const files = ["prior.log", "Build.log", "build.log", ".DS_Store"]
     .map((path) => ({ path, hash: "shared", rev: "r1" }));
   const client = { accountId: "acct", listFiles: async () => files };
   const rows = await preview("paper", client, "/folder");
-  assert.deepEqual(new Set(rows.map(({ path }) => path)), new Set(files.slice(0, 4).map(({ path }) => path)));
+  assert.deepEqual(new Set(rows.map(({ path }) => path)), new Set(files.slice(0, 3).map(({ path }) => path)));
   assert.ok(rows.every(({ kind }) => kind === "blocked"));
   assert.deepEqual(JSON.parse(localStorage.getItem(BASE_KEY)), { "prior.log": prior });
 });
@@ -495,3 +493,126 @@ test("an exported project asset uploads its verified bytes without being downloa
   assert.equal(savedBase()["figure.png"].remoteRev, "r1");
   assert.equal(downloads, 2);
 });
+
+test("a pending suggestion never blocks a Push", async () => {
+  storage();
+  const agreed = await file("paper.md", "agreed\n");
+  const accepted = await file("paper.md", "accepted edit\n");
+  localStorage.setItem(BASE_KEY, JSON.stringify({ "paper.md": record(agreed.hash) }));
+  globalThis.fetch = projectFetch([accepted], [{ path: "paper.md" }]);
+  const uploads = [];
+  const client = {
+    accountId: "acct", listFiles: async () => [{ path: "paper.md", hash: agreed.hash, rev: null }],
+    download: async () => agreed.bytes,
+    upload: async (_path, bytes) => { uploads.push(bytes); return { rev: "r2", hash: accepted.hash }; },
+  };
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.equal(snapshot.rows[0].kind, "export");
+  assert.equal(snapshot.rows[0].local.suggested, true);
+  await apply(client, snapshot, "export");
+  assert.deepEqual(uploads, [accepted.bytes]);
+});
+
+test("the whole Pull waits when one of its files has a pending suggestion", async () => {
+  storage();
+  const a = await file("a.md", "old a");
+  const b = await file("b.md", "old b");
+  const remote = [await file("a.md", "new a"), await file("b.md", "new b")]
+    .map(({ path, hash }) => ({ path, hash, rev: "r1" }));
+  localStorage.setItem(BASE_KEY, JSON.stringify({ "a.md": record(a.hash), "b.md": record(b.hash) }));
+  globalThis.fetch = projectFetch([a, b], [{ path: "b.md" }]);
+  const client = { accountId: "acct", listFiles: async () => remote, download: async () => assert.fail("nothing to download") };
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  assert.deepEqual(snapshot.rows.map(({ kind }) => kind), ["import", "import"]);
+  await assert.rejects(apply(client, snapshot, "import"), { stale: true, failedPath: "b.md", completed: 0 });
+});
+
+test("a file that is not UTF-8 is left out by name and the others are imported", async () => {
+  storage();
+  const good = await file("good.md", "good");
+  const bytes = { "good.md": good.bytes, "bad.md": new Uint8Array([0x61, 0xff]) };
+  const remote = await Promise.all(Object.entries(bytes).map(async ([path, content]) => ({ path, hash: await contentHash(content), rev: "r1" })));
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    if (url.includes("/source-change")) {
+      requests.push(JSON.parse(options.body));
+      return Response.json({});
+    }
+    return projectFetch([])(url);
+  };
+  const client = { accountId: "acct", listFiles: async () => remote, download: async (path) => bytes[path.split("/").pop()] };
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  const outcome = await apply(client, snapshot, "import");
+  assert.deepEqual(outcome, { leftOut: ["bad.md"], historyUnsaved: false });
+  assert.deepEqual(requests[0].change.create, [{ path: "good.md", text: "good" }]);
+  assert.deepEqual(Object.keys(savedBase()), ["good.md"]);
+});
+
+test("a confirmed write stays completed when the baseline cannot be saved", async () => {
+  storage();
+  const a = await file("a.md", "A");
+  const b = await file("b.md", "B");
+  globalThis.fetch = projectFetch([a, b]);
+  let uploads = 0;
+  const client = { accountId: "acct", listFiles: async () => [], upload: async () => ({ rev: "r1", hash: `h${++uploads}` }) };
+  const snapshot = await previewSnapshot("paper", client, "/folder");
+  localStorage.setItem = () => { throw new Error("quota exceeded"); };
+  const completedPaths = new Set();
+  const outcome = await apply(client, snapshot, "export", { completedPaths });
+  assert.deepEqual(outcome, { leftOut: [], historyUnsaved: true });
+  assert.deepEqual([...completedPaths], ["a.md", "b.md"]);
+  assert.equal(uploads, 2);
+});
+
+/** A project of assets named by the digest of their bytes. */
+function assetFetch(files, calls) {
+  const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  return async (url) => {
+    if (url === "/api/config") return Response.json({ asset_extensions: [".png"] });
+    if (url.includes("/project?")) {
+      return Response.json({ tree: { files: Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, { kind: "asset", digest: digest(bytes) }])) }, texts: {} });
+    }
+    const asked = url.split("/assets/")[1];
+    calls.push(asked);
+    return new Response(Object.values(files).find((bytes) => digest(bytes) === asked));
+  };
+}
+
+test("assets are downloaded only when both sides hold them and the digests cannot decide", async () => {
+  storage();
+  const shared = new Uint8Array([11, 1]);
+  const projectOnly = new Uint8Array([11, 2]);
+  const ignoredBytes = new Uint8Array([11, 3]);
+  const files = { "shared.png": shared, "new.png": projectOnly, "skip/big.png": ignoredBytes };
+  const calls = [];
+  globalThis.fetch = assetFetch(files, calls);
+  const remote = [
+    { path: ".librepaperignore", rev: "i1" },
+    { path: "shared.png", hash: await contentHash(shared), rev: "r1" },
+    { path: "skip/big.png", hash: "other", rev: "r1" },
+  ];
+  const client = { accountId: "acct", listFiles: async () => remote, download: async () => new TextEncoder().encode("skip/\n") };
+  const rows = await preview("paper", client, "/folder");
+  assert.deepEqual(rows.map(({ path, kind }) => [path, kind]), [["new.png", "export"], ["shared.png", "same"]]);
+  assert.equal(calls.length, 1);
+  assert.equal(savedBase()["shared.png"].serverHash, createHash("sha256").update(shared).digest("hex"));
+
+  // The project side changes alone: the digest says so without a download.
+  files["shared.png"] = new Uint8Array([11, 4]);
+  const changed = await preview("paper", client, "/folder");
+  assert.equal(changed.find(({ path }) => path === "shared.png").kind, "export");
+  assert.equal(calls.length, 1);
+});
+
+for (const [name, prior] of [["no baseline", null], ["both sides changed", "older\n"]]) {
+  test(`LF project text and CRLF Dropbox text agree with ${name}`, async () => {
+    storage();
+    const local = await file("paper.md", "\ufeffone\ntwo\n");
+    const crlf = await file("paper.md", "\ufeffone\r\ntwo\r\n");
+    if (prior) localStorage.setItem(BASE_KEY, JSON.stringify({ "paper.md": record((await file("paper.md", prior)).hash) }));
+    globalThis.fetch = projectFetch([local]);
+    const client = { accountId: "acct", listFiles: async () => [{ path: "paper.md", hash: crlf.hash, rev: "r1" }] };
+    assert.deepEqual((await preview("paper", client, "/folder")).map(({ kind }) => kind), ["same"]);
+    assert.equal(savedBase()["paper.md"].lineEnding, "\r\n");
+  });
+}

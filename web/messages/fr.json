@@ -4013,5 +4013,8 @@
   "branchsync_detached": "Aucune branche n’est active dans ce dépôt. Basculez sur une branche, puis réessayez.",
   "branchsync_folder_missing": "Le dossier du dépôt a été déplacé ou supprimé. Choisissez-le à nouveau.",
   "branchsync_worktree_refused": "Git n’a pas pu mettre à jour les fichiers de ce dépôt. Créez un commit de vos modifications ou déplacez les fichiers gênants, puis vérifiez à nouveau.",
-  "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt."
+  "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt.",
+  "syncfolderchanges_suggestions": "La récupération est en attente : acceptez ou rejetez d’abord les suggestions en attente dans {files}.",
+  "syncfiles_not_utf8": "Ces fichiers ont été laissés de côté, car ils ne sont pas du texte UTF-8 valide :",
+  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert."
 }
