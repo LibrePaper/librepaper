@@ -51,7 +51,7 @@ are in the next release.
 - Git pulls and pushes ask before deleting files, and stop if either side changed since you reviewed the comparison.
 - Committing a Git merge no longer continues the pull or push that stopped. Start it again yourself.
 - Disconnecting a Git remote moves the app's copy of the repository to the Trash instead of deleting it. It no longer refuses when that copy holds work you have not pushed.
-- Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file.
+- Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file. Apply to all uses your choice for the other files in the same upload.
 - `librepaper pull` keeps a recovery copy of each file it replaces or deletes in a plain folder, under `.librepaper-sync-recovery`.
 - `librepaper push` from a plain folder refuses to delete project files when none of the synced files are left in the folder. Syncing also refuses when the folder was replaced by another one.
 - An interrupted `librepaper push` can be retried for 24 hours. After that, pull and review your changes before you push again.

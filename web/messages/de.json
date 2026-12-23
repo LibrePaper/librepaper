@@ -1164,6 +1164,7 @@
   "files_enter_name": "Geben Sie einen Namen ein.",
   "files_expand_all": "Alle Ordner aufklappen",
   "files_replace_note": "Die vorhandene Datei durch die hochgeladene Datei ersetzen?",
+  "files_apply_to_all": "Auf alle anwenden",
   "files_manager_label": "Dateimanager",
   "files_move": "Verschieben",
   "files_move_to": "Verschieben nach…",
