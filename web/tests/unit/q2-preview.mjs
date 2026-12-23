@@ -47,7 +47,10 @@ const { q2Draft, q2Page, q2PreviewDraft, Q2_WAIT_MS } = await import("../../src/
 const { rendererReady, rendererRequest } = await import("../../src/lib/renderer-client.js");
 
 async function until(condition) {
-  for (let i = 0; i < 1000 && !condition(); i++) await new Promise(setImmediate);
+  // By the clock, not by turns: hashing runs off the event loop, and a busy
+  // machine takes many turns to finish it. Some tests mock setTimeout.
+  const deadline = performance.now() + 10_000;
+  while (!condition() && performance.now() < deadline) await new Promise(setImmediate);
   assert.ok(condition());
 }
 const posted = count => until(() => workers.reduce((sum, worker) => sum + worker.posts.length, 0) >= count);
