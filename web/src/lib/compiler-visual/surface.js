@@ -4,7 +4,9 @@ import { compilerReview } from "./review.js";
 import { flushPendingSelection } from "../prosemirror-shared/review.js";
 import { objectPaste } from "./object-clipboard.js";
 import { importClipboard } from "../clipboard-import.js";
-import { clipboardSource } from "../clipboard-write.js";
+import { clipboardSeams, clipboardSource } from "../clipboard-write.js";
+import { balanced, blockRemoval, textblockSource } from "./source-blocks.js";
+import { escapeParagraphStart } from "../prosemirror-shared/native.js";
 import { compoundBefore } from "../prosemirror-shared/graphemes.js";
 import { emptyList } from "./source/list-actions.js";
 import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
@@ -12,7 +14,7 @@ import { mathmlPositions } from "./mathml.js";
 import { htmlElements } from "./html-elements.js";
 import { m } from "../paraglide/messages.js";
 import { DOMSerializer, Schema } from "prosemirror-model";
-import { AllSelection, EditorState, Plugin, Selection, TextSelection } from "prosemirror-state";
+import { AllSelection, EditorState, NodeSelection, Plugin, Selection, TextSelection } from "prosemirror-state";
 import { ReplaceStep, StepMap, liftTarget } from "prosemirror-transform";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { bindSourceControl } from "../prosemirror-shared/source-control.js";
@@ -66,7 +68,9 @@ const cell = tag => ({ content: "block+", attrs: {
 /** @returns {import("prosemirror-model").NodeSpec} */
 const rich = kind => ({
   group: kind, inline: kind === "inline", atom: true, selectable: kind === "block",
-  attrs: { html: {}, jump: { default: null } }, toDOM: node => {
+  // The drawing lives in a shadow root, so plain text comes from `plain`.
+  attrs: { html: {}, jump: { default: null }, plain: { default: "" } }, leafText: node => node.attrs.plain,
+  toDOM: node => {
     const dom = richDOM(node.attrs.html, kind);
     if (node.attrs.jump != null) dom.dataset.jump = String(node.attrs.jump);
     return dom;
@@ -119,7 +123,11 @@ const schema = new Schema({
       [tag, /** @type {import("prosemirror-model").MarkSpec} */ ({ toDOM: () => [tag, 0] })])),
   },
 });
-const clipboardSerializer = new DOMSerializer(DOMSerializer.nodesFromSchema(schema), {
+const clipboardSerializer = new DOMSerializer({
+  ...DOMSerializer.nodesFromSchema(schema),
+  richInline: node => ["span", node.attrs.plain],
+  richBlock: node => ["div", node.attrs.plain],
+}, {
   ...DOMSerializer.marksFromSchema(schema),
   a: mark => ["a", { href: mark.attrs.href }, 0],
 });
@@ -136,6 +144,24 @@ const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", 
 function supportsQuartoWindowing(project) {
   if (!/\.qmd$/i.test(project.main) || (project.texts[project.main]?.length ?? 0) < QUARTO_WINDOWING_SOURCE_LENGTH) return false;
   return globalThis.CSS?.supports?.("content-visibility", "auto") ?? false;
+}
+
+// A readable spelling of a drawing: its TeX, description or caption.
+function plainOf(element, math) {
+  const clean = text => (text ?? "").replace(/\s+/g, " ").trim();
+  if (math) {
+    const tex = element.getAttribute("alttext") || element.querySelector("[alttext]")?.getAttribute("alttext") ||
+      element.querySelector("annotation[encoding='application/x-tex']")?.textContent ||
+      (element.matches("span[data-math-style]") ? element.textContent : "");
+    if (clean(tex)) {
+      const delimiter = element.matches("[data-math-style=display],.ltx_equation,.ltx_equationgroup,[display=block]") ? "$$" : "$";
+      return delimiter + clean(tex) + delimiter;
+    }
+  }
+  if (element.matches("table")) return [...element.rows].map(row => [...row.cells].map(c => clean(c.textContent)).join("\t")).join("\n");
+  const image = element.matches("img") ? element : element.querySelector("img");
+  return clean(element.querySelector("figcaption,caption")?.textContent) || clean(image?.getAttribute("alt")) ||
+    clean(element.getAttribute("aria-label")) || clean(element.textContent) || "▧";
 }
 
 function richAtom(element, kind, jumps, position, images, quarto, sourceObject = null) {
@@ -156,7 +182,10 @@ function richAtom(element, kind, jumps, position, images, quarto, sourceObject =
   const target = math ? position(element) : images.get(element) ?? false;
   const jump = sourceObject ? sourceObject.id : target === false ? null :
     jumps.push(target ?? (tex != null ? { tex } : null)) - 1;
-  return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
+  const plain = tex != null
+    ? (element.classList.contains("display") ? `$$${tex}$$` : `$${tex}$`)
+    : plainOf(element, math);
+  return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump, plain });
 }
 
 function projectBody(doc, runs, project, edges) {
@@ -885,7 +914,10 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
   }
   function replaceParagraphs($from, $to, text) {
     if (partial || view.composing) return false;
-    if (!isVisualTextblock($from) || !isVisualTextblock($to)) return false;
+    // A heading, item, cell or marked-up paragraph holds one line.
+    const oneLine = () => $from.sameParent($to) && /[\r\n]/.test(text) &&
+      applyEditInternal($from.pos, $to.pos, text.replace(/(?:\r\n?|\n)+/g, " "), null, false);
+    if (!isVisualTextblock($from) || !isVisualTextblock($to)) return oneLine();
     const mapping = $from.depth !== 1 || $to.depth !== 1 ||
       ($from.index(0) !== $to.index(0) && supportsQuartoWindowing(snapshot))
       ? unwrapVisualWindows($from.pos, $to.pos) : null;
@@ -893,7 +925,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       $from = view.state.doc.resolve(mapping.map($from.pos));
       $to = view.state.doc.resolve(mapping.map($to.pos));
     }
-    if ($from.depth !== 1 || $to.depth !== 1) return false;
+    if ($from.depth !== 1 || $to.depth !== 1) return oneLine();
     const { doc, tr } = view.state;
     const lo = $from.before(), hi = $to.after(), file = snapshot.active || snapshot.main;
     const rows = [];
@@ -901,25 +933,25 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     let index = 0;
     for (let pos = lo; pos < hi;) {
       const node = doc.nodeAt(pos);
-      if (node.type !== schema.nodes.p) return false;
+      if (node.type !== schema.nodes.p) return oneLine();
       const start = owners[index]?.from, end = pos + 1 + node.content.size;
       let cursor = pos + 1;
       do {
         const r = owners[index++];
         if (!r || r.file !== file || r.lo !== cursor || r.hi > end || r.origin !== "literal" ||
             r.callEdge || r.marks.length !== 1 || r.from !== start + cursor - pos - 1 ||
-            r.to - r.from !== r.hi - r.lo) return false;
+            r.to - r.from !== r.hi - r.lo) return oneLine();
         cursor = r.hi;
       } while (cursor < end);
       const stop = start + node.content.size;
-      if (snapshot.texts[file].slice(start, stop) !== node.textContent) return false;
+      if (snapshot.texts[file].slice(start, stop) !== node.textContent) return oneLine();
       rows.push({ from: start, to: stop });
       pos += node.nodeSize;
     }
-    if (index !== owners.length) return false;
+    if (index !== owners.length) return oneLine();
     const plan = paragraphSplice(snapshot, rows, rows[0].from + $from.parentOffset,
       rows.at(-1).from + $to.parentOffset, text);
-    if (!plan) return false;
+    if (!plan) return oneLine();
 
     const marks = [schema.mark("run", { id: 0 })];
     const nodes = plan.parts.map(part => schema.node("p", null,
@@ -1252,43 +1284,222 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
     return true;
   }
-  function pasteRich(current, blocks) {
+  // The verified source behind a caret or selection inside one plain run of a
+  // paragraph, table cell or list item.
+  function pasteTarget(current) {
     const { from, to, $from, $to } = current.state.selection;
     const r = hit(from, to);
     if (!r || !snapshot || current.composing || locked || disposed ||
         r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
         r.callEdge || r.inlineCode || r.marks.length !== 1 ||
-        !$from.sameParent($to) || $from.parent.type !== schema.nodes.p) return false;
+        !$from.sameParent($to) || $from.parent.type !== schema.nodes.p) return null;
     const file = r.file, source = snapshot.texts[file];
-    if (source.slice(r.from, r.to) !== current.state.doc.textBetween(r.lo, r.hi)) return false;
-    let a = r.from + from - r.lo, b = r.from + to - r.lo;
-    if ([a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return false;
-    const format = formatFor(snapshot, file);
-    const whole = isVisualTextblock($from) && !$from.parentOffset && $to.pos === $from.end() &&
+    if (source.slice(r.from, r.to) !== current.state.doc.textBetween(r.lo, r.hi)) return null;
+    const a = r.from + from - r.lo, b = r.from + to - r.lo;
+    if ([a, b].some(pos => /[\uDC00-\uDFFF]/.test(source[pos] ?? ""))) return null;
+    return { r, file, source, a, b, format: formatFor(snapshot, file) };
+  }
+  function replaceSource(file, a, b, insert) {
+    const native = insert.replace(/\r\n?/g, "\n");
+    const change = { from: a, to: b, insert: native, expected: snapshot.texts[file].slice(a, b) };
+    return onEdit({ file, changes: [change], isolateUndo: true,
+      clipboardCaret: { from: a, to: a + native.length } }, false) === true;
+  }
+  function pasteRich(current, blocks) {
+    const target = pasteTarget(current);
+    if (!target) return false;
+    const { from, to, $from, $to } = current.state.selection;
+    const { r, file, source, format } = target;
+    let { a, b } = target;
+    const top = isVisualTextblock($from);
+    const whole = top && !$from.parentOffset && $to.pos === $from.end() &&
       r.lo === from && r.hi === to &&
       (format === "html"
         ? source.slice(a - 3, a) === "<p>" && source.startsWith("</p>", b)
         : /(?:^|\n[ \t]*\r?\n)$/.test(source.slice(0, a)) &&
           /^(?:$|\r?\n(?:[ \t]*\r?\n|$))/.test(source.slice(b)));
-    const insert = clipboardSource(format, blocks, { whole });
+    // A cell or item is one source line: a hard break would end it.
+    if (!top) blocks = blocks.map(block => ({ ...block,
+      runs: block.runs.map(run => ({ ...run, text: run.text.replace(/[\r\n]+/g, " ") })) }));
+    const insert = clipboardSource(format, blocks,
+      { whole, before: source.slice(Math.max(0, a - 16), a), after: source.slice(b, b + 2) });
     if (!insert) return false;
     if (whole && format === "html") {
       a -= 3;
       b += 4;
     }
-    const native = insert.replace(/\r\n?/g, "\n");
-    const change = { from: a, to: b, insert: native, expected: source.slice(a, b) };
-    return onEdit({ file, changes: [change], isolateUndo: true,
-      clipboardCaret: { from: a, to: a + native.length } }, false) === true;
+    return replaceSource(file, a, b, insert);
+  }
+  // The parsed source lines behind the textblock at `$pos`.
+  function textblockSpan($pos) {
+    if (!snapshot || locked || disposed || partial || !$pos.parent.isTextblock) return null;
+    const file = snapshot.active || snapshot.main, source = snapshot.texts[file];
+    const runs = [], others = [];
+    for (const r of intervals) {
+      if (r.file !== file) continue;
+      if (r.lo < $pos.start() || r.hi > $pos.end()) others.push(r);
+      else if (source.slice(r.from, r.to) === view.state.doc.textBetween(r.lo, r.hi)) runs.push(r);
+      else return null;
+    }
+    const span = textblockSource(source, formatFor(snapshot, file), runs, others);
+    if (!span) return null;
+    // A displayed formula on the paragraph's own line is drawn as a separate
+    // block, so those lines are more than this textblock shows.
+    const parent = $pos.node($pos.depth - 1), index = $pos.index($pos.depth - 1);
+    if ([index - 1, index + 1].some(i => parent.maybeChild(i)?.type === schema.nodes.richBlock) &&
+        /\$\$|\\\[|\\begin\{|\$\s[^$]*\s\$/.test(source.slice(span.from, span.to))) return null;
+    return { ...span, file, source, runs };
+  }
+  // The native source of a selection with markup or objects in it. Each end
+  // must be the textblock's edge, unformatted text or a verified formula.
+  function selectionSource() {
+    const { selection, doc } = view.state;
+    const { from, to, $from, $to } = selection;
+    if (!(selection instanceof TextSelection) || selection.empty || !$from.sameParent($to)) return null;
+    const span = textblockSpan($from);
+    if (!span) return null;
+    const end = (pos, after) => {
+      if (after ? pos === $from.start() : pos === $from.end()) return after ? span.contentFrom : span.contentTo;
+      const r = after ? hit(pos, pos + 1) : hit(pos - 1, pos);
+      if (r) return r.file === span.file && r.origin === "literal" && r.marks.length === 1
+        ? r.from + pos - r.lo : null;
+      const node = after ? doc.nodeAt(pos) : doc.resolve(pos).nodeBefore;
+      const jump = node?.type === schema.nodes.richInline && jumps[node.attrs.jump];
+      const math = jump && jump.math && !jump.duplicate && mathRange(jump, snapshot);
+      return math && math.file === span.file ? (after ? math.from : math.to) : null;
+    };
+    const a = end(from, true), b = end(to, false);
+    if (a == null || b == null || !balanced(span.source, span, a, b) ||
+        span.runs.some(r => r.lo < to && r.hi > from && (r.to < a || r.from > b)) ||
+        [a, b].some(pos => /[\uDC00-\uDFFF]/.test(span.source[pos] ?? ""))) return null;
+    return { file: span.file, from: a, to: b };
+  }
+  // What copying or moving the selection must carry. Null for plain text,
+  // which needs no source of its own.
+  function markedSelection() {
+    const { from, to } = view.state.selection;
+    return hit(from, to) ? null : selectionSource();
+  }
+  let copied;
+  function sourceEntry() {
+    const range = markedSelection();
+    if (!range) return null;
+    const { dom, text } = view.serializeForClipboard(view.state.selection.content());
+    const marker = `librepaper-source-${crypto.randomUUID()}`;
+    // The marker survives both the copy event and the async clipboard.
+    const holder = document.createElement("div");
+    holder.title = marker;
+    holder.innerHTML = dom.innerHTML;
+    return { range, text, html: holder.outerHTML, remember() {
+      copied = { marker, text, format: formatFor(snapshot, range.file),
+        source: snapshot.texts[range.file].slice(range.from, range.to) };
+    } };
+  }
+  function copySelection(current, event) {
+    if (copyEquation(current, event)) return true;
+    const data = event.clipboardData, entry = data && sourceEntry();
+    if (!entry) return false;
+    event.preventDefault();
+    data.setData("text/plain", entry.text);
+    data.setData("text/html", entry.html);
+    entry.remember();
+    if (event.type === "cut") replaceSource(entry.range.file, entry.range.from, entry.range.to, "");
+    return true;
+  }
+  // Source inserted at a verified offset, adjusted to where it lands.
+  function sourceAt(current, $pos, a, b, text, file) {
+    const source = snapshot.texts[file], format = formatFor(snapshot, file);
+    const cell = ["td", "th"].includes($pos.node($pos.depth - 1).type.name);
+    if (!isVisualTextblock($pos) || $pos.parent.type !== schema.nodes.p) text = text.replace(/[ \t]*(?:\r?\n)+[ \t]*/g, " ");
+    if (cell && ((format === "markdown" || format === "quarto") && /(?<!\\)\|/.test(text) ||
+        format === "latex" && /(?<!\\)&|\\\\/.test(text))) return null;
+    if (/(?:^|\n)[ \t]*$/.test(source.slice(0, a))) text = escapeParagraphStart(text, format);
+    return clipboardSeams(format, text, { before: source.slice(Math.max(0, a - 16), a), after: source.slice(b, b + 2) });
+  }
+  function pasteSource(current, data) {
+    const normalize = text => text.replace(/\r\n?/g, "\n");
+    if (!copied || !data?.getData("text/html").includes(`title="${copied.marker}"`) ||
+        normalize(data.getData("text/plain")) !== normalize(copied.text)) return false;
+    const target = pasteTarget(current);
+    if (!target || target.format !== copied.format) return false;
+    const { file, a, b } = target;
+    const insert = sourceAt(current, current.state.selection.$from, a, b, copied.source, file);
+    return insert != null && replaceSource(file, a, b, insert);
+  }
+  // Move dragged text as one change, when both ends have verified source.
+  function handleDrop(current, event, slice, moved) {
+    const refuse = () => {
+      // Files belong to the upload handler around the editor.
+      if (!event.dataTransfer?.files?.length) onEditRejected?.({ reason: "drop_not_mapped" });
+      return true;
+    };
+    const { selection, doc } = current.state;
+    if (!moved || !snapshot || locked || disposed || partial || current.composing ||
+        !(selection instanceof TextSelection) || selection.empty) return refuse();
+    const pos = current.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+    if (pos == null) return refuse();
+    const { from, to, $from } = selection;
+    if (pos >= from && pos <= to) return true;
+    const file = snapshot.active || snapshot.main, source = snapshot.texts[file];
+    const verified = r => r && r.file === file && r.origin === "literal" && !r.inlineCode && !r.callEdge &&
+      source.slice(r.from, r.to) === doc.textBetween(r.lo, r.hi);
+    const run = hit(from, to);
+    let range = null;
+    if (!run) range = selectionSource();
+    else if (verified(run) && !(from === run.lo && to === run.hi && (run.marks.length > 1 || run.protectEmpty)))
+      range = { file, from: run.from + from - run.lo, to: run.from + to - run.lo };
+    const target = hit(pos, pos), $pos = doc.resolve(pos);
+    if (!range || range.file !== file || !verified(target) || target.marks.length !== 1 ||
+        !$from.parent.isTextblock || !/^(?:p|h[1-6])$/.test($pos.parent.type.name)) return refuse();
+    const at = target.from + pos - target.lo;
+    if (at >= range.from && at <= range.to) return refuse();
+    if ([range.from, range.to, at].some(offset => /[\uDC00-\uDFFF]/.test(source[offset] ?? ""))) return refuse();
+    const text = source.slice(range.from, range.to).replace(/\r\n?/g, "\n");
+    const insert = sourceAt(current, $pos, at, at, text, file);
+    if (insert == null) return refuse();
+    const caret = at < range.from ? at : at - (range.to - range.from);
+    onEdit({ file, isolateUndo: true, clipboardCaret: { from: caret, to: caret + insert.length }, changes: [
+      { from: range.from, to: range.to, insert: "", expected: source.slice(range.from, range.to) },
+      { from: at, to: at, insert, expected: "" },
+    ] }, false);
+    return true;
+  }
+  // Vim "dd": remove the caret's block, only when all of its source is known.
+  function deleteBlock() {
+    const { selection } = view.state;
+    const { $head, $anchor } = selection;
+    if (!snapshot || locked || disposed || partial || view.composing) return false;
+    const file = snapshot.active || snapshot.main, source = snapshot.texts[file];
+    const atom = selection instanceof NodeSelection ? selection.node : ($head.parent.type === schema.nodes.pre ? $head.parent : null);
+    let span;
+    if (atom) {
+      // Code blocks and displayed formulas have a verified range of their own.
+      const jump = jumps[atom.attrs.jump];
+      const range = jump?.sourceObject === "code-block"
+        ? source.slice(jump.from, jump.to) === jump.raw && jump.file === file && jump
+        : jump?.math && !jump.duplicate && mathRange(jump, snapshot);
+      span = range && range.file === file ? { kind: "object", from: range.from, to: range.to, comments: [] } : null;
+    } else {
+      if (!$head.sameParent($anchor)) return false;
+      const item = $head.depth > 1 && $head.node($head.depth - 1).type === schema.nodes.li;
+      if (item ? $head.node($head.depth - 1).childCount !== 1 : !isVisualTextblock($head)) return false;
+      const kind = item ? "item" : /^h[1-6]$/.test($head.parent.type.name) ? "heading" : "prose";
+      span = textblockSpan($head);
+      if (span?.kind !== kind) return false;
+    }
+    const range = blockRemoval(source, formatFor(snapshot, file), span);
+    return Boolean(range) && replaceSource(file, range.from, range.to, "");
   }
   let plainPaste = false;
   function handleClipboard(current, event, plain) {
     event.preventDefault();
     if (!partial && !plain && pasteEquation(current, event)) return true;
     if (current.composing || locked || disposed) return true;
+    if (!partial && !plain && pasteSource(current, event.clipboardData)) return true;
     const content = !plain && event.clipboardData ? importClipboard(event.clipboardData) : null;
     if (!partial && content?.blocks && pasteRich(current, content.blocks)) return true;
-    const text = content?.plain || event.clipboardData?.getData("text/plain");
+    // A spreadsheet cell or a copied line ends with a newline of its own.
+    const text = (content?.plain || event.clipboardData?.getData("text/plain"))?.replace(/[\r\n]+$/, "");
     if (text) edit(current.state.selection.from, current.state.selection.to, text);
     return true;
   }
@@ -1307,6 +1518,8 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
   function clipboardSelection() {
     const { selection } = view.state;
     if (selection.empty) return null;
+    const entry = sourceEntry();
+    if (entry) return entry;
     const { dom, text } = view.serializeForClipboard(selection.content());
     return { text, html: dom.innerHTML, remember() {} };
   }
@@ -1314,6 +1527,10 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     const state = view.state;
     const { empty, from, to, $from, $to } = state.selection;
     const r = hit(from, to);
+    if (!r && !empty && !view.composing) {
+      const range = markedSelection();
+      return range ? () => view.state === state && replaceSource(range.file, range.from, range.to, "") : null;
+    }
     if (!snapshot || locked || disposed || view.composing || empty || !$from.sameParent($to) ||
         !r || r.file !== (snapshot.active || snapshot.main) || r.origin !== "literal" ||
         r.inlineCode || r.callEdge || (from === r.lo && to === r.hi && (r.marks.length > 1 || r.protectEmpty))) return null;
@@ -1336,7 +1553,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       applyEdit(from, to, text, replacement ? defaultTransaction?.() : null, direct);
       return true;
     },
-    handleDrop() { return true; },
+    handleDrop,
     handleKeyDown(_, e) {
       const key = e.key.toLowerCase();
       plainPaste = key === "v" && e.shiftKey && (e.ctrlKey || e.metaKey);
@@ -1357,7 +1574,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       return true;
     },
     handleDOMEvents: {
-      copy: copyEquation, cut: copyEquation, paste,
+      copy: copySelection, cut: copySelection, paste,
       keyup(_, event) {
         if (event.key.toLowerCase() === "v") plainPaste = false;
         return false;
@@ -1585,7 +1802,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     return selectSource(to);
   }
   return { view, edit, startList, projectHeading, reconcile, focusSource, selectSource, selectClipboard, getSelection, lock, locate,
-    clipboardSelection, prepareCut, pasteClipboard,
+    clipboardSelection, prepareCut, pasteClipboard, deleteBlock,
     rebaseRemote, get partial() { return partial; },
     setDiagnostics, sourceChanged: annotations.sourceChanged,
     setProofing(mode, language) {

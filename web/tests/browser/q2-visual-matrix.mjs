@@ -202,6 +202,75 @@ async function vimKeys(page) {
   assert.equal(await read(page), plain);
 }
 
+// The point before `offset` characters of `marker`, for a real mouse drag.
+const textPoint = (locator, marker, offset) => locator.evaluate((element, { marker, offset }) => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const at = node.data.indexOf(marker);
+    if (at < 0) continue;
+    const range = new Range();
+    range.setStart(node, at + offset);
+    range.collapse(true);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+  }
+  throw Error(`Missing text run ${marker}`);
+}, { marker, offset });
+
+async function clipboardAndDrag(page) {
+  const formula = "Let $x$ be here.", second = "Second paragraph here.";
+  const source = `${formula}\n\n${second}\n\n- one\n- two\n\nLast words.\n`;
+  const paper = await open(page, "quarto", source);
+  const settled = async expected => {
+    await page.waitForFunction(expected => window.currentText() === expected, expected);
+    await paper.and(page.locator("[aria-readonly=false]")).waitFor();
+  };
+  const undo = async () => { await page.keyboard.press("Control+z"); await settled(source); };
+  const paragraph = text => paper.locator("p").filter({ hasText: text });
+
+  // Copy keeps the formula's source, and plain text does not lose it.
+  await clickText(paragraph("be here."), "be here.", 2);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.press("Control+c");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), formula);
+  await clickText(paragraph(second), second, 7);
+  await page.keyboard.press("Control+v");
+  let at = source.indexOf(second) + 7;
+  await settled(source.slice(0, at) + formula + source.slice(at));
+  await undo();
+
+  // A trailing newline, and lines pasted into a list item.
+  await page.evaluate(() => navigator.clipboard.writeText(" and\nmore\n"));
+  await clickText(paper.locator("li").first(), "one", 3);
+  await page.keyboard.press("Control+v");
+  await settled(source.replace("- one", "- one and more"));
+  await undo();
+
+  // Dragging selected text moves it as one undoable change.
+  await clickText(paragraph(second), second, 0);
+  for (let i = 0; i < "Second ".length; i++) await page.keyboard.press("Shift+ArrowRight");
+  const start = await textPoint(paragraph(second), second, 3);
+  const end = await textPoint(paragraph("Last words."), "Last words.", 5);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
+  at = source.indexOf("Last words.") + 5;
+  await settled((source.slice(0, at) + "Second " + source.slice(at)).replace(second, "paragraph here."));
+  await undo();
+
+  // Vim "dd" removes a verified block with its separator.
+  await page.evaluate(() => window.editorComponent().$set({ keys: "vim" }));
+  await page.locator(".pm-app-vim-status").filter({ hasText: "Vim: NORMAL" }).waitFor();
+  await clickText(paragraph(second), second, 3);
+  await page.keyboard.press("d");
+  await page.keyboard.press("d");
+  await settled(source.replace(`${second}\n\n`, ""));
+  await page.keyboard.press("u");
+  await settled(source);
+}
+
 async function editOverlay(page, pencil, source, before, after) {
   await pencil.click();
   const dialog = page.locator("dialog.pmv2-source-overlay[open]");
@@ -1215,6 +1284,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "editing", interactions);
     await scenario(page, "presence selection race", presenceSelectionRace);
     await scenario(page, "Vim keys", vimKeys);
+    await scenario(page, "clipboard and drag", clipboardAndDrag);
     await scenario(page, "Source fallback", sourceFallback);
     await scenario(page, "Quarto preamble host", quartoPreambleHost);
     await scenario(page, "preamble overlay sizing", preambleOverlaySizing);
