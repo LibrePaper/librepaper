@@ -1,4 +1,5 @@
 import { parse } from "parse5";
+import { siblingBreak } from "./html-structure.js";
 
 const marks = { bold: ["strong", "b"], italic: ["em", "i"], superscript: ["sup"], subscript: ["sub"] };
 const explicit = node => node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag;
@@ -125,17 +126,22 @@ export function htmlFormat(source, { anchor, head }, name, visible = undefined) 
       n.tagName && !/^(a|span|strong|em|i|b|code|sub|sup|br|u|s|img)$/.test(n.tagName))) return null;
     const { startTag, endTag } = container.sourceCodeLocation;
     const { startOffset, endOffset } = item.sourceCodeLocation;
-    if (source.slice(startTag.endOffset, startOffset).trim()) edit(startOffset, startOffset, "</" + container.tagName + ">");
-    else edit(startTag.startOffset, startTag.endOffset, "");
-    if (source.slice(endOffset, endTag.startOffset).trim()) edit(endOffset, endOffset, "<" + container.tagName + ">");
-    else edit(endTag.startOffset, endTag.endOffset, "");
+    const before = source.slice(startTag.endOffset, startOffset).trim();
+    const after = source.slice(endOffset, endTag.startOffset).trim();
+    // The only item takes the list's own lines away with it.
+    const only = !before && !after;
+    if (before) edit(startOffset, startOffset, "</" + container.tagName + ">");
+    else edit(startTag.startOffset, only ? startOffset : startTag.endOffset, "");
+    if (after) edit(endOffset, endOffset, "<" + container.tagName + ">");
+    else edit(only ? endOffset : endTag.startOffset, endTag.endOffset, "");
     if (item === block) rename(item, style || "p");
   } else {
     if (!/^(p|h[1-6])$/.test(block.tagName) || block.tagName === style) return null;
     if (list) {
       const { startOffset, endOffset } = block.sourceCodeLocation;
-      edit(startOffset, startOffset, "<" + list + ">");
-      edit(endOffset, endOffset, "</" + list + ">");
+      const br = siblingBreak(source, startOffset);
+      edit(startOffset, startOffset, "<" + list + ">" + (br && br + "  "));
+      edit(endOffset, endOffset, br + "</" + list + ">");
     }
     rename(block, list ? "li" : style);
   }

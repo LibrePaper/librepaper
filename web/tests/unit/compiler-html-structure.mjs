@@ -11,7 +11,7 @@ function step(marked, action) {
 
 test("HTML paragraph split, Backspace and Delete preserve surrounding markup", () => {
   const before = "<p>Hi 🌊|again</p>";
-  const after = "<p>Hi 🌊</p><p>|again</p>";
+  const after = "<p>Hi 🌊</p>\n<p>|again</p>";
   assert.equal(step(before, "split"), after);
   assert.equal(step(after, "join"), before);
   assert.equal(step("<p>Hi 🌊|</p><p>again</p>", "next"), before);
@@ -34,4 +34,23 @@ test("HTML boundary commands refuse implicit tags, attributes and nonliteral con
   for (const marked of ["<p>A<p>|B</p>", "<p>A</p><p id='b'>|B</p>",
     "<p>A</p><!--note--><p>|B</p>", "<ul><li>|&amp;</li></ul>"])
     assert.equal(step(marked, "join"), null);
+});
+
+test("HTML split puts the sibling on its own line when the element has one", () => {
+  for (const nl of ["\n", "\r\n"]) {
+    const item = "<ul>" + nl + "    <li>Old mill|</li>" + nl + "</ul>";
+    assert.equal(step(item, "split"), item.replace("|", "</li>\n    <li>|"));
+    const paragraph = "<main>" + nl + nl + "  <p>Old| mill</p>" + nl + "</main>";
+    const split = step(paragraph, "split");
+    assert.equal(split, paragraph.replace("|", "</p>\n  <p>|"));
+    assert.equal(step(split, "join"), paragraph);
+  }
+  assert.equal(step("<div><p>A|B</p></div>", "split"), "<div><p>A</p><p>|B</p></div>");
+});
+
+test("HTML joins remove the whitespace between siblings", () => {
+  assert.equal(step("<h2>Who</h2>\n<p>|</p>\n", "join"), "<h2>Who|</h2>\n");
+  assert.equal(step("<ul>\n  <li>A</li>\n</ul>\n<p>|</p>\n", "join"), "<ul>\n  <li>A|</li>\n</ul>\n");
+  assert.equal(step("<ul>\n  <li>A</li>\n</ul><p>|</p><ul>\n  <li>B</li>\n</ul>", "join"),
+    "<ul>\n  <li>A|</li>\n  <li>B</li>\n</ul>");
 });

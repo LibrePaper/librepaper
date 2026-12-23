@@ -30,6 +30,11 @@ for (const format of ["typst", "markdown", "quarto", "latex", "html"]) {
       format === "latex" ? "A\n\n\\begin{itemize}\n\\item X\n\\end{itemize}\n\nB" : "A\n\n- X\n\nB");
   });
 }
+test("HTML empty list takes the paragraph's line and indentation", () => {
+  const plan = emptyList("<div>\n  <p></p>\n</div>", "html", 11, "bullet");
+  assert.equal(plan.source, "<div>\n  <ul>\n    <li></li>\n  </ul>\n</div>");
+  assert.equal(plan.caret.head, plan.source.indexOf("</li>"));
+});
 test("Quarto list type switch preserves selection", () => {
   const plan = listFormat(parseDocument("- Alpha", "quarto"), caret(4), "ordered");
   assert.equal(plan.source, "1. Alpha");

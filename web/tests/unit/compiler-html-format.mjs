@@ -26,10 +26,11 @@ test("HTML block styles replace only tag names at a caret inside an inline mark"
 test("HTML list styles preserve attributes and lift the selected item", () => {
   const original = '<p id="first">word</p>';
   const bullet = apply(original, "bullet");
-  assert.equal(bullet, '<ul><li id="first">word</li></ul>');
+  assert.equal(bullet, '<ul>\n  <li id="first">word</li>\n</ul>');
   const ordered = apply(bullet, "ordered");
-  assert.equal(ordered, '<ol><li id="first">word</li></ol>');
+  assert.equal(ordered, '<ol>\n  <li id="first">word</li>\n</ol>');
   assert.equal(apply(ordered, "ordered"), original);
+  assert.equal(apply("<div><p>word</p></div>", "bullet"), "<div><ul><li>word</li></ul></div>");
   assert.equal(apply("<ul><li>A</li><li>word</li><li>B</li></ul>", "bullet"),
     "<ul><li>A</li></ul><p>word</p><ul><li>B</li></ul>");
 });
@@ -46,7 +47,7 @@ test("HTML mark toggles preserve backwards selections, adjacent text and attribu
 });
 
 test("HTML empty paragraph and mixed inline selections support outer block styles", () => {
-  for (const [name, start, end] of [["h2", "<h2>", "</h2>"], ["bullet", "<ul><li>", "</li></ul>"]]) {
+  for (const [name, start, end] of [["h2", "<h2>", "</h2>"], ["bullet", "<ul>\n  <li>", "</li>\n</ul>"]]) {
     const empty = htmlFormat("<p></p>", { anchor: 3, head: 3 }, name);
     assert.equal(compileSourceEdits("<p></p>", empty.changes).source, start + end);
     assert.deepEqual(empty.caret, { anchor: start.length, head: start.length });
