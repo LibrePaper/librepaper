@@ -11,7 +11,9 @@
 //! wants to load anyway.
 //!
 //! The compressed base is bounded by the log quota. The expanded base is
-//! bounded by the memory reservation the reader holds for it.
+//! bounded by the memory reservation the reader holds for it, and the
+//! compressed size says nothing about it: a reader measures it with
+//! [`expanded_length`] before it reserves.
 
 use std::io::{Cursor, Read};
 use std::sync::Arc;
@@ -43,15 +45,22 @@ impl CollaborationStorage {
         Self { catalog, blobs }
     }
 
-    /// The compaction base of one document, verified and decompressed. What
-    /// a cache build starts from, and what a join sends to a client that
-    /// covers none of it (§4.3, §6.2). Empty when the document has no base,
-    /// which is every document that has never been compacted.
+    /// The compaction base of one document, verified and decompressed. Empty
+    /// when the document has no base, which is every document that has never
+    /// been compacted.
     pub async fn read_document_base(
         &self,
         document_id: Uuid,
         expanded_limit: u64,
     ) -> Result<Vec<u8>, Error> {
+        let encoded = self.read_encoded_base(document_id).await?;
+        decompress(&encoded, expanded_limit)
+    }
+
+    /// The compaction base as stored, verified and still compressed. What a
+    /// cache build starts from, and what a join sends to a client that covers
+    /// none of it (§4.3, §6.2). Empty when the document has no base.
+    pub async fn read_encoded_base(&self, document_id: Uuid) -> Result<Vec<u8>, Error> {
         let Some(base) = self.catalog.log_base(document_id).await? else {
             return Ok(Vec::new());
         };
@@ -66,7 +75,7 @@ impl CollaborationStorage {
                 "collaboration base failed integrity verification".into(),
             ));
         }
-        decompress(encoded, expanded_limit)
+        Ok(encoded)
     }
 
     /// §8.4 step 5, first half: compress the proven snapshot and put it in
@@ -121,10 +130,26 @@ pub fn superseded_base_deadline() -> OffsetDateTime {
     OffsetDateTime::now_utc() + Duration::days(7)
 }
 
-fn decompress(encoded: Vec<u8>, expanded_limit: u64) -> Result<Vec<u8>, Error> {
+/// How long a compressed base is once expanded, or `None` past `limit`.
+/// Streams into a sink, so it costs the decoder's window and no more, and
+/// stops one byte past the limit.
+pub fn expanded_length(encoded: &[u8], limit: u64) -> Result<Option<u64>, Error> {
+    if encoded.is_empty() {
+        return Ok(Some(0));
+    }
+    let mut decoder =
+        zstd::stream::Decoder::new(Cursor::new(encoded))?.take(limit.saturating_add(1));
+    let length = std::io::copy(&mut decoder, &mut std::io::sink())?;
+    Ok((length <= limit).then_some(length))
+}
+
+pub fn decompress(encoded: &[u8], expanded_limit: u64) -> Result<Vec<u8>, Error> {
     let mut decoded = Vec::new();
+    if encoded.is_empty() {
+        return Ok(decoded);
+    }
     zstd::stream::Decoder::new(Cursor::new(encoded))?
-        .take(expanded_limit + 1)
+        .take(expanded_limit.saturating_add(1))
         .read_to_end(&mut decoded)?;
     if decoded.len() as u64 > expanded_limit {
         return Err(Error::Invalid(
