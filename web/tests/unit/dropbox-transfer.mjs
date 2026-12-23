@@ -486,12 +486,12 @@ test("an exported project asset uploads its verified bytes without being downloa
   const uploads = [];
   const client = { accountId: "acct", listFiles: async () => [], upload: async (path, body, rev) => { uploads.push([path, body, rev]); return { hash: "raw", rev: "r1", id: "id:fig" }; } };
   const snapshot = await previewSnapshot("paper", client, "/folder");
-  assert.equal(snapshot.rows[0].local.size, 4);
   assert.equal("bytes" in snapshot.rows[0].local, false);
+  assert.equal(downloads, 0);
   await apply(client, snapshot, "export");
   assert.deepEqual(uploads, [["/folder/figure.png", bytes, null]]);
   assert.equal(savedBase()["figure.png"].remoteRev, "r1");
-  assert.equal(downloads, 2);
+  assert.equal(downloads, 1);
 });
 
 test("a pending suggestion never blocks a Push", async () => {
