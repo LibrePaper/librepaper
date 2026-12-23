@@ -167,8 +167,8 @@ pub async fn apply_folder(
         return Ok(());
     }
     let recheck = || {
-        let state = load_state(dir, store)?;
-        let disk = DiskReview::read(dir, &review.rules, &state, &review.web)?;
+        let mut state = load_state(dir, store)?;
+        let disk = DiskReview::read(dir, &review.rules, &mut state, &review.web)?;
         let current = disk.token(&state, &review.rules, &review.revision)?;
         if current != options.review_token {
             return Err(Error::ReviewStale);
@@ -210,7 +210,9 @@ pub async fn apply_folder(
                 .await?
             {
                 PushOutcome::Pushed { .. } | PushOutcome::Nothing => Ok(()),
-                PushOutcome::Refused { .. } => Err(Error::ReviewStale),
+                PushOutcome::Refused { .. } | PushOutcome::Uncompared { .. } => {
+                    Err(Error::ReviewStale)
+                }
                 PushOutcome::Suggestion { path } => Err(Error::FolderSuggestion(path)),
             }
         }
@@ -316,10 +318,10 @@ struct FolderReview {
 
 impl FolderReview {
     async fn read(client: &Client, dir: &Path, store: &dyn StateStore) -> Result<Self, Error> {
-        let state = load_state(dir, store)?;
+        let mut state = load_state(dir, store)?;
         let rules = client.rules().await?;
         let (web, revision) = client.head_with_revision(&state.link.slug).await?;
-        let disk = DiskReview::read(dir, &rules, &state, &web)?;
+        let disk = DiskReview::read(dir, &rules, &mut state, &web)?;
         Ok(Self {
             dir: dir.to_owned(),
             state,
@@ -495,8 +497,9 @@ struct DiskReview {
 }
 
 impl DiskReview {
-    fn read(dir: &Path, rules: &Rules, state: &State, web: &Snapshot) -> Result<Self, Error> {
+    fn read(dir: &Path, rules: &Rules, state: &mut State, web: &Snapshot) -> Result<Self, Error> {
         let here = scan(dir, rules, None, &[])?;
+        state.trust_legacy(|path, record| here.holds(path, record));
         let known: BTreeSet<&String> = state
             .files
             .keys()

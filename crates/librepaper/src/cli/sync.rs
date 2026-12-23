@@ -6,8 +6,8 @@ use super::*;
 
 use librepaper_sync::{
     commit_summary, lock_folder, lock_repository, preview, publish, pull as pull_files,
-    push as push_files, store_for, Client, Link, MergeOutcome, Preview, PullOptions, PullOutcome,
-    PushOptions, PushOutcome, State, StateStore, SyncLock,
+    push as push_files, rebind_folder, retry_pending, store_for, Client, Link, MergeOutcome,
+    Preview, PullOptions, PullOutcome, PushOptions, PushOutcome, State, StateStore, SyncLock,
 };
 
 /// The sign-in to use, when it is not the one `login` stored.
@@ -44,8 +44,12 @@ pub(crate) struct PullArgs {
     theirs: Vec<String>,
     /// Show how the project and this folder differ, without linking or
     /// writing anything; only for a folder that is not linked yet
-    #[arg(long, conflicts_with_all = ["no_merge", "mine", "theirs"])]
+    #[arg(long, conflicts_with_all = ["no_merge", "mine", "theirs", "rebind"])]
     preview: bool,
+    /// Outside a repository, link a folder that was replaced or restored
+    /// again and compare every file
+    #[arg(long)]
+    rebind: bool,
     /// In a git repository, the branch to sync; needed the first time, then
     /// it must match the checkout
     #[arg(long, value_name = "BRANCH")]
@@ -164,6 +168,9 @@ async fn run_pull(args: PullArgs) -> Result<bool, String> {
         return run_preview(&workspace, args.url.as_deref(), args.sign.token.as_deref()).await;
     }
     let (client, _) = connect(&workspace, args.url.as_deref(), args.sign.token.as_deref())?;
+    if args.rebind {
+        rebind(&client, &workspace).await?;
+    }
     let options = PullOptions {
         merge: !args.no_merge,
         mine: args.mine,
@@ -175,6 +182,26 @@ async fn run_pull(args: PullArgs) -> Result<bool, String> {
         .await
         .map_err(|error| error.to_string())?;
     Ok(show_pull(&outcome))
+}
+
+/// Links a replaced folder again. A push still pending from before is settled
+/// first, from the request it saved; nothing in the folder is read for it.
+async fn rebind(client: &Client, workspace: &Workspace) -> Result<(), String> {
+    let store = workspace.store.as_ref();
+    let rebound = match rebind_folder(&workspace.dir, store) {
+        Err(librepaper_sync::Error::PendingPush) => {
+            retry_pending(client, store)
+                .await
+                .map_err(|error| error.to_string())?;
+            rebind_folder(&workspace.dir, store)
+        }
+        rebound => rebound,
+    }
+    .map_err(|error| error.to_string())?;
+    if rebound {
+        println!("Linked this folder again. Every file is compared anew.");
+    }
+    Ok(())
 }
 
 /// The first-link preview. It does not go through `connect`, which records
@@ -421,6 +448,14 @@ fn show_push(outcome: &PushOutcome, message: &str) -> bool {
         }
         PushOutcome::Refused { paths } => {
             eprintln!("These files changed on the web:");
+            for path in paths {
+                eprintln!("  {path}");
+            }
+            eprintln!("Pull first.");
+            false
+        }
+        PushOutcome::Uncompared { paths } => {
+            eprintln!("These files must be compared with the project once after the upgrade:");
             for path in paths {
                 eprintln!("  {path}");
             }

@@ -34,6 +34,12 @@ link by default. Select **Also unlink this folder from the project** to discard
 the saved sync baseline and make the folder available to another project. Your
 files stay in place. Finish any interrupted sync before unlinking.
 
+If the folder was replaced or restored from a backup, the panel says it is
+unavailable. Choose the folder again. LibrePaper links it again and compares
+every file, so a file that differs waits for your choice and nothing is deleted
+without your confirmation. **Retry** finishes an interrupted sync even while the
+folder is missing.
+
 ## The Git panel
 
 The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would. The refusal for a project that has changed since the last push reads **Push to repository first**.
@@ -180,6 +186,12 @@ A repository syncs one branch with one project. The commands only run on that br
 
 The commands also work in a folder that is not a Git repository. Pull writes the project's files into the folder directly. Files that changed only on the web are updated, files that changed only in the folder are kept, and files deleted on the web go to the trash. When a file changed on both sides, pull lists it and leaves it alone. Run pull again with `--mine PATH` to keep your copy, or `--theirs PATH` to take the web's. In a plain folder, `push` needs `--message`.
 
+A plain folder that was replaced or restored from a backup is refused until you say it is the right one. Run `librepaper pull --rebind`. Pull then compares every file, and lists each one that differs as a conflict to settle with `--mine` or `--theirs`. A push left pending is settled first.
+
+### After an upgrade
+
+Earlier versions of `librepaper` could record a file they had skipped. A recorded file is trusted again once it is seen unchanged, or, in a repository, when the last synced commit holds it. Otherwise push says the files must be compared once after the upgrade. Pull, then push.
+
 ### If a push is interrupted
 
 Run `librepaper push` again. Push saves the request before it sends it, so the retry finishes the earlier send first and then sends anything new. Until it succeeds, `pull` refuses to start. In the desktop Git panel, **Retry interrupted transfer** only settles the pending send; it does not repeat the pull or push that stopped. Start that transfer again afterwards.
@@ -245,7 +257,7 @@ Keep `branch` equal to the `ref` that `actions/checkout` uses. The first run lin
 
 Hourly is a good default. A run with nothing new costs one small request. On a private repository, hourly uses about 730 of GitHub Free's 2,000 monthly minutes. Every 15 minutes would exceed them. Public repositories run free. To sync immediately, click **Run workflow** in the Actions tab. To sync only during working hours, use a cron line such as `"*/30 8-20 * * 1-5"` (times are UTC).
 
-The Action never merges text, force-pushes your branch, or bypasses branch protection. It does force-update only its own bookkeeping refs under `refs/librepaper/*`, which keep sync state between runners. When both sides changed a file, it commits the web's version to a `librepaper/sync` branch and opens a pull request titled "LibrePaper changed files you also changed". The run then fails on purpose so it shows red. Merge the pull request, and the next push sends the result to the project.
+The Action never merges text, force-pushes your branch, or bypasses branch protection. It does force-update only its own bookkeeping refs under `refs/librepaper/*`, which keep sync state between runners. When a push is refused and a pull leaves nothing to merge, it pushes once more. When both sides changed a file, it commits the web's version to a `librepaper/sync` branch and opens a pull request titled "LibrePaper changed files you also changed". The run then fails on purpose so it shows red. Merge the pull request, and the next push sends the result to the project.
 
 If someone advances `librepaper/sync` manually, the Action stops rather than replacing that branch. Check repository permissions and the branch. Merge any manual work into the target branch through a pull request, then retire `librepaper/sync` before running the Action again.
 
@@ -280,6 +292,8 @@ Each named version becomes one commit. The commit is authored by the person who 
 | Wrong branch, or detached HEAD | `git switch` to the synced branch. |
 | No branch set | Run pull once with `--branch BRANCH`. |
 | Push says "Pull first." | Someone edited the same file on the web. Pull, resolve, push. |
+| Push says files must be compared once after the upgrade | Pull, then push. |
+| The folder is not the one that was synced here before | Run `librepaper pull --rebind`, or choose the folder again in the desktop app. |
 | Push says a suggestion is pending | Accept or reject the suggestion on the web, then push. |
 | Panel says a transfer was interrupted | Choose **Retry interrupted transfer**, then pull or push again. |
 | Panel says **Push to repository first** | The project changed a file since your last **Push**. Click **Push to repository first**, resolve any conflict, then click **Pull** again. |

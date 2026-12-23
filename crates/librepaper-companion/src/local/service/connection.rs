@@ -1814,6 +1814,14 @@ fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
             false,
             Some(format!("{} files changed in the project", paths.len())),
         ),
+        Ok((PushOutcome::Uncompared { paths }, _)) => steps::note(
+            "librepaper send changes to the project",
+            false,
+            Some(format!(
+                "{} files must be compared with the project once after the upgrade",
+                paths.len()
+            )),
+        ),
         Ok((PushOutcome::Suggestion { .. }, _)) => steps::note(
             "librepaper send changes to the project",
             false,
@@ -1825,7 +1833,9 @@ fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
 /// The answer for a web push that did not send a version.
 pub(super) fn pushed_refusal(outcome: &PushOutcome) -> Option<Failure> {
     match outcome {
-        PushOutcome::Refused { paths } => Some(
+        // The panel's answer to changed files, bringing the project's side
+        // in first, is also what compares these.
+        PushOutcome::Refused { paths } | PushOutcome::Uncompared { paths } => Some(
             ConflictReply::Changed {
                 paths: paths.clone(),
             }
@@ -2261,7 +2271,12 @@ async fn to_project(
     super::git::require_same_branch(&repo, &transfer_branch).await?;
     let mut outcome = web_push_reviewed(inner, &connection, message, &review).await?;
     let mut merged_project = false;
-    if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+    if is_remote
+        && matches!(
+            outcome,
+            PushOutcome::Refused { .. } | PushOutcome::Uncompared { .. }
+        )
+    {
         if super::connection_plan::web_revision(inner, &connection).await?
             != review.project_revision
         {

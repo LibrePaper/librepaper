@@ -54,6 +54,6 @@ pub use push::{
 };
 pub use rules::Rules;
 pub use state::{
-    current_branch, directory_identity, store_for, Fetched, FileStore, GitRefStore, PendingPush,
-    Pushed, State, StateStore,
+    current_branch, directory_identity, rebind_folder, same_directory, store_for, Fetched,
+    FileStore, GitRefStore, PendingPush, Pushed, State, StateStore,
 };
