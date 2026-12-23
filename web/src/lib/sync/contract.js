@@ -18,15 +18,12 @@
  *   [key: string]: any,
  * }} SyncRow
  * @typedef {ReadonlyMap<string, SyncAction | null>} SyncChoices
- * `transfers` is for a target that moves everything in a direction at once or
- * nothing (Git): it lists the rows of each direction. `uncommitted` lists the files
- * the target cannot compare until the person commits them.
+ * `uncommitted` lists the files the target cannot compare until the person
+ * commits them.
  * @typedef {{
  *   revision: string,
  *   rows?: readonly SyncRow[],
  *   emptyTarget?: boolean,
- *   unavailable?: boolean,
- *   transfers?: {toProject?: readonly SyncRow[], toTarget?: readonly SyncRow[]},
  *   uncommitted?: readonly string[],
  *   [key: string]: any,
  * }} SyncSnapshot
@@ -34,7 +31,6 @@
  * @typedef {{
  *   reviewedDeletions?: Iterable<string>,
  *   message?: string,
- *   [key: string]: any,
  * }} SyncPlanOptions
  * @typedef {Readonly<{
  *   operationId: string,
@@ -43,7 +39,6 @@
  *   message: string,
  *   rows: readonly Readonly<SyncRow>[],
  *   deletions: readonly string[],
- *   options: Readonly<Record<string, any>>,
  *   snapshot: SyncReview,
  * }>} SyncPlan
  * @typedef {{
@@ -51,7 +46,7 @@
  *   completed: number,
  *   total: number,
  *   failedPath?: string | null,
- *   phase: "applying" | "retrying" | "complete" | "stopped" | "failed" | "cancelled",
+ *   phase: "applying" | "retrying" | "complete" | "failed" | "cancelled",
  * }} SyncProgress
  * @typedef {{onProgress?: (progress: SyncProgress) => void}} SyncOperationOptions
  * @typedef {{
@@ -75,8 +70,8 @@
  *   connect: (...args: any[]) => any,
  *   disconnect: (...args: any[]) => any,
  *   status: () => SyncStatus | Promise<SyncStatus>,
- *   snapshot: (...args: any[]) => SyncSnapshot | Promise<SyncSnapshot>,
- *   read: (path: string, revision: string, ...args: any[]) => any,
+ *   snapshot: () => SyncSnapshot | Promise<SyncSnapshot>,
+ *   read: (path: string, revision: string) => any,
  *   apply: (plan: SyncPlan, operation: SyncOperationContext) => any,
  *   history: (...args: any[]) => any,
  *   recordHistory?: (plan: SyncPlan) => void | Promise<void>,

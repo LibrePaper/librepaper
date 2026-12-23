@@ -111,7 +111,7 @@ function failure(result, target) {
 /// element it reads the TeX annotation. The Markdown renderer carries math as
 /// TeX in data-attributed spans, so each becomes a MathML shell around its TeX,
 /// which Pandoc writes into Word as a native equation.
-export function pandocMath(html) {
+function pandocMath(html) {
   return html.replace(
     /<span\b[^>]*?\bdata-math-style="(inline|display)"[^>]*>([\s\S]*?)<\/span>/g,
     (_whole, style, tex) => `<math xmlns="http://www.w3.org/1998/Math/MathML"${style === "display" ? ' display="block"' : ""}>` +
@@ -124,7 +124,7 @@ export function pandocMath(html) {
 /// references that are in neither the project nor the run, for one warning.
 /// `references` defaults to what the tree refers to; `resultsFiles` is the
 /// `files` of the last run's results, or null.
-export function figuresForExport(tree, { references = referencedFigures(tree), resultsFiles = null } = {}) {
+function figuresForExport(tree, { references = referencedFigures(tree), resultsFiles = null } = {}) {
   const copy = { ...tree, assets: { ...tree.assets }, urls: { ...tree.urls } };
   const { missing, placeholders } = fillFigures(copy, { references, resultsFiles });
   return { tree: copy, missing, placeholders };

@@ -236,7 +236,7 @@ for (const name of Object.keys(adapters)) {
         const noDeletions = plan("toProject");
         assert.deepEqual(noDeletions.deletions, []);
       } catch (error) {
-        assert.ok(["deletions", "selection", "unavailable"].includes(error.code));
+        assert.ok(["deletions", "selection"].includes(error.code));
       }
       assert.equal(state.writes.length, writes);
       assert.equal(content("project", "paper.md"), "original\n");

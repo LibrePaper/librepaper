@@ -2,7 +2,6 @@
   "overlay_source_changed": "Le texte source a changé. Vous pouvez copier votre texte ici, mais vous ne pouvez pas l’appliquer.",
   "pm_edit_not_applied": "Cette modification n’a pas été appliquée. Essayez de modifier le texte source.",
   "pm_compile_failed_retained": "Impossible de mettre à jour le mode visuel. Le dernier rendu réussi est affiché.",
-  "pm_format_unavailable": "Cette mise en forme ne peut pas être appliquée ici sans modifier la structure du document. Essayez une sélection plus courte ou modifiez le texte source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Cette modification traverse un commentaire masqué. Votre source reste inchangée. Ouvrez le mode Source pour modifier autour du commentaire.",
   "pm_edit_in_source": "Modifier en mode Source",
@@ -345,7 +344,6 @@
       }
     }
   ],
-  "changes_accepting": "Acceptation…",
   "changes_all_changes": "Toutes les modifications",
   "changes_author_you": "{author} (vous)",
   "changes_clear_selection": "Désélectionner",
@@ -465,7 +463,6 @@
       }
     }
   ],
-  "changes_rejecting": "Refus…",
   "changes_review_label": "Révision des modifications",
   "changes_run": "Exécution {id}",
   "changes_select_addition": "Sélectionner l’ajout de {who}",
@@ -552,24 +549,6 @@
   "client_worker_failed": "Le processus de travail de Pandoc a échoué.",
   "client_wrong_digest": "Le générateur local a renvoyé une empreinte incorrecte pour {name}",
   "client_wrong_size": "Le générateur local a renvoyé une taille incorrecte pour {name}",
-  "codecells_not_in_output": "Absent de la sortie",
-  "codecells_code_hidden": "Code masqué dans la sortie",
-  "codecells_not_run": "Non exécuté",
-  "codecells_lines": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} ligne",
-        "countPlural=*": "{count} lignes"
-      }
-    }
-  ],
   "collaboration_clear_chat": "Effacer le clavardage",
   "collaboration_highlight_hint": "Sélectionnez du texte dans la fenêtre d’aperçu pour le surligner.",
   "collaboration_highlights": "Surlignages",
@@ -793,7 +772,6 @@
   "common_expand_all": "Tout développer",
   "common_favorites": "Favoris",
   "common_figure": "Figure",
-  "common_diagram": "Schéma",
   "common_file": "Fichier",
   "common_files": "Fichiers",
   "common_font": "Police",
@@ -876,7 +854,6 @@
   "common_settings": "Paramètres",
   "common_setup_instructions": "Instructions d’installation",
   "common_share": "Partager",
-  "common_show_source": "Afficher la source",
   "common_sign_in": "Se connecter",
   "common_sign_out": "Se déconnecter",
   "common_skip": "Ignorer",
@@ -1212,9 +1189,6 @@
       }
     }
   ],
-  "folds_comment": "Commentaire",
-  "folds_definitions": "Définitions",
-  "folds_include": "Inclusion",
   "folds_preamble": "Préambule",
   "generalsettings_close_description": "En arrière-plan, LibrePaper continue de fonctionner dans la zone de notification après la fermeture de sa dernière fenêtre.",
   "generalsettings_close_failed": "L’application de bureau n’a pas pu enregistrer ce choix.",
@@ -1277,7 +1251,6 @@
       }
     }
   ],
-  "gitrepository_branch_url": "Pour utiliser une autre branche, choisissez Changer de branche en bas de l’onglet Synchronisation.",
   "gitlist_added": "Ajouté",
   "gitlist_deleted": "Supprimé",
   "gitlist_modified": "Modifié",
@@ -1298,7 +1271,6 @@
       }
     }
   ],
-  "gitpreview_author": "Attribué à {author}",
   "gitfileworkspace_repository": "La version du dépôt",
   "gitfileworkspace_too_large": "Ce fichier est trop volumineux pour être affiché.",
   "gitfileworkspace_binary": "Ce fichier n'est pas du texte, ses modifications ne peuvent donc pas être affichées.",
@@ -1513,9 +1485,7 @@
   "index_diagnostics_unused_bibliography": "Aucune citation n’utilise cette bibliographie",
   "index_diagnostics_unused_footnote": "La note de bas de page « {name} » n’est jamais appelée",
   "index_diagnostics_unused_target": "Rien ne renvoie à « {name} »",
-  "index_edit_in_source": "Modifier dans la source",
   "index_emoji_lualatex": "Le paquet emoji nécessite LuaLaTeX.",
-  "index_gloss_unknown": "Aucun acronyme nommé {key}",
   "insert_abstract": "Résumé",
   "insert_add_heading_before_toc": "Ajoutez un titre avant d’insérer une table des matières.",
   "insert_add_target_first": "Ajoutez d’abord un titre ou un élément étiqueté.",
@@ -1986,29 +1956,7 @@
   "livecompile_title": "Mettre à jour l’aperçu pendant la saisie",
   "machine_load_failed": "Impossible de charger les paramètres de cet ordinateur.",
   "machine_request_failed": "La requête n’a pas pu être effectuée.",
-  "markdown_widgets_frontmatter_keys": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "En-tête YAML : {count} clé",
-        "countPlural=*": "En-tête YAML : {count} clés"
-      }
-    }
-  ],
   "markdown_widgets_include_chip": "Inclure : {file}",
-  "markdown_widgets_shortcode_embed": "Incorporation",
-  "markdown_widgets_shortcode_env": "Environnement",
-  "markdown_widgets_shortcode_meta": "Métadonnées",
-  "markdown_widgets_shortcode_unknown": "Shortcode : {name}",
-  "markdown_widgets_shortcode_var": "Variable",
-  "markdown_widgets_shortcode_video": "Vidéo",
-  "markdown_widgets_shortcode_with_value": "{label} : {value}",
   "mathpalette_brackets_angle": "Chevrons",
   "mathpalette_brackets_ceil": "Plafond",
   "mathpalette_brackets_curly": "Accolades",
@@ -2224,22 +2172,6 @@
   "offline_projects_forgotten": "Les copies de ce navigateur ont été effacées à la déconnexion.",
   "offline_projects_unsupported": "Ce navigateur ne fournit pas de stockage hors ligne.",
   "offline_projects_wait_saving": "Attendez la fin de l’enregistrement du projet sur cet appareil.",
-  "org_widgets_drawer": "{name} : {count}",
-  "org_widgets_properties": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Propriétés : {count}",
-        "countPlural=*": "Propriétés : {count}"
-      }
-    }
-  ],
   "outline_document": "Plan du document",
   "outline_filter_all": "Tous les titres",
   "outline_filter_label": "Afficher les titres",
@@ -2292,36 +2224,6 @@
   "pendingannotations_section": "Commentaires non confirmés",
   "pendingannotations_text": "Texte non confirmé",
   "pendingannotations_waiting": "En attente de confirmation…",
-  "preamble_meta_class": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{documentClass} · {count} paquet",
-        "countPlural=*": "{documentClass} · {count} paquets"
-      }
-    }
-  ],
-  "preamble_meta_packages": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} paquet",
-        "countPlural=*": "{count} paquets"
-      }
-    }
-  ],
   "preview_notes_shown_inside": "{name} est affiché dans {path}.",
   "preview_render_could_not_render": "impossible de produire le rendu",
   "preview_render_no_output": "le compilateur n’a produit ni aperçu ni journal",
@@ -2546,8 +2448,6 @@
   "readerc_insertion_changed": "Le document ou le texte sélectionné a changé. Fermez cette boîte de dialogue et choisissez de nouveau l’emplacement d’insertion.",
   "readerc_local_storage_failed": "{error} : ce navigateur ne peut plus garder sa propre copie du projet, donc un rechargement pendant une coupure de connexion ferait perdre ce qui n’est pas encore sur le serveur. Téléchargez le projet pour en avoir une copie indépendante de l’un et de l’autre.",
   "readerc_local_storage_edits_missing": "Les modifications enregistrées dans ce navigateur n’ont pas pu être lues et peuvent manquer ici. Elles sont conservées. Rechargez la page pour réessayer.",
-  "readerc_menu_edit": "Édition",
-  "readerc_menu_insert": "Insertion",
   "readerc_no_renderer": "Un document {format} se lit là où son moteur de rendu est installé, et ce navigateur n’en a aucun pour ce format.",
   "readerc_offline_pending": "Hors ligne : vos dernières modifications ne sont que dans ce navigateur et seront envoyées dès que la connexion reviendra.",
   "readerc_offline_saved": "Hors ligne : tout ce qui a été saisi jusqu’ici est déjà parvenu au serveur.",
@@ -2864,8 +2764,6 @@
   "share_revoke_link_title": "Révoquer le lien?",
   "share_revoke_token_body": "Ce jeton cessera de fonctionner. L’agent perd immédiatement l’accès.",
   "share_revoke_token_title": "Révoquer le jeton?",
-  "share_tab_links": "Liens",
-  "share_tab_tokens": "Agents",
   "shared_expired": "Expiré",
   "shared_expiry_180d": "6 mois",
   "shared_expiry_1d": "1 jour",
@@ -2993,29 +2891,6 @@
   "tag_colours_reddish_purple": "Pourpre rougeâtre",
   "tag_colours_sky_blue": "Bleu ciel",
   "tag_colours_vermillion": "Vermillon",
-  "task_widgets_assignee": "Assigné à {value}",
-  "task_widgets_assignees": "Assignés à {names}",
-  "task_widgets_cancelled_label": "Date d’annulation",
-  "task_widgets_created_label": "Date de création",
-  "task_widgets_date_chip": "{prefix} {date}",
-  "task_widgets_date_name": "{label} {date}",
-  "task_widgets_date_name_overdue": "{label} {date}, en retard",
-  "task_widgets_done_label": "Date d’achèvement",
-  "task_widgets_due_label": "Échéance",
-  "task_widgets_estimate": "Estimation {value}",
-  "task_widgets_field_warning_name": "{key}:{value}. {warning}",
-  "task_widgets_prefix_cancelled": "annulé",
-  "task_widgets_prefix_created": "créé",
-  "task_widgets_prefix_done": "fait",
-  "task_widgets_prefix_scheduled": "prév.",
-  "task_widgets_prefix_start": "début",
-  "task_widgets_priority_name": "Priorité {value}, {label}",
-  "task_widgets_priority_plain": "Priorité {value}",
-  "task_widgets_progress": "{done} sur {total}",
-  "task_widgets_scheduled_label": "Date prévue",
-  "task_widgets_start_label": "Date de début",
-  "task_widgets_tag_name": "Étiquette {tag}",
-  "task_widgets_task_box_name": "Tâche, {state}. Cliquer pour {next}.",
   "tasks_date_next_monday": "lundi prochain",
   "tasks_date_today": "aujourd’hui",
   "tasks_date_tomorrow": "demain",
@@ -3138,12 +3013,6 @@
     }
   ],
   "web_connection_sign_in_again": "Connectez-vous pour continuer.",
-  "widgets_click_edit_caption_source": "Cliquez pour modifier la source de la légende",
-  "widgets_edit_caption": "Modifier la légende",
-  "widgets_edit_subcaption": "Modifier la sous-légende",
-  "widgets_figure_number": "Figure {number}.",
-  "widgets_image_missing": "{name} introuvable",
-  "widgets_show_table_source": "Afficher la source du tableau",
   "wordcount_scope": "dans {name}",
   "wordcount_scope_included": [
     {
@@ -3291,13 +3160,6 @@
   "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
   "desktop_step_percent": "{percent} % effectué",
   "desktop_step_percent_labeled": "{percent} % effectué : {label}",
-  "pm_prototype": "Prototype local",
-  "pm_open": "Ouvrir un fichier",
-  "pm_download": "Télécharger la source",
-  "pm_reset": "Restaurer l’exemple",
-  "pm_format": "Format",
-  "pm_undo": "Annuler",
-  "pm_redo": "Rétablir",
   "pm_bold": "Gras",
   "pm_italic": "Italique",
   "pm_heading1": "Titre 1",
@@ -3318,13 +3180,11 @@
   "pm_math": "Équation affichée",
   "pm_source": "Source",
   "pm_native_source": "Source native",
-  "pm_source_note": "Modifiez ici le LaTeX ou Typst d’origine. Les changements restent dans ce brouillon jusqu’à leur application.",
   "pm_apply": "Appliquer les changements",
   "pm_discard": "Abandonner le brouillon",
   "pm_dialog_draft_recovered": "Vos modifications du code source n’ont pas été appliquées. Reprenez la modification ou abandonnez les changements.",
   "pm_dialog_draft_stale": "La source a changé pendant que cette modification était ouverte. Copiez le brouillon enregistré dans la source mise à jour. Il ne peut pas être appliqué ici.",
   "pm_resume_draft": "Reprendre la modification",
-  "pm_close": "Fermer",
   "pm_formatting": "Mise en forme",
   "pm_document": "Éditeur visuel de documents",
   "pm_edit_math": "Modifier l’équation",
@@ -3337,19 +3197,8 @@
   "pm_edit_source": "Modifier la source",
   "pm_figure": "Figure",
   "pm_card": "Carte",
-  "pm_saved": "Enregistré localement",
-  "pm_local_draft": "Brouillon local",
   "pm_source_outdated": "Le document visuel a changé. Appliquez ou abandonnez ce brouillon avant de continuer.",
-  "pm_source_unsaved": "Modifications de la source non appliquées",
-  "pm_source_unchanged": "La source correspond au document visuel",
-  "pm_source_applied": "Modifications de la source appliquées",
   "pm_source_invalid": "Ces modifications du code source n’ont pas pu être appliquées. Copiez le brouillon enregistré ou abandonnez-le.",
-  "pm_file_unsupported": "Choisissez un fichier .tex ou .typ.",
-  "pm_file_opened": "Fichier ouvert comme brouillon local",
-  "pm_reset_blocked": "Appliquez ou abandonnez le brouillon avant de restaurer l’exemple.",
-  "pm_resolve_source_first": "Appliquez ou abandonnez le brouillon avant de continuer.",
-  "pm_reset_confirm": "Restaurer l’exemple fourni pour ce format ? Le brouillon local enregistré sera remplacé.",
-  "pm_reset_done": "Exemple restauré",
   "pm_search": "Rechercher dans le document",
   "pm_search_placeholder": "Rechercher",
   "pm_search_no_matches": "Aucun résultat",

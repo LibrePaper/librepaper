@@ -2,7 +2,6 @@
   "overlay_source_changed": "O código-fonte mudou. Você pode copiar seu texto aqui, mas não pode aplicá-lo.",
   "pm_edit_not_applied": "Esta alteração não foi aplicada. Tente editar o código-fonte.",
   "pm_compile_failed_retained": "Não foi possível atualizar o modo visual. A última renderização bem-sucedida está sendo exibida.",
-  "pm_format_unavailable": "Não é possível aplicar esta formatação aqui sem alterar a estrutura do documento. Selecione um trecho menor ou edite o código-fonte.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Esta edição atravessa um comentário oculto. O código-fonte permanece inalterado. Abra o modo Código-fonte para editar em torno do comentário.",
   "pm_edit_in_source": "Editar no modo Código-fonte",
@@ -345,7 +344,6 @@
       }
     }
   ],
-  "changes_accepting": "Aceitando…",
   "changes_all_changes": "Todas as alterações",
   "changes_author_you": "{author} (você)",
   "changes_clear_selection": "Limpar",
@@ -465,7 +463,6 @@
       }
     }
   ],
-  "changes_rejecting": "Rejeitando…",
   "changes_review_label": "Revisão de alterações",
   "changes_run": "Execução {id}",
   "changes_select_addition": "Selecionar adição de {who}",
@@ -552,24 +549,6 @@
   "client_worker_failed": "O worker do Pandoc falhou",
   "client_wrong_digest": "O compilador local retornou o hash incorreto para {name}",
   "client_wrong_size": "O compilador local retornou o tamanho incorreto para {name}",
-  "codecells_not_in_output": "Não está na saída",
-  "codecells_code_hidden": "Código oculto na saída",
-  "codecells_not_run": "Não executado",
-  "codecells_lines": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} linha",
-        "countPlural=*": "{count} linhas"
-      }
-    }
-  ],
   "collaboration_clear_chat": "Limpar chat",
   "collaboration_highlight_hint": "Selecione texto na janela de pré-visualização para destacar.",
   "collaboration_highlights": "Destaques",
@@ -793,7 +772,6 @@
   "common_expand_all": "Expandir tudo",
   "common_favorites": "Favoritos",
   "common_figure": "Figura",
-  "common_diagram": "Diagrama",
   "common_file": "Arquivo",
   "common_files": "Arquivos",
   "common_font": "Fonte",
@@ -876,7 +854,6 @@
   "common_settings": "Configurações",
   "common_setup_instructions": "Instruções de configuração",
   "common_share": "Compartilhar",
-  "common_show_source": "Mostrar o código-fonte",
   "common_sign_in": "Entrar",
   "common_sign_out": "Sair",
   "common_skip": "Ignorar",
@@ -1212,9 +1189,6 @@
       }
     }
   ],
-  "folds_comment": "Comentário",
-  "folds_definitions": "Definições",
-  "folds_include": "Inclusão",
   "folds_preamble": "Preâmbulo",
   "generalsettings_close_description": "Com a bandeja, o LibrePaper continua em execução depois que a última janela é fechada.",
   "generalsettings_close_failed": "O aplicativo de desktop não conseguiu salvar isso.",
@@ -1277,7 +1251,6 @@
       }
     }
   ],
-  "gitrepository_branch_url": "Para usar outro branch, escolha Trocar de branch no fim da aba Sincronização.",
   "gitlist_added": "Adicionado",
   "gitlist_deleted": "Excluído",
   "gitlist_modified": "Modificado",
@@ -1298,7 +1271,6 @@
       }
     }
   ],
-  "gitpreview_author": "Creditado a {author}",
   "gitfileworkspace_repository": "A versão do repositório",
   "gitfileworkspace_too_large": "Este arquivo é grande demais para ser exibido.",
   "gitfileworkspace_binary": "Este arquivo não é texto, por isso suas alterações não podem ser exibidas.",
@@ -1513,9 +1485,7 @@
   "index_diagnostics_unused_bibliography": "Nenhuma citação usa esta bibliografia",
   "index_diagnostics_unused_footnote": "A nota de rodapé {name} nunca é usada",
   "index_diagnostics_unused_target": "Nada faz referência a {name}",
-  "index_edit_in_source": "Editar no código-fonte",
   "index_emoji_lualatex": "O pacote emoji precisa do LuaLaTeX.",
-  "index_gloss_unknown": "Nenhuma sigla chamada {key}",
   "insert_abstract": "Resumo",
   "insert_add_heading_before_toc": "Adicione um título antes de inserir um sumário.",
   "insert_add_target_first": "Adicione primeiro um título ou um elemento com rótulo.",
@@ -1986,29 +1956,7 @@
   "livecompile_title": "Atualizar a pré-visualização durante a digitação",
   "machine_load_failed": "Não foi possível carregar as configurações deste computador.",
   "machine_request_failed": "Não foi possível concluir a solicitação.",
-  "markdown_widgets_frontmatter_keys": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Front matter: {count} chave",
-        "countPlural=*": "Front matter: {count} chaves"
-      }
-    }
-  ],
   "markdown_widgets_include_chip": "Incluir: {file}",
-  "markdown_widgets_shortcode_embed": "Incorporar",
-  "markdown_widgets_shortcode_env": "Env",
-  "markdown_widgets_shortcode_meta": "Meta",
-  "markdown_widgets_shortcode_unknown": "Shortcode: {name}",
-  "markdown_widgets_shortcode_var": "Var",
-  "markdown_widgets_shortcode_video": "Vídeo",
-  "markdown_widgets_shortcode_with_value": "{label}: {value}",
   "mathpalette_brackets_angle": "Colchetes angulares",
   "mathpalette_brackets_ceil": "Teto",
   "mathpalette_brackets_curly": "Chaves",
@@ -2224,22 +2172,6 @@
   "offline_projects_forgotten": "As cópias deste navegador foram apagadas ao sair.",
   "offline_projects_unsupported": "Este navegador não oferece armazenamento offline.",
   "offline_projects_wait_saving": "Aguarde o projeto terminar de ser salvo neste dispositivo.",
-  "org_widgets_drawer": "{name}: {count}",
-  "org_widgets_properties": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Propriedades: {count}",
-        "countPlural=*": "Propriedades: {count}"
-      }
-    }
-  ],
   "outline_document": "Estrutura de tópicos do documento",
   "outline_filter_all": "Todos os títulos",
   "outline_filter_label": "Mostrar títulos",
@@ -2292,36 +2224,6 @@
   "pendingannotations_section": "Comentários não confirmados",
   "pendingannotations_text": "Texto não confirmado",
   "pendingannotations_waiting": "Aguardando confirmação…",
-  "preamble_meta_class": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{documentClass} · {count} pacote",
-        "countPlural=*": "{documentClass} · {count} pacotes"
-      }
-    }
-  ],
-  "preamble_meta_packages": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} pacote",
-        "countPlural=*": "{count} pacotes"
-      }
-    }
-  ],
   "preview_notes_shown_inside": "{name} é exibido dentro de {path}.",
   "preview_render_could_not_render": "não foi possível renderizar",
   "preview_render_no_output": "o compilador não produziu pré-visualização nem log",
@@ -2546,8 +2448,6 @@
   "readerc_insertion_changed": "O documento ou o texto selecionado mudou. Feche esta caixa de diálogo e escolha o ponto de inserção novamente.",
   "readerc_local_storage_failed": "{error}. Este navegador não consegue mais manter a própria cópia do projeto, então recarregar a página enquanto a conexão estiver fora perderia o que ainda não está no servidor. Baixe o projeto para ter uma cópia que não dependa de nenhum dos dois.",
   "readerc_local_storage_edits_missing": "As alterações salvas neste navegador não puderam ser lidas e podem estar faltando aqui. Elas são mantidas. Recarregue a página para tentar novamente.",
-  "readerc_menu_edit": "Editar",
-  "readerc_menu_insert": "Inserir",
   "readerc_no_renderer": "Um documento {format} é lido onde seu renderizador está instalado, e este navegador não tem um para ele.",
   "readerc_offline_pending": "Offline. Suas últimas alterações estão apenas neste navegador e serão enviadas assim que a conexão voltar.",
   "readerc_offline_saved": "Offline. Tudo o que foi digitado até agora já chegou ao servidor.",
@@ -2864,8 +2764,6 @@
   "share_revoke_link_title": "Revogar link?",
   "share_revoke_token_body": "Este token deixará de funcionar. O agente perde o acesso imediatamente.",
   "share_revoke_token_title": "Revogar token?",
-  "share_tab_links": "Links",
-  "share_tab_tokens": "Agentes",
   "shared_expired": "Expirado",
   "shared_expiry_180d": "6 meses",
   "shared_expiry_1d": "1 dia",
@@ -2993,29 +2891,6 @@
   "tag_colours_reddish_purple": "Roxo avermelhado",
   "tag_colours_sky_blue": "Azul-celeste",
   "tag_colours_vermillion": "Vermelhão",
-  "task_widgets_assignee": "Responsável {value}",
-  "task_widgets_assignees": "Responsáveis {names}",
-  "task_widgets_cancelled_label": "Data de cancelamento",
-  "task_widgets_created_label": "Data de criação",
-  "task_widgets_date_chip": "{prefix} {date}",
-  "task_widgets_date_name": "{label} {date}",
-  "task_widgets_date_name_overdue": "{label} {date}, atrasada",
-  "task_widgets_done_label": "Data de conclusão",
-  "task_widgets_due_label": "Data de vencimento",
-  "task_widgets_estimate": "Estimativa {value}",
-  "task_widgets_field_warning_name": "{key}:{value}. {warning}",
-  "task_widgets_prefix_cancelled": "cancelada",
-  "task_widgets_prefix_created": "criada",
-  "task_widgets_prefix_done": "concluída",
-  "task_widgets_prefix_scheduled": "agend.",
-  "task_widgets_prefix_start": "início",
-  "task_widgets_priority_name": "Prioridade {value}, {label}",
-  "task_widgets_priority_plain": "Prioridade {value}",
-  "task_widgets_progress": "{done} de {total}",
-  "task_widgets_scheduled_label": "Data agendada",
-  "task_widgets_start_label": "Data de início",
-  "task_widgets_tag_name": "Etiqueta {tag}",
-  "task_widgets_task_box_name": "Tarefa, {state}. Clique para {next}.",
   "tasks_date_next_monday": "próxima segunda-feira",
   "tasks_date_today": "hoje",
   "tasks_date_tomorrow": "amanhã",
@@ -3138,12 +3013,6 @@
     }
   ],
   "web_connection_sign_in_again": "Entre para continuar.",
-  "widgets_click_edit_caption_source": "Clique para editar o código-fonte da legenda",
-  "widgets_edit_caption": "Editar legenda",
-  "widgets_edit_subcaption": "Editar sublegenda",
-  "widgets_figure_number": "Figura {number}.",
-  "widgets_image_missing": "{name} não encontrado",
-  "widgets_show_table_source": "Mostrar o código-fonte da tabela",
   "wordcount_scope": "em {name}",
   "wordcount_scope_included": [
     {
@@ -3291,13 +3160,6 @@
   "desktop_step_cell_labeled": "Célula {done} de {total}: {label}",
   "desktop_step_percent": "{percent}% concluído",
   "desktop_step_percent_labeled": "{percent}% concluído: {label}",
-  "pm_prototype": "Protótipo local",
-  "pm_open": "Abrir arquivo",
-  "pm_download": "Baixar fonte",
-  "pm_reset": "Restaurar exemplo",
-  "pm_format": "Formato",
-  "pm_undo": "Desfazer",
-  "pm_redo": "Refazer",
   "pm_bold": "Negrito",
   "pm_italic": "Itálico",
   "pm_heading1": "Título 1",
@@ -3318,13 +3180,11 @@
   "pm_math": "Equação em bloco",
   "pm_source": "Fonte",
   "pm_native_source": "Fonte nativa",
-  "pm_source_note": "Edite o LaTeX ou Typst original aqui. As alterações ficam neste rascunho até serem aplicadas.",
   "pm_apply": "Aplicar alterações",
   "pm_discard": "Descartar rascunho",
   "pm_dialog_draft_recovered": "As alterações no código-fonte não foram aplicadas. Retome a edição ou descarte as alterações.",
   "pm_dialog_draft_stale": "O código-fonte mudou enquanto esta edição estava aberta. Copie o rascunho salvo para o código atualizado. Ele não pode ser aplicado aqui.",
   "pm_resume_draft": "Retomar edição",
-  "pm_close": "Fechar",
   "pm_formatting": "Formatação",
   "pm_document": "Editor visual de documentos",
   "pm_edit_math": "Editar equação",
@@ -3337,19 +3197,8 @@
   "pm_edit_source": "Editar fonte",
   "pm_figure": "Figura",
   "pm_card": "Cartão",
-  "pm_saved": "Salvo localmente",
-  "pm_local_draft": "Rascunho local",
   "pm_source_outdated": "O documento visual mudou. Aplique ou descarte este rascunho antes de continuar.",
-  "pm_source_unsaved": "Alterações da fonte não aplicadas",
-  "pm_source_unchanged": "A fonte corresponde ao documento visual",
-  "pm_source_applied": "Alterações da fonte aplicadas",
   "pm_source_invalid": "Não foi possível aplicar estas alterações no código-fonte. Copie o rascunho salvo ou descarte-o.",
-  "pm_file_unsupported": "Escolha um arquivo .tex ou .typ.",
-  "pm_file_opened": "Arquivo aberto como rascunho local",
-  "pm_reset_blocked": "Aplique ou descarte o rascunho antes de restaurar o exemplo.",
-  "pm_resolve_source_first": "Aplique ou descarte o rascunho antes de continuar.",
-  "pm_reset_confirm": "Restaurar o exemplo deste formato? O rascunho local salvo será substituído.",
-  "pm_reset_done": "Exemplo restaurado",
   "pm_search": "Localizar no documento",
   "pm_search_placeholder": "Buscar",
   "pm_search_no_matches": "Nenhum resultado",

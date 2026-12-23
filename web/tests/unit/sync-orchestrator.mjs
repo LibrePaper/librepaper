@@ -26,10 +26,8 @@ test("only the issuing sync can apply an immutable plan once", async () => {
   const review = left.review(raw);
   right.review(raw);
   left.chooseConflict(review, "remote", "chosen.tex");
-  const target = { nested: ["branch"] };
-  const plan = left.plan("toProject", { target });
+  const plan = left.plan("toProject");
   raw.rows[0].remote.hash = "changed";
-  target.nested[0] = "changed";
 
   assert.throws(() => { plan.rows[0].remote.hash = "forged"; }, TypeError);
   await assert.rejects(left.apply({ ...plan }), { code: "stale" });
@@ -38,7 +36,6 @@ test("only the issuing sync can apply an immutable plan once", async () => {
   await assert.rejects(left.apply(plan), { code: "stale" });
   assert.equal(applied.length, 1);
   assert.deepEqual(applied[0].rows.map(({ path, remote }) => [path, remote.hash]), [["chosen.tex", "new"]]);
-  assert.deepEqual(applied[0].options.target, { nested: ["branch"] });
 });
 
 test("a plan holds the rows of its direction and the choices made, and exactly their deletions", () => {
@@ -116,38 +113,26 @@ test("review refuses an unknown kind, an empty path and a duplicate path", () =>
   assert.throws(() => sync.review({ revision: "", rows: [] }), { code: "stale" });
 });
 
-test("a review handed back to review() keeps its content and its expiry", () => {
-  let now = 0;
-  const sync = createSync(adapter(), { now: () => now, reviewTTL: 50 });
-  const first = sync.review({
-    revision: "again", emptyTarget: true, rows: [removed("old.tex"), incoming("new.tex")],
-    transfers: { toProject: [removed("old.tex")] },
-  });
-  now = 20;
-  const second = sync.review(first);
-  assert.deepEqual(second, first);
-  assert.equal(second.expiresAt, 50);
-});
-
 test("a late snapshot or read cannot restore a superseded review", async () => {
   const oldSnapshot = Promise.withResolvers();
   const oldRead = Promise.withResolvers();
   const reads = [];
+  const snapshots = [oldSnapshot.promise, comparison("current"), comparison("next")];
   const sync = createSync(adapter({
-    snapshot: (revision) => revision === "late" ? oldSnapshot.promise : comparison(revision),
+    snapshot: () => snapshots.shift(),
     read: (path, revision) => {
       reads.push([path, revision]);
       return oldRead.promise;
     },
   }));
-  const late = sync.refresh("late");
-  await sync.refresh("current");
+  const late = sync.refresh();
+  await sync.refresh();
   oldSnapshot.resolve(comparison("late"));
   await assert.rejects(late, { code: "stale" });
   await assert.rejects(sync.read("one.tex", "late"), { code: "stale" });
 
   const reading = sync.read("one.tex", "current");
-  await sync.refresh("next");
+  await sync.refresh();
   oldRead.resolve({ old: "a", new: "b" });
   await assert.rejects(reading, { code: "stale" });
   assert.deepEqual(reads, [["one.tex", "current"]]);
@@ -220,52 +205,6 @@ test("a cancelled partial operation retries under the original plan and records 
   ]);
 });
 
-test("a stopped transfer reports the actual completed count and leaves history alone", async () => {
-  const output = { stopped: "conflicts" };
-  const progress = [];
-  const history = [];
-  const sync = createSync(adapter({
-    apply: (_plan, { onProgress }) => {
-      onProgress({ completed: 1 });
-      return output;
-    },
-    recordHistory: (plan) => history.push(plan.operationId),
-  }));
-  sync.review(comparison("one", [incoming("one.tex"), incoming("two.tex")]));
-  const plan = sync.plan("toProject");
-  assert.equal(await sync.apply(plan, { onProgress: (update) => progress.push(update) }), output);
-  assert.deepEqual(history, []);
-  assert.deepEqual(progress.map(({ phase, completed, total }) => [phase, completed, total]), [
-    ["applying", 0, 2], ["applying", 1, 2], ["stopped", 1, 2],
-  ]);
-});
-
-test("a target that moves everything at once takes every listed row and the exact deletions", () => {
-  const sync = createSync(adapter());
-  sync.review({
-    revision: "whole-review", rows: [incoming("add.tex"), removed("remove.tex")],
-    transfers: { toProject: [incoming("add.tex"), removed("remove.tex")], toTarget: [] },
-  });
-  assert.throws(() => sync.plan("toProject"), { code: "deletions" });
-  assert.throws(() => sync.plan("toProject", { reviewedDeletions: ["remove.tex", "extra.tex"] }), { code: "deletions" });
-  const plan = sync.plan("toProject", { reviewedDeletions: ["remove.tex"] });
-  assert.deepEqual(plan.rows.map(({ path, action }) => [path, action]), [["add.tex", "import"], ["remove.tex", "deleteLocal"]]);
-  assert.deepEqual(plan.deletions, ["remove.tex"]);
-  assert.deepEqual(sync.plan("toTarget").rows, []);
-});
-
-test("a target with no transfer in a direction refuses a plan that way", () => {
-  const sync = createSync(adapter());
-  sync.review({ revision: "one-way", rows: [incoming("add.tex")], transfers: { toProject: [incoming("add.tex")] } });
-  assert.throws(() => sync.plan("toTarget"), { code: "selection" });
-});
-
-test("an empty target refuses a transfer that would delete project files", () => {
-  const sync = createSync(adapter());
-  sync.review({ revision: "empty", emptyTarget: true, rows: [removed("remove.tex")], transfers: { toProject: [removed("remove.tex")] } });
-  assert.throws(() => sync.plan("toProject", { reviewedDeletions: ["remove.tex"] }), { code: "unavailable" });
-});
-
 test("choices survive an identical refresh without reviving a deletion choice or a row without evidence", async () => {
   const both = { path: "both.tex", kind: "conflict", local: true, remote: true, choiceRevision: "one" };
   const bare = { path: "bare.tex", kind: "conflict", local: true, remote: true };
@@ -278,7 +217,6 @@ test("choices survive an identical refresh without reviving a deletion choice or
   assert.equal(sync.conflictChoices(first).get("missing.tex"), "deleteLocal");
   assert.equal(sync.conflictChoices(first).get("bare.tex"), "import");
 
-  sync.invalidate();
   const next = await sync.refresh();
   assert.deepEqual([...sync.conflictChoices(next)], [["both.tex", "import"]]);
   assert.equal(sync.conflictChoices(first).size, 0);
