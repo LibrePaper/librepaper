@@ -5,7 +5,7 @@ User-facing changes in each LibrePaper release, newest first. Internal work
 no entry (v0.0.4, v0.0.48, v0.0.55, v0.0.80) were never tagged; their changes
 are in the next release.
 
-## Unreleased (development branch)
+## v0.0.106 (2026-12-23)
 
 ### Before upgrading from v0.0.105
 
