@@ -13,6 +13,9 @@ pub enum Error {
     /// markers.
     #[error("a merge is in progress; resolve the conflicts and commit, then push")]
     Merging,
+    /// The folder at this path is not the one the state was bound to.
+    #[error("this folder is not the one that was synced here before (it was replaced or restored); run `librepaper pull --rebind` to link it again and compare every file")]
+    ReplacedDirectory,
     /// HEAD names no branch, so there is none to sync.
     #[error("HEAD is detached, so there is no branch to sync; check out the branch first, such as `git switch main`")]
     DetachedHead,

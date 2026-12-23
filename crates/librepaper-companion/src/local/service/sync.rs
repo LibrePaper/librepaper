@@ -85,9 +85,11 @@ pub(super) fn failed(error: &Error) -> Failure {
         Error::FolderSuggestion(path) => ConflictReply::Suggestion { path: path.clone() }.reply(),
         Error::SyncBusy => refuse(409, "another git operation is running for this repository"),
         Error::OtherProject { .. } => refuse(409, &error.to_string()),
-        Error::BranchNeedsRepository | Error::Link(_) | Error::Rules(_) | Error::Invalid(_) => {
-            refuse(400, &error.to_string())
-        }
+        Error::BranchNeedsRepository
+        | Error::Link(_)
+        | Error::Rules(_)
+        | Error::Invalid(_)
+        | Error::ReplacedDirectory => refuse(400, &error.to_string()),
         Error::Network(_) | Error::Http { .. } | Error::Trimmed => refuse(502, &error.to_string()),
         Error::Io { .. }
         | Error::Git(_)

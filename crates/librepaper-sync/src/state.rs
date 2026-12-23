@@ -88,11 +88,15 @@ pub struct State {
     pub web_head: Option<String>,
     /// A web push posted and not yet known to have been settled.
     pub pending: Option<PendingPush>,
-    /// Identity of the directory first bound to this state. Detects a folder
-    /// removed and recreated at the same pathname on Unix.
+    /// Identity of the directory bound to this state. Detects a folder
+    /// removed and recreated at the same pathname.
     pub directory_identity: Option<String>,
     /// Paths that need a fresh comparison before they can be sent again.
     pub(crate) uncertain: BTreeSet<String>,
+    /// The paths in `uncertain` only because an earlier client wrote their
+    /// record. Such a record is trusted once the file it names is seen to
+    /// hold exactly the recorded contents.
+    pub(crate) legacy: BTreeSet<String>,
     /// Paths whose comparison can be trusted once the fetched commit merges.
     pub(crate) fetched_resolves: BTreeSet<String>,
     pub(crate) folder_step: Option<FolderStep>,
@@ -126,6 +130,8 @@ struct Record {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     uncertain: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    legacy: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     fetched_resolves: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     folder_step: Option<FolderStep>,
@@ -147,6 +153,7 @@ impl State {
             pending: None,
             directory_identity: None,
             uncertain: BTreeSet::new(),
+            legacy: BTreeSet::new(),
             fetched_resolves: BTreeSet::new(),
             folder_step: None,
         }
@@ -166,18 +173,66 @@ impl State {
         self.folder_step.is_some()
     }
 
-    /// Binds legacy/unbound state to this directory or rejects a replacement.
+    /// Binds unbound state to this directory or rejects a replacement. An
+    /// identity an earlier client wrote is rewritten in the present format.
     pub fn bind_directory(&mut self, dir: &Path) -> Result<(), Error> {
-        let identity = directory_identity(dir)?;
-        match &self.directory_identity {
-            Some(previous) if previous != &identity => Err(Error::Invalid(
-                "this sync state belongs to a replaced directory; review it before syncing".into(),
-            )),
-            Some(_) => Ok(()),
-            None => {
-                self.directory_identity = Some(identity);
-                Ok(())
+        if let Some(previous) = &self.directory_identity {
+            if !same_directory(previous, dir)? {
+                return Err(Error::ReplacedDirectory);
             }
+        }
+        self.directory_identity = Some(directory_identity(dir)?);
+        Ok(())
+    }
+
+    /// Binds the state to the directory now at its path, on the person's
+    /// explicit choice. Nothing recorded is taken as agreed any more, so each
+    /// path is compared again and none is overwritten or deleted on the
+    /// strength of the old record.
+    fn rebind(&mut self, dir: &Path) -> Result<(), Error> {
+        self.refuse_while_pending()?;
+        self.directory_identity = Some(directory_identity(dir)?);
+        let mut paths: BTreeSet<String> = self.files.keys().chain(&self.synced).cloned().collect();
+        if let Some(fetched) = &self.fetched {
+            paths.extend(fetched.files.keys().cloned());
+        }
+        // The journal describes a write to the folder that was replaced.
+        paths.extend(self.folder_step.take().map(|step| step.path));
+        self.mark_uncertain(paths);
+        self.fetched_resolves.clear();
+        self.web_head = None;
+        Ok(())
+    }
+
+    /// Requires a fresh comparison of these paths, for a reason that seeing
+    /// the recorded contents again does not answer.
+    pub(crate) fn mark_uncertain(&mut self, paths: impl IntoIterator<Item = String>) {
+        for path in paths {
+            self.legacy.remove(&path);
+            self.uncertain.insert(path);
+        }
+    }
+
+    /// Trusts the record an earlier client wrote for each path where `holds`
+    /// finds exactly the recorded contents. A path a pending fetch records
+    /// differently waits until the fetch is merged.
+    pub(crate) fn trust_legacy(&mut self, holds: impl Fn(&str, &FileRecord) -> bool) {
+        let trusted: Vec<String> = self
+            .legacy
+            .iter()
+            .filter(|path| {
+                self.files.get(*path).is_some_and(|record| {
+                    self.fetched
+                        .as_ref()
+                        .is_none_or(|fetched| fetched.files.get(*path) == Some(record))
+                        && holds(path, record)
+                })
+            })
+            .cloned()
+            .collect();
+        for path in trusted {
+            self.legacy.remove(&path);
+            self.uncertain.remove(&path);
         }
     }
 
@@ -237,6 +292,7 @@ impl State {
             directory_identity: self.directory_identity.clone(),
             agreement_format: 1,
             uncertain: self.uncertain.clone(),
+            legacy: self.legacy.intersection(&self.uncertain).cloned().collect(),
             fetched_resolves: self.fetched_resolves.clone(),
             folder_step: self.folder_step.clone(),
         };
@@ -251,10 +307,11 @@ impl State {
         if record.agreement_format == 0 {
             // Earlier clients could record the project version of a skipped
             // file. Keep it as historical context until the next comparison.
-            record.uncertain.extend(record.files.keys().cloned());
+            record.legacy.extend(record.files.keys().cloned());
             if let Some(fetched) = &record.fetched {
-                record.uncertain.extend(fetched.files.keys().cloned());
+                record.legacy.extend(fetched.files.keys().cloned());
             }
+            record.uncertain.extend(record.legacy.iter().cloned());
         }
         Ok(State {
             link: Link::at(&site, record.slug),
@@ -269,29 +326,86 @@ impl State {
             pending: record.pending,
             directory_identity: record.directory_identity,
             uncertain: record.uncertain,
+            legacy: record.legacy,
             fetched_resolves: record.fetched_resolves,
             folder_step: record.folder_step,
         })
     }
 }
 
-/// Identifies a directory independently of whether it has been linked.
+/// Identifies a directory independently of whether it has been linked. The
+/// device number is left out: a remount or a reboot can change it.
 pub fn directory_identity(dir: &Path) -> Result<String, Error> {
-    let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
-    let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
+    let (canonical, metadata) = inspect_directory(dir)?;
+    let created =
+        metadata
+            .created()
+            .ok()
+            .map(|time| match time.duration_since(std::time::UNIX_EPOCH) {
+                Ok(since) => since.as_nanos().to_string(),
+                Err(before) => format!("-{}", before.duration().as_nanos()),
+            });
+    let created = created.unwrap_or_default();
     #[cfg(unix)]
     let identity = {
         use std::os::unix::fs::MetadataExt;
-        format!(
-            "{}:{}:{:?}",
-            metadata.dev(),
-            metadata.ino(),
-            metadata.created().ok()
-        )
+        let _ = canonical;
+        format!("v2:{}:{created}", metadata.ino())
     };
     #[cfg(not(unix))]
-    let identity = format!("{}:{:?}", canonical.display(), metadata.created().ok());
+    let identity = format!("v2:{}:{created}", canonical.display());
     Ok(identity)
+}
+
+/// Whether `dir` is still the directory `recorded` identifies. Earlier
+/// clients wrote the device number first on Unix, and the creation time as
+/// Rust's debug text.
+pub fn same_directory(recorded: &str, dir: &Path) -> Result<bool, Error> {
+    if recorded == directory_identity(dir)? {
+        return Ok(true);
+    }
+    let (canonical, metadata) = inspect_directory(dir)?;
+    let created = metadata.created().ok();
+    #[cfg(unix)]
+    let same = {
+        use std::os::unix::fs::MetadataExt;
+        let _ = canonical;
+        let expected = format!("{}:{created:?}", metadata.ino());
+        recorded
+            .split_once(':')
+            .is_some_and(|(_device, rest)| rest == expected)
+    };
+    #[cfg(not(unix))]
+    let same = recorded == format!("{}:{created:?}", canonical.display());
+    Ok(same)
+}
+
+fn inspect_directory(dir: &Path) -> Result<(PathBuf, std::fs::Metadata), Error> {
+    let canonical = std::fs::canonicalize(dir).map_err(|error| Error::io(dir, error))?;
+    let metadata = std::fs::metadata(&canonical).map_err(|error| Error::io(&canonical, error))?;
+    Ok((canonical, metadata))
+}
+
+/// Binds a plain folder's state to a folder that replaced the one it was bound
+/// to, on the person's explicit choice. Answers whether it did: a repository,
+/// an unlinked folder and the folder already bound are left as they are.
+/// Refused while a push is pending, which must be settled first.
+pub fn rebind_folder(dir: &Path, store: &dyn StateStore) -> Result<bool, Error> {
+    if !store.binds_directory() {
+        return Ok(false);
+    }
+    let Some(mut state) = store.load()? else {
+        return Ok(false);
+    };
+    match state.bind_directory(dir) {
+        Ok(()) => Ok(false),
+        Err(Error::ReplacedDirectory) => {
+            state.rebind(dir)?;
+            store.save(&state)?;
+            Ok(true)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Where one directory's state is kept.
@@ -310,6 +424,12 @@ pub trait StateStore: Send + Sync {
     /// work through git when this is `Some` and on plain files otherwise.
     fn repository(&self) -> Option<&Path> {
         None
+    }
+
+    /// Whether the state belongs to one folder a person owns, and so is bound
+    /// to that folder's identity.
+    fn binds_directory(&self) -> bool {
+        self.repository().is_none()
     }
 }
 
@@ -397,6 +517,7 @@ impl StateStore for GitRefStore {
 /// The state as a file named by a hash of the directory it belongs to.
 pub struct FileStore {
     path: PathBuf,
+    binds: bool,
 }
 
 impl FileStore {
@@ -406,9 +527,10 @@ impl FileStore {
         Self::for_canonical_dir(state_home, &canonical)
     }
 
-    /// The store that keeps the state at `path` itself.
+    /// The store that keeps the state at `path` itself, for a copy the app
+    /// owns, whose directory is not bound.
     pub(crate) fn at(path: PathBuf) -> FileStore {
-        FileStore { path }
+        FileStore { path, binds: false }
     }
 
     /// The store for a previously resolved directory, even if it no longer exists.
@@ -419,6 +541,7 @@ impl FileStore {
                 .join("librepaper")
                 .join("sync")
                 .join(format!("{key}.json")),
+            binds: true,
         }
     }
 }
@@ -436,6 +559,10 @@ impl StateStore for FileStore {
         let json = state.to_json()?;
         librepaper_base::private_files::publish(&self.path, &json, "sync state")
             .map_err(Error::State)
+    }
+
+    fn binds_directory(&self) -> bool {
+        self.binds
     }
 
     fn clear(&self) -> Result<(), Error> {
@@ -465,6 +592,14 @@ pub fn store_for(dir: &Path, state_home: &Path) -> Box<dyn StateStore> {
         }
     }
     Box::new(store)
+}
+
+/// The state as read back from the record a v0.0.105 client wrote for it.
+#[cfg(test)]
+pub(crate) fn as_v0_0_105(state: &State) -> State {
+    let mut json: serde_json::Value = serde_json::from_slice(&state.to_json().unwrap()).unwrap();
+    json.as_object_mut().unwrap().remove("agreement_format");
+    State::from_json(&serde_json::to_vec(&json).unwrap()).unwrap()
 }
 
 #[cfg(test)]
@@ -512,6 +647,78 @@ mod tests {
         assert!(state.bind_directory(&path).is_err());
     }
 
+    /// The identity an earlier client wrote for `dir`, with these numbers
+    /// added to its device and inode.
+    #[cfg(unix)]
+    fn old_identity(dir: &Path, device: u64, inode: u64) -> String {
+        use std::os::unix::fs::MetadataExt;
+        let metadata = std::fs::metadata(dir).unwrap();
+        format!(
+            "{}:{}:{:?}",
+            metadata.dev() + device,
+            metadata.ino() + inode,
+            metadata.created().ok()
+        )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_old_identity_is_accepted_even_when_the_device_number_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let current = directory_identity(dir.path()).unwrap();
+        for device in [0, 7] {
+            let mut state = sample();
+            state.directory_identity = Some(old_identity(dir.path(), device, 0));
+            state.bind_directory(dir.path()).unwrap();
+            assert_eq!(state.directory_identity.as_ref(), Some(&current));
+            assert!(state.uncertain.is_empty());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_identity_holds_the_inode_and_a_number_and_no_device() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = tempfile::tempdir().unwrap();
+        let identity = directory_identity(dir.path()).unwrap();
+        let parts: Vec<&str> = identity.split(':').collect();
+        let inode = std::fs::metadata(dir.path()).unwrap().ino().to_string();
+        assert_eq!(parts[..2], ["v2", inode.as_str()]);
+        assert!(
+            parts[2].chars().all(|digit| digit.is_ascii_digit()),
+            "{identity}"
+        );
+        assert!(!same_directory(&old_identity(dir.path(), 0, 1), dir.path()).unwrap());
+    }
+
+    #[test]
+    fn choosing_a_replaced_folder_again_keeps_the_records_and_trusts_none() {
+        let parent = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let path = parent.path().join("workspace");
+        std::fs::create_dir(&path).unwrap();
+        let store = FileStore::for_dir(home.path(), &path);
+        let mut state = sample();
+        state.legacy = state.files.keys().cloned().collect();
+        state.uncertain = state.legacy.clone();
+        state.bind_directory(&path).unwrap();
+        store.save(&state).unwrap();
+        assert!(!rebind_folder(&path, &store).unwrap());
+
+        std::fs::rename(&path, parent.path().join("old-workspace")).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(matches!(
+            store.load().unwrap().unwrap().bind_directory(&path),
+            Err(Error::ReplacedDirectory)
+        ));
+        assert!(rebind_folder(&path, &store).unwrap());
+        let mut rebound = store.load().unwrap().unwrap();
+        rebound.bind_directory(&path).unwrap();
+        assert_eq!(rebound.files, state.files);
+        assert_eq!(rebound.uncertain, state.files.keys().cloned().collect());
+        assert!(rebound.legacy.is_empty());
+    }
+
     #[test]
     fn json_follows_the_documented_shape() {
         let json = String::from_utf8(sample().to_json().unwrap()).unwrap();
@@ -532,6 +739,7 @@ mod tests {
         let state = State::from_json(&serde_json::to_vec(&json).unwrap()).unwrap();
         assert_eq!(state.files, sample().files);
         assert_eq!(state.uncertain, state.files.keys().cloned().collect());
+        assert_eq!(state.legacy, state.uncertain);
         let new = State::from_json(&state.to_json().unwrap()).unwrap();
         assert_eq!(new, state);
     }

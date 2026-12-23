@@ -446,6 +446,7 @@ async fn fetch(
         .unwrap_or("librepaper.org")
         .to_string();
     let local = scan(git.dir(), rules, Some(&git), exclude)?;
+    state.trust_legacy(|path, record| local.holds(path, record));
     let mut known: BTreeSet<String> = state.files.keys().cloned().collect();
     known.extend(state.synced.iter().cloned());
     known.extend(state.uncertain.iter().cloned());
@@ -538,7 +539,7 @@ async fn fetch(
             .map(|(path, record)| (path.clone(), record.clone())),
     );
     state.fetched_resolves = state.uncertain.difference(&excluded).cloned().collect();
-    state.uncertain.extend(excluded.iter().cloned());
+    state.mark_uncertain(excluded.iter().cloned());
     let assets = asset_bytes(client, &slug, &local, &snapshot, &chain).await?;
     let meta = Meta {
         by: "LibrePaper",
@@ -880,6 +881,7 @@ async fn pull_folder(
     let found = discover(client, &slug, state.pulled, state.web_head.as_deref()).await?;
     let rules = client.rules().await?;
     let here = scan(dir, &rules, None, &options.exclude)?;
+    state.trust_legacy(|path, record| here.holds(path, record));
     let known = state.files.keys().chain(&state.uncertain);
     let unavailable = here.unavailable(dir, known.clone());
     if found.is_quiet(&state) && unavailable.is_empty() && options.exclude.is_empty() {
@@ -916,14 +918,14 @@ async fn pull_folder(
     state.bind_directory(dir)?;
     // Keep unresolved comparisons blocked even if a later write in this
     // batch fails. Uncertainty for an applied path clears only after its write.
-    state.uncertain.extend(plan.skipped.iter().cloned());
+    state.mark_uncertain(plan.skipped.iter().cloned());
     store.save(&state)?;
     let (written, trashed) =
         apply_folder_writes(dir, store, &mut state, &web, &here, &plan.apply, &staged)?;
 
     state.files = plan.records;
     state.uncertain.retain(|path| plan.conflicts.contains(path));
-    state.uncertain.extend(plan.skipped.iter().cloned());
+    state.mark_uncertain(plan.skipped.iter().cloned());
     let paths: Vec<String> = state.files.keys().cloned().collect();
     state.synced.extend(paths);
     // With a file unsettled the same version is met again, so the next call
@@ -1157,7 +1159,7 @@ pub(crate) fn inspect_folder_step(dir: &Path, state: &mut State) -> Result<Optio
     } else {
         if current != step.before {
             // A save following an interrupted operation has unknown ancestry.
-            state.uncertain.insert(step.path);
+            state.mark_uncertain([step.path]);
         }
         state.folder_step = None;
         Ok(None)
@@ -1233,8 +1235,17 @@ fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) ->
     let target = checked_target(dir, relative)?;
     let parent = target.parent().unwrap_or(dir);
     create_directories(parent)?;
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(parent).map_err(|error| Error::io(parent, error))?;
+    let mut builder = tempfile::Builder::new();
+    // A temporary file is private by default. A new file gets the usual mode
+    // instead, less what the umask takes away.
+    #[cfg(unix)]
+    if before.is_none() {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut temporary = builder
+        .tempfile_in(parent)
+        .map_err(|error| Error::io(parent, error))?;
     if before.is_some() {
         let meta = std::fs::symlink_metadata(&target).map_err(|error| Error::io(&target, error))?;
         temporary
@@ -1260,7 +1271,18 @@ fn write_file(dir: &Path, relative: &str, bytes: &[u8], before: Option<&str>) ->
 /// can undo.
 #[cfg(not(test))]
 pub fn move_to_trash(path: &Path) -> Result<(), Error> {
-    trash::delete(path).map_err(|error| Error::io(path, std::io::Error::other(error.to_string())))
+    #[cfg(target_os = "macos")]
+    let moved = {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        // The default method drives Finder through `osascript`, which needs an
+        // automation permission the app does not have.
+        let mut context = trash::TrashContext::new();
+        context.set_delete_method(DeleteMethod::NsFileManager);
+        context.delete(path)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let moved = trash::delete(path);
+    moved.map_err(|error| Error::io(path, std::io::Error::other(error.to_string())))
 }
 
 /// Tests cannot rely on a desktop trash being present.
@@ -2825,5 +2847,65 @@ mod tests {
             }
         }
         assert_eq!(store.load().unwrap().unwrap().web_head, None);
+    }
+
+    #[tokio::test]
+    async fn a_v0_0_105_record_is_trusted_only_where_the_file_still_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let mut state = State::new(fake.link());
+        state.files = files(&[
+            ("a.tex", &Digest::of(b"one\n").to_hex()),
+            ("b.tex", &Digest::of(b"two\n").to_hex()),
+        ]);
+        store.save(&crate::state::as_v0_0_105(&state)).unwrap();
+        std::fs::write(dir.path().join("a.tex"), "one\n").unwrap();
+        std::fs::write(dir.path().join("b.tex"), "mine\n").unwrap();
+        let project = fake::files(&[("a.tex", "one web\n"), ("b.tex", "two web\n")]);
+        fake.name(1, project.clone());
+        fake.set_current(project);
+        fake.set_head(Some("h1"));
+
+        let outcome = pull(&fake.client(), dir.path(), &store, &PullOptions::default())
+            .await
+            .unwrap();
+        let PullOutcome::Folder {
+            written, conflicts, ..
+        } = outcome
+        else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(written, ["a.tex"]);
+        assert_eq!(conflicts, ["b.tex"]);
+        assert_eq!(std::fs::read(dir.path().join("b.tex")).unwrap(), b"mine\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_file_gets_the_usual_mode_and_an_existing_one_keeps_its_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mode = |name: &str| {
+            std::fs::metadata(dir.path().join(name))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777
+        };
+        // Whatever the umask is, this is what it leaves of a new file.
+        std::fs::write(dir.path().join("usual.tex"), "").unwrap();
+        write_file(dir.path(), "new.tex", b"one\n", None).unwrap();
+        assert_eq!(mode("new.tex"), mode("usual.tex"));
+
+        std::fs::set_permissions(
+            dir.path().join("new.tex"),
+            std::fs::Permissions::from_mode(0o640),
+        )
+        .unwrap();
+        let before = Digest::of(b"one\n").to_hex();
+        write_file(dir.path(), "new.tex", b"two\n", Some(&before)).unwrap();
+        assert_eq!(mode("new.tex"), 0o640);
     }
 }

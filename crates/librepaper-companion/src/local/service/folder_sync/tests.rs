@@ -451,3 +451,83 @@ async fn a_replacement_directory_and_a_symlinked_ignore_file_are_refused() {
     let (status, refusal) = fixture.send("ignore/read", project).await;
     assert_eq!((status, &refusal["reason"]), (409, &json!("missing")));
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn only_choosing_a_replaced_folder_again_links_it() {
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let store = fixture.cli_store();
+    let mut state = store.load().unwrap().unwrap();
+    state.files.insert(
+        "paper.tex".into(),
+        librepaper_sync::FileRecord {
+            kind: librepaper_sync::Kind::Text,
+            sha: "1".repeat(64),
+        },
+    );
+    store.save(&state).unwrap();
+    fs::rename(&fixture.folder, fixture.folder.with_file_name("moved")).unwrap();
+    fs::create_dir(&fixture.folder).unwrap();
+
+    let project = json!({"project": PROJECT});
+    let (_, status) = fixture.send("status", project.clone()).await;
+    assert_eq!(status["missing"], true);
+    assert_eq!(fixture.send("check", project).await.0, 409);
+    assert_eq!(store.load().unwrap().unwrap(), state);
+
+    let chosen = fixture.connect();
+    assert!(chosen["missing"].is_null(), "{chosen}");
+    let rebound = store.load().unwrap().unwrap();
+    assert_eq!(rebound.files, state.files);
+    let json: Value = serde_json::from_slice(&rebound.to_json().unwrap()).unwrap();
+    assert_eq!(json["uncertain"], json!(["paper.tex"]));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_connection_saved_with_the_old_identity_is_not_missing() {
+    use std::os::unix::fs::MetadataExt;
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let metadata = fs::metadata(&fixture.folder).unwrap();
+    let path = fixture.selection().path;
+    let mut record: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    record["identity"] = json!(format!(
+        "{}:{}:{:?}",
+        metadata.dev() + 1,
+        metadata.ino(),
+        metadata.created().ok()
+    ));
+    fs::write(&path, record.to_string()).unwrap();
+
+    let (_, status) = fixture.send("status", json!({"project": PROJECT})).await;
+    assert!(status["missing"].is_null(), "{status}");
+}
+
+#[tokio::test]
+async fn a_pending_send_can_be_retried_without_its_folder() {
+    let fixture = Fixture::new().await;
+    fixture.connect();
+    let store = fixture.cli_store();
+    let mut state = store.load().unwrap().unwrap();
+    state.pending = Some(librepaper_sync::PendingPush {
+        request_key: "saved-request".into(),
+        actor: "actor".into(),
+        request: json!({}),
+        upsert_files: Default::default(),
+        deleted_paths: Vec::new(),
+        commit: None,
+    });
+    store.save(&state).unwrap();
+    fs::remove_dir_all(&fixture.folder).unwrap();
+
+    // Signing in is what stops it here, not the missing folder.
+    let (status, refusal) = fixture
+        .send(
+            "retry",
+            json!({"project": PROJECT, "pending_id": "saved-request"}),
+        )
+        .await;
+    assert_eq!(status, 401, "{refusal}");
+}

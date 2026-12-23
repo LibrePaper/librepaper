@@ -14,9 +14,9 @@ use super::*;
 
 use librepaper_base::digest::Digest;
 use librepaper_sync::{
-    apply_folder, directory_identity, folder_diff, lock_folder, retry_pending, review_folder,
-    Error, FileStore, FolderApplyOptions, FolderDirection, Link, State as SyncState, StateStore,
-    SyncLock,
+    apply_folder, directory_identity, folder_diff, lock_folder, rebind_folder, retry_pending,
+    review_folder, same_directory, Error, FileStore, FolderApplyOptions, FolderDirection, Link,
+    State as SyncState, StateStore, SyncLock,
 };
 use std::fs;
 use std::io::ErrorKind;
@@ -367,11 +367,27 @@ impl Selection {
         let store = FileStore::for_canonical_dir(&inner.state_home, &record.root);
         let existing = store.load().map_err(|error| failed(&error))?;
         let init = existing.is_none();
-        let state = self.checked_state(
-            &record.root,
-            existing.unwrap_or_else(|| SyncState::new(self.link.clone())),
-        )?;
-        store.save(&state).map_err(|error| failed(&error))?;
+        // The person chose this folder, so one that replaced the folder synced
+        // before is linked again, with every file to be compared anew.
+        let replaced_with_send_pending =
+            match existing.as_ref().filter(|state| state.link == self.link) {
+                Some(_) => match rebind_folder(&record.root, &store) {
+                    Ok(_) => false,
+                    // Only the connection is kept, so that Retry can settle
+                    // the send. Choosing the folder again then links it.
+                    Err(Error::PendingPush) => true,
+                    Err(error) => return Err(failed(&error)),
+                },
+                None => false,
+            };
+        if !replaced_with_send_pending {
+            let state = store
+                .load()
+                .map_err(|error| failed(&error))?
+                .unwrap_or_else(|| SyncState::new(self.link.clone()));
+            let state = self.checked_state(&record.root, state)?;
+            store.save(&state).map_err(|error| failed(&error))?;
+        }
         let bytes = serde_json::to_vec(&record)
             .map_err(|error| local_error("encode the folder connection", &error))?;
         if let Err(error) =
@@ -454,6 +470,9 @@ impl Selection {
                 "Choose a folder for this project first.",
             )
         })?;
+        if let Action::Retry { ref pending_id } = action {
+            return self.retry(inner, runtime, &record, pending_id);
+        }
         checked_root(&record)?;
         let root = &record.root;
         let _lock = lock(root, &inner.state_home)?;
@@ -509,19 +528,36 @@ impl Selection {
                     .map_err(|error| pending_failure(&store, &error))?;
                 self.status(inner)
             }
-            Action::Retry { pending_id } => {
-                require_pending_id(Some(&state), &pending_id)?;
-                let client = client_for(inner, &self.link.site)?;
-                let outcome = runtime
-                    .block_on(retry_pending(&client, &store))
-                    .map_err(|error| pending_failure(&store, &error))?;
-                if let Some(refusal) = outcome.as_ref().and_then(pushed_refusal) {
-                    return Err(refusal);
-                }
-                self.status(inner)
+            Action::Status | Action::Choose | Action::Disconnect { .. } | Action::Retry { .. } => {
+                unreachable!()
             }
-            Action::Status | Action::Choose | Action::Disconnect { .. } => unreachable!(),
         }
+    }
+
+    /// Settles a saved send. It reads nothing in the folder, so it also works
+    /// when the folder is missing or was replaced.
+    fn retry(
+        &self,
+        inner: &Inner,
+        runtime: &tokio::runtime::Handle,
+        record: &Record,
+        pending_id: &str,
+    ) -> Result<Value, Failure> {
+        let _lock = lock_previous(&inner.state_home, Some(record))?;
+        let store = FileStore::for_canonical_dir(&inner.state_home, &record.root);
+        let state = store
+            .load()
+            .map_err(|error| failed(&error))?
+            .filter(|state| state.link == self.link);
+        require_pending_id(state.as_ref(), pending_id)?;
+        let client = client_for(inner, &self.link.site)?;
+        let outcome = runtime
+            .block_on(retry_pending(&client, &store))
+            .map_err(|error| pending_failure(&store, &error))?;
+        if let Some(refusal) = outcome.as_ref().and_then(pushed_refusal) {
+            return Err(refusal);
+        }
+        self.status(inner)
     }
 }
 
@@ -572,7 +608,7 @@ fn checked_root(record: &Record) -> Result<(), Failure> {
     let root = record.root.canonicalize().map_err(|_| missing())?;
     if root != record.root
         || !root.is_dir()
-        || directory_identity(&root).map_err(|_| missing())? != record.identity
+        || !same_directory(&record.identity, &root).map_err(|_| missing())?
     {
         return Err(missing());
     }
