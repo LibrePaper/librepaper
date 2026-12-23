@@ -9,7 +9,9 @@ use gtk::glib;
 use gtk::prelude::*;
 use tauri::WebviewWindow;
 use url::Url;
-use webkit2gtk::{LoadEvent, NetworkError, PolicyError, WebProcessTerminationReason, WebViewExt};
+use webkit2gtk::{
+    LoadEvent, NetworkError, PolicyError, SettingsExt, WebProcessTerminationReason, WebViewExt,
+};
 
 /// The WebKitGTK version and the display backend, for the startup line in desktop.log.
 pub fn startup_line() -> String {
@@ -79,6 +81,18 @@ pub fn watch(window: &WebviewWindow) {
     });
     if let Err(err) = result {
         crate::shell_log::write(&format!("could not watch the web process: {err}"));
+    }
+}
+
+/// Turns off WebKitGTK's back/forward page cache. A page cached while its
+/// IndexedDB write is open keeps the database locked, so the next page hangs on its first read.
+pub fn disable_page_cache(window: &WebviewWindow) {
+    let result = window.with_webview(|platform| match WebViewExt::settings(&platform.inner()) {
+        Some(settings) => settings.set_enable_page_cache(false),
+        None => crate::shell_log::write("could not turn off the page cache: no settings"),
+    });
+    if let Err(err) = result {
+        crate::shell_log::write(&format!("could not turn off the page cache: {err}"));
     }
 }
 

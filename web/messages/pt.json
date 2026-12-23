@@ -2913,6 +2913,7 @@
   ],
   "readerc_insertion_changed": "O documento ou o texto selecionado mudou. Feche esta caixa de diálogo e escolha o ponto de inserção novamente.",
   "readerc_local_storage_failed": "{error}. Este navegador não consegue mais manter a própria cópia do projeto, então recarregar a página enquanto a conexão estiver fora perderia o que ainda não está no servidor. Baixe o projeto para ter uma cópia que não dependa de nenhum dos dois.",
+  "readerc_local_storage_edits_missing": "As alterações salvas neste navegador não puderam ser lidas e podem estar faltando aqui. Elas são mantidas. Recarregue a página para tentar novamente.",
   "readerc_menu_edit": "Editar",
   "readerc_menu_insert": "Inserir",
   "readerc_no_renderer": "Um documento {format} é lido onde seu renderizador está instalado, e este navegador não tem um para ele.",

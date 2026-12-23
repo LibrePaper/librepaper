@@ -5,9 +5,10 @@ import { durableProjectPersistence } from "../../src/lib/offline-persistence.js"
 import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
 
-function request(value) {
+function request(value, gate = null) {
   const pending = { result: value };
-  queueMicrotask(() => pending.onsuccess());
+  if (gate) gate.then(() => pending.onsuccess());
+  else queueMicrotask(() => pending.onsuccess());
   return pending;
 }
 
@@ -235,7 +236,9 @@ const identity = projectIdentity({
   documentId: "22222222-2222-4222-8222-222222222222",
 });
 
-function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null, { deferUntilJoin = false, suggester } = {}) {
+// `lock`, when given, holds back every read until it resolves, as a page frozen
+// mid-write does to the real database.
+function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null, { deferUntilJoin = false, suggester, lock = null } = {}) {
   const key = projectIdentityKey(identity);
   const legacyKey = legacyIdentity && projectIdentityKey(legacyIdentity);
   const states = new Map([[legacyKey || key, snapshot]]);
@@ -252,7 +255,7 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null, { defe
         objectStore(store) {
           assert.ok([stores].flat().includes(store));
           if (store === "states") return {
-            get: (key) => request(states.get(key)),
+            get: (key) => request(states.get(key), lock),
             put: (value, key) => changes.push(() => states.set(key, value)),
             delete: (key) => changes.push(() => states.delete(key)),
           };
@@ -264,7 +267,7 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null, { defe
                 getAll(project) {
                   assert.ok(project === key || project === legacyKey || project === suggesterKey);
                   if (!nextReadError) {
-                    return request(rows.filter((row) => (row.project || key) === project));
+                    return request(rows.filter((row) => (row.project || key) === project), lock);
                   }
                   const pending = { error: nextReadError };
                   nextReadError = undefined;
@@ -1009,6 +1012,117 @@ test("pagehide starts persisting a dirty copy before the debounce fires", async 
     await saved.promise;
     assert.equal(store.rows.length, 1);
     await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+test("a read blocked by another connection gives up at the deadline and keeps the stored copy", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const seed = new LoroDoc();
+  append(seed, "saved");
+  const record = snapshotRecord(seed);
+  const bytes = record.snapshot.slice();
+  const from = seed.oplogVersion();
+  append(seed, " and more");
+  const rows = [{ id: "first", update: seed.export({ mode: "update", from }) }];
+  let release;
+  const blocker = new Promise((resolve) => { release = resolve; });
+  // The separate suggester copy is behind the same lock.
+  const suggester = { identity: { ...identity, access: "suggester" }, state: snapshotRecord(seed) };
+  const store = storedCopy(record, rows, null, { lock: blocker, suggester });
+  const doc = new LoroDoc();
+  const failures = [];
+  let hydrated = 0;
+  const handle = store.persistence.open(doc, {
+    hydrated() { hydrated += 1; },
+    writing() {},
+    persisted() {},
+    failed(error) { failures.push(error); },
+  });
+  try {
+    // Let the open and the first blocked read reach their deadline timer.
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(10_000);
+    // Both reads share one deadline, so the second gets no further ten seconds.
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(1);
+    await handle.hydration;
+    const facts = handle.hydrationFacts();
+    assert.equal(facts.failed, true);
+    assert.equal(facts.failedCopyPreserved, true);
+    // The suggester read is skipped once the shared deadline is spent, so it
+    // reports no second failure.
+    assert.equal(facts.secondaryError, "");
+    assert.equal(failures.length, 1);
+    assert.equal(facts.deadlineMissed, true);
+    assert.equal(hydrated, 0);
+
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(failures.length, 1);
+    assert.equal(doc.oplogVersion().length(), 0);
+    assert.equal(store.state, record);
+    assert.deepEqual(store.state.snapshot, bytes);
+    assert.equal(store.rows, rows);
+  } finally {
+    handle.close();
+  }
+});
+
+test("a failed read that is not a deadline still reads the suggester copy", async () => {
+  const corrupt = { version: 3, snapshot: Uint8Array.of(1, 2, 3) };
+  const suggester = { identity: { ...identity, access: "suggester" }, state: corrupt };
+  const store = storedCopy(corrupt, [], null, { suggester });
+  const { handle, doc } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    const facts = handle.hydrationFacts();
+    assert.equal(facts.failed, true);
+    assert.equal(facts.failedCopyPreserved, true);
+    // The suggester copy is attempted, so its own failure is reported.
+    assert.ok(facts.secondaryError);
+    assert.equal(doc.oplogVersion().length(), 0);
+  } finally {
+    handle.close();
+  }
+});
+
+test("a read that finishes before the deadline hydrates normally and clears its timer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const armed = [];
+  const cleared = new Set();
+  const schedule = globalThis.setTimeout;
+  const cancel = globalThis.clearTimeout;
+  t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+    const id = schedule(callback, delay, ...args);
+    if (delay === 10_000) armed.push(id);
+    return id;
+  });
+  t.mock.method(globalThis, "clearTimeout", (id) => {
+    cleared.add(id);
+    return cancel(id);
+  });
+  const seed = new LoroDoc();
+  append(seed, "saved");
+  const store = storedCopy(snapshotRecord(seed));
+  const doc = new LoroDoc();
+  const failures = [];
+  let hydrated = 0;
+  const handle = store.persistence.open(doc, {
+    hydrated() { hydrated += 1; },
+    writing() {},
+    persisted() {},
+    failed(error) { failures.push(error); },
+  });
+  try {
+    await handle.hydration;
+    assert.ok(armed.length > 0, "the reads were bounded by a deadline timer");
+    assert.deepEqual(armed.filter((id) => !cleared.has(id)), []);
+    assert.equal(handle.hydrationFacts().failed, false);
+    assert.deepEqual(failures, []);
+    assert.equal(hydrated, 1);
+    assert.equal(doc.getText("t").toString(), "saved");
   } finally {
     handle.close();
   }
