@@ -302,8 +302,11 @@ async function openProject(params = {}) {
   const socketUrl = ws.toString();
 
   async function verifyIdentity() {
-    if (!identity.documentId) return;
     const current = await jsonRequest(request, `/api/documents/${encodeURIComponent(slug)}`);
+    // Access can be reduced while the socket is down. What was typed as an
+    // editor stays in the local copy and is not sent as a direct edit.
+    if (current.can_edit === false) throw new Error("project is no longer editable");
+    if (!identity.documentId) return;
     const currentId = current.document_id || current.documentId || "";
     if (currentId !== identity.documentId) throw new Error("remote project identity changed");
   }
