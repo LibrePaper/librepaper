@@ -230,6 +230,17 @@ impl Reservation {
         self.bytes
     }
 
+    /// Moves `bytes` of this reservation into a second one, so that a total
+    /// taken in one step can be released in two.
+    pub fn split_off(&mut self, bytes: u64) -> Reservation {
+        let bytes = bytes.min(self.bytes);
+        self.bytes -= bytes;
+        Reservation {
+            budget: self.budget.clone(),
+            bytes,
+        }
+    }
+
     /// Extends an existing reservation atomically. The original reservation
     /// remains unchanged when the budget cannot cover the requested size.
     pub fn try_grow_to(&mut self, bytes: u64) -> Result<(), Busy> {

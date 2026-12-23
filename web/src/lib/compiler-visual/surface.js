@@ -83,7 +83,8 @@ const schema = new Schema({
       toDOM: node => ["p", { "data-standalone-image": node.attrs.standaloneImage ? "" : null,
         "data-author-line": node.attrs.authorLine }, 0] },
     pre: { ...block("pre"), attrs: { jump: { default: null } },
-      toDOM: () => ["pre", { "data-compiler-code": "" }, ["code", 0]] },
+      // Not `data-jump`: its hover underline would mark the whole block.
+      toDOM: ({ attrs: { jump } }) => ["pre", { "data-compiler-code": "", "data-code-jump": jump }, ["code", 0]] },
     ...Object.fromEntries(["h1","h2","h3","h4","h5","h6","figcaption","caption"].map(tag => [tag, block(tag)])),
     ul: { ...container("ul", "li+"), attrs: { bibliography: { default: false } },
       toDOM: node => ["ul", { class: node.attrs.bibliography ? "ltx_biblist" : null }, 0] },
@@ -1506,7 +1507,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     const range = blockRemoval(source, formatFor(snapshot, file), span);
     return Boolean(range) && replaceSource(file, range.from, range.to, "");
   }
-  let plainPaste = false;
+  let plainPaste = false, pressed = null;
   function handleClipboard(current, event, plain) {
     event.preventDefault();
     if (!partial && !plain && pasteEquation(current, event)) return true;
@@ -1603,6 +1604,7 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
         return false;
       },
       blur() { plainPaste = false; return false; },
+      mousedown(_, e) { pressed = [e.clientX, e.clientY]; return false; },
       click(_, e) {
         const button = e.target instanceof Element && e.target.closest("[data-compiler-task]");
         if (button) {
@@ -1613,11 +1615,15 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
           if (change && onEdit({ file: task.file, changes: [change], isolateUndo: true }, false) === true) lock();
           return true;
         }
-        const target = e.target instanceof Element && e.target.closest("[data-jump]");
-        const jump = target && jumps[Number(target.getAttribute("data-jump"))];
+        // Code from a source target is locked text, so a click anywhere in the
+        // block opens its source. A drag across the code does not.
+        const code = e.target instanceof Element && e.target.closest("pre[data-code-jump]");
+        if (code && pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 4) return false;
+        const target = code || (e.target instanceof Element && e.target.closest("[data-jump]"));
+        const jump = target && jumps[Number(target.getAttribute(code ? "data-code-jump" : "data-jump"))];
         const range = jumpRange(jump);
         if (!range) return false;
-        onJump({ ...range, block: target.getAttribute("data-rich") === "block" });
+        onJump({ ...range, block: Boolean(code) || target.getAttribute("data-rich") === "block" });
         return true;
       },
       compositionend() {

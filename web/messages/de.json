@@ -3439,6 +3439,9 @@
   "branchsync_disconnect_body": "LibrePaper synchronisiert dieses Projekt nicht mehr mit diesem Repository. Das Repository und das Projekt bleiben unverändert.",
   "branchsync_missing": "Die lokale Kopie des Repositorys fehlt. Verbinden Sie erneut, um sie wiederherzustellen.",
   "branchsync_empty_target": "Der Branch enthält keine Dateien. Prüfen Sie, ob es der richtige Branch ist.",
+  "branchsync_auth": "Git konnte sich nicht beim Repository anmelden. Prüfen Sie Ihren SSH-Schlüssel oder Ihre Anmeldedatenverwaltung.",
+  "branchsync_network": "Die Verbindung zum Repository ist fehlgeschlagen. Prüfen Sie die Änderungen und versuchen Sie es dann erneut.",
+  "branchsync_not_found": "Unter dieser Adresse wurde kein Repository gefunden, oder Ihr Konto hat keinen Zugriff darauf.",
   "branchsync_push_refused": "Das Repository hat den Push abgelehnt. Möglicherweise ist der Branch geschützt.",
   "branchsync_branch_missing": "Das Repository hat keinen Branch mit diesem Namen.",
   "branchsync_remote_not_allowed": "Sie haben dieses Repository nicht erlaubt.",
@@ -3452,5 +3455,8 @@
   "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository.",
   "syncfolderchanges_suggestions": "Pull wartet: Nehmen Sie zuerst die offenen Vorschläge in {files} an oder lehnen Sie sie ab.",
   "syncfiles_not_utf8": "Diese Dateien wurden ausgelassen, weil sie kein gültiger UTF-8-Text sind:",
-  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen."
+  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen.",
+  "syncfiles_unsynced": "Diese Dateien werden nicht synchronisiert:",
+  "syncfiles_unsynced_not_utf8": "{path}: kein UTF-8-Text",
+  "syncfiles_unsynced_path": "{path}: Pfad ist zu lang oder nicht zulässig"
 }

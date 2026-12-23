@@ -13,6 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use librepaper_base::digest::Digest;
+use serde::Serialize;
 
 use crate::files::{inside, FileRecord, Kind};
 use crate::git::Git;
@@ -82,8 +83,29 @@ fn blob(git: &Git, path: &str, oid: &str) -> Result<Vec<u8>, Error> {
         .map_err(|error| Error::Invalid(format!("could not read {path} from the commit: {error}")))
 }
 
+/// Why a file the project would sync by its name is not synced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UnsyncedReason {
+    /// A text file that is not valid UTF-8.
+    NotUtf8,
+    /// The path rules refuse the path, for its length or anything else.
+    Path,
+}
+
+/// A file that is there and is left out, for the person to be told about. It
+/// is in no transfer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Unsynced {
+    pub path: String,
+    pub reason: UnsyncedReason,
+}
+
 pub(crate) struct Scan {
     pub files: BTreeMap<String, Local>,
+    /// The files to report as not synced. None that was asked to be left out
+    /// is among them.
+    pub unsynced: BTreeMap<String, UnsyncedReason>,
     /// For a scan of a branch, every path its commit holds, whatever it is,
     /// and how its tree spells that path.
     committed: Option<BTreeMap<String, String>>,
@@ -105,6 +127,16 @@ impl Scan {
         self.files
             .get(path)
             .is_some_and(|local| local.sha == record.sha)
+    }
+
+    pub(crate) fn unsynced(&self) -> Vec<Unsynced> {
+        self.unsynced
+            .iter()
+            .map(|(path, reason)| Unsynced {
+                path: path.clone(),
+                reason: *reason,
+            })
+            .collect()
     }
 
     pub(crate) fn records(&self) -> BTreeMap<String, FileRecord> {
@@ -325,10 +357,13 @@ pub(crate) fn scan(dir: &Path, rules: &Rules, git: Option<&Git>) -> Result<Scan,
         .ignore(false)
         .require_git(false)
         .follow_links(false)
-        .max_depth(Some(MAX_SEGMENTS));
+        // One past the limit, so a file that is just too deep is reported.
+        .max_depth(Some(MAX_SEGMENTS + 1));
 
     // The project path, the path as the disk spells it, and the kind.
     let mut found: Vec<(String, String, PathBuf, Kind)> = Vec::new();
+    // Project files by their name whose path is refused, spelled both ways.
+    let mut refused: Vec<(String, String)> = Vec::new();
     for entry in walk.build() {
         let entry = match entry {
             Ok(entry) => entry,
@@ -387,6 +422,9 @@ pub(crate) fn scan(dir: &Path, rules: &Rules, git: Option<&Git>) -> Result<Scan,
                 // A file the project does not hold is left out without a word.
                 if rules.kind_of(&path).is_some() {
                     tracing::warn!("sync: leaving out {why}");
+                    if !hidden(&path) {
+                        refused.push((path, spelled));
+                    }
                 }
                 continue;
             }
@@ -395,12 +433,21 @@ pub(crate) fn scan(dir: &Path, rules: &Rules, git: Option<&Git>) -> Result<Scan,
     }
 
     if let Some(git) = git {
-        let spelled: Vec<String> = found.iter().map(|item| item.1.clone()).collect();
+        let spelled: Vec<String> = found
+            .iter()
+            .map(|item| item.1.clone())
+            .chain(refused.iter().map(|item| item.1.clone()))
+            .collect();
         let excluded = git.unset_librepaper(&spelled)?;
         found.retain(|item| !excluded.contains(&item.1));
+        refused.retain(|item| !excluded.contains(&item.1));
     }
 
     let mut files = BTreeMap::new();
+    let mut unsynced: BTreeMap<String, UnsyncedReason> = refused
+        .into_iter()
+        .map(|(path, _)| (path, UnsyncedReason::Path))
+        .collect();
     for (path, _, file, kind) in found {
         let bytes = match std::fs::read(&file) {
             Ok(bytes) => bytes,
@@ -409,12 +456,18 @@ pub(crate) fn scan(dir: &Path, rules: &Rules, git: Option<&Git>) -> Result<Scan,
                 continue;
             }
         };
-        if let Some(local) = local_of(&path, kind, bytes, Source::Disk(file)) {
-            files.insert(path, local);
+        match local_of(&path, kind, bytes, Source::Disk(file)) {
+            Some(local) => {
+                files.insert(path, local);
+            }
+            None => {
+                unsynced.insert(path, UnsyncedReason::NotUtf8);
+            }
         }
     }
     Ok(Scan {
         files,
+        unsynced,
         exclusions,
         folder_ignores,
         committed: None,
@@ -472,6 +525,9 @@ struct Tree {
     committed: BTreeMap<String, String>,
     /// The regular files the rules accept.
     found: Vec<Entry>,
+    /// The regular project files, by their name, whose path the rules refuse.
+    /// Each is spelled both ways.
+    refused: Vec<(String, String)>,
     /// The contents of the root `.librepaperignore`.
     ignore: String,
     /// The path and the blob of every `.gitignore`.
@@ -482,6 +538,7 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
     let mut tree = Tree {
         committed: BTreeMap::new(),
         found: Vec::new(),
+        refused: Vec::new(),
         ignore: String::new(),
         gitignores: Vec::new(),
     };
@@ -515,10 +572,9 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
                 .map_err(|error| Error::Invalid(format!("{IGNORE_FILE}: {error}")))?;
             continue;
         }
-        if path.split('/').count() > MAX_SEGMENTS {
-            continue;
-        }
-        if path.rsplit('/').next() == Some(".gitignore") {
+        // A `.gitignore` deeper than the limit is not read.
+        if path.rsplit('/').next() == Some(".gitignore") && path.split('/').count() <= MAX_SEGMENTS
+        {
             tree.gitignores.push((path, oid.to_string()));
             continue;
         }
@@ -528,6 +584,11 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
                 // A file the project does not hold is left out without a word.
                 if rules.kind_of(&path).is_some() {
                     tracing::warn!("sync: leaving out {why}");
+                    // A hidden entry is never synced, and a folder walk does
+                    // not see one.
+                    if !hidden(&path) {
+                        tree.refused.push((path, spelled.to_string()));
+                    }
                 }
                 continue;
             }
@@ -542,12 +603,18 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
     Ok(tree)
 }
 
+/// Whether a part of the path begins with a dot.
+fn hidden(path: &str) -> bool {
+    path.split('/').any(|part| part.starts_with('.'))
+}
+
 /// Reads each blob with its own `git cat-file blob`, so no more than one file
 /// is in memory at a time. `wanted` turns away a file by its path and bytes.
 fn read_entries(
     git: &Git,
     found: Vec<Entry>,
     mut wanted: impl FnMut(&str, &[u8]) -> bool,
+    unsynced: &mut BTreeMap<String, UnsyncedReason>,
 ) -> Result<BTreeMap<String, Local>, Error> {
     let mut files = BTreeMap::new();
     for entry in found {
@@ -559,8 +626,13 @@ fn read_entries(
             git: git.clone(),
             oid: entry.oid,
         };
-        if let Some(local) = local_of(&entry.path, entry.kind, bytes, source) {
-            files.insert(entry.path, local);
+        match local_of(&entry.path, entry.kind, bytes, source) {
+            Some(local) => {
+                files.insert(entry.path, local);
+            }
+            None => {
+                unsynced.insert(entry.path, UnsyncedReason::NotUtf8);
+            }
         }
     }
     Ok(files)
@@ -584,6 +656,7 @@ pub(crate) fn scan_branch(
     let Some(tip) = tip else {
         return Ok(Scan {
             files: BTreeMap::new(),
+            unsynced: BTreeMap::new(),
             exclusions: Exclusions::new(&[], "")?,
             folder_ignores: BTreeMap::new(),
             committed: Some(BTreeMap::new()),
@@ -595,6 +668,7 @@ pub(crate) fn scan_branch(
     // Git gives up on a path that leaves the repository, which the rules refuse.
     let allowed = known.iter().filter(|path| rules.check(path).is_ok());
     asked.extend(allowed.map(|path| (*path).clone()));
+    asked.extend(tree.refused.iter().map(|one| one.1.clone()));
     let unset: Vec<String> = git.unset_librepaper_in(tip, &asked)?.into_iter().collect();
 
     let mut folder_ignores = BTreeMap::new();
@@ -608,6 +682,7 @@ pub(crate) fn scan_branch(
     }
     let mut scan = Scan {
         files: BTreeMap::new(),
+        unsynced: BTreeMap::new(),
         exclusions: Exclusions::new(&unset, &tree.ignore)?,
         folder_ignores,
         committed: Some(tree.committed),
@@ -616,13 +691,25 @@ pub(crate) fn scan_branch(
     let mut found = tree.found;
     found.retain(|entry| !scan.excludes(&entry.path));
     let mut pointers = BTreeSet::new();
-    scan.files = read_entries(git, found, |path, bytes| {
-        let pointer = bytes.starts_with(LFS_POINTER);
-        if pointer {
-            pointers.insert(path.to_string());
-        }
-        !pointer
-    })?;
+    let mut unsynced: BTreeMap<String, UnsyncedReason> = tree
+        .refused
+        .into_iter()
+        .filter(|(path, _)| !scan.excludes(path))
+        .map(|(path, _)| (path, UnsyncedReason::Path))
+        .collect();
+    scan.files = read_entries(
+        git,
+        found,
+        |path, bytes| {
+            let pointer = bytes.starts_with(LFS_POINTER);
+            if pointer {
+                pointers.insert(path.to_string());
+            }
+            !pointer
+        },
+        &mut unsynced,
+    )?;
+    scan.unsynced = unsynced;
     scan.pointers = pointers;
     Ok(scan)
 }
@@ -965,6 +1052,46 @@ mod tests {
         let changes = compare(dir.path(), &recorded, &scan);
         assert_eq!(changes.added, ["good.tex"]);
         assert!(changes.deleted.is_empty());
+    }
+
+    #[test]
+    fn a_project_file_that_cannot_be_synced_is_reported_and_an_excluded_one_is_not() {
+        let Some((dir, git)) = crate::git::testing::repository() else {
+            return;
+        };
+        let root = dir.path();
+        let rules = Rules {
+            max_path: 20,
+            ..Rules::default()
+        };
+        let latin = [b'c', b'a', b'f', 0xe9];
+        write(root, "good.tex", b"fine\n");
+        write(root, "latin.tex", &latin);
+        write(root, "a-very-long-name-indeed.tex", b"long\n");
+        write(root, "a/b/c/d/e/f/g/h/i.tex", b"deep\n");
+        write(root, ".gitattributes", b"marked* -librepaper\n");
+        write(root, ".gitignore", b"ignored*\n");
+        write(root, IGNORE_FILE, b"skipped*\n");
+        write(root, "marked.tex", &latin);
+        write(root, "skipped.tex", &latin);
+        write(root, "skipped-long-name-indeed.tex", b"x\n");
+        write(root, "data.bin", &latin);
+        write(root, ".hidden.tex", b"x\n");
+        let commit = crate::git::testing::commit_all(&git, "initial");
+        write(root, "ignored.tex", &latin);
+
+        let expected = [
+            ("a-very-long-name-indeed.tex", UnsyncedReason::Path),
+            ("a/b/c/d/e/f/g/h/i.tex", UnsyncedReason::Path),
+            ("latin.tex", UnsyncedReason::NotUtf8),
+        ]
+        .map(|(path, reason)| (path.to_string(), reason));
+        let branch = scan_branch(&git, Some(&commit), &rules, &BTreeSet::new()).unwrap();
+        let folder = scan(root, &rules, Some(&git)).unwrap();
+        for found in [branch, folder] {
+            assert_eq!(names(&found), ["good.tex"]);
+            assert_eq!(found.unsynced, BTreeMap::from(expected.clone()));
+        }
     }
 
     #[test]

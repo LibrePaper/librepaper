@@ -3421,6 +3421,9 @@
   "branchsync_disconnect_body": "LibrePaperは、このプロジェクトとこのリポジトリの同期を停止します。リポジトリとプロジェクトはそのまま残ります。",
   "branchsync_missing": "リポジトリのローカルコピーがありません。再接続すると復元されます。",
   "branchsync_empty_target": "ブランチにファイルがありません。正しいブランチか確認してください。",
+  "branchsync_auth": "Git がリポジトリにサインインできませんでした。SSH 鍵または認証情報ヘルパーを確認してください。",
+  "branchsync_network": "リポジトリへの接続に失敗しました。変更を確認してから、もう一度お試しください。",
+  "branchsync_not_found": "このアドレスにリポジトリが見つからないか、お使いのアカウントではアクセスできません。",
   "branchsync_push_refused": "リポジトリがプッシュを拒否しました。ブランチが保護されている可能性があります。",
   "branchsync_branch_missing": "その名前のブランチはリポジトリにありません。",
   "branchsync_remote_not_allowed": "このリポジトリは許可されていません。",
@@ -3434,5 +3437,8 @@
   "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。",
   "syncfolderchanges_suggestions": "プルは保留中です。まず {files} の未処理の提案を承認または却下してください。",
   "syncfiles_not_utf8": "次のファイルは有効な UTF-8 テキストではないため、除外されました。",
-  "syncfiles_history_unsaved": "このブラウザに同期の履歴を保存できませんでした。次の転送の前に変更を確認してください。"
+  "syncfiles_history_unsaved": "このブラウザに同期の履歴を保存できませんでした。次の転送の前に変更を確認してください。",
+  "syncfiles_unsynced": "次のファイルは同期されません。",
+  "syncfiles_unsynced_not_utf8": "{path}: UTF-8 テキストではありません",
+  "syncfiles_unsynced_path": "{path}: パスが長すぎるか、使用できません"
 }

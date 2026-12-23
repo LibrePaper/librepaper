@@ -56,11 +56,11 @@ A remote starts on its default branch. A folder uses the branch checked out in i
 
 ### Pull and push files
 
-The panel lists the files that changed on each side. Nothing moves until you click a button.
+The panel lists the files that changed on each side. Nothing moves until you click a button. It also names any file that is left out, here and in **Local folder**, because it is not UTF-8 text or its path is too long or not allowed.
 
 While the panel is open and the window visible, it checks the repository every five minutes. After you edit the project, it checks when you come back to the panel. Choose **Check for changes** to check at any time.
 
-- **Pull** brings the repository's changes into the project and saves one version.
+- **Pull** brings the repository's changes into the project and saves one version. If it replaces edits made in LibrePaper, those are saved first, as a version named "Before sync".
 - **Push** sends the project's changes to the repository as one commit.
 
 When both sides edited different parts of a text file, the edits are combined. Otherwise the file is listed as a conflict, and you choose which side's file to keep. Conflicts start on **Skip**, which leaves both sides as they are. Deletions need your confirmation.
@@ -69,7 +69,9 @@ In a folder on your computer, commit your own changes before you push. A protect
 
 ### If you connected a repository before v0.0.106
 
-Earlier versions connected a repository in another way, which merged Git histories. That way is gone. Connect the repository again, as described above. The repository and the project are unchanged.
+Earlier versions connected a repository in another way, which merged Git histories. That way is gone. Connect the repository again, as described above, and choose the same branch as before: a remote starts on its default branch. The repository and the project are unchanged.
+
+The first check after you reconnect cannot tell which side changed a file. Every file that differs is listed as a conflict, and you choose which version to keep. A file that was deleted on one side only is listed as a new file on the other, so pulling or pushing it brings it back. Skip it, and delete it on the other side too.
 
 For a remote, the old copy that LibrePaper kept on this computer is not deleted. Work that existed only in that copy, such as an unfinished merge, is still there. It is in the `connections` folder of LibrePaper's local state folder: `~/.local/state/connections` on Linux and macOS, unless `XDG_STATE_HOME` is set, and the same layout under your user profile on Windows. Each project has its own folder there, and its copy is in the `repo` folder inside it.
 

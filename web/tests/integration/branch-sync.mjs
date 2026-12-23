@@ -4,13 +4,14 @@
 // room's socket, as a browser makes them.
 //
 // The service only connects to addresses such as https://, so a git
-// configuration of this test's own rewrites one to the bare repository.
+// configuration of this test's own rewrites one to the bare repository. An
+// ssh:// address goes to it through a stand-in for ssh, which can drop a push.
 //
 // Needs what sync-cli.mjs needs; `tools/dev/db branch-sync-test` provides it.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -47,23 +48,54 @@ const env = {
   XDG_CACHE_HOME: join(home, "cache"), XDG_DATA_HOME: join(home, "data"),
   GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0",
 };
+// Stands in for ssh, for the one ssh:// address below. While `sshDrop` exists,
+// the next push gets the remote's refs, starts sending, and loses the
+// connection before the remote has read any of it.
+const SSH_ADDRESS = "ssh://git@git.example.invalid/team/paper.git";
+const sshDrop = join(root, "ssh-drop");
+const fakeSsh = join(root, "ssh.sh");
+writeFileSync(fakeSsh, `unset GIT_DIR
+case "$*" in
+  *git-receive-pack*)
+    if [ -e '${sshDrop}' ]; then
+      rm -f '${sshDrop}'
+      git receive-pack --advertise-refs '${remote}'
+      head -c 1 >/dev/null
+      echo 'Connection to git.example.invalid closed by remote host.' >&2
+      exit 255
+    fi
+    exec git receive-pack '${remote}' ;;
+  *) exec git upload-pack '${remote}' ;;
+esac
+`);
+env.GIT_SSH_COMMAND = `sh '${fakeSsh}'`;
+env.GIT_SSH_VARIANT = "simple";
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
 const gitText = (cwd, ...args) => git(cwd, ...args).toString("utf8").trim();
 
 /// A forwarding proxy. While `cut` is on, the server gets the first change and
 /// acts on it, its answer is lost, and nothing after that gets through.
+/// `hold` stops the next change and leaves the sender waiting: "before" never
+/// gives it to the server, "after" keeps the server's answer back. `held` says
+/// that moment has come.
 let cut = "";
+let hold = "";
+let held = false;
 const proxy = http.createServer((request, response) => {
   const change = request.method === "POST" && request.url.includes("/source-change");
   if (cut === "down") { request.socket.destroy(); return; }
   const cutting = cut === "next" && change;
   if (cutting) cut = "down";
+  const holding = change ? hold : "";
+  if (holding) hold = "";
+  if (holding === "before") { request.resume(); request.once("end", () => { held = true; }); return; }
   const target = new URL(base);
   const upstream = http.request({
     hostname: target.hostname, port: target.port, path: request.url, method: request.method,
     headers: { ...request.headers, host: target.host },
   }, (reply) => {
     if (cutting) { reply.resume(); reply.once("end", () => request.socket.destroy()); return; }
+    if (holding === "after") { reply.resume(); reply.once("end", () => { held = true; }); return; }
     response.writeHead(reply.statusCode, reply.headers);
     reply.pipe(response);
   });
@@ -133,6 +165,9 @@ const editOnWeb = (path, from, to) => onWeb((session, id) => {
 // ------------------------------------------------ the desktop service
 
 let shell;
+async function startService() {
+  shell = JSON.parse((await run(["local", "endpoint"])).stdout.trim().split("\n").at(-1));
+}
 async function send(step, body = {}, headers = {}) {
   const response = await fetch(`${shell.address}librepaper/local/branch/${step}`, {
     method: "POST",
@@ -161,6 +196,79 @@ function move(review, direction, paths, extra = {}) {
 async function moves(...args) {
   const answer = await move(...args);
   assert.equal(answer.status, 200, JSON.stringify(answer.body));
+}
+
+// ------------------------------------------------ killing the service
+
+// Linux only: processes are found and identified through /proc.
+const canKill = existsSync("/proc/self/stat");
+function procStat(pid) {
+  try {
+    const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const fields = text.slice(text.lastIndexOf(")") + 2).split(" ");
+    return { pid: Number(pid), state: fields[0], parent: Number(fields[1]), start: fields[19] };
+  } catch {
+    return null;
+  }
+}
+const alive = (found) => {
+  const now = procStat(found.pid);
+  return now !== null && now.start === found.start && now.state !== "Z";
+};
+function kill(found) {
+  if (!alive(found)) return;
+  try { process.kill(found.pid, "SIGKILL"); } catch (error) { if (error.code !== "ESRCH") throw error; }
+}
+/// The running service, checked to be the one this test started.
+function service() {
+  const { pid } = JSON.parse(readFileSync(join(home, "state/librepaper/local/service.json"), "utf8"));
+  const environment = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+  assert.ok(environment.includes(`XDG_STATE_HOME=${join(home, "state")}`), `${pid} is this test's service`);
+  return procStat(pid);
+}
+function descendants(top) {
+  const all = readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(procStat).filter(Boolean);
+  const found = [top];
+  for (const parent of found) found.push(...all.filter((one) => one.parent === parent.pid));
+  return found.slice(1);
+}
+/// Every process seen under a killed service, so none outlives the test.
+const strays = [];
+/// Sends `request`, waits for the hold point, and kills the service there, with
+/// the processes it started when `withChildren`. Answers those processes.
+async function killAt(request, reached, withChildren = false) {
+  let outcome;
+  const asked = request().then((answer) => { outcome = JSON.stringify(answer); }, () => { outcome = "lost"; });
+  await until("the hold point", () => outcome !== undefined || reached());
+  assert.equal(outcome, undefined, "the request is still held");
+  const running = service();
+  const children = descendants(running);
+  strays.push(...children);
+  kill(running);
+  if (withChildren) children.forEach(kill);
+  await asked;
+  assert.equal(outcome, "lost");
+  await until("the killed processes to end", () => !alive(running) && (!withChildren || !children.some(alive)));
+  return children;
+}
+
+// A hook of the bare repository that waits for as long as its `.hold` file is
+// there, and says so with `.reached`. It gives up after half a minute.
+const holdFile = (hook, kind) => join(root, `${hook}.${kind}`);
+function holdAt(hook) {
+  rmSync(holdFile(hook, "reached"), { force: true });
+  writeFileSync(holdFile(hook, "hold"), "");
+  writeFileSync(join(remote, "hooks", hook), `#!/bin/sh
+cat >/dev/null
+: > '${holdFile(hook, "reached")}'
+n=0
+while [ -e '${holdFile(hook, "hold")}' ] && [ $n -lt 600 ]; do sleep 0.05; n=$((n+1)); done
+`, { mode: 0o755 });
+  return () => existsSync(holdFile(hook, "reached"));
+}
+function release(hook) {
+  rmSync(holdFile(hook, "hold"), { force: true });
+  rmSync(join(remote, "hooks", hook), { force: true });
 }
 
 // ------------------------------------------------ the coauthor
@@ -201,6 +309,13 @@ function png(grey) {
   ]);
 }
 const WORKFLOW = "on: push\njobs: {}\n";
+const commits = () => Number(gitText(remote, "rev-list", "--count", "main"));
+/// Both sides hold exactly this text for `path`, and there is nothing to do.
+async function agreed(path, text) {
+  assert.equal(onBranch(path), text);
+  assert.equal((await texts()).texts[path], text);
+  assert.deepEqual((await ok("check")).rows, []);
+}
 
 try {
   git(root, "init", "--quiet", "--bare", "-b", "main", "remote.git");
@@ -228,7 +343,7 @@ try {
   assert.ok(slug, `the publish names the project: ${made.stdout}${made.stderr}`);
   mkdirSync(join(home, "state/librepaper"), { recursive: true });
   writeFileSync(join(home, "state/librepaper/tokens.json"), JSON.stringify({ [site]: token }), { mode: 0o600 });
-  shell = JSON.parse((await run(["local", "endpoint"])).stdout.trim().split("\n").at(-1));
+  await startService();
 
   await scenario("connecting asks the person once", async () => {
     const refused = await send("connect", { url: ADDRESS });
@@ -301,6 +416,26 @@ try {
     assert.equal((await texts()).texts["paper.md"], onBranch("paper.md"));
   });
 
+  await scenario("keeping the branch's side leaves the web text in History", async () => {
+    const start = onBranch("paper.md");
+    annPushes("Ann edits the fourth line", { "paper.md": start.replace("Fourth line.", "Fourth line, Ann.") });
+    await editOnWeb("paper.md", "Fourth line.", "Fourth line, unsaved.");
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "paper.md": "conflict" });
+    await moves(review, "toProject", ["paper.md"]);
+    assert.ok((await texts()).texts["paper.md"].includes("Fourth line, Ann."));
+    const history = `${base}/api/documents/${slug}/history`;
+    const { labels } = await (await fetch(history, { headers: owner })).json();
+    const before = labels.find((label) => label.label?.startsWith("Before sync "));
+    assert.ok(before, JSON.stringify(labels));
+    const version = await (await fetch(`${history}/${before.sha}`, { headers: owner })).json();
+    assert.ok(version.texts["paper.md"].includes("Fourth line, unsaved."));
+    // Back to the text the later scenarios edit.
+    annPushes("Ann restores the fourth line", { "paper.md": start });
+    await moves(await ok("check"), "toProject");
+    assert.deepEqual((await ok("check")).rows, []);
+  });
+
   await scenario("an answer that is lost does not undo the person's edit", async () => {
     const start = onBranch("paper.md");
     annPushes("Ann edits the third line", { "paper.md": start.replace("Third line.", "Third line, Ann.") });
@@ -337,6 +472,175 @@ try {
     await moves(gone, "toTarget");
     assert.throws(() => onBranch("draft.md"));
     assert.ok(git(remote, "cat-file", "blob", "main:fig/plot.png").equals(png(1)));
+  });
+
+  // The next scenarios have a page of their own, and drop it at the end.
+  let page = "Alpha.\n\n\n\nOmega.\n";
+  annPushes("Ann adds a page", { "edge.md": page });
+  await moves(await ok("check"), "toProject");
+  await agreed("edge.md", page);
+
+  if (!canKill) console.log("branch-sync: no /proc; skipping the scenarios that kill the service");
+  else {
+    await scenario("a push killed before the branch moved is sent again", async () => {
+      await editOnWeb("edge.md", "Omega.", "Omega, once.");
+      page = page.replace("Omega.", "Omega, once.");
+      const [before, count] = [tip(), commits()];
+      const review = await ok("check");
+      const reached = holdAt("pre-receive");
+      const children = await killAt(() => move(review, "toTarget"), reached, true);
+      assert.ok(children.length, "git was killed with the service");
+      release("pre-receive");
+      assert.equal(tip(), before);
+      await startService();
+      assert.equal((await ok("status")).pending, false);
+      const next = await ok("check");
+      assert.deepEqual(kinds(next), { "edge.md": "export" });
+      await moves(next, "toTarget");
+      assert.equal(commits(), count + 1);
+      await agreed("edge.md", page);
+    });
+
+    await scenario("a push killed after the branch moved is found there", async () => {
+      await editOnWeb("edge.md", "Omega, once.", "Omega, twice.");
+      page = page.replace("Omega, once.", "Omega, twice.");
+      const count = commits();
+      const review = await ok("check");
+      const reached = holdAt("post-receive");
+      const children = await killAt(() => move(review, "toTarget"), reached);
+      assert.equal(onBranch("edge.md"), page, "the remote has the push");
+      release("post-receive");
+      await until("the orphaned git to end", () => !children.some(alive));
+      await startService();
+      assert.equal((await ok("status")).pending, false);
+      await agreed("edge.md", page);
+      assert.equal(commits(), count + 1);
+    });
+
+    for (const [when, from, to] of [["before", "Alpha.", "Alpha, once."], ["after", "Alpha, once.", "Alpha, twice."]]) {
+      await scenario(`a pull killed ${when} the server applied it is settled by a retry`, async () => {
+        const old = page;
+        page = page.replace(from, to);
+        annPushes(`Ann edits the page ${when}`, { "edge.md": page });
+        const before = tip();
+        const review = await ok("check");
+        assert.deepEqual(kinds(review), { "edge.md": "import" });
+        [hold, held] = [when, false];
+        await killAt(() => move(review, "toProject"), () => held);
+        assert.equal((await texts()).texts["edge.md"], when === "before" ? old : page);
+        await startService();
+        const status = await ok("status");
+        assert.ok(status.pending_id, "the send is waiting to be settled");
+        await ok("retry", { pending_id: status.pending_id });
+        assert.equal((await ok("status")).pending, false);
+        await agreed("edge.md", page);
+        assert.equal(tip(), before);
+      });
+    }
+  }
+
+  await scenario("a branch deleted on the remote takes nothing off the web", async () => {
+    const [old, oldPage] = [tip(), onBranch("edge.md")];
+    const omega = oldPage.match(/Omega.*\n/)[0];
+    await editOnWeb("edge.md", omega, "Omega, before the deletion.\n");
+    const stale = await ok("check");
+    git(remote, "update-ref", "-d", "refs/heads/main");
+    const refused = await move(stale, "toTarget");
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.reason, "changed");
+    const web = await texts();
+    const gone = await ok("check");
+    assert.equal(gone.empty_target, true);
+    assert.ok(gone.rows.every((row) => row.kind === "conflict" && row.local && !row.remote), JSON.stringify(gone.rows));
+    const paths = gone.rows.map((row) => row.path);
+    assert.ok(paths.includes("edge.md") && paths.includes("paper.md"), JSON.stringify(paths));
+    const pulled = await move(gone, "toProject", paths);
+    assert.equal(pulled.status, 409);
+    assert.equal(pulled.body.reason, "folder-empty");
+    assert.deepEqual(await texts(), web);
+    assert.equal(gitText(remote, "for-each-ref", "--format=%(refname)"), "");
+    await moves(await ok("check"), "toTarget", paths);
+    for (const [path, text] of Object.entries(web.texts)) assert.equal(onBranch(path), text, path);
+    assert.deepEqual((await ok("check")).rows, []);
+    // The remote gets its history back, which is older than the web again.
+    git(remote, "update-ref", "refs/heads/main", old);
+    const back = await ok("check");
+    assert.deepEqual(kinds(back), { "edge.md": "import" });
+    assert.deepEqual(await texts(), web);
+    await moves(back, "toProject");
+    await agreed("edge.md", oldPage);
+    page = oldPage.replace(omega, "Omega, again.\n");
+    await editOnWeb("edge.md", omega, "Omega, again.\n");
+    await moves(await ok("check"), "toTarget");
+    await agreed("edge.md", page);
+  });
+
+  await scenario("a force push to an older commit overwrites nothing unasked", async () => {
+    git(ann, "pull", "--quiet", "--rebase");
+    const older = tip();
+    const alpha = page.match(/Alpha.*\n/)[0];
+    annPushes("Ann adds more", { "edge.md": page.replace(alpha, "Alpha, three.\n"), "added.md": "Added.\n" });
+    await moves(await ok("check"), "toProject");
+    await editOnWeb("edge.md", "Omega, again.", "Omega, web.");
+    const stale = await ok("check");
+    git(ann, "reset", "--quiet", "--hard", older);
+    writeFileSync(join(ann, "edge.md"), page.replace(alpha, "Alpha, forced.\n"));
+    git(ann, "commit", "--quiet", "-am", "Ann rewrites history");
+    git(ann, "push", "--quiet", "--force", "origin", "HEAD:main");
+    const forced = tip();
+    const refused = await move(stale, "toTarget");
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.reason, "changed");
+    assert.equal(tip(), forced);
+    const web = await texts();
+    const review = await ok("check");
+    assert.deepEqual(kinds(review), { "added.md": "deletedRemote", "edge.md": "combined" });
+    const unconfirmed = await move(review, "toProject", undefined, { reviewed_deletions: [] });
+    assert.notEqual(unconfirmed.status, 200, "a deletion needs its own confirmation");
+    assert.deepEqual(await texts(), web);
+    assert.equal(tip(), forced);
+    await moves(review, "toTarget", ["edge.md"]);
+    page = page.replace(alpha, "Alpha, forced.\n").replace("Omega, again.", "Omega, web.");
+    assert.equal(onBranch("edge.md"), page);
+    assert.equal(gitText(remote, "log", "-1", "--format=%P", "main"), forced);
+    const next = await ok("check");
+    assert.deepEqual(kinds(next), { "added.md": "deletedRemote", "edge.md": "import" });
+    await moves(next, "toProject");
+    assert.equal((await texts()).texts["added.md"], undefined);
+    await agreed("edge.md", page);
+  });
+
+  await scenario("a connection dropped during a push is a network failure", async () => {
+    await ok("disconnect");
+    const asked = await send("connect", { url: SSH_ADDRESS });
+    assert.equal(asked.body.reason, "ask", JSON.stringify(asked.body));
+    await ok("connect", { url: SSH_ADDRESS }, { "X-LibrePaper-Shell-Answer": asked.body.ask });
+    assert.deepEqual((await ok("check")).rows, []);
+    await editOnWeb("edge.md", "Omega, web.", "Omega, over ssh.");
+    page = page.replace("Omega, web.", "Omega, over ssh.");
+    const [before, count] = [tip(), commits()];
+    const review = await ok("check");
+    writeFileSync(sshDrop, "");
+    const dropped = await move(review, "toTarget");
+    assert.equal(existsSync(sshDrop), false, "the push went through the stand-in");
+    assert.equal(dropped.body.reason, "network", JSON.stringify(dropped.body));
+    assert.equal(dropped.status, 502);
+    assert.equal(tip(), before);
+    assert.equal((await ok("status")).pending, false);
+    const next = await ok("check");
+    assert.deepEqual(kinds(next), { "edge.md": "export" });
+    await moves(next, "toTarget");
+    assert.equal(commits(), count + 1);
+    await agreed("edge.md", page);
+    // Back to the address the other scenarios use, already allowed.
+    await ok("disconnect");
+    await ok("connect", { url: ADDRESS });
+    // The first check records what both sides share, so the deletion shows as one.
+    assert.deepEqual((await ok("check")).rows, []);
+    annPushes("Ann drops the page", {}, ["edge.md"]);
+    await moves(await ok("check"), "toProject");
+    assert.equal((await texts()).texts["edge.md"], undefined);
+    assert.deepEqual((await ok("check")).rows, []);
   });
 
   await scenario("an open suggestion is never pulled over", async () => {
@@ -466,6 +770,8 @@ try {
     console.log(gitText(remote, "log", "--format=branch-sync:   %an: %s", "main"));
   });
 } finally {
+  for (const hook of ["pre-receive", "post-receive"]) release(hook);
+  strays.filter(alive).forEach(kill);
   await run(["local", "stop"]).catch(() => {});
   proxy.closeAllConnections();
   proxy.close();

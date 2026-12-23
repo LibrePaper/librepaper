@@ -69,6 +69,9 @@ function explainBranch(failure) {
     case "detached": return { message: m.branchsync_detached() };
     case "worktree-refused": return { message: m.branchsync_worktree_refused() };
     case "push-refused": return { message: m.branchsync_push_refused() };
+    case "auth": return { message: m.branchsync_auth() };
+    case "network": return { message: m.branchsync_network() };
+    case "not-found": return { message: m.branchsync_not_found() };
     case "branch-missing": return { message: m.branchsync_branch_missing() };
     case "remote-not-allowed": return { message: m.branchsync_remote_not_allowed() };
     default: return explainFolder(failure);

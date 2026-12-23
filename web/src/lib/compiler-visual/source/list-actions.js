@@ -1,4 +1,5 @@
 import { compileSourceEdits } from "../../source-edits.js";
+import { siblingBreak } from "../html-structure.js";
 import { planList } from "./lists.js";
 import { parseDocument } from "./parse.js";
 
@@ -19,7 +20,9 @@ export function emptyList(source, format, at, kind) {
   if (format === "html") {
     if (at < 3 || source.slice(at - 3, at + 4) !== "<p></p>") return null;
     const tag = bullet ? "ul" : "ol";
-    return atCaret(source, [edit(source, at - 3, at + 4, "<" + tag + "><li></li></" + tag + ">")], at + 5);
+    const br = siblingBreak(source, at - 3), lead = "<" + tag + ">" + (br && br + "  ") + "<li>";
+    return atCaret(source, [edit(source, at - 3, at + 4, lead + "</li>" + br + "</" + tag + ">")],
+      at - 3 + lead.length);
   }
   if (!["latex", "quarto", "markdown", "typst", "org"].includes(format) ||
       (at && source[at - 1] !== "\n") || (at < source.length && source[at] !== "\n")) return null;

@@ -497,6 +497,7 @@ impl Target {
         let dir = self.copy_dir(record);
         fs::create_dir_all(&dir).map_err(|error| local_error("make the branch copy", &error))?;
         let _lock = lock(&dir, &inner.state_home)?;
+        clear_stale_locks(&self.copy(record).git_dir(), &record.branch);
         self.copy(record)
             .create(self.link.clone())
             .map_err(|error| failed(&error))?;
@@ -545,6 +546,7 @@ impl Target {
             return Err(missing());
         }
         let _lock = lock(&dir, &inner.state_home)?;
+        clear_stale_locks(&copy.git_dir(), &record.branch);
         let store = copy.store();
         let state = store
             .load()
@@ -636,6 +638,53 @@ impl Target {
             Action::Status | Action::Connect { .. } | Action::Disconnect => unreachable!(),
         }
     }
+}
+
+/// Git's network commands are limited to about five minutes, and one a killed
+/// service started may still be running. A younger lock is left to it.
+const STALE_LOCK: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// Removes the locks a killed Git left behind, which would fail every later
+/// command. `git_dir` is LibrePaper's own copy of the branch, never the folder
+/// the person connected (`Record::url`), and the caller holds the copy's lock.
+fn clear_stale_locks(git_dir: &Path, branch: &str) {
+    let tracking = format!("refs/remotes/origin/{branch}.lock");
+    let names = [
+        "HEAD.lock",
+        "config.lock",
+        "packed-refs.lock",
+        "shallow.lock",
+        tracking.as_str(),
+    ];
+    for name in names {
+        if !stale_lock(git_dir, name) {
+            continue;
+        }
+        if let Err(error) = fs::remove_file(git_dir.join(name)) {
+            tracing::warn!("sync: could not remove the old {name}: {error}");
+        }
+    }
+}
+
+/// Whether `name` below `git_dir` is an old regular file, reached through real
+/// directories only: no symbolic link is followed.
+fn stale_lock(git_dir: &Path, name: &str) -> bool {
+    let real_dir = |path: &Path| fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
+    let mut path = git_dir.to_path_buf();
+    for part in name.split('/') {
+        if matches!(part, "" | "." | "..") || !real_dir(&path) {
+            return false;
+        }
+        path.push(part);
+    }
+    fs::symlink_metadata(&path).is_ok_and(|meta| {
+        meta.is_file()
+            && meta
+                .modified()
+                .ok()
+                .and_then(|at| at.elapsed().ok())
+                .is_some_and(|age| age > STALE_LOCK)
+    })
 }
 
 fn local_error(action: &str, error: &dyn std::fmt::Display) -> Failure {

@@ -52,3 +52,4 @@ pub use state::{
     directory_identity, rebind_folder, same_directory, store_for, Fetched, FileStore, PendingPush,
     Pushed, State, StateStore,
 };
+pub use walk::{Unsynced, UnsyncedReason};

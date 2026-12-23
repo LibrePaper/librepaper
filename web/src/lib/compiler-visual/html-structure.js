@@ -21,6 +21,14 @@ const siblings = node => node.parentNode.childNodes.filter(significant);
 const location = node => node?.sourceCodeLocation;
 const bare = node => !node.attrs.length && location(node)?.startTag && location(node).endTag;
 
+// A new sibling of the element at `start` goes on a line of its own, with the
+// same indentation, when that element does. Otherwise it stays on the line.
+// Always "\n": compileSourceEdits refuses to insert a carriage return.
+export function siblingBreak(source, start) {
+  const indent = /(?:^|[\r\n])([ \t]*)$/.exec(source.slice(0, start))?.[1];
+  return indent === undefined ? "" : "\n" + indent;
+}
+
 export function htmlStructure(project, file, offset, action) {
   const source = project.texts[file];
   if (file !== (project.active || project.main) || typeof source !== "string" ||
@@ -49,7 +57,8 @@ export function htmlStructure(project, file, offset, action) {
     return plan && { ...plan, caret };
   }
   if (action === "split" && (!item || from !== to)) {
-    const insert = "</" + node.tagName + "><" + node.tagName + ">";
+    const insert = "</" + node.tagName + ">" + siblingBreak(source, location(node).startOffset) +
+      "<" + node.tagName + ">";
     return finish(offset + insert.length, edit(offset, offset, insert));
   }
   if (action === "next" ? offset !== to : offset !== from) return null;
@@ -81,17 +90,20 @@ export function htmlStructure(project, file, offset, action) {
     const next = blocks[index + 1];
     if (next?.tagName === left.tagName && bare(left) && bare(next) &&
         location(left).endOffset === location(node).startOffset && location(node).endOffset === location(next).startOffset) {
-      const plan = finish(previous.to, edit(location(left).endTag.startOffset, location(next).startTag.endOffset));
+      // Take the line break before the list's closing tag along with it.
+      const end = location(last).endOffset, close = location(left).endTag.startOffset;
+      const plan = finish(previous.to, edit(source.slice(end, close).trim() ? close : end,
+        location(next).startTag.endOffset));
       return plan && { ...plan, result: "mergeList" };
     }
-    const plan = finish(previous.to, edit(location(node).startOffset, location(node).endOffset));
+    const plan = finish(previous.to, edit(location(left).endOffset, location(node).endOffset));
     return plan && { ...plan, result: "mergeList" };
   }
   if (right.tagName !== "p" || !bare(right)) return null;
   const a = literal(left, source), b = literal(right, source);
   if (!a || !b) return null;
   if (/^h[1-6]$/.test(left.tagName) && b.from === b.to)
-    return finish(a.to, edit(location(right).startOffset, location(right).endOffset));
+    return finish(a.to, edit(location(left).endOffset, location(right).endOffset));
   if (left.tagName !== "p" || /&[#\w]*$/.test(source.slice(a.from, a.to))) return null;
   return finish(a.to, edit(a.to, b.from));
 }

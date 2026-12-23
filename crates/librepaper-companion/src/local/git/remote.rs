@@ -62,8 +62,20 @@ pub(crate) fn classify(said: &str) -> Option<Kind> {
         "repository not found",
         "does not appear to be a git repository",
         "returned error: 404",
-    ]) {
+    ]) || lower.contains("fatal: repository '") && lower.contains("' not found")
+    {
         Some(Kind::NotFound)
+    } else if has(&[
+        // The connection dropped part way. After the others, because a server
+        // that refuses also hangs up.
+        "connection closed",
+        "closed by remote host",
+        "broken pipe",
+        "unexpected disconnect",
+        "early eof",
+    ]) && !lower.contains("remote rejected")
+    {
+        Some(Kind::Network)
     } else {
         None
     }
@@ -103,6 +115,8 @@ mod tests {
             "fatal: unable to access 'http://127.0.0.1:1/x.git/': Failed to connect to 127.0.0.1 port 1: Connection refused",
             "ssh: Could not resolve hostname github.com: Name or service not known",
             "fatal: unable to access 'https://x/': SSL certificate problem: self-signed certificate",
+            "Connection to github.com closed by remote host.\nclient_loop: send disconnect: Broken pipe\nsend-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly",
+            "fatal: early EOF\nfatal: fetch-pack: invalid index-pack output",
         ] {
             assert_eq!(classify(said), Some(Kind::Network), "{said}");
         }

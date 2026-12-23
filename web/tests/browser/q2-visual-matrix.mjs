@@ -494,6 +494,69 @@ async function htmlTargetAndKnitr(page) {
   assert.equal(await read(page), source);
 }
 
+async function codeCellClickAndScroll(page) {
+  const fence = "```{r}\nprobe <- 1\n```";
+  const filler = Array.from({ length: 60 }, (_, i) => `Filler paragraph number ${i}.`).join("\n\n");
+  const source = `Early paragraph here.\n\n${filler}\n\nBefore code.\n\n${fence}\n\nAfter code.\n\n${filler}\n`;
+  const paper = await open(page, "quarto", source);
+  await clickText(paper.locator("p").filter({ hasText: "Early paragraph" }), "Early", 2);
+  const pre = paper.locator("pre[data-code-jump]");
+  const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+  await pre.evaluate(element => element.scrollIntoView({ block: "center" }));
+  const top = () => pre.evaluate(element => element.getBoundingClientRect().top);
+
+  // Selecting code by dragging does not open the dialog.
+  const from = await textPoint(pre, "probe", 0), to = await textPoint(pre, "probe", 5);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await dialog.count(), 0);
+
+  const before = await top();
+  await clickText(pre, "probe", 2);
+  assert.equal(await dialog.locator("textarea").inputValue(), fence);
+  await dialog.locator('[data-pmv2-object="cancel"]').click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(Math.abs(await top() - before) < 5, "Cancel keeps the page in place");
+
+  await paper.locator('[data-source-object="code-block"] button').click();
+  await dialog.locator("textarea").fill(fence.replace("1", "9"));
+  await dialog.locator('[data-pmv2-object="apply"]').click();
+  await paper.getByText("probe <- 9").waitFor();
+  await paper.and(page.locator("[aria-readonly=false]")).waitFor();
+  assert.ok(Math.abs(await top() - before) < 5, "Apply keeps the page in place");
+  assert.equal(await read(page), source.replace("probe <- 1", "probe <- 9"));
+}
+
+async function htmlLines(page) {
+  const source = "<!doctype html>\n<html><body>\n<main>\n  <h1>Walk</h1>\n  <p>Old town.</p>\n  <ul>\n    <li>Mill</li>\n    <li>Bridge</li>\n  </ul>\n</main>\n</body></html>\n";
+  const paper = await open(page, "html", source);
+  const settled = async (selector, text) => {
+    await paper.locator(selector).filter({ hasText: text }).waitFor();
+    await paper.and(page.locator("[aria-readonly=false]")).waitFor();
+  };
+  await clickText(paper.locator("li").filter({ hasText: "Bridge" }), "Bridge", 3);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("River", { delay: 30 });
+  await settled("li", "River");
+  await clickText(paper.locator("p").filter({ hasText: "Old town" }), "Old town", 3);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("New town.", { delay: 30 });
+  await settled("p", "New town.");
+  const typed = source.replace("<li>Bridge</li>", "<li>Bridge</li>\n    <li>River</li>")
+    .replace("<p>Old town.</p>", "<p>Old town.</p>\n  <p>New town.</p>");
+  await page.waitForFunction(text => window.currentText() === text, typed).catch(() => {});
+  assert.equal(await read(page), typed);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  const joined = typed.replace("Old town.</p>\n  <p>New", "Old town.New");
+  await page.waitForFunction(text => window.currentText() === text, joined).catch(() => {});
+  assert.equal(await read(page), joined);
+}
+
 async function includedAndSaved(page) {
   const chapterPath = "_chapter.qmd";
   const chapter = "Included chapter prose.\n";
@@ -1386,6 +1449,8 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "tutorial chunk pencils", tutorialChunkPencils);
     await scenario(page, "adjacent executable chunk pencils", adjacentExecutableChunkPencils);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
+    await scenario(page, "code cell click and scroll", codeCellClickAndScroll);
+    await scenario(page, "tidy HTML lines", htmlLines);
   }
   if (mode !== "matrix") await scenario(page, "benchmark", benchmark);
 }

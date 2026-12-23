@@ -233,7 +233,8 @@ export function createCompilerEditor(host, {
   const overlay = createSourceOverlay({
     host, readSource: () => source, onDraft: retainDraft, writeCut: objectClipboard.write,
     onClose() {
-      if (locked && restore) restore.focus = true;
+      // The page stays on the edited object, wherever the caret was left.
+      if (locked && restore) Object.assign(restore, { focus: true, keepScroll: true });
       else pane.view.focus();
     },
     replace(owner, change) {
@@ -495,8 +496,9 @@ export function createCompilerEditor(host, {
       if (restore) {
         const selected = restore.clipboard
           ? pane.selectClipboard(restore.clipboard.from, restore.clipboard.to)
-          : pane.selectSource(restore.anchor, restore.head, restore.focus, restore.flashMs);
-        if (!selected && restore.focus) pane.view.focus();
+          : pane.selectSource(restore.anchor, restore.head, restore.focus && !restore.keepScroll, restore.flashMs);
+        // `view.focus` alone does not scroll to the selection.
+        if ((!selected || restore.keepScroll) && restore.focus) pane.view.focus();
       }
       restore = null;
       rejected = stalled = false;

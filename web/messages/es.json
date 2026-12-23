@@ -3439,6 +3439,9 @@
   "branchsync_disconnect_body": "LibrePaper dejará de sincronizar este proyecto con este repositorio. El repositorio y el proyecto se quedan como están.",
   "branchsync_missing": "Falta la copia local del repositorio. Vuelva a conectar para restaurarla.",
   "branchsync_empty_target": "La rama no tiene archivos. Compruebe que sea la rama correcta.",
+  "branchsync_auth": "Git no pudo iniciar sesión en el repositorio. Compruebe su clave SSH o su gestor de credenciales.",
+  "branchsync_network": "Falló la conexión con el repositorio. Busque cambios y vuelva a intentarlo.",
+  "branchsync_not_found": "No se encontró ningún repositorio en esta dirección, o su cuenta no tiene acceso a él.",
   "branchsync_push_refused": "El repositorio rechazó el push. Puede que la rama esté protegida.",
   "branchsync_branch_missing": "El repositorio no tiene ninguna rama con ese nombre.",
   "branchsync_remote_not_allowed": "No ha permitido este repositorio.",
@@ -3452,5 +3455,8 @@
   "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio.",
   "syncfolderchanges_suggestions": "El Pull está en espera: acepte o rechace primero las sugerencias pendientes en {files}.",
   "syncfiles_not_utf8": "Estos archivos se han omitido porque no son texto UTF-8 válido:",
-  "syncfiles_history_unsaved": "No se pudo guardar el historial de sincronización en este navegador. Busque cambios antes de la próxima transferencia."
+  "syncfiles_history_unsaved": "No se pudo guardar el historial de sincronización en este navegador. Busque cambios antes de la próxima transferencia.",
+  "syncfiles_unsynced": "Estos archivos no se sincronizan:",
+  "syncfiles_unsynced_not_utf8": "{path}: no es texto UTF-8",
+  "syncfiles_unsynced_path": "{path}: la ruta es demasiado larga o no está permitida"
 }

@@ -387,6 +387,28 @@ async fn a_dropbox_import_writes_a_named_dropbox_label() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_sync_that_replaces_edits_saves_them_as_a_version() {
+    let Some(d) = deployment("sync-save-previous").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    let sync = json!({ "provider": "cli", "message": "Pull", "save_previous": true });
+    let body = edit_body(&operation(), &sha(SOURCE), sync);
+    let (status, value) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 200, "{value}");
+    assert!(value["recovery"]["label"]
+        .as_str()
+        .is_some_and(|label| label.starts_with("Before sync ")));
+    let sha = value["recovery"]["sha"].as_str().unwrap();
+    let before = version(&d, &owner, sha, "").await;
+    assert_eq!(before["texts"]["paper.md"], SOURCE);
+    let (status, retry) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 200, "{retry}");
+    assert_eq!(retry["recovery"]["sha"], value["recovery"]["sha"]);
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn checked_sync_renames_are_conditional_and_hashless_renames_are_operation_scoped() {
     let Some(d) = deployment("sync-rename-precondition").await else {
         return;

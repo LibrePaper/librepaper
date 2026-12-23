@@ -13,7 +13,7 @@ use crate::pull::{
     stage_folder_writes, Reconciliation,
 };
 use crate::push::{PushContext, Transfer};
-use crate::walk::{scan, Local, Scan};
+use crate::walk::{scan, Local, Scan, Unsynced};
 use crate::{Client, Error, FileRecord, Kind, PushOptions, PushOutcome, Rules, State, StateStore};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -54,6 +54,10 @@ pub struct FolderComparison {
     pub review_token: String,
     pub rows: Vec<FolderRow>,
     pub empty_target: bool,
+    /// Files in the target that are not synced. They are in no transfer, and
+    /// the review token does not depend on them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unsynced: Vec<Unsynced>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -366,6 +370,7 @@ impl FolderReview {
             review_token: self.disk.token(&self.state, &self.rules, &self.revision)?,
             rows,
             empty_target,
+            unsynced: self.disk.here.unsynced(),
         })
     }
 

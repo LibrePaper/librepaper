@@ -1,4 +1,5 @@
 import { parseDocument } from "./source/parse.js";
+import { siblingBreak } from "./html-structure.js";
 
 // The caller has already verified the caret at the end of a rendered text
 // block. Insert beyond its native closing delimiters, never inside its last run.
@@ -8,10 +9,12 @@ export function paragraphAfter(project, file, offset) {
       !Number.isInteger(offset) || offset < 0 || offset > source.length) return null;
   const suffix = source.slice(offset);
   if (/\.html?$/i.test(file)) {
-    const close = /^(?:\s*<\/(?:strong|em|b|i|s|u|a|span|code|sub|sup)\s*>)*\s*<\/(?:p|h[1-6])\s*>/i.exec(suffix);
+    const close = /^(?:\s*<\/(?:strong|em|b|i|s|u|a|span|code|sub|sup)\s*>)*\s*<\/(p|h[1-6])\s*>/i.exec(suffix);
     if (!close) return null;
     const at = offset + close[0].length;
-    return { at, insert: "<p></p>", caret: at + 3 };
+    const open = [...source.slice(0, offset).matchAll(new RegExp("<" + close[1] + "(?=[\\s/>])", "gi"))].at(-1);
+    const lead = open ? siblingBreak(source, open.index) : "";
+    return { at, insert: lead + "<p></p>", caret: at + lead.length + 3 };
   }
 
   const latex = /\.tex$/i.test(file);

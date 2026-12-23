@@ -3439,6 +3439,9 @@
   "branchsync_disconnect_body": "LibrePaper cessera de synchroniser ce projet avec ce dépôt. Le dépôt et le projet restent tels qu’ils sont.",
   "branchsync_missing": "La copie locale du dépôt a disparu. Reconnectez le dépôt pour la restaurer.",
   "branchsync_empty_target": "La branche ne contient aucun fichier. Vérifiez qu’il s’agit de la bonne branche.",
+  "branchsync_auth": "Git n’a pas pu se connecter au dépôt avec vos identifiants. Vérifiez votre clé SSH ou votre gestionnaire d’identifiants.",
+  "branchsync_network": "La connexion au dépôt a échoué. Vérifiez les changements, puis réessayez.",
+  "branchsync_not_found": "Aucun dépôt n’a été trouvé à cette adresse, ou votre compte n’y a pas accès.",
   "branchsync_push_refused": "Le dépôt a refusé l’envoi. La branche est peut-être protégée.",
   "branchsync_branch_missing": "Le dépôt n’a aucune branche de ce nom.",
   "branchsync_remote_not_allowed": "Vous n’avez pas autorisé ce dépôt.",
@@ -3452,5 +3455,8 @@
   "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt.",
   "syncfolderchanges_suggestions": "La récupération est en attente : acceptez ou rejetez d’abord les suggestions en attente dans {files}.",
   "syncfiles_not_utf8": "Ces fichiers ont été laissés de côté, car ils ne sont pas du texte UTF-8 valide :",
-  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert."
+  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert.",
+  "syncfiles_unsynced": "Ces fichiers ne sont pas synchronisés :",
+  "syncfiles_unsynced_not_utf8": "{path} : n’est pas du texte UTF-8",
+  "syncfiles_unsynced_path": "{path} : chemin trop long ou non autorisé"
 }

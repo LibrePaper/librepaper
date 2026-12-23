@@ -44,7 +44,7 @@ export async function disconnectBranch(project) {
 
 /** Fetches, then returns a review token with the rows to review.
  * @param {string} project
- * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked" | "combined", local: boolean, remote: boolean, reason?: string, choice_revision?: string }[], empty_target: boolean, uncommitted?: string[] }>} */
+ * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked" | "combined", local: boolean, remote: boolean, reason?: string, choice_revision?: string }[], empty_target: boolean, uncommitted?: string[], unsynced?: { path: string, reason: "notUtf8" | "path" }[] }>} */
 export async function checkBranch(project) {
   return post("check", { project });
 }

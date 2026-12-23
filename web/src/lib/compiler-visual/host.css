@@ -1,4 +1,4 @@
-.pm-paper .compiler-visual [data-jump] { cursor: pointer; }
+.pm-paper .compiler-visual :is([data-jump], pre[data-code-jump]) { cursor: pointer; }
 .pm-paper .compiler-visual [data-jump]:hover { text-decoration: underline dotted; }
 .pm-paper .compiler-visual [data-rich] { max-width: 100%; }
 .pm-paper .compiler-visual [data-equation] { padding-block: .5em; }

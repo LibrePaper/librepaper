@@ -63,7 +63,11 @@ pub enum Origin {
     /// A sync provider: no limits of its own, checked against the projection
     /// a person sees. The command line's push is `cli`, recorded as `push`;
     /// any other provider is recorded under its own name.
-    Sync { provider: String },
+    /// `save_previous` keeps the project before the change as a version.
+    Sync {
+        provider: String,
+        save_previous: bool,
+    },
 }
 
 impl Origin {
@@ -71,8 +75,8 @@ impl Origin {
     fn reason(&self) -> String {
         match self {
             Self::Agent => "agent-patch".to_string(),
-            Self::Sync { provider } if provider == "cli" => "push".to_string(),
-            Self::Sync { provider } => provider.clone(),
+            Self::Sync { provider, .. } if provider == "cli" => "push".to_string(),
+            Self::Sync { provider, .. } => provider.clone(),
         }
     }
 }
@@ -265,7 +269,7 @@ pub struct ReceiptLabel {
     pub tree_sha: String,
 }
 
-/// The pre-import version a Dropbox request leaves behind.
+/// The version of the project before a change that asked to keep one.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ReceiptRecovery {
     pub sha: Uuid,
@@ -881,8 +885,14 @@ struct SourceChangeCommand<'a> {
 }
 
 impl SourceChangeCommand<'_> {
-    fn is_dropbox(&self) -> bool {
-        matches!(&self.origin, Origin::Sync { provider } if provider == "dropbox")
+    fn saves_previous(&self) -> bool {
+        matches!(
+            self.origin,
+            Origin::Sync {
+                save_previous: true,
+                ..
+            }
+        )
     }
 
     async fn replay_sync(&mut self) -> Result<Option<AgentReceipt>, CommandError> {
@@ -905,7 +915,7 @@ impl SourceChangeCommand<'_> {
                 recovery,
             } = serde_json::from_value(outcome.outcome)
                 .map_err(|_| CommandError::Conflict("stored sync receipt is invalid".into()))?;
-            if self.is_dropbox() != recovery.is_some() {
+            if self.saves_previous() != recovery.is_some() {
                 return Err(CommandError::Conflict(
                     "stored sync receipt is incomplete".into(),
                 ));
@@ -1065,7 +1075,7 @@ impl Command for SourceChangeCommand<'_> {
             self.refusal = Some(error);
             CommandError::Conflict(flat)
         })?;
-        if self.is_dropbox() {
+        if self.saves_previous() {
             self.recovery_vector = Some(head.vector.encode());
         }
         Ok(prepared)
@@ -1106,7 +1116,14 @@ impl Command for SourceChangeCommand<'_> {
                     self.document_id, actor, self.change.operation.id,
                 );
                 let digest = librepaper_base::digest::Digest::of(binding.as_bytes());
-                let label = format!("Before Dropbox import {}", digest.prefix(8));
+                let dropbox =
+                    matches!(&self.origin, Origin::Sync { provider, .. } if provider == "dropbox");
+                let (before, reason) = if dropbox {
+                    ("Before Dropbox import", "dropbox-recovery")
+                } else {
+                    ("Before sync", "sync-recovery")
+                };
+                let label = format!("{before} {}", digest.prefix(8));
                 let row = self
                     .catalog
                     .insert_label(
@@ -1127,7 +1144,7 @@ impl Command for SourceChangeCommand<'_> {
                                     .as_bytes(),
                             ),
                             label: Some(label.clone()),
-                            reason: "dropbox-recovery".into(),
+                            reason: reason.into(),
                             request_id: None,
                             author_account_id: self.author_account_id,
                             author_label: self.author_label.clone(),
@@ -1519,6 +1536,7 @@ mod tests {
     fn sync() -> Origin {
         Origin::Sync {
             provider: "github".into(),
+            save_previous: false,
         }
     }
 
@@ -2166,6 +2184,7 @@ mod tests {
     fn a_cli_push_is_recorded_as_a_push() {
         let cli = Origin::Sync {
             provider: "cli".into(),
+            save_previous: false,
         };
         assert_eq!(cli.reason(), "push");
         assert_eq!(sync().reason(), "github");

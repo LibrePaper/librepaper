@@ -352,6 +352,13 @@
             {@render pathList(snapshot.uncommitted)}
           </div>
         {/if}
+        {#if snapshot?.unsynced?.length && !stale}
+          <div class="lp-text-warning" role="status">
+            <p>{m.syncfiles_unsynced()}</p>
+            {@render pathList(snapshot.unsynced.map(({ path, reason }) => reason === "notUtf8"
+              ? m.syncfiles_unsynced_not_utf8({ path }) : m.syncfiles_unsynced_path({ path })))}
+          </div>
+        {/if}
         {#if snapshot && !snapshot.rows.length && !stale}
           <div class="sync-target-empty"><Icon name="circle-check" size={16} /><p>{m.dropbox_preview_empty()}</p><p class="panel-meta">{m.changes_empty_none()}</p></div>
         {:else if snapshot?.rows.length}

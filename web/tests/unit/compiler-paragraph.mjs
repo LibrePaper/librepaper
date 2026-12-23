@@ -23,8 +23,11 @@ test("native paragraph breaks preserve following blocks and line endings", () =>
 
 test("authored HTML opens a sibling paragraph outside the heading and marks", () => {
   assert.equal(type("a.html", "<h2><em>Title|</em></h2><p>Body</p>"),
-    "<h2><em>Title</em></h2><p>New</p><p>Body</p>");
-  assert.equal(type("a.htm", "<p>|</p>"), "<p></p><p>New</p>");
+    "<h2><em>Title</em></h2>\n<p>New</p><p>Body</p>");
+  assert.equal(type("a.htm", "<p>|</p>"), "<p></p>\n<p>New</p>");
+  assert.equal(type("a.html", "<div>\r\n  <p class=x>Text|</p>\r\n</div>"),
+    "<div>\r\n  <p class=x>Text</p>\n  <p>New</p>\r\n</div>");
+  assert.equal(type("a.html", "<div><p>Text|</p></div>"), "<div><p>Text</p><p>New</p></div>");
 });
 
 test("refuse offsets inside unfinished markup or a different file", () => {
