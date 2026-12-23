@@ -59,6 +59,7 @@ const capabilityChanged = (saved, latest) => CAPABILITY_FIELDS.some((field) => s
  * onSession?: (session: ReaderSession) => void,
  * onDocumentChanged?: (reason: string, latest?: CollaborationDocument) => void,
  * onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
+ * onJoinFailed?: () => void,
  * onFiles?: (events: DirectoryEvents, session: ReaderSession, by?: string) => void,
  * onAwareness?: (session: ReaderSession) => void,
  * sourceSync?: boolean, standalone?: boolean, retryMs?: number, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,
@@ -83,6 +84,7 @@ export function createReaderCollaboration({
   onFiles = () => {},
   onAwareness = () => {},
   onUnjoinable = () => {},
+  onJoinFailed = () => {},
   sourceSync = true,
   // A standalone session is the demo sandbox: no room, no storage.
   standalone = false,
@@ -116,6 +118,8 @@ export function createReaderCollaboration({
   // has moved on.
   const sessions = createGeneration();
   let retryTimer = null;
+  let joinRetryTimer = null;
+  let joinFailures = 0;
   let filesCleanup = null;
   // EphemeralStore hands back an unsubscribe function rather than taking a
   // handler it can be asked to forget later, so what is kept is the way out.
@@ -124,6 +128,35 @@ export function createReaderCollaboration({
   function clearRetry() {
     if (retryTimer !== null) clearTimer(retryTimer);
     retryTimer = null;
+  }
+
+  function clearJoinRetry() {
+    if (joinRetryTimer !== null) clearTimer(joinRetryTimer);
+    joinRetryTimer = null;
+  }
+
+  // A join step failed with the socket still open. Replacing the socket runs
+  // the ordinary reconnect, so no frame of the failed join can reach the new
+  // one. Local edits stay in the session and the new join exports them.
+  function rejoin() {
+    joinRetryTimer = null;
+    if (disposed || invalidated || !room || !session) return;
+    reconnects.cancel();
+    clearRetry();
+    session.disconnected();
+    onConnected(false);
+    room.close();
+    room = null;
+    connect();
+  }
+
+  function joinFailed() {
+    if (disposed || invalidated || joinRetryTimer !== null) return;
+    onJoinFailed();
+    // Retried for as long as the page is open: after 2, 4, 8 and 16 times
+    // `retryMs`, then every 30.
+    joinFailures += 1;
+    joinRetryTimer = setTimer(rejoin, retryMs * Math.min(2 ** joinFailures, 30));
   }
 
   /** @param {RoomMessage} message */
@@ -138,6 +171,8 @@ export function createReaderCollaboration({
   function disposeSession() {
     sessions.cancel();
     clearRetry();
+    clearJoinRetry();
+    joinFailures = 0;
     filesCleanup?.();
     filesCleanup = null;
     presenceCleanup?.();
@@ -159,7 +194,15 @@ export function createReaderCollaboration({
     session = collab.join({
       send,
       onPeers: (count) => { if (live()) onPeers(count); },
-      onState: (state) => { if (live()) onState(state); },
+      onState: (state) => {
+        if (!live()) return;
+        if (state?.joined) {
+          clearJoinRetry();
+          joinFailures = 0;
+        }
+        onState(state);
+      },
+      onJoinFailed: () => { if (live()) joinFailed(); },
       onUnjoinable: (info) => { if (live()) onUnjoinable(info); },
       // Empty rather than "Anonymous": the session names them that itself,
       // and a literal here would make every unnamed reader the same person
@@ -195,6 +238,7 @@ export function createReaderCollaboration({
   function changed(reason, latest) {
     invalidated = true;
     clearRetry();
+    clearJoinRetry();
     setDocumentCheck(`changed:${reason}`);
     onDocumentChanged(reason, latest);
   }
@@ -204,8 +248,11 @@ export function createReaderCollaboration({
     if (disposed || invalidated) return;
     const stale = reconnects.begin();
     clearRetry();
+    // A socket that dropped or came back brings its own join.
+    clearJoinRetry();
     if (!up) {
       firstOpen = false;
+      joinFailures = 0;
       session?.disconnected();
       onConnected(false);
       // A revoked editor link may be rejected before the room handshake. Check
