@@ -121,6 +121,8 @@ test("background opening first shares the in-flight GET with Preview", async t =
   const warm = cachedDraft(fields, compile, background);
   await started.promise;
   const paint = cachedDraft(fields, compile, preview);
+  // Let Preview reach its lookup while the request is still in flight.
+  await new Promise((resolve) => setTimeout(resolve, 20));
   response.resolve(new Response(peerPage));
   assert.equal(await warm, null);
   assert.deepEqual(await paint, { html: peerPage, shared: true });
