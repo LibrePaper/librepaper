@@ -573,8 +573,7 @@ fn read_tree(git: &Git, commit: &str, rules: &Rules) -> Result<Tree, Error> {
             continue;
         }
         // A `.gitignore` deeper than the limit is not read.
-        if path.rsplit('/').next() == Some(".gitignore")
-            && path.split('/').count() <= MAX_SEGMENTS
+        if path.rsplit('/').next() == Some(".gitignore") && path.split('/').count() <= MAX_SEGMENTS
         {
             tree.gitignores.push((path, oid.to_string()));
             continue;

@@ -743,7 +743,8 @@ fn leave_lock(path: &Path, minutes: u64) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let file = fs::File::create(path).unwrap();
     let age = std::time::Duration::from_secs(minutes * 60);
-    file.set_modified(std::time::SystemTime::now() - age).unwrap();
+    file.set_modified(std::time::SystemTime::now() - age)
+        .unwrap();
 }
 
 #[tokio::test]
@@ -763,7 +764,12 @@ async fn an_old_git_lock_in_the_private_copy_is_removed_and_a_young_one_is_not()
     assert_ne!(status, 200, "{body}");
     assert!(tracking.exists());
 
-    let names = ["HEAD.lock", "config.lock", "packed-refs.lock", "shallow.lock"];
+    let names = [
+        "HEAD.lock",
+        "config.lock",
+        "packed-refs.lock",
+        "shallow.lock",
+    ];
     for name in names {
         leave_lock(&git_dir.join(name), 11);
     }
