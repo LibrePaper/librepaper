@@ -29,9 +29,8 @@ are in the next release.
 - Copying in Visual mode keeps equations and citations when you paste them back into Visual mode.
 - Harper can check spelling and grammar in Visual mode.
 - Pasting into an empty paragraph in Visual mode keeps headings, lists, quotes, links, code, basic text styles and tables from web pages, word processors and spreadsheets. Pasting inside other text keeps the links and basic styles of a single paragraph. Images and colors are not pasted, and Org documents get plain text. Ctrl+Shift+V (Cmd+Shift+V on a Mac) always pastes plain text.
-- Desktop app: sync a project with an ordinary folder on your computer, without Git. You review the changes first and choose which side to keep in a conflict.
-- Desktop app: Git now syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined. Projects already connected to a repository must connect it again, and nothing in the repository or project changes.
-- Dropbox: sync a project with a Dropbox folder. You review the changes before each Pull or Push. Self-hosters turn it on with the key of their own Dropbox app, `app_key` under `[dropbox]` in `librepaper.toml`.
+- Sync a project with a Dropbox folder. Self-hosters turn it on with the key of their own Dropbox app, `app_key` under `[dropbox]` in `librepaper.toml`.
+- Desktop app: sync a project with an ordinary folder on your computer, without Git.
 - `librepaper pull --rebind` links a plain folder again after it was replaced or restored from a backup.
 - A `.librepaperignore` file keeps chosen files out of syncing, in the app and on the command line. It uses the same patterns as `.gitignore` and can be edited in the Sync panel's Ignore tab. For Git, edit the file in the repository.
 
@@ -47,13 +46,18 @@ are in the next release.
 - The Visual mode toolbar stays on one row, with a More menu. The Clean view, Undo and Redo buttons are gone; undo and redo stay in the Edit menu and on the keyboard.
 - Copying from Visual mode gives formatted text instead of the document's markup.
 - The editor font size setting applies to Visual mode.
-- The Git panel is now called Sync.
-- In the browser, the Sync menu lists Git and Local folder greyed out, because they need the desktop app.
-- Git pulls and pushes ask before deleting files, and stop if either side changed since you reviewed the comparison.
+- The Git panel is now called Sync. Git, Dropbox and Local folder work the same way there: review the changed files, choose a side for each conflict, then Pull or Push. Deletions need your confirmation.
+- Git and Local folder sync only in the desktop app. The browser shows them greyed out.
+- Desktop app: Git sync is simpler. It compares files with one branch, saves one version per pull and makes one commit per push. Edits to different parts of a text file are still combined. Connect your repository again after the update. Your files and commits stay as they are.
+- The Sync panel checks for changes when you open it, when you come back to it after editing, and every five minutes while it is open. Nothing moves until you click Pull or Push.
 - Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file. Apply to all uses your choice for the other files in the same upload.
 - `librepaper pull` keeps a recovery copy of each file it replaces or deletes in a plain folder, under `.librepaper-sync-recovery`.
 - `librepaper push` from a plain folder refuses to delete project files when none of the synced files are left in the folder. Syncing also refuses when the folder was replaced by another one.
 - An interrupted `librepaper push` can be retried for 24 hours. After that, pull and review your changes before you push again.
+
+### Removed
+
+- The old Git panel's line-by-line conflict editor, its button for pushing to a review branch, and the count of waiting changes on its icon. `librepaper pull` and `librepaper push` still work with your own Git tools.
 
 ### Fixed
 
