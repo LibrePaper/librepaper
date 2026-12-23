@@ -44,7 +44,7 @@ setLoroClasses({ Cursor, LoroMap });
 
 /** @typedef {{ name?: string, color?: string, tab?: string, account?: string, file?: string, peer?: string, anchor?: Uint8Array, head?: Uint8Array }} PresenceState */
 /** @typedef {{ type: string, [key: string]: unknown }} SessionMessage */
-/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, secondaryError: string, unresolvedCache: boolean, joined: boolean, serverDurable: boolean, canCloseAfterHydrationFailure: boolean }} SessionState */
+/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, secondaryError: string, unresolvedCache: boolean, replayFailed: boolean, joined: boolean, serverDurable: boolean, canCloseAfterHydrationFailure: boolean }} SessionState */
 /** @typedef {{ hydrated: () => void, writing: (count?: number) => void, persisted: () => void, failed: (error: Error) => void }} PersistenceEvents */
 /** @typedef {{ id: string, path: string, kind: "text" | "asset", sha?: string }} ProjectFile */
 /** @typedef {ProjectFile | { kind: "folder", id: string, path: string }} ProjectEntry */
@@ -107,6 +107,11 @@ const decode = (text) =>
     ? Uint8Array.fromBase64(text)
     : Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+// Marks a failure that asking the server again can cure: a referenced base or
+// rows that did not arrive whole. Anything else a join step raises would fail
+// the same way next time.
+const retryable = (error) => Object.assign(error instanceof Error ? error : new Error(String(error)), { retryJoin: true });
+
 /// Splits a referenced rows blob into its batches: each is a `u32`
 /// big-endian length followed by that many bytes. A blob that does not divide
 /// exactly is refused, never partly imported.
@@ -115,10 +120,10 @@ function unpackRows(bytes) {
   const batches = [];
   let at = 0;
   while (at < bytes.length) {
-    if (at + 4 > bytes.length) throw new Error(m.project_session_integrity());
+    if (at + 4 > bytes.length) throw retryable(new Error(m.project_session_integrity()));
     const length = view.getUint32(at);
     at += 4;
-    if (at + length > bytes.length) throw new Error(m.project_session_integrity());
+    if (at + length > bytes.length) throw retryable(new Error(m.project_session_integrity()));
     batches.push(bytes.subarray(at, at + length));
     at += length;
   }
@@ -165,6 +170,7 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * onPeers?: (count: number) => void,
  * onState?: (state: SessionState) => void,
  * onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
+ * onJoinFailed?: (error: unknown) => void,
  * name?: string,
  * accountId?: string,
  * mayEdit?: boolean,
@@ -189,6 +195,9 @@ export function createProjectSession({
   // copy has been discarded and a fresh start can succeed; false when local
   // work exists and nothing destructive was done.
   onUnjoinable = () => {},
+  // A join step failed on the current connection in a way a new join can cure.
+  // Nothing in this session retries it; the owner of the socket does.
+  onJoinFailed = () => {},
   name,
   accountId = "",
   mayEdit = true,
@@ -406,6 +415,9 @@ export function createProjectSession({
   // A join can arrive as either frame alone, or as a base followed by rows.
   // Serialize imports so rows cannot overtake a referenced base or hydration.
   let joinGate = Promise.resolve();
+  // Set by a retryable join failure: the rest of that answer builds on what is
+  // missing, so it is ignored until the next `doc-open`.
+  let joinBroken = false;
   // Ordering is owed only between steps that still speak for the same
   // connection. Leaving an obsolete step in the chain would make a fresh join
   // wait on a fetch nobody is waiting for any more: a base the server has
@@ -441,14 +453,14 @@ export function createProjectSession({
         if (sent?.ok) restartOpensSent += 1;
         return undefined;
       }
-      throw error;
+      throw retryable(error);
     }
     if (!speaksForThisJoin(stale)) return undefined;
     const verified = Boolean(frame.digest) && await sha256Hex(referenced) === frame.digest;
     // Hashing is a turn of its own, and a long one for a large base.
     if (!speaksForThisJoin(stale)) return undefined;
     if (!verified) {
-      throw new Error(m.project_session_integrity());
+      throw retryable(new Error(m.project_session_integrity()));
     }
     return referenced;
   }
@@ -463,6 +475,13 @@ export function createProjectSession({
           joinStage = "failed";
           joinError = error?.message || String(error);
           joinErrorAt = Date.now();
+          if (error?.retryJoin) {
+            // Rows queued behind a base that never arrived would end short and
+            // be taken for a document that can never be joined.
+            joinBroken = true;
+            abandonQueuedJoins();
+            onJoinFailed(error);
+          }
         }
         throw error;
       }
@@ -574,6 +593,8 @@ export function createProjectSession({
       localError,
       secondaryError,
       unresolvedCache,
+      // Stored edits that the last join could not put back into the document.
+      replayFailed: !noReplayPending,
       joined,
       // A zero pending count also occurs before any server confirmation.
       // Deferred or unread cache data may contain work outside the target.
@@ -591,6 +612,7 @@ export function createProjectSession({
     // The open is built right before it is sent: the socket is up, and what
     // follows is the server's answer, not a dropped connection.
     joinStage = "opened";
+    joinBroken = false;
     framesSinceOpen = 0;
     importPending = 0;
     // Zero means the server is asked for everything.
@@ -1031,6 +1053,7 @@ export function createProjectSession({
     }
     framesSinceOpen += 1;
     lastFrameAt = Date.now();
+    if (joinBroken) return Promise.resolve(false);
     const stale = connection.mark();
     joined = false;
     report();
@@ -1584,6 +1607,7 @@ export function createProjectSession({
     disconnected() {
       joined = false;
       joinStage = "disconnected";
+      joinBroken = false;
       announced = false;
       stopHeartbeat();
       // Whatever the old socket's join was still waiting on -- hydration, a
