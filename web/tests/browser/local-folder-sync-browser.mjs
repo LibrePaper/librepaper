@@ -141,13 +141,21 @@ try {
   await refresh();
   await until("new folder review loaded", () => tab.evaluate("document.body.innerText.includes('next.md')"), 5000);
   await tab.evaluate("window.component.$set({ revision: 'r2' })");
-  // The panel compares again by itself, so one quiet line says so and nothing warns.
-  const quietly = () => tab.evaluate("document.body.innerText.includes('Updating the list after your edits') && !document.querySelector('.sync-target .lp-text-warning')");
-  await until("update after an edit announced quietly", quietly, 3000);
-  await tab.evaluate("window.component.$set({ pending: true })");
-  await until("unsaved edits announced quietly", quietly, 3000);
-  await tab.evaluate("window.component.$set({ pending: false })");
+  // A quiet line says so. Nothing is checked until the person comes back to the panel.
+  const outdated = () => tab.evaluate("document.body.innerText.includes('Your latest edits are not in this list yet') && !document.querySelector('.sync-target .lp-text-warning')");
+  await until("out of date list announced quietly", outdated, 3000);
   assert.equal(await tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Push') && !item.disabled)"), false);
+  const beforeReturn = await checks();
+  const comeBack = () => tab.evaluate("document.querySelector('.sync-target').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))");
+  // Edits on their way to the server hold the check back until they are saved.
+  await tab.evaluate("window.component.$set({ pending: true })");
+  await comeBack();
+  await until("check waiting for the save", () => tab.evaluate("document.body.innerText.includes('Checking files')"), 3000);
+  assert.equal(await checks(), beforeReturn, "neither the edit nor the return checks before the save");
+  await tab.evaluate("window.component.$set({ pending: false })");
+  await until("one check after the save", async () => await checks() === beforeReturn + 1 && await pushReady(), 5000);
+  await comeBack();
+  assert.equal(await checks(), beforeReturn + 1, "an up to date list is not checked again");
 
   // Ignore is the same real panel and uses the folder revision for saving.
   await tab.evaluate("window.component.$set({ revision: 'r1' }); document.getElementById('git-tab-ignore').click()");

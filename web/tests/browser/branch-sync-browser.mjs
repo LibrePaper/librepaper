@@ -146,6 +146,15 @@ try {
   await pull();
   await until("a new check is asked for", async () => (await calls("apply")).length === 3 && (await calls("check")).length === beforeRefusal + 1, 5000);
 
+  // An edit contacts nobody. Coming back to the panel checks once.
+  await until("compared after the refusal", pullReady, 5000);
+  const beforeEdit = (await calls("check")).length;
+  await tab.evaluate("window.component.$set({ revision: 'r4' })");
+  await until("out of date list announced", () => tab.evaluate("document.body.innerText.includes('Your latest edits are not in this list yet') && !document.querySelector('.sync-target .lp-text-warning')"), 3000);
+  assert.equal((await calls("check")).length, beforeEdit);
+  await tab.evaluate("document.querySelector('.sync-target').dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))");
+  await until("checked on coming back", async () => (await calls("check")).length === beforeEdit + 1 && await pullReady(), 5000);
+
   // The branch is chosen from the remote's list, and switching connects again with the same address.
   await until("panel idle", () => tab.evaluate("document.querySelector('.sync-target-trigger')?.disabled === false"), 5000);
   await press(".sync-target-trigger");

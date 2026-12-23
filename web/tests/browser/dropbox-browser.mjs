@@ -240,7 +240,10 @@ try {
   await until('check repeated after five minutes',()=>q('window.projectReads>' + readsBeforeSchedule + ' && !document.querySelector(".sync-target-loading")'));
   const readsBeforeEdit=await q('window.projectReads');
   await q('window.editSaved()');
-  await until('check after saved edits',()=>q('window.projectReads>' + readsBeforeEdit + ' && !document.querySelector(".sync-target-loading")'), 15000);
+  await until('edits mark the list out of date',()=>q('document.querySelector(".sync-target").innerText.includes("Your latest edits are not in this list yet")'));
+  assert.equal(await q('window.projectReads'),readsBeforeEdit,'edits start no check');
+  await q('document.querySelector(".sync-target").dispatchEvent(new PointerEvent("pointermove",{bubbles:true}))');
+  await until('check on coming back to the panel',()=>q('window.projectReads>' + readsBeforeEdit + ' && !document.querySelector(".sync-target-loading")'), 15000);
   assert.equal(await q('document.querySelectorAll(".change-section li").length'),6);
   assert.equal(await q('document.querySelector(".conflict-list input[type=radio]:checked").value'),'skip','Skip resolves conflicts by default');
   await q(`for (let i=0; i<5; i++) {

@@ -3375,7 +3375,7 @@
   "sync_default_version": "Aus Dropbox geholt",
   "sync_empty_target": "Dropbox zeigt keine Dateien in diesem Ordner. Prüfe, ob es der richtige Ordner ist.",
   "sync_manual": "Es wird nichts übertragen, bis du auf „Holen“ oder „Senden“ klickst.",
-  "sync_updating": "Die Liste wird nach Ihren Änderungen aktualisiert…",
+  "sync_outdated": "Deine letzten Änderungen sind noch nicht in dieser Liste. Sie wird aktualisiert, wenn du zu diesem Bereich zurückkehrst.",
   "sync_with": "Synchronisieren mit",
   "sync_desktop_only": "Weitere Optionen zur Synchronisierung sind in der Desktop-App verfügbar",
   "sync_pull_count": [

@@ -3375,7 +3375,7 @@
   "sync_default_version": "Pulled from Dropbox",
   "sync_empty_target": "Dropbox shows no files in this folder. Check that it is the right folder.",
   "sync_manual": "Nothing moves until you click Pull or Push.",
-  "sync_updating": "Updating the list after your edits…",
+  "sync_outdated": "Your latest edits are not in this list yet. It updates when you come back to this panel.",
   "sync_with": "Sync with",
   "sync_desktop_only": "Other sync options are available in the desktop app",
   "sync_pull_count": [

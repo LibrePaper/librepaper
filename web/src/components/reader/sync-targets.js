@@ -22,15 +22,13 @@ import FolderConnection from "./FolderConnection.svelte";
  * `stale` ends the comparison on screen.
  * @typedef {{message?: string, paths?: string[], status?: Record<string, any>, stale?: boolean}} Explanation
  * `connection` is drawn above the comparison. `explain` reads a failure.
- * `repeats` compares again by itself while the panel is open. A `desktopOnly`
- * target is listed but cannot be picked in a browser. `available` leaves a
- * target out of the list altogether.
+ * A `desktopOnly` target is listed but cannot be picked in a browser.
+ * `available` leaves a target out of the list altogether.
  * @typedef {{
  *   id: string,
  *   name: () => string,
  *   desktopOnly?: boolean,
  *   available?: (context: {dropbox: boolean}) => boolean,
- *   repeats?: boolean,
  *   createAdapter: (context: any) => import("../../lib/sync/contract.js").SyncAdapter,
  *   connection: import("svelte").Component<any>,
  *   explain: (failure: any) => Explanation | null,
@@ -93,7 +91,6 @@ export const syncTargets = [
     id: "dropbox",
     name: m.dropbox_title,
     available: ({ dropbox }) => dropbox,
-    repeats: true,
     createAdapter: createDropboxAdapter,
     connection: DropboxConnection,
     explain: explainDropbox,
@@ -127,7 +124,6 @@ export const syncTargets = [
     id: "folder",
     name: m.localfolder_title,
     desktopOnly: true,
-    repeats: true,
     createAdapter: createFolderAdapter,
     connection: FolderConnection,
     explain: explainFolder,
