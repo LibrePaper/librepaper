@@ -26,21 +26,6 @@ pub(crate) fn parse_version(banner: &str) -> Option<(String, bool)> {
     Some((text, (numbers[0], numbers[1]) >= (2, 38)))
 }
 
-/// Whether `name` can name a remote: plain letters, digits, dots, dashes and
-/// underscores, never leading with a dash or a dot.
-pub(crate) fn valid_remote_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && !name.starts_with('-')
-        && !name.starts_with('.')
-        && !name.ends_with('.')
-        && !name.ends_with(".lock")
-        && !name.contains("..")
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-}
-
 /// The remote URL as typed when it is one of the accepted forms, else the
 /// reason it is refused. Accepted: `https://`, `ssh://`, and scp-style
 /// `user@host:path`. A URL that carries a password is refused. A folder on
@@ -177,18 +162,6 @@ mod tests {
             Some(("1.9".into(), false))
         );
         assert_eq!(parse_version("nonsense"), None);
-    }
-
-    #[test]
-    fn remote_names_are_plain() {
-        for good in ["origin", "up-stream", "fork_2", "a.b"] {
-            assert!(valid_remote_name(good), "{good}");
-        }
-        for bad in [
-            "", "-x", ".x", "a b", "a/b", "a..b", "x.lock", "a:", "o'r", "a.",
-        ] {
-            assert!(!valid_remote_name(bad), "{bad}");
-        }
     }
 
     #[test]

@@ -22,7 +22,6 @@ use librepaper_base::git_env;
 use librepaper_base::process::{supervise, Ending, Keep, Limits};
 
 pub(crate) mod remote;
-pub(crate) mod status;
 pub(crate) mod validate;
 
 /// Commands that only touch the folder and its repository.

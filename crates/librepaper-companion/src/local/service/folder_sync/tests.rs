@@ -131,9 +131,6 @@ async fn a_selection_is_available_offline_and_disconnect_preserves_the_cli_link(
         fixture.send("check", json!({"project": PROJECT})).await.0,
         401
     );
-    let git =
-        super::super::connection::Connection::open(&fixture.inner, Link::parse(PROJECT).unwrap());
-    assert!(!git.connected());
 
     let (status, disconnected) = fixture
         .send("disconnect", json!({"project": PROJECT}))

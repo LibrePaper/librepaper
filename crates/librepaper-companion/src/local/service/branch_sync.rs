@@ -714,7 +714,7 @@ async fn uncommitted(record: &Record) -> Result<Vec<String>, Failure> {
     if checked_out(root).await?.as_deref() != Some(record.branch.as_str()) {
         return Ok(Vec::new());
     }
-    uncommitted_paths(root, false).await
+    uncommitted_paths(root).await
 }
 
 /// Before a push to a folder: a branch is checked out there, and no edit
@@ -742,17 +742,11 @@ async fn bare(copy: &BranchCopy, args: &[&str]) -> Result<Output, Failure> {
     git_run(&copy.git_dir(), Limit::Local, &all).await
 }
 
-/// A network command in the bare repository, against the approved url. `safe`
-/// is what the steps log shows.
-async fn pinned(
-    copy: &BranchCopy,
-    url: &str,
-    args: &[&str],
-    safe: &[&str],
-) -> Result<Output, Failure> {
+/// A network command in the bare repository, against the approved url.
+async fn pinned(copy: &BranchCopy, url: &str, args: &[&str]) -> Result<Output, Failure> {
     let mut all = vec!["--git-dir=."];
     all.extend(args);
-    run_pinned(&copy.git_dir(), Limit::Transport, url, &all, safe).await
+    run_pinned(&copy.git_dir(), Limit::Transport, url, &all).await
 }
 
 async fn valid_branch(inner: &Inner, name: &str) -> Result<(), Failure> {
@@ -787,7 +781,6 @@ async fn remote_heads(inner: &Inner, url: &str) -> Result<(Option<String>, Vec<S
             "HEAD",
             "refs/heads/*",
         ],
-        &["ls-remote", "--symref", "origin"],
     )
     .await?;
     if !output.success() {
@@ -854,7 +847,6 @@ async fn fetch(
             "@APPROVED_ORIGIN@",
             &refspec,
         ],
-        &["fetch", "origin", &refspec],
     )
     .await?;
     if !output.success() {
@@ -892,13 +884,7 @@ async fn send(
         args.push(UPDATE_WORKTREE);
     }
     args.extend(["--", "@APPROVED_ORIGIN@", refspec.as_str()]);
-    let output = pinned(
-        copy,
-        &record.url,
-        &args,
-        &["push", "origin", &lease, &refspec],
-    )
-    .await?;
+    let output = pinned(copy, &record.url, &args).await?;
     if !output.success() {
         return Err(push_failure(&output, record.local));
     }

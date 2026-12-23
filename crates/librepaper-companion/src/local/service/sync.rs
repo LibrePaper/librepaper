@@ -1,4 +1,4 @@
-//! Sign-in and link helpers the hidden Git connection of a project uses.
+//! Sign-in and link helpers of the sync routes.
 //!
 //! The work is `librepaper_sync`'s, the same pull and push the `librepaper`
 //! command line runs. This file holds the answer shapes, the link checks that
