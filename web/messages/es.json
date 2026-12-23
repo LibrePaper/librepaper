@@ -4019,5 +4019,8 @@
   "branchsync_detached": "No hay ninguna rama activa en este repositorio. Cambie a una rama y vuelva a intentarlo.",
   "branchsync_folder_missing": "La carpeta del repositorio se movió o se eliminó. Elíjala de nuevo.",
   "branchsync_worktree_refused": "Git no pudo actualizar los archivos de este repositorio. Haga commit de sus cambios o mueva los archivos que estorban, y luego vuelva a comprobar.",
-  "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio."
+  "syncignore_in_repository": "Las reglas están en el archivo .librepaperignore del repositorio.",
+  "syncfolderchanges_suggestions": "El Pull está en espera: acepte o rechace primero las sugerencias pendientes en {files}.",
+  "syncfiles_not_utf8": "Estos archivos se han omitido porque no son texto UTF-8 válido:",
+  "syncfiles_history_unsaved": "No se pudo guardar el historial de sincronización en este navegador. Busque cambios antes de la próxima transferencia."
 }

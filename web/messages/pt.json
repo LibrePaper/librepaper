@@ -4019,5 +4019,8 @@
   "branchsync_detached": "Nenhum branch está em uso neste repositório. Faça checkout de um branch e tente de novo.",
   "branchsync_folder_missing": "A pasta do repositório foi movida ou apagada. Escolha-a novamente.",
   "branchsync_worktree_refused": "O Git não conseguiu atualizar os arquivos deste repositório. Faça commit das suas alterações ou mova os arquivos que estão no caminho e verifique novamente.",
-  "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório."
+  "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório.",
+  "syncfolderchanges_suggestions": "O Pull está em espera: aceite ou rejeite primeiro as sugestões pendentes em {files}.",
+  "syncfiles_not_utf8": "Estes arquivos foram deixados de fora porque não são texto UTF-8 válido:",
+  "syncfiles_history_unsaved": "Não foi possível salvar o histórico de sincronização neste navegador. Verifique se há alterações antes da próxima transferência."
 }

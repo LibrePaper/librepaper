@@ -53,10 +53,11 @@ export function createDropboxAdapter({ slug, linkKey = "" }) {
 
   async function transfer(plan, { signal, onProgress }) {
     const { completedPaths, projectChange } = operation;
-    await sync(slug, connectedClient(), folder, plan.rows, linkKey, plan.message, {
+    const outcome = await sync(slug, connectedClient(), folder, plan.rows, linkKey, plan.message, {
       signal, onProgress, completedPaths, projectChange, ignoreRevision: plan.snapshot.ignoreRevision,
     });
     operation = null;
+    return outcome;
   }
 
   return {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { choose, compare, DEFAULT_ACTIONS, resolve, selection } from "../../src/lib/sync/plan.js";
+import { awaitingSuggestions, choose, compare, DEFAULT_ACTIONS, resolve, selection } from "../../src/lib/sync/plan.js";
 
 const file = (path, hash, extra = {}) => ({ path, hash, ...extra });
 const base = (hashes) => Object.fromEntries(Object.entries(hashes).map(([path, hash]) => [path, { hash }]));
@@ -121,4 +121,14 @@ test("a combined row moves in both directions, with no choice and no deletion", 
   // Without both sides there is nothing to combine.
   assert.deepEqual(selection([{ ...row, remote: null }], "toProject").rows, []);
   assert.deepEqual(selection([{ ...row, local: null }], "toTarget").rows, []);
+});
+
+test("a Pull lists the files that wait for pending suggestions", () => {
+  const rows = compare(
+    [file("a.md", "base", { suggested: true }), file("b.md", "base")],
+    [file("a.md", "new"), file("b.md", "new")],
+    base({ "a.md": "base", "b.md": "base" }),
+  );
+  assert.deepEqual(rows.map(({ kind }) => kind), ["import", "import"]);
+  assert.deepEqual(awaitingSuggestions(rows), ["a.md"]);
 });

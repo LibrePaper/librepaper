@@ -4,7 +4,9 @@ import { sha256Hex } from "../digest.js";
 import { wordDiff } from "../word-diff.js";
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// A leading BOM stays part of the text: patch offsets and hashes must describe
+// the same bytes as the digest sent with them.
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const REJECTED_CHANGE_STATUSES = new Set([400, 401, 403, 404, 409, 413, 422]);
 
 export function canonicalText(text) {
@@ -23,64 +25,70 @@ function endpoint(slug, suffix) {
   return `/api/documents/${encodeURIComponent(slug)}${suffix}`;
 }
 
-async function readProjectSnapshot(slug, key) {
-  const snapshot = await jsonResponse(await fetch(endpoint(slug, "/project?unsuggested=1"), { headers: authHeaders(key) }));
+async function readProjectSnapshot(slug, key, signal) {
+  const snapshot = await jsonResponse(await fetch(endpoint(slug, "/project?unsuggested=1"), { headers: authHeaders(key), signal }));
   const entries = snapshot?.tree?.files;
   const texts = snapshot?.texts;
-  const blockedPaths = new Set((Array.isArray(snapshot?.changes) ? snapshot.changes : [])
+  const suggestedPaths = new Set((Array.isArray(snapshot?.changes) ? snapshot.changes : [])
     .map((change) => change?.path).filter((path) => typeof path === "string"));
   if (!entries || typeof entries !== "object" || !texts || typeof texts !== "object") {
     throw new Error("LibrePaper returned an invalid project snapshot");
   }
-  return { entries, texts, blockedPaths };
+  return { entries, texts, suggestedPaths };
 }
 
-async function textFile(path, entry, text, blocked) {
+async function textFile(path, entry, text, suggested) {
   // Match the canonical LF bytes the project API stores.
   if (typeof text !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
   const bytes = encoder.encode(canonicalText(text));
-  return { path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked };
+  return { path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, suggested };
 }
 
 /** Read the reviewed path without fetching any asset contents. */
 export async function projectTextFile(slug, key, path) {
-  const { entries, texts, blockedPaths } = await readProjectSnapshot(slug, key);
+  const { entries, texts, suggestedPaths } = await readProjectSnapshot(slug, key);
   const entry = Object.hasOwn(entries, path) ? entries[path] : null;
-  if (entry?.kind === "text") return textFile(path, entry, texts[path], blockedPaths.has(path));
-  if (entry) return { path, kind: entry.kind, blocked: blockedPaths.has(path) };
+  if (entry?.kind === "text") return textFile(path, entry, texts[path], suggestedPaths.has(path));
+  if (entry) return { path, kind: entry.kind };
   return null;
 }
 
-// An asset's digest names its bytes, so what is known about them never goes stale.
-const assetHashes = new Map();
-
 /** Download an asset by digest and verify it. */
-export async function downloadAsset(slug, key, digest) {
-  const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(digest)}`), { headers: authHeaders(key) });
+export async function downloadAsset(slug, key, digest, signal = undefined) {
+  const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(digest)}`), { headers: authHeaders(key), signal });
   if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (await sha256Hex(bytes) !== digest) throw new Error(`LibrePaper returned a damaged asset: ${digest}`);
   return bytes;
 }
 
-/** Read the accepted project tree, with pending suggestions removed. */
-export async function projectSnapshot(slug, key = "") {
-  const { entries, texts, blockedPaths } = await readProjectSnapshot(slug, key);
+// An asset's digest names its bytes, so what is known about them never goes stale.
+const assetHashes = new Map();
+
+/** The Dropbox content hash of an asset, downloading it the first time. */
+export async function assetHash(slug, key, digest, signal = undefined) {
+  let hash = assetHashes.get(digest);
+  if (!hash) {
+    hash = await contentHash(await downloadAsset(slug, key, digest, signal));
+    assetHashes.set(digest, hash);
+  }
+  return hash;
+}
+
+/** Read the accepted project tree, with pending suggestions removed. Assets
+ * carry only their server digest; nothing is downloaded. `suggested` marks a
+ * file with pending suggestions, which a Pull must not change. */
+export async function projectSnapshot(slug, key = "", signal = undefined) {
+  const { entries, texts, suggestedPaths } = await readProjectSnapshot(slug, key, signal);
   const files = [];
   for (const [path, entry] of Object.entries(entries)) {
     if (entry.kind === "text") {
-      files.push(await textFile(path, entry, texts[path], blockedPaths.has(path)));
+      files.push(await textFile(path, entry, texts[path], suggestedPaths.has(path)));
     } else if (entry.kind === "asset") {
-      let known = assetHashes.get(entry.digest);
-      if (!known) {
-        const bytes = await downloadAsset(slug, key, entry.digest);
-        known = { hash: await contentHash(bytes), size: bytes.byteLength };
-        assetHashes.set(entry.digest, known);
-      }
-      files.push({ path, kind: "asset", hash: known.hash, serverHash: entry.digest, size: known.size, blocked: false });
+      files.push({ path, kind: "asset", serverHash: entry.digest });
     }
   }
-  return { files: files.sort((a, b) => a.path.localeCompare(b.path)), blockedPaths };
+  return { files: files.sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
 /** @typedef {{ payload: string }} SourceChangeRequest */
@@ -118,11 +126,19 @@ export async function prepareSourceChange(slug, rows, key = "", versionName = un
         const before = decoder.decode(row.local.bytes);
         const after = canonicalText(decoder.decode(bytes));
         dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
+        // The changes are in order, so one pass turns them into byte offsets.
+        let at = 0;
+        let offset = 0;
+        const byteOffset = (index) => {
+          offset += encoder.encode(before.slice(at, index)).byteLength;
+          at = index;
+          return offset;
+        };
         for (const change of wordDiff(before, after)) {
           patches.push({
             path: row.path,
-            start: encoder.encode(before.slice(0, change.fromA)).byteLength,
-            end: encoder.encode(before.slice(0, change.toA)).byteLength,
+            start: byteOffset(change.fromA),
+            end: byteOffset(change.toA),
             exact: before.slice(change.fromA, change.toA),
             replacement: after.slice(change.fromB, change.toB),
           });

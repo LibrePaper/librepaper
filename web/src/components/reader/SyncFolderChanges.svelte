@@ -3,6 +3,7 @@
   import { m } from "../../lib/paraglide/messages.js";
   import Icon from "../Icon.svelte";
   import { resolve } from "../../lib/sync/orchestrator.js";
+  import { awaitingSuggestions } from "../../lib/sync/plan.js";
   import SyncFileList from "./SyncFileList.svelte";
   import SyncMore from "./SyncMore.svelte";
   import SyncPull from "./SyncPull.svelte";
@@ -23,6 +24,7 @@
   const pullLabel = $derived(m.sync_pull_count({ count: incoming.length }));
   const pushLabel = $derived(labels.push({ count: outgoing.length }));
   const remoteName = $derived(labels.name());
+  const waiting = $derived(awaitingSuggestions(incoming));
   const incomingFiles = $derived(incoming.filter((row) => row.kind !== "conflict"));
   const outgoingFiles = $derived(outgoing.filter((row) => row.kind !== "conflict"));
 
@@ -79,7 +81,10 @@
           <SyncFileList files={files.map(fileEntry)} {limit} onopen={openRow} disabled={disabled || !onDiff} />
         {/if}
         {#if pull}
-          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget} onclick={() => onTransfer("toProject")} />
+          {#if waiting.length}
+            <p class="lp-text-warning" role="status">{m.syncfolderchanges_suggestions({ files: new Intl.ListFormat(locale()).format(waiting) })}</p>
+          {/if}
+          <SyncPull label={pullLabel} bind:versionName disabled={disabled || emptyTarget || waiting.length > 0} onclick={() => onTransfer("toProject")} />
         {:else}
           <div class="push-action">
             <button class="btn btn-sm lp-control-tonal-brand" {disabled} onclick={() => onTransfer("toTarget")}>

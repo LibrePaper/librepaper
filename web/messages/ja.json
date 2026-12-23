@@ -4001,5 +4001,8 @@
   "branchsync_detached": "このリポジトリではブランチがチェックアウトされていません。ブランチをチェックアウトしてから、もう一度お試しください。",
   "branchsync_folder_missing": "リポジトリのフォルダーが移動されたか削除されました。もう一度選択してください。",
   "branchsync_worktree_refused": "Git はこのリポジトリのファイルを更新できませんでした。変更をコミットするか、邪魔になっているファイルを移動してから、もう一度確認してください。",
-  "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。"
+  "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。",
+  "syncfolderchanges_suggestions": "プルは保留中です。まず {files} の未処理の提案を承認または却下してください。",
+  "syncfiles_not_utf8": "次のファイルは有効な UTF-8 テキストではないため、除外されました。",
+  "syncfiles_history_unsaved": "このブラウザに同期の履歴を保存できませんでした。次の転送の前に変更を確認してください。"
 }
