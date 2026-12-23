@@ -64,7 +64,7 @@ Q2 Visual is required by production builds. If Q2 cannot provide an editable pro
 
 ## Notices and redistribution
 
-Q2 is MIT-licensed. A distribution must include applicable third-party notices for dependencies such as MPL-licensed `cssparser`/`selectors`, CC BY-SA CSL data, OFL font data and EPL-licensed Viz.js/Graphviz components, and provide the corresponding MPL/EPL sources or a written offer. Obtain the notices and source texts from the Q2 source tree and dependency registries before release.
+Q2 is MIT-licensed, and parts of the module have other licenses. The files in `licenses/` are the `quarto-*` notices of the pinned [wasm-upstream](https://github.com/LibrePaper/wasm-upstream) release. They point to the MPL and EPL sources. The production build serves them in `licenses/` beside the worker. When the Quarto pin in `assets.lock` moves, copy the notices of the new release here.
 
 ## Reproduce edits in two deployed Reader sessions
 
