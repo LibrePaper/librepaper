@@ -457,13 +457,12 @@ impl LogCatalog for FakeCatalog {
         })
     }
 
-    fn read_base(
+    fn read_encoded_base(
         &self,
         _document_id: Uuid,
         _blobs: Arc<dyn BlobStore>,
-        _expanded_limit: u64,
     ) -> BoxFuture<'_, std::result::Result<Vec<u8>, String>> {
-        let base = self.base.lock().unwrap().clone();
+        let base = self.base.lock().unwrap().as_deref().map(compressed);
         Box::pin(async move { base.ok_or_else(|| "no base configured for this fake".to_string()) })
     }
 
@@ -472,8 +471,13 @@ impl LogCatalog for FakeCatalog {
     }
 }
 
+/// A base as the object store holds it.
+fn compressed(base: &[u8]) -> Vec<u8> {
+    zstd::stream::encode_all(std::io::Cursor::new(base), 3).expect("compress a base")
+}
+
 /// A throwaway object store. Nothing in this file calls `build` or
-/// `read_base` successfully, so this is here only to give `Sequencer` a
+/// `read_encoded_base` through it, so this is here only to give `Sequencer` a
 /// value for a field it always has; a leaked temp directory is fine for a
 /// short-lived test binary.
 fn blobs() -> Arc<dyn BlobStore> {
@@ -1689,7 +1693,7 @@ async fn a_failed_flush_does_not_advance_or_broadcast_durable_coverage() {
 
 /// A sequencer with a base and two rows: `base_vv` covers only the base,
 /// `v1` covers the base plus row 1, `v2` covers everything. Building this
-/// costs no I/O; `log_coverage`, `log_rows` and `read_base` all answer from
+/// costs no I/O; `log_coverage`, `log_rows` and `read_encoded_base` all answer from
 /// the fixture's own fields.
 struct JoinFixture {
     sequencer: Sequencer,
@@ -2594,7 +2598,7 @@ fn sequencer_with_logged_weight(log_bytes: u64, budget: Arc<Budget>) -> Sequence
         0,
         0,
         VersionVector::default(),
-        // `has_base: false` keeps `build` from calling `read_base`, which
+        // `has_base: false` keeps `build` from reading a base, which
         // this fake has nothing configured for; `log_bytes` above is what
         // the estimate is computed from regardless of whether there is
         // really a base to read.
@@ -2653,6 +2657,148 @@ async fn the_transient_reservation_is_released_once_the_entry_is_cached() {
         resident,
         "only the resident reservation should still be held once the cache exists"
     );
+}
+
+// -- A base that expands far past its compressed size -----------------------
+
+/// A sequencer whose whole log is one compacted base, accounted at its
+/// compressed size as `activate_log_base` accounts it.
+fn sequencer_with_base(base: Vec<u8>, vector: VersionVector, budget: Arc<Budget>) -> Sequencer {
+    let base_bytes = compressed(&base).len() as u64;
+    let catalog = Arc::new(FakeCatalog {
+        base: Mutex::new(Some(base)),
+        ..FakeCatalog::empty()
+    });
+    Sequencer::from_parts(
+        Uuid::new_v4(),
+        "compressible".to_string(),
+        catalog,
+        blobs(),
+        Arc::new(Configuration::default()),
+        budget,
+        generous_pending(),
+        "deployment.peer.test".to_string(),
+        1,
+        vector.clone(),
+        base_bytes,
+        0,
+        0,
+        vector,
+        true,
+        Arc::new(std::sync::OnceLock::new()),
+    )
+}
+
+/// A snapshot that zstd shrinks about a hundredfold: one pseudo-random block,
+/// too long for Loro's own block compression to fold, repeated.
+fn compressible_snapshot() -> (Vec<u8>, VersionVector, String) {
+    const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .";
+    let mut state = 0x2545_f491_4f6c_dd1du64;
+    let block: String = (0..70_000)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            ALPHABET[(state >> 32) as usize % ALPHABET.len()] as char
+        })
+        .collect();
+    let text = block.repeat(150);
+    let doc = LoroDoc::new();
+    doc.get_text("t").insert_utf16(0, &text).unwrap();
+    doc.commit();
+    let snapshot = doc.export(ExportMode::Snapshot).unwrap();
+    let ratio = snapshot.len() / compressed(&snapshot).len();
+    assert!(ratio > 50, "the fixture must compress well, got {ratio}");
+    (snapshot, doc.oplog_vv(), text)
+}
+
+#[tokio::test]
+async fn a_very_compressible_base_is_built_and_charged_at_its_expanded_size() {
+    let (snapshot, vector, text) = compressible_snapshot();
+    let resident = snapshot.len() as u64;
+    let budget = Budget::new(u64::MAX / 2, DEFAULT_EXPANSION);
+    let sequencer = sequencer_with_base(snapshot, vector, budget.clone());
+
+    let read = sequencer
+        .with_head(|doc| doc.get_text("t").to_string())
+        .await
+        .expect("a compressible base can be read");
+    assert_eq!(read, text);
+    assert_eq!(budget.used(), resident);
+    sequencer.drop_cache().await;
+    assert_eq!(budget.used(), 0);
+}
+
+#[tokio::test]
+async fn a_base_that_fits_the_budget_is_built_even_when_its_full_estimate_does_not() {
+    let (snapshot, vector, _) = compressible_snapshot();
+    let limit = snapshot.len() as u64 * 3 / 2;
+    let budget = Budget::new(limit, DEFAULT_EXPANSION);
+    let sequencer = sequencer_with_base(snapshot, vector, budget.clone());
+
+    sequencer
+        .projection()
+        .await
+        .expect("the reservations are capped to the budget");
+    assert_eq!(budget.used(), limit / 2);
+    sequencer.drop_cache().await;
+    assert_eq!(budget.used(), 0);
+}
+
+#[tokio::test]
+async fn a_very_compressible_base_is_joined() {
+    let (snapshot, vector, _) = compressible_snapshot();
+    let budget = Budget::new(u64::MAX / 2, DEFAULT_EXPANSION);
+    let sequencer = sequencer_with_base(snapshot.clone(), vector, budget.clone());
+
+    let joined = sequencer
+        .join(
+            1,
+            SubscriberClass::Editor,
+            "account:reader",
+            subscriber(),
+            None,
+        )
+        .await
+        .expect("join succeeds");
+    assert_eq!(joined.base, Some(snapshot));
+    assert_eq!(budget.used(), 0);
+}
+
+#[tokio::test]
+async fn a_base_larger_than_the_whole_budget_is_refused_and_holds_nothing() {
+    let base = vec![0u8; 8 << 20];
+    let limit = 1 << 20;
+    assert_eq!(
+        crate::storage::collaboration::expanded_length(&compressed(&base), limit).unwrap(),
+        None
+    );
+    let doc = LoroDoc::new();
+    doc.get_text("t").insert_utf16(0, "x").unwrap();
+    doc.commit();
+    let budget = Budget::new(limit, DEFAULT_EXPANSION);
+    let sequencer = sequencer_with_base(base, doc.oplog_vv(), budget.clone());
+
+    let error = sequencer
+        .projection()
+        .await
+        .expect_err("too large to build");
+    assert!(
+        matches!(error, SequencerError::Unreadable(_)),
+        "got {error:?}"
+    );
+    assert_eq!(budget.used(), 0);
+    let joined = sequencer
+        .join(
+            1,
+            SubscriberClass::Editor,
+            "account:reader",
+            subscriber(),
+            None,
+        )
+        .await;
+    assert!(matches!(joined, Err(SequencerError::Unreadable(_))));
+    assert_eq!(budget.used(), 0);
 }
 
 // -- The deployment-wide pending-source bound -----------------------------

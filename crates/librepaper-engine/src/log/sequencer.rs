@@ -39,6 +39,7 @@ use uuid::Uuid;
 use super::budget::{estimate, Budget, Busy, Reservation};
 use super::frame;
 use crate::storage::blob::BlobStore;
+use crate::storage::collaboration;
 use crate::storage::outgoing::{Outgoing, Sender};
 use crate::storage::postgres::{self, Authority, FlushRow, PostgresCatalog};
 pub use librepaper_base::config::budget::{
@@ -775,15 +776,14 @@ pub trait LogCatalog: Send + Sync {
         reservation: Uuid,
         reserved_bytes: i64,
     ) -> BoxFuture<'a, postgres::Result<i64>>;
-    /// The compaction base, read through the object store (§4.3). Returns a
-    /// plain string error because that is all any caller here does with it.
-    /// The base expands in memory while it is being sent, and the budget is
-    /// what bounds that expansion.
-    fn read_base(
+    /// The compaction base, read through the object store (§4.3), still
+    /// compressed: the caller measures what it expands to and reserves that
+    /// before expanding it. Returns a plain string error because that is all
+    /// any caller here does with it.
+    fn read_encoded_base(
         &self,
         document_id: Uuid,
         blobs: Arc<dyn BlobStore>,
-        expanded_limit: u64,
     ) -> BoxFuture<'_, std::result::Result<Vec<u8>, String>>;
     /// §8.4's two compaction triggers, as rows and as bytes.
     ///
@@ -886,17 +886,16 @@ impl LogCatalog for PostgresCatalog {
         Box::pin(self.insert_log_row_reserved(tx, document_id, row, reservation, reserved_bytes))
     }
 
-    fn read_base(
+    fn read_encoded_base(
         &self,
         document_id: Uuid,
         blobs: Arc<dyn BlobStore>,
-        expanded_limit: u64,
     ) -> BoxFuture<'_, std::result::Result<Vec<u8>, String>> {
         // `CollaborationStorage` wants an owned `Arc<PostgresCatalog>`.
         // Cloning one is cheap: the pool inside is itself reference counted.
         Box::pin(async move {
             crate::storage::collaboration::CollaborationStorage::new(Arc::new(self.clone()), blobs)
-                .read_document_base(document_id, expanded_limit)
+                .read_encoded_base(document_id)
                 .await
                 .map_err(|error| error.to_string())
         })
@@ -2104,12 +2103,23 @@ impl Sequencer {
         } else {
             let estimate =
                 super::budget::estimate(base_bytes, super::budget::BUILD_TRANSIENT_EXPANSION);
-            let transient_reservation = self
+            let mut transient_reservation = self
                 .budget
                 .reserve(estimate, RESERVE_PATIENCE)
                 .await
                 .map_err(|Busy| SequencerError::Busy)?;
-            let base_result = self.read_base(transient_reservation.bytes()).await?;
+            let (encoded, expanded) = self.read_base().await?;
+            if expanded > transient_reservation.bytes() {
+                // Released before asking for more, so that two readers never
+                // wait on each other's smaller reservation.
+                drop(transient_reservation);
+                transient_reservation = self
+                    .budget
+                    .reserve(expanded, RESERVE_PATIENCE)
+                    .await
+                    .map_err(|Busy| SequencerError::Busy)?;
+            }
+            let base_result = expand_base(&encoded, expanded)?;
             drop(transient_reservation);
             Some(base_result)
         };
@@ -2671,7 +2681,7 @@ impl Sequencer {
     async fn build(&self, inner: &mut Inner) -> Result<Cache> {
         let build_started = Instant::now();
         let estimate = inner.resident_estimate(self.budget.expansion());
-        let reservation = self
+        let mut reservation = self
             .budget
             .reserve(estimate, RESERVE_PATIENCE)
             .await
@@ -2687,16 +2697,41 @@ impl Sequencer {
             inner.log_bytes().saturating_add(inner.buffer_bytes as u64),
             super::budget::BUILD_TRANSIENT_EXPANSION,
         );
-        let transient_reservation = self
+        let mut transient_reservation = self
             .budget
             .reserve(transient_estimate, RESERVE_PATIENCE)
             .await
             .map_err(|Busy| SequencerError::Busy)?;
         let base = if inner.has_base {
-            Some(
-                self.read_base(reservation.bytes() + transient_reservation.bytes())
-                    .await?,
-            )
+            let (encoded, expanded) = self.read_base().await?;
+            // The estimates above were taken from the compressed base, and
+            // cover it at ordinary ratios. Text that compresses better than
+            // that is charged from its measured length instead: once for the
+            // cached copy, twice more while it is built. Both are capped, so
+            // that a base that fits the budget can always be built.
+            if expanded > reservation.bytes() {
+                let limit = self.budget.limit();
+                let resident = expanded
+                    .min(limit / 2)
+                    .min(limit.saturating_sub(transient_reservation.bytes()))
+                    .max(reservation.bytes());
+                let transient = expanded
+                    .saturating_mul(2)
+                    .min(limit.saturating_sub(resident))
+                    .max(transient_reservation.bytes());
+                // Released first and retaken in one step: a builder that held
+                // one share while waiting for another could stall a second
+                // builder doing the same.
+                drop(reservation);
+                drop(transient_reservation);
+                reservation = self
+                    .budget
+                    .reserve(resident.saturating_add(transient), RESERVE_PATIENCE)
+                    .await
+                    .map_err(|Busy| SequencerError::Busy)?;
+                transient_reservation = reservation.split_off(transient);
+            }
+            Some(expand_base(&encoded, expanded)?)
         } else {
             None
         };
@@ -3020,12 +3055,30 @@ impl Sequencer {
         }
     }
 
-    async fn read_base(&self, expanded_limit: u64) -> Result<Vec<u8>> {
-        self.catalog
-            .read_base(self.document_id, self.blobs.clone(), expanded_limit)
+    /// The compressed base and the length it expands to, measured without
+    /// expanding it. A base larger than the whole memory budget is refused
+    /// here. It is not marked on the document, so a deployment given more
+    /// memory reads it again.
+    async fn read_base(&self) -> Result<(Vec<u8>, u64)> {
+        let encoded = self
+            .catalog
+            .read_encoded_base(self.document_id, self.blobs.clone())
             .await
-            .map_err(SequencerError::Loro)
+            .map_err(SequencerError::Loro)?;
+        let expanded = collaboration::expanded_length(&encoded, self.budget.limit())
+            .map_err(|error| SequencerError::Loro(error.to_string()))?
+            .ok_or_else(|| {
+                SequencerError::Unreadable(
+                    "it is larger than this deployment's whole memory budget".into(),
+                )
+            })?;
+        Ok((encoded, expanded))
     }
+}
+
+fn expand_base(encoded: &[u8], expanded: u64) -> Result<Vec<u8>> {
+    collaboration::decompress(encoded, expanded)
+        .map_err(|error| SequencerError::Loro(error.to_string()))
 }
 
 /// Both of a sequencer's locks, held for the whole of §8.4 step 5. See
