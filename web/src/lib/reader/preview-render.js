@@ -349,10 +349,12 @@ export function createPreviewRenderer({
       let rendered;
       const title = await heading(source);
       if (manual ? abandoned() : facts().disposed) return;
-      /** @type {{ manual?: boolean, format?: string, warmLatexml?: boolean }} */
+      /** @type {{ manual?: boolean, format?: string, warmLatexml?: boolean, provisional?: boolean }} */
       const options = { ...(manual ? { manual: true } : {}) };
       if (htmlPreview) options.format = "html";
       if (htmlPreview && format === "latex" && !manual) options.warmLatexml = true;
+      // This render can be redone, so a Quarto page need not wait for Q2.
+      if (format === "quarto") options.provisional = true;
       // Run code is a switch that is off whenever a document opens and is
       // never stored. While it is off, a format set to this computer is
       // drawn by this browser's own renderer, and a document never runs on
@@ -505,8 +507,20 @@ export function createPreviewRenderer({
           prose = { key: proseKey(start), tree: proseTree(source), page: done.page, identity, projectDigest: capturedProjectDigest };
           patchedSource = -1;
         }
-        show(done, { identity, capturedProjectDigest, capturedSource: publicationSource, main: source.main });
-        if (rendered.ok !== false) keep(slot, source.main, done, identity);
+        // A provisional page stands in while Q2 loads. It is not kept, and it
+        // has no identity, so nothing reuses it for an export.
+        const waiting = rendered.provisional;
+        show(done, { identity: waiting ? "" : identity, capturedProjectDigest, capturedSource: publicationSource, main: source.main });
+        const finish = () => { if (rendered.ok !== false) keep(slot, source.main, done, identity); };
+        if (!waiting) finish();
+        else void waiting.then((ready) => {
+          const at = facts();
+          // Only while this page is still the one in the frame.
+          if (!coordinator.isCommitted(ticket) || !viewCurrent(at) || capturedNavigation !== at.navigation
+              || capturedMain !== tree().main) return;
+          if (ready) repaint();
+          else finish();
+        });
         // SyncTeX is navigation metadata, not part of the rendered page.
         // Large maps can take long enough to decompress and index that
         // awaiting them here left a finished PDF behind the placeholder.
