@@ -752,6 +752,39 @@ async function benchmark(page) {
   }
 }
 
+// Quarto draws a dash and its spaces as one unit. LaTeX and Typst map each
+// dash, so this projection is written out by hand as theirs would be.
+async function glyphDeletion(page) {
+  const result = await page.evaluate(() => {
+    const host = document.createElement("main");
+    document.body.append(host);
+    let source = "A---x---B\n", locked;
+    const pane = window.surface(host, {
+      source, format: "latex",
+      onEdit({ from, to, insert }) { source = source.slice(0, from) + insert + source.slice(to); return true; },
+      onSelfLock(offset) { locked = offset; },
+    });
+    const doc = new DOMParser().parseFromString("<p>A\u2014x\u2014B</p>", "text/html");
+    const file = "main.tex";
+    const literal = (start, from) => ({ start, end: start + 1, file, from, to: from + 1, origin: "literal", editable: true });
+    const dash = (start, from) => {
+      const range = { file, from, to: from + 3 };
+      return { start, end: start + 1, ...range, origin: "transformed", editable: false, jump: range,
+        glyphEdit: { ...range, insert: "", expected: "---", rendered: "\u2014" } };
+    };
+    pane.reconcile(doc, new Map([[doc.querySelector("p").firstChild,
+      [literal(0, 0), dash(1, 1), literal(2, 4), dash(3, 5), literal(4, 8)]]]), { main: file, active: file, texts: { [file]: source } });
+    const inserted = pane.edit(1, 1, "word");
+    pane.selectSource(source.indexOf("B"));
+    const event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true });
+    pane.view.someProp("handleKeyDown", handle => handle(pane.view, event));
+    pane.view.destroy();
+    host.remove();
+    return { inserted, source, locked };
+  });
+  // The dash before the caret goes, not the equal one now at its old offset.
+  assert.deepEqual(result, { inserted: true, source: "wordA---xB\n", locked: "wordA---x".length });
+}
 async function stress(page, exercise) {
   const title = "Stress heading";
   const paragraph = "Editable target.";
@@ -1243,13 +1276,13 @@ export async function checkQ2Visual(page, mode) {
   page.setDefaultTimeout(8_000);
   if (mode === "stress") {
     const failures = [];
-    const exercises = ["heading", "history", "peer", "locked-input", "title"];
+    const exercises = ["heading", "history", "peer", "locked-input", "glyph", "title"];
     const selected = process.env.LIBREPAPER_Q2_STRESS_CASE;
     assert.ok(selected === undefined || exercises.includes(selected),
-      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, locked-input, or title");
+      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, locked-input, glyph, or title");
     for (const exercise of selected === undefined ? exercises : [selected]) {
       try {
-        await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : () => stress(page, exercise));
+        await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : exercise === "glyph" ? glyphDeletion : () => stress(page, exercise));
       } catch (error) {
         failures.push(error);
       }

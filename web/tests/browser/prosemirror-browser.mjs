@@ -30,10 +30,11 @@ const pageSource = [
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `import { compilerPage, installArtifactScope } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/engine.js"))};`,
+  `import { surface } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/surface.js"))};`,
   `import { q2Draft } from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/q2.js"))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current;`,
-  `Object.assign(window, { compilerPage, q2Draft, installArtifactScope });`,
+  `Object.assign(window, { compilerPage, q2Draft, installArtifactScope, surface });`,
   `window.mountCustomPaper = async (format, source, keys = "default", extraProps = {}) => {
     if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
     const host = document.createElement("main"); document.body.append(host);
