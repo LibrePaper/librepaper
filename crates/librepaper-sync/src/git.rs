@@ -169,10 +169,12 @@ fn path_collides(path: &[u8], paths: &BTreeSet<Vec<u8>>) -> bool {
         .is_some_and(|other| other.starts_with(&descendants))
 }
 
-/// A git work tree, addressed by its top-level directory.
+/// A git work tree, addressed by its top-level directory, or a bare
+/// repository, addressed by its own.
 #[derive(Clone, Debug)]
 pub(crate) struct Git {
     dir: PathBuf,
+    bare: bool,
 }
 
 impl Git {
@@ -180,6 +182,15 @@ impl Git {
     pub(crate) fn at(dir: &Path) -> Git {
         Git {
             dir: dir.to_path_buf(),
+            bare: false,
+        }
+    }
+
+    /// The bare repository at `dir`.
+    pub(crate) fn bare(dir: &Path) -> Git {
+        Git {
+            dir: dir.to_path_buf(),
+            bare: true,
         }
     }
 
@@ -223,7 +234,13 @@ impl Git {
         let mut command = Command::new("git");
         // The caller's variables come after the scrub, so they win.
         git_env::scrub(&mut command, true);
-        command.arg("-C").arg(&self.dir).args(args);
+        command.arg("-C").arg(&self.dir);
+        if self.bare {
+            // Named outright: `safe.bareRepository=explicit` forbids git to
+            // take a bare repository it only happens to stand in.
+            command.arg("--git-dir=.");
+        }
+        command.args(args);
         for (name, value) in env {
             command.env(name, value);
         }
@@ -383,6 +400,40 @@ impl Git {
     }
 
     pub(crate) fn unset_librepaper(&self, paths: &[String]) -> Result<BTreeSet<String>, Error> {
+        self.unset(&["check-attr", "librepaper", "--stdin", "-z"], paths, &[])
+    }
+
+    /// Of `paths`, those the attributes in `commit` itself mark `-librepaper`.
+    /// A bare repository has no files to read attributes from, so they come
+    /// from a scratch index.
+    pub(crate) fn unset_librepaper_in(
+        &self,
+        commit: &str,
+        paths: &[String],
+    ) -> Result<BTreeSet<String>, Error> {
+        let scratch =
+            tempfile::tempdir().map_err(|error| Error::io(&std::env::temp_dir(), error))?;
+        let index = scratch.path().join("index").to_string_lossy().into_owned();
+        // Some versions of git read a bare repository's attributes from its
+        // HEAD, or from where the environment points, so the commit is named.
+        let env = [
+            ("GIT_INDEX_FILE", index.as_str()),
+            ("GIT_ATTR_SOURCE", commit),
+        ];
+        self.run(&["read-tree", commit], None, &env)?;
+        self.unset(
+            &["check-attr", "--cached", "librepaper", "--stdin", "-z"],
+            paths,
+            &env,
+        )
+    }
+
+    fn unset(
+        &self,
+        args: &[&str],
+        paths: &[String],
+        env: &[(&str, &str)],
+    ) -> Result<BTreeSet<String>, Error> {
         if paths.is_empty() {
             return Ok(BTreeSet::new());
         }
@@ -391,11 +442,7 @@ impl Git {
             input.extend_from_slice(path.as_bytes());
             input.push(0);
         }
-        let out = self.run(
-            &["check-attr", "librepaper", "--stdin", "-z"],
-            Some(&input),
-            &[],
-        )?;
+        let out = self.run(args, Some(&input), env)?;
         // Each answer is the path, the attribute and its value, NUL after each.
         let mut fields = out.split(|byte| *byte == 0);
         let mut unset = BTreeSet::new();

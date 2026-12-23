@@ -1,6 +1,7 @@
 /**
  * What the orchestrator does with a row unless the user chooses otherwise.
  * A conflict is skipped until someone picks a side; a blocked row never moves.
+ * A combined row, changed on both sides in different places, moves either way.
  * @type {Readonly<Record<string, import("./contract.js").SyncAction | null>>}
  */
 export const DEFAULT_ACTIONS = Object.freeze({
@@ -9,6 +10,7 @@ export const DEFAULT_ACTIONS = Object.freeze({
   deletedLocal: "deleteRemote",
   deletedRemote: "deleteLocal",
   conflict: "skip",
+  combined: "combined",
   blocked: null,
 });
 
@@ -107,6 +109,7 @@ function allows(row, action) {
     case "export": return !!row.local;
     case "deleteLocal": return !!row.local && !row.remote && !row.emptyTarget;
     case "deleteRemote": return !!row.remote && !row.local;
+    case "combined": return !!row.local && !!row.remote;
     default: return false;
   }
 }
@@ -118,6 +121,7 @@ export function isDeletion(action) {
 
 /** @param {SyncDirection | string} direction @param {string | null | undefined} action */
 function inDirection(direction, action) {
+  if (action === "combined") return direction === "toProject" || direction === "toTarget";
   if (direction === "toProject") return action === "import" || action === "deleteLocal";
   if (direction === "toTarget") return action === "export" || action === "deleteRemote";
   return false;

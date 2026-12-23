@@ -26,7 +26,7 @@
 {#snippet label(entry)}
   <Icon name={entry.icon ?? "file"} size={14} />
   <span class="path" data-tip-wait="long" data-tip={entry.path}>{entry.path}</span>
-  {#if entry.note}<span>{entry.note}</span>{/if}
+  {#if entry.note}<span class="note">{entry.note}</span>{/if}
 {/snippet}
 
 {#if entries.length}
@@ -52,6 +52,7 @@
 {/if}
 
 <style>
+  .note { flex: none; color: var(--panel-muted); }
   .file-list { display: grid; margin: var(--spacing) 0 0; padding: 0; list-style: none; font-size: var(--panel-meta-size); }
   li { display: flex; align-items: center; gap: var(--spacing); min-height: 30px; min-width: 0; }
   .file-open { display: flex; align-items: center; gap: var(--spacing); min-width: 0; overflow: hidden; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; }

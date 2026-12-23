@@ -1,7 +1,7 @@
 //! A project server that answers the read calls sync makes, from memory, and
 //! remembers what it was asked.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use librepaper_base::digest::Digest;
@@ -49,6 +49,15 @@ struct Data {
     after_push: Files,
     /// Answers to source changes, used before the default acceptance.
     script: VecDeque<Answer>,
+    /// Whether a source change is applied to the project as the server does,
+    /// rather than accepted with the outcome `after_push` holds.
+    applies: bool,
+    /// The answer each applied operation was given, for a request sent again.
+    receipts: BTreeMap<String, Value>,
+    /// How many of the next applied changes lose their answer.
+    lost: usize,
+    /// Who saved a version and why, where it is not the usual Bob.
+    signed: BTreeMap<i64, (String, String)>,
     /// The body of every source change that came in.
     posted: Vec<Value>,
     /// Whether an asset reply announces more bytes than any client accepts.
@@ -67,11 +76,27 @@ impl Default for Data {
             requests: Vec::new(),
             after_push: Files::new(),
             script: VecDeque::new(),
+            applies: false,
+            receipts: BTreeMap::new(),
+            lost: 0,
+            signed: BTreeMap::new(),
             posted: Vec::new(),
             oversize_asset: false,
             asset: None,
             before_asset_reply: None,
         }
+    }
+}
+
+impl Data {
+    /// Records a version of these files, which the project then holds.
+    fn save(&mut self, by: &str, reason: &str, files: Files) -> i64 {
+        let sequence = self.versions.last().map_or(1, |(sequence, _)| sequence + 1);
+        self.versions.push((sequence, files.clone()));
+        self.signed
+            .insert(sequence, (by.to_string(), reason.to_string()));
+        self.current = files;
+        sequence
     }
 }
 
@@ -117,6 +142,26 @@ impl Fake {
     /// The project as it stands.
     pub(crate) fn set_current(&self, files: Files) {
         self.data.lock().unwrap().current = files;
+    }
+
+    pub(crate) fn current(&self) -> Files {
+        self.data.lock().unwrap().current.clone()
+    }
+
+    /// The project as `by` saved it in a new version.
+    pub(crate) fn save_as(&self, by: &str, files: Files) {
+        self.data.lock().unwrap().save(by, "", files);
+    }
+
+    /// From now on a source change is applied to the project, or refused when
+    /// a file is not as the change expects it.
+    pub(crate) fn apply_changes(&self) {
+        self.data.lock().unwrap().applies = true;
+    }
+
+    /// Applies the next source change but loses the answer on its way back.
+    pub(crate) fn lose_answer(&self) {
+        self.data.lock().unwrap().lost += 1;
     }
 
     /// What the project holds once a source change is accepted. The change
@@ -201,6 +246,95 @@ fn query<'a>(target: &'a str, key: &str) -> Option<&'a str> {
         .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='))
 }
 
+/// Applies a source change whole or refuses it whole, as the server does. A
+/// request that was applied before gets its first answer again.
+fn apply(data: &mut Data, body: &Value) -> (u16, Value) {
+    let operation = body["operation"].as_str().unwrap_or_default().to_string();
+    let receipt = match data.receipts.get(&operation) {
+        Some(receipt) => receipt.clone(),
+        None => {
+            let files = match changed(&data.current, &body["change"]) {
+                Ok(files) => files,
+                Err(paths) => return (409, json!({"reason": "changed", "paths": paths})),
+            };
+            let sequence = data.save("Bob", "push", files);
+            let sha = format!("sha-{sequence}");
+            let receipt = json!({"label": {"sha": sha, "sequence": sequence}});
+            data.receipts.insert(operation, receipt.clone());
+            receipt
+        }
+    };
+    if data.lost > 0 {
+        data.lost -= 1;
+        return (502, json!({"error": "the answer was lost"}));
+    }
+    (200, receipt)
+}
+
+/// The text files after `change`, or every path that is not as it expects.
+fn changed(current: &Files, change: &Value) -> Result<Files, BTreeSet<String>> {
+    let list = |key: &str| change[key].as_array().cloned().unwrap_or_default();
+    let text = |value: &Value, key: &str| value[key].as_str().unwrap_or_default().to_string();
+    let is = |path: &str, hash: &Value| {
+        let found = current
+            .get(path)
+            .map(|body| Digest::of(body.as_bytes()).to_hex());
+        found.is_some() && found.as_deref() == hash.as_str()
+    };
+    let mut files = current.clone();
+    let mut moved = BTreeSet::new();
+    for dependency in list("dependencies") {
+        let path = text(&dependency, "path");
+        if !is(&path, &dependency["file_hash"]) {
+            moved.insert(path);
+        }
+    }
+    // The last patch first, so the offsets of the others still hold.
+    for patch in list("patches").iter().rev() {
+        let path = text(patch, "path");
+        let start = patch["start"].as_u64().unwrap_or(0) as usize;
+        let end = patch["end"].as_u64().unwrap_or(0) as usize;
+        let fits = files.get_mut(&path).is_some_and(|body| {
+            let fits = body.get(start..end) == patch["exact"].as_str();
+            if fits {
+                body.replace_range(start..end, &text(patch, "replacement"));
+            }
+            fits
+        });
+        if !fits {
+            moved.insert(path);
+        }
+    }
+    for file in list("delete") {
+        let path = text(&file, "path");
+        if !is(&path, &file["expect"]) || files.remove(&path).is_none() {
+            moved.insert(path);
+        }
+    }
+    for file in list("rename_checked") {
+        let (from, to) = (text(&file, "from"), text(&file, "to"));
+        match files.remove(&from) {
+            Some(body) if is(&from, &file["expect"]) && !files.contains_key(&to) => {
+                files.insert(to, body);
+            }
+            _ => {
+                moved.insert(from);
+            }
+        }
+    }
+    for file in list("create") {
+        let path = text(&file, "path");
+        if files.insert(path.clone(), text(&file, "text")).is_some() {
+            moved.insert(path);
+        }
+    }
+    if moved.is_empty() {
+        Ok(files)
+    } else {
+        Err(moved)
+    }
+}
+
 /// The answer to one request, or `None` to close the connection without one.
 fn reply(
     data: &mut Data,
@@ -211,13 +345,16 @@ fn reply(
 ) -> Option<(u16, Value)> {
     let path = target.split('?').next().unwrap_or("");
     if method == "POST" && path.ends_with("/source-change") {
-        data.posted
-            .push(serde_json::from_slice(sent).unwrap_or(Value::Null));
+        let body: Value = serde_json::from_slice(sent).unwrap_or(Value::Null);
+        data.posted.push(body.clone());
         if let Some(answer) = data.script.pop_front() {
             return match answer {
                 Answer::Reply(status, body) => Some((status, body)),
                 Answer::Drop => None,
             };
+        }
+        if data.applies {
+            return Some(apply(data, &body));
         }
         let sequence = data.versions.last().map_or(1, |(sequence, _)| sequence + 1);
         data.versions.push((sequence, data.after_push.clone()));
@@ -241,7 +378,7 @@ fn reply(
             .strip_prefix("acct:")
             .and_then(|account| account.split_once(':').map(|(account, _)| account))
             .unwrap_or(principal);
-        return Some((200, json!({"id": account})));
+        return Some((200, json!({"id": account, "handle": "Dana"})));
     }
     if path.ends_with("/history/head") {
         let (Some(head), true) = (&data.head, data.head_check) else {
@@ -269,11 +406,13 @@ fn reply(
             .filter(|(sequence, _)| after.is_none_or(|after| *sequence < after))
             .take(limit)
             .map(|(sequence, _)| {
+                let signed = data.signed.get(sequence);
                 json!({
                     "sha": format!("sha-{sequence}"),
                     "sequence": sequence,
-                    "by": "Bob",
+                    "by": signed.map_or("Bob", |(by, _)| by.as_str()),
                     "label": format!("Version {sequence}"),
+                    "reason": signed.map_or("", |(_, reason)| reason.as_str()),
                 })
             })
             .collect();

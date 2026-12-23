@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createBranchAdapter } from "../../src/lib/sync/branch.js";
 import { createDropboxAdapter } from "../../src/lib/sync/dropbox.js";
 import { createFolderAdapter } from "../../src/lib/sync/folder.js";
 import { createGitAdapter } from "../../src/lib/sync/git.js";
@@ -411,4 +412,96 @@ test("Dropbox is connected once a folder is chosen and remembers it for each acc
   assert.deepEqual(shape(await sync.connect({ client })), [true, folder, "account"]);
   assert.deepEqual(shape(await sync.connect({ client: { ...client, accountId: "other" } })), [false, null, "other"]);
   assert.deepEqual(shape(sync.status()), [false, null, "other"]);
+});
+
+function memory() {
+  const values = new Map();
+  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+}
+
+function branchTransport() {
+  const calls = [];
+  const connected = { connected: true, signed_in: true, pending: false, url: "https://example.com/team/paper.git", branch: "main" };
+  const record = (name, result) => async (...args) => { calls.push([name, ...args]); return typeof result === "function" ? result(...args) : result; };
+  return {
+    calls,
+    transport: {
+      branchStatus: record("status", connected),
+      connectBranch: record("connect", (_project, { url, folder, branch } = {}) => (folder
+        ? { ...connected, local: true, url: "/home/me/papers/thesis", branch: branch ?? "main" }
+        : { ...connected, url: url ?? connected.url, branch: branch ?? "main" })),
+      listBranches: record("branches", { branches: ["main", "draft"], default: "main" }),
+      disconnectBranch: record("disconnect", { connected: false, pending: false }),
+      checkBranch: record("check", {
+        review_token: "token", empty_target: false,
+        rows: [
+          { path: "both.tex", kind: "combined", local: true, remote: true },
+          { path: "clash.tex", kind: "conflict", local: true, remote: true, choice_revision: "c1" },
+          { path: "other.tex", kind: "conflict", local: true, remote: true, choice_revision: "c2" },
+        ],
+      }),
+      readBranchFile: record("file", { oldText: "mine", newText: "theirs", mergedText: "both" }),
+      applyBranch: record("apply", { ...connected, pending: false }),
+      retryBranch: record("retry", connected),
+    },
+  };
+}
+
+test("the branch adapter names the repository and branch, and switches by connecting again", async () => {
+  const { transport, calls } = branchTransport();
+  const sync = createSync(createBranchAdapter({ project: "p", transport, storage: memory() }));
+  assert.equal((await sync.status()).root, "team/paper (main)");
+  const switched = await sync.connect({ url: "https://example.com/team/paper.git", branch: "draft" });
+  assert.equal(switched.root, "team/paper (draft)");
+  assert.deepEqual(calls.at(-1), ["connect", "p", { url: "https://example.com/team/paper.git", branch: "draft" }]);
+  await sync.connect({ url: "https://example.com/other.git" });
+  assert.deepEqual(calls.at(-1), ["connect", "p", { url: "https://example.com/other.git" }]);
+  assert.equal((await sync.disconnect()).root, undefined);
+});
+
+test("a folder connection is named by its folder, and connecting for a branch sends only the branch", async () => {
+  const { transport, calls } = branchTransport();
+  const sync = createSync(createBranchAdapter({ project: "p", transport, storage: memory() }));
+  assert.equal((await sync.connect({ folder: true })).root, "thesis (main)");
+  assert.deepEqual(calls.at(-1), ["connect", "p", { folder: true }]);
+  await sync.connect({ branch: "draft" });
+  assert.deepEqual(calls.at(-1), ["connect", "p", { branch: "draft" }]);
+});
+
+test("uncommitted files reach the review only when the check reports them", async () => {
+  const { transport } = branchTransport();
+  const check = transport.checkBranch;
+  const plain = await createSync(createBranchAdapter({ project: "p", transport, storage: memory() })).refresh();
+  assert.equal("uncommitted" in plain, false);
+  transport.checkBranch = async (project) => ({ ...(await check(project)), rows: [], uncommitted: ["draft.md"] });
+  const review = await createSync(createBranchAdapter({ project: "p", transport, storage: memory() })).refresh();
+  assert.deepEqual(review.uncommitted, ["draft.md"]);
+});
+
+test("the branch adapter maps choice revisions, reads both sides and leaves unchosen conflicts", async () => {
+  const { transport, calls } = branchTransport();
+  const sync = createSync(createBranchAdapter({ project: "p", transport, storage: memory() }));
+  const review = await sync.refresh();
+  assert.deepEqual(review.rows.map(({ path, kind, choiceRevision }) => [path, kind, choiceRevision]), [
+    ["both.tex", "combined", undefined], ["clash.tex", "conflict", "c1"], ["other.tex", "conflict", "c2"],
+  ]);
+  assert.deepEqual(await sync.read("both.tex", review.revision), { old: "mine", new: "theirs" });
+
+  sync.chooseConflict(review, "remote", "clash.tex");
+  // The message goes with a pull and with a push alike.
+  await sync.apply(sync.plan("toProject", { message: "Pull it" }));
+  assert.deepEqual(calls.at(-1), ["apply", "p", ["both.tex", "clash.tex"], "toProject", "token", "Pull it", [], ["other.tex"]]);
+  await sync.refresh();
+  await sync.apply(sync.plan("toTarget", { message: "Push it" }));
+  assert.deepEqual(calls.at(-1), ["apply", "p", ["both.tex"], "toTarget", "token", "Push it", [], ["clash.tex", "other.tex"]]);
+  assert.equal(typeof createBranchAdapter({ project: "p", transport }).readIgnore, "undefined");
+});
+
+test("the branch adapter retries a pending transfer by id and lists branches", async () => {
+  const { transport, calls } = branchTransport();
+  const adapter = createBranchAdapter({ project: "p", transport, storage: memory() });
+  assert.equal(adapter.recover, true);
+  await createSync(adapter).retry("pending-1");
+  assert.deepEqual(calls.at(-1), ["retry", "p", "pending-1"]);
+  assert.deepEqual((await adapter.branches()).branches, ["main", "draft"]);
 });

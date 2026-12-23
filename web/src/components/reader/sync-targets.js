@@ -1,15 +1,18 @@
 import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
 import { createDropboxAdapter } from "../../lib/sync/dropbox.js";
+import { createBranchAdapter } from "../../lib/sync/branch.js";
 import { createFolderAdapter } from "../../lib/sync/folder.js";
 import { m } from "../../lib/paraglide/messages.js";
+import BranchConnection from "./BranchConnection.svelte";
 import DropboxConnection from "./DropboxConnection.svelte";
 import FolderConnection from "./FolderConnection.svelte";
 import GitWeb from "./git/GitWeb.svelte";
 
-// The three places a project syncs with, in the order the picker lists them.
-// Git has a panel of its own; the other two share SyncFiles.svelte.
+// The places a project syncs with, in the order the picker lists them. Git has
+// a panel of its own; the others share SyncFiles.svelte.
 
 /** @typedef {{
+ *   name?: () => string,
  *   changed: () => string,
  *   push: (inputs: {count: number}) => string,
  *   deleteThere: (inputs: {count: number}) => string,
@@ -62,6 +65,21 @@ function explainFolder(failure) {
   }
 }
 
+/** The folder's reasons, plus the ones only a branch has. @param {any} failure @returns {Explanation | null} */
+function explainBranch(failure) {
+  switch (failure?.body?.reason) {
+    case "folder-empty": return { message: m.branchsync_empty_target() };
+    case "dirty": return { message: m.gitactions_dirty_refusal(), paths: failure.body.paths };
+    case "not-repository": return { message: m.branchsync_not_repository() };
+    case "detached": return { message: m.branchsync_detached() };
+    case "worktree-refused": return { message: m.branchsync_worktree_refused() };
+    case "push-refused": return { message: m.branchsync_push_refused() };
+    case "branch-missing": return { message: m.branchsync_branch_missing() };
+    case "remote-not-allowed": return { message: m.branchsync_remote_not_allowed() };
+    default: return explainFolder(failure);
+  }
+}
+
 /** @param {any} failure @returns {Explanation | null} */
 function explainDropbox(failure) {
   switch (failure?.tag) {
@@ -75,6 +93,23 @@ function explainDropbox(failure) {
 /** @type {(GitTarget | FileTarget)[]} */
 export const syncTargets = [
   { id: "git", name: m.panels_git, available: () => true, component: GitWeb },
+  {
+    id: "branch",
+    name: m.branchsync_title,
+    available: ({ desktop }) => desktop,
+    createAdapter: createBranchAdapter,
+    connection: BranchConnection,
+    explain: explainBranch,
+    labels: {
+      name: m.panels_git,
+      changed: m.sync_changed_git,
+      push: m.sync_push_git,
+      deleteThere: m.gitsync_delete_repository,
+      version: m.gitactivity_label_pulled,
+      diff: m.gitfileworkspace_repository,
+      empty: m.branchsync_empty_target,
+    },
+  },
   {
     id: "folder",
     name: m.localfolder_title,

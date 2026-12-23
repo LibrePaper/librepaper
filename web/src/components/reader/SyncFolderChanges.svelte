@@ -35,7 +35,8 @@
   function fileEntry(row) {
     const change = row.action.startsWith("delete") ? "deleted" : row.local && row.remote ? "modified" : "added";
     const asset = row.local?.kind === "asset" || row.remote?.kind === "asset";
-    return { path: row.path, change, icon: asset ? "image" : "file", failed: failedPath === row.path };
+    const note = row.kind === "combined" ? m.branchsync_combined() : undefined;
+    return { path: row.path, change, icon: asset ? "image" : "file", note, failed: failedPath === row.path };
   }
   const openRow = (path) => onDiff?.(rows.find((row) => row.path === path));
   const blockedEntries = $derived(blocked.map((row) => ({ path: row.path, icon: "triangle-alert", note: m.dropbox_blocked_label() })));
