@@ -27,5 +27,9 @@ anonymous_comments = true
 [admin]
 github_ids = [987057] # the demo operator; put your own numeric GitHub ID here
 
+# The public app key. Dropbox must list http://localhost:8081/dropbox-callback.html.
+[dropbox]
+app_key = "8tedlao4z1bvbfa"
+
 [demo]
 simulate_activity_days = 21
