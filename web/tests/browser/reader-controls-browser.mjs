@@ -42,6 +42,7 @@ export function openRoom(slug, {onMessage, onConnected}) {
 writeFileSync(entry, `
 import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
 window.testErrors = [];
+${compilerVisual.setup}
 window.addEventListener('error', event => window.testErrors.push(event.message));
 globalThis.WebSocket = class { constructor(){ queueMicrotask(() => this.onopen?.()); } send(){} close(){} };
 globalThis.fetch = async (url) => {
@@ -61,7 +62,7 @@ mount(Reader, {target:document.body});
 let serverHttp;
 before(async () => {
   await build({
-    configFile: false, define: { ...KATEX_DEFINE, ...compilerVisual.define }, root: join(root, "web"), resolve: { alias: loroAlias },
+    configFile: false, define: { ...KATEX_DEFINE }, root: join(root, "web"), resolve: { alias: loroAlias },
     plugins: [tailwindcss(), svelte(), { name: "mock-room", enforce: "pre", resolveId(id) { if (id === "../lib/room.js" || id === "../room.js" || id.endsWith("/src/lib/room.js")) return room; } }],
     build: { outDir: out, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "check.js" } }, logLevel: "error",
   });

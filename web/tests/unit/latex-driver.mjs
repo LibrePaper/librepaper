@@ -118,7 +118,12 @@ const body = JSON.stringify({
 auth.inject({ digest: digest(body) });
 const base = "https://mirror.example/latex/";
 const root = "/assets/oxide-0123456789abcdef";
-const oxide = { root, worker: "local.js", files: { "local.js": file(root + "/local.js") } };
+const { url: _, ...compilerFile } = file("");
+const oxide = { root, worker: "local.js", files: { "local.js": file(root + "/local.js"), "latexml.wasm": { ...compilerFile, module: "latexml" } } };
+// The page learns where the compiler is; the build pinned its size and digest,
+// and the address carries that digest.
+const compilerAddress = `https://mirror.example/wasm/${compilerFile.sha256}/latexml.wasm`;
+globalThis.LIBREPAPER_MODULES = { latexml: compilerAddress };
 globalThis.location = new URL("https://app.example/editor/");
 const reads = [];
 globalThis.fetch = async (url) => {
@@ -148,6 +153,7 @@ for (const local of [true, false]) {
 assert.notEqual(keys[0], keys[1]);
 assert.equal(keys[1], "latexml");
 assert.ok(reads.includes("https://app.example" + root + "/local.js"));
+assert.ok(reads.includes(compilerAddress));
 assert.ok(reads.includes(base + "tex/index"));
 assert.ok(reads.includes(base + "stock.js"));
 auth.reset();

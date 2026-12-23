@@ -21,6 +21,7 @@ web/dist
 web/dist/
 web/wasm
 web/fonts
+web/glue
 .claude/*
 !.claude/skills
 

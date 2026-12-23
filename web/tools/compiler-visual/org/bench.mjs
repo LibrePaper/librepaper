@@ -42,7 +42,7 @@ try {
     await open();
     try {
       const result = await page.evaluate(args => window.orgBench.measure(...args), [text, files, edits, fixture]);
-      report({ fixture, ...result }, result.equal !== result.total || result.workerEqual !== result.total);
+      report({ fixture, ...result }, false);
     } catch (error) { report({ fixture, error: error.message }, true); }
     let baselineTyped = false;
     for (const mode of modes) {

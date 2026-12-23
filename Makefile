@@ -3,8 +3,8 @@
 # The application crate provides the server and CLI. The web app in web/ is
 # Svelte, bundled by Vite and installed by Bun. The binary embeds the web build
 # (from web/dist) and serves it. Browser WASM renderers are separate pinned
-# inputs fetched into web/wasm and web/fonts and published to the asset mirror
-# for browsers.
+# inputs fetched into web/wasm, web/fonts and web/glue and published to the asset
+# mirror for browsers (web/glue is not on the mirror).
 
 # Recipes see every make variable in their environment.
 export
@@ -30,6 +30,14 @@ HARPER  := web/wasm/harper.wasm
 PAGE    := web/wasm/page.wasm
 TEXYON  := web/wasm/texyon.wasm
 TEXYON_PACK := web/wasm/texyon-pack.tar.gz
+# The Visual compilers' files, fetched like the rest. Preview and Visual share one
+# compiler file per format. Quarto comes from wasm-upstream; the LaTeXML files come from
+# their own small release of wasm-latex, apart from the LaTeX release.
+QUARTO  := web/wasm/quarto.wasm
+LATEXML := web/wasm/latexml.wasm
+# The glue is the JavaScript and CSS around the Visual compilers: the web build reads
+# it from web/glue, and it is not on the asset mirror.
+GLUE    := web/glue/quarto.js web/glue/latexml-glue.json
 # The pages. web/dist is entirely a build output, so it is an input to
 # nothing: what the pages are built from lives in web/src and web/public.
 SHELL_OUT := web/dist/index.html
@@ -42,7 +50,7 @@ LCM_DIR := web/vendor/loro-codemirror
 LCM     := $(LCM_DIR)/index.ts $(LCM_DIR)/sync.ts $(LCM_DIR)/undo.ts \
            $(LCM_DIR)/awareness.ts $(LCM_DIR)/ephemeral.ts $(LCM_DIR)/utils.ts
 # Everything tools/assets/pins.mjs fetch writes; see the pinned inputs section below.
-PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(LCM)
+PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(QUARTO) $(LATEXML) $(GLUE) $(LCM)
 # web/src/site is deliberately not in this list. The marketing page and the
 # docs chrome are built by vite.site.config.js into docs/_site, which the
 # binary does not embed, and no page under web/pages reaches them. Counting
@@ -50,11 +58,12 @@ PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(H
 # rewrites every file in web/dist, which build.rs watches -- so editing the
 # landing page recompiled the whole crate. The site builds on its own: see the
 # site target at the bottom of this file.
+# What the web build reads: its tooling, the q2 sources, the glue, and the two
+# Visual modules whose digests name the directories it stages. Nothing is compiled
+# here; the Visual compilers are release files.
 WEB_BUILD := web/bun.lock web/tools/vendor-katex.mjs web/tools/vendor-mermaid.mjs web/tools/compress-shell.mjs web/tests/unit/vocabulary.js
-WEB_BUILD += $(addprefix web/tools/compiler-visual/,vite.mjs prepare.mjs build.sh stage.sh wasm-probe.rs THIRD_PARTY_NOTICES.md oxide-THIRD_PARTY_NOTICES.md q2-THIRD_PARTY_NOTICES.md oxide/oxide.ref oxide/assets.mjs) \
-             $(wildcard web/tools/compiler-visual/LICENSES/* web/tools/compiler-visual/LICENSES/typst/* web/tools/compiler-visual/LICENSES/oxide/* web/tools/compiler-visual/LICENSES/q2/*) \
-             $(wildcard web/tools/compiler-visual/markdown/* web/tools/compiler-visual/typst/* web/tools/compiler-visual/citations/* web/tools/compiler-visual/org/observer.patch web/tools/compiler-visual/oxide/wasm/* web/tools/compiler-visual/oxide/latexml-provenance/src/*)
-WEB_BUILD += $(wildcard web/tools/q2/*)
+WEB_BUILD += web/tools/compiler-visual/vite.mjs web/tools/compiler-visual/assets.mjs \
+             $(filter-out %.md,$(wildcard web/tools/q2/*)) $(GLUE) $(LATEXML) $(QUARTO)
 WEB     := $(shell find web/src web/public web/messages web/project.inlang -type f -not -path 'web/src/site/*' -not -path 'web/src/lib/paraglide/*') $(wildcard web/pages/*.html web/package.json web/vite.config.js web/vite.frame.config.js) $(WEB_BUILD)
 SOURCES := $(shell find crates -type f -not -path '*/target/*') $(shell find docs/examples -type f) Cargo.toml Cargo.lock .cargo/config.toml assets.lock
 
@@ -340,8 +349,8 @@ $(SHELL_OUT): $(WEB) $(LCM)
 
 # --- the pinned inputs -----------------------------------------------------
 #
-# The browser wasm renderers (assets.lock) and the loro-codemirror binding
-# (web/loro-codemirror.lock) are fetched, not built or vendored, and verified
+# The browser wasm renderers and the Visual glue (assets.lock) and the
+# loro-codemirror binding (web/loro-codemirror.lock) are fetched, not built or vendored, and verified
 # against their locks; tools/assets/pins.mjs owns fetching and moving them. Files already
 # correct are left alone, so running it on every build is cheap. `pins` is the
 # internal step. The files themselves depend on it order-only: a clean checkout

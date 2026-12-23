@@ -1,21 +1,8 @@
 # Q2 browser experiments
 
-Production `vite build` always ships the patched Q2 Visual worker. In a clean checkout it builds the package into ignored `web/wasm/q2/` from the verified source archive and [provenance patch](q2-text-provenance.patch), then records a manifest containing source, patch, build-script and output checksums. Existing conventional packages are rebuilt when that manifest is stale. CI can instead download the `web/wasm/q2` artifact produced by the visual-compilers workflow.
+Production `vite build` ships the patched Q2 Visual worker. Its Quarto module is a fetched, pinned file from [LibrePaper/wasm-upstream](https://github.com/LibrePaper/wasm-upstream), at `web/wasm/quarto.wasm`, with the JS glue at `web/glue/quarto.js`. Run `node tools/assets/pins.mjs fetch` from the repository root to fetch them. The worker script and the CSL bridge stay in the app. The page passes the module address to the worker; the harnesses here serve the module beside the glue.
 
-`Q2_ROOT` supplies the patched prebuilt package. It must contain the JS glue and WASM under `pkg/`; both are checked against pinned SHA-256 values in [assets.mjs](assets.mjs), and a bad package fails the build. The patched package powers Visual and Preview rendering.
-
-## Build the patched package
-
-Install Rustup, Git, Bash, GNU coreutils, tar, curl, Clang, LLVM's `llvm-ar`, and `wasm-bindgen-cli` version 0.2.114. Rustup installs the upstream toolchain, target and components specified by Q2's `rust-toolchain.toml` when Cargo runs. From LibrePaper's `web/` directory, run:
-
-```sh
-bash tools/q2/build.sh
-sha256sum wasm/q2/pkg/wasm_quarto_hub_client.js wasm/q2/pkg/wasm_quarto_hub_client_bg.wasm
-```
-
-The script checks the SHA-256 of the Q2 v2.0.54 source archive before unpacking into a new temporary directory, applies [q2-text-provenance.patch](q2-text-provenance.patch), builds with the locked Cargo dependencies and generates a web-target package. Set `Q2_SOURCE_ARCHIVE` to use an existing copy of the same source archive. The extracted sources and binaries stay together in the temporary directory for inspection.
-
-Generated output hashes are recorded in `wasm/q2/q2-build-manifest.json`; they are intentionally not universal pins because toolchains may produce different valid bytes. Production verifies the manifest fingerprint and each output before staging it.
+To try a changed Q2 build, build it in its repository, then copy its `wasm_quarto_hub_client_bg.wasm` into `web/wasm/quarto.wasm` and its JavaScript glue into `web/glue/quarto.js` (see [assets.mjs](../compiler-visual/assets.mjs)).
 
 ## Cache selected citation styles
 
@@ -36,7 +23,7 @@ The patch captures affine source ranges for literal text emitted by the HTML wri
 
 ## Reproduce the browser trial
 
-Run from `web/` with the usual web dependencies, local WASM assets, Chromium and the patched package in `web/wasm/q2` or `Q2_ROOT`. The saved-results trial also requires `Q2_ROOT`. `prosemirror-browser.mjs` runs the production matrix by default. Set `LIBREPAPER_Q2_VISUAL` for a focused scenario. Use `LIBREPAPER_CHROMIUM` for a custom executable in the matrix and benchmark, or `BROWSER` for the saved-results and corpus harnesses. The saved-results trial also needs Quarto CLI, R with knitr, and Jupyter with matplotlib.
+Run from `web/` with the usual web dependencies, the fetched Visual assets, and Chromium. `prosemirror-browser.mjs` runs the production matrix by default. Set `LIBREPAPER_Q2_VISUAL` for a focused scenario. Use `LIBREPAPER_CHROMIUM` for a custom executable in the matrix and benchmark, or `BROWSER` for the saved-results and corpus harnesses. The saved-results trial also needs Quarto CLI, R with knitr, and Jupyter with matplotlib.
 
 ```sh
 node tests/browser/prosemirror-browser.mjs
@@ -81,7 +68,7 @@ Q2 is MIT-licensed. A distribution must include applicable third-party notices f
 
 ## Reproduce edits in two deployed Reader sessions
 
-Build the web app with the conventional package above or a pinned prebuilt via `Q2_ROOT`. Keep the usual local WASM assets available for the web build, then embed that build with `cargo build -p librepaper` from the repository root. From `web/`, run with Chromium, Node, and a disposable deployment PostgreSQL connection.
+Build the web app with the fetched Visual assets in place, then embed that build with `cargo build -p librepaper` from the repository root. From `web/`, run with Chromium, Node, and a disposable deployment PostgreSQL connection.
 
 ```sh
 export LIBREPAPER_TEST_POSTGRES_URL="postgresql://user:password@localhost/postgres"

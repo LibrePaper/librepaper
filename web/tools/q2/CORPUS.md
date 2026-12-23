@@ -1,10 +1,10 @@
 # Q2 corpus diagnostics
 
-Run from `web/` with the patched Q2 package and Chromium installed. Set
+Run from `web/` with the fetched Visual assets and Chromium installed. Set
 `BROWSER` if the executable is unavailable as `chromium`.
 
 ```sh
-Q2_ROOT=/path/to/q2 Q2_CORPUS="$HOME/Downloads/corpus" node tools/q2/corpus.mjs
+Q2_CORPUS="$HOME/Downloads/corpus" node tools/q2/corpus.mjs
 ```
 
 The harness selects the 25 largest QMD files and loads bounded, direct

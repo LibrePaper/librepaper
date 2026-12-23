@@ -31,6 +31,7 @@ writeFileSync(entry, [
   "import { LoroDoc, LoroText } from \"loro-crdt\";",
   "import Editor from " + imports("web/src/components/Editor.svelte") + ";",
   `globalThis.LIBREPAPER_MODULES = { bibliography: ${JSON.stringify(bibliographyUrl)} };`,
+  compiler.setup,
   "const session = joinSession({ send: () => {}, mayEdit: true });",
   "const paper = session.addText('paper.md', '---\\nbibliography: refs.bib\\n---\\n\\nSee ');",
   "session.addText('refs.bib', '@article{smith2020, author={Jane Smith}, title={A Study of Rivers}, year={2020}, journal={Nature}}');",
@@ -255,7 +256,7 @@ writeFileSync(entry, [
 ].join("\n"));
 let server, browser, socket;
 try {
-  await build({ configFile: false, root: join(root, "web"), define: compiler.define, resolve: { alias: loroAlias }, plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
+  await build({ configFile: false, root: join(root, "web"), resolve: { alias: loroAlias }, plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
   server = createServer((request, response) => {
     if (request.url === bibliographyUrl) { response.setHeader("Content-Type", "application/wasm"); response.end(bibliographyBytes); return; }
     if (compiler.serve(request, response)) return;

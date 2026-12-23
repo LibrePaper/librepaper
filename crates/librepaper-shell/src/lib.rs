@@ -19,19 +19,21 @@ pub use librepaper_base::shell::{content_type, renderers, ShellFile};
 static SHELL: Dir<'static> = include_dir!("$LIBREPAPER_SHELL_DIST");
 const ASSETS_LOCK: &str = include_str!(concat!(env!("OUT_DIR"), "/assets.lock"));
 
-/// A file the lock pins, and the directory it lives under on the asset mirror:
-/// `{prefix}/{sha256}/{file}`. Each is a release of its own repository, named
-/// for the SHA-256 of its bytes, so a browser caches it for a year and the URL
-/// has to change whenever the file does. The reader page is told the current
-/// URLs when it is served.
+/// A file the lock pins. A `wasm` or `fonts` file is on the asset mirror at
+/// `{prefix}/{sha256}/{file}`: a release of its own repository, named for the
+/// SHA-256 of its bytes, so a browser caches it for a year and the URL has to
+/// change whenever the file does. The reader page is told the current URLs when
+/// it is served. A `glue` file is read by the web build and is never on the
+/// mirror, so it has no URL.
 struct Pin {
     file: &'static str,
     prefix: &'static str,
 }
 
-/// The renderers and the editor fonts, which are not in the binary. The
-/// `wasm` assets are fetched by the page that renders with them; the `fonts`
-/// files are the faces the editor offers, each fetched when it is used.
+/// The renderers, the editor fonts and the glue, which are not in the binary.
+/// The `wasm` assets are fetched by the page that renders with them; the
+/// `fonts` files are the faces the editor offers, each fetched when it is used.
+/// The `glue` files are in no page map: they are build inputs, not renderers.
 const PINS: &[Pin] = &[
     pin("markdown.wasm", "wasm"),
     pin("org.wasm", "wasm"),
@@ -44,6 +46,8 @@ const PINS: &[Pin] = &[
     pin("page.wasm", "wasm"),
     pin("texyon.wasm", "wasm"),
     pin("texyon-pack.tar.gz", "wasm"),
+    pin("quarto.wasm", "wasm"),
+    pin("quarto.js", "glue"),
     pin("jetbrains-mono.woff2", "fonts"),
     pin("jetbrains-mono-italic.woff2", "fonts"),
     pin("jetbrains-mono-semibold.woff2", "fonts"),
@@ -58,6 +62,8 @@ const PINS: &[Pin] = &[
     pin("opendyslexic.woff2", "fonts"),
     pin("opendyslexic-italic.woff2", "fonts"),
     pin("opendyslexic-bold.woff2", "fonts"),
+    pin("latexml.wasm", "wasm"),
+    pin("latexml-glue.json", "glue"),
 ];
 
 const fn pin(file: &'static str, prefix: &'static str) -> Pin {
@@ -280,6 +286,8 @@ mod shell_tests {
             "page",
             "texyon",
             "org",
+            "quarto",
+            "latexml",
         ] {
             assert_eq!(
                 modules[name],
@@ -290,7 +298,24 @@ mod shell_tests {
             modules["texyon-pack.tar.gz"],
             format!("https://assets.example/wasm/{sha}/texyon-pack.tar.gz")
         );
-        assert_eq!(modules.as_object().unwrap().len(), 11);
+        assert_eq!(modules.as_object().unwrap().len(), 13);
+    }
+
+    #[test]
+    fn the_glue_is_pinned_but_no_page_is_told_its_url() {
+        let sha = "a".repeat(64);
+        let json = modules_json("https://assets.example/", &lock(&sha)).unwrap();
+        let modules: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(modules.get("quarto.js").is_none());
+        assert!(modules.get("latexml-glue.json").is_none());
+        assert_eq!(
+            modules["quarto"],
+            format!("https://assets.example/wasm/{sha}/quarto.wasm")
+        );
+        assert_eq!(
+            modules["latexml"],
+            format!("https://assets.example/wasm/{sha}/latexml.wasm")
+        );
     }
 
     #[test]
