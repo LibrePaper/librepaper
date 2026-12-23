@@ -6377,7 +6377,8 @@ pub(in crate::local::service) mod tests {
         );
         assert_eq!(site.posted(), 0);
 
-        let (status, body) = transfer(&fixture, &site, "connections/to-repository", json!({})).await;
+        let (status, body) =
+            transfer(&fixture, &site, "connections/to-repository", json!({})).await;
         assert_eq!(status, 200, "{body}");
         assert_eq!(
             std::fs::read_to_string(repo.join("main.tex")).unwrap(),
