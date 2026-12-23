@@ -98,6 +98,14 @@ export function resolve(row, side) {
   return allows(row, action) ? action : null;
 }
 
+/** The paths of a Pull that wait for pending suggestions to be settled.
+ * @param {readonly SyncRow[]} rows
+ * @returns {string[]}
+ */
+export function awaitingSuggestions(rows) {
+  return rows.filter((row) => typeof row.local === "object" && row.local?.suggested).map((row) => row.path);
+}
+
 function index(entries) {
   return new Map(entries.map((entry) => [entry.path, entry]));
 }

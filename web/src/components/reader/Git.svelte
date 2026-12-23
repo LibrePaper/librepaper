@@ -6,6 +6,7 @@
   import PanelTabs from "../PanelTabs.svelte";
   import SyncFiles from "./SyncFiles.svelte";
   import { syncTargets } from "./sync-targets.js";
+  import { configured as dropboxConfigured } from "../../lib/dropbox/api.js";
   import { m } from "../../lib/paraglide/messages.js";
 
   let {
@@ -17,6 +18,8 @@
     // The desktop app connects a repository: its connection.
     desktop = false,
     connection = null,
+    // Whether the server has a Dropbox app. It is known once its rules arrive.
+    dropbox = dropboxConfigured(),
     revision = "",
     pending = false,
     // Opens the history panel.
@@ -30,7 +33,7 @@
   let selected = $state("");
   let tab = $state("sync");
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const available = $derived(syncTargets.filter((target) => target.available({ desktop })));
+  const available = $derived(syncTargets.filter((target) => target.available({ desktop, dropbox })));
   // What the person picked, else Dropbox on the website when it is there, else the first.
   const chosen = $derived((available.find(({ id }) => id === selected)
     ?? (desktop ? undefined : available.find(({ id }) => id === "dropbox")) ?? available[0])?.id);
@@ -64,7 +67,7 @@
       {:else}
         {#key JSON.stringify([project, linkKey])}
           <SyncFiles {target} {project} {slug} {linkKey} {open} {desktop} {connection} {revision} {pending} {tab}
-            {onhistory} {onfile} active={chosen === target.id} />
+            {onhistory} {onfile} {fileReviewOpen} active={chosen === target.id} />
         {/key}
       {/if}
     {/each}

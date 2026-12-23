@@ -736,6 +736,7 @@ impl Server {
                     self.latex.as_deref(),
                     self.agents,
                     self.local_builds,
+                    self.dropbox_app_key.as_deref(),
                 ),
             )),
             // The rest of the sign-in routes name their provider in the path.
@@ -1051,6 +1052,7 @@ fn config_body(
     latex: Option<&str>,
     agents: bool,
     local_builds: bool,
+    dropbox_app_key: Option<&str>,
 ) -> serde_json::Value {
     let mut body = json!(config);
     if let Some(fields) = body.as_object_mut() {
@@ -1060,6 +1062,10 @@ fn config_body(
         // The host's two switches, so the page offers nothing that would be refused.
         fields.insert("agents".to_string(), json!(agents));
         fields.insert("local_builds".to_string(), json!(local_builds));
+        // The key is public in a PKCE sign-in. Absent, the page offers no Dropbox.
+        if let Some(key) = dropbox_app_key {
+            fields.insert("dropbox".to_string(), json!({ "app_key": key }));
+        }
         // The server version, so a diagnostics report can name the build.
         fields.insert("version".to_string(), json!(env!("CARGO_PKG_VERSION")));
     }
@@ -1068,8 +1074,17 @@ fn config_body(
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_state, set_cookie};
+    use super::{config_body, parse_state, set_cookie};
     use librepaper_base::auth::{cookie_name, SESSION_COOKIE};
+
+    #[test]
+    fn the_config_names_the_dropbox_app_only_when_there_is_one() {
+        let config = librepaper_base::config::Configuration::default();
+        let body = config_body(&config, None, true, true, None);
+        assert!(body.get("dropbox").is_none(), "{body}");
+        let body = config_body(&config, None, true, true, Some("abc123"));
+        assert_eq!(body["dropbox"], serde_json::json!({ "app_key": "abc123" }));
+    }
 
     #[test]
     fn the_state_cookie_reads_with_or_without_a_desktop_field() {

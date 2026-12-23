@@ -134,6 +134,43 @@ pub fn put_text_with_id(doc: &LoroDoc, id: &str, path: &str, body: &str) -> bool
     true
 }
 
+/// Writes `body`, with LF line endings, into the text filed under `id`. The
+/// path is left alone. Returns false when `id` names no text. Unlike `put_text`
+/// this does not look the text up by path, which is ambiguous while two files
+/// share one.
+pub fn put_text_body_by_id(doc: &LoroDoc, id: &str, body: &str) -> bool {
+    let body = LineEnding::normalise(body);
+    let Some(text) = Roots::new(doc).text_by_id(id) else {
+        return false;
+    };
+    text.update(&body, loro::UpdateOptions::default()).is_ok()
+}
+
+/// Files the text under `id` at `path`. The path is not checked against the
+/// other entries, so two ids can briefly name one path; a caller that needs
+/// the path unique checks the whole document afterwards. Returns false when
+/// `id` names no text.
+pub fn set_path_by_id(doc: &LoroDoc, id: &str, path: &str) -> bool {
+    let roots = Roots::new(doc);
+    if roots.text_by_id(id).is_none() {
+        return false;
+    }
+    roots.paths().insert(id, path).is_ok()
+}
+
+/// Removes everything filed under `id`: its text and its path entry, each if it
+/// is there. A path entry that names no text is removed too, which is how a
+/// path left behind by a concurrent rename and delete goes. Returns whether
+/// anything was there to remove.
+pub fn remove_id(doc: &LoroDoc, id: &str) -> bool {
+    let roots = Roots::new(doc);
+    let (files, path_map) = (roots.files(), roots.paths());
+    let found = files.get(id).is_some() || path_map.get(id).is_some();
+    files.delete(id).ok();
+    path_map.delete(id).ok();
+    found
+}
+
 /// Removes the text currently named `path`, preserving every other file.
 pub fn remove_path(doc: &LoroDoc, path: &str) -> bool {
     let roots = Roots::new(doc);

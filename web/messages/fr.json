@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "La comparaison a changé. Consultez les dernières modifications avant de synchroniser.",
   "gitsync_pull": "Obtenir",
   "gitsync_pull_first": "Envoyer d’abord au dépôt",
+  "gitsync_uncompared": "Obtenir reste désactivé tant que ces fichiers n’ont pas été comparés avec le projet. Envoyez d’abord : cela fusionne les modifications du projet dans le dépôt.",
   "gitsync_pull_tip": "Depuis {repository} ({branch}) vers ce projet",
   "gitsync_push_tip": "De ce projet vers {repository} ({branch})",
   "gitsync_push_review_tip": "De ce projet vers la branche de revue {review} de {repository}",
@@ -2834,6 +2835,11 @@
   "reader_tracking_on": "Suivi des modifications",
   "reader_tracking_open": "Le suivi est activé. Ouvrir le panneau Modifications.",
   "reader_unjoinable": "Ce projet n’a pas pu finir de se charger sur cet appareil. Rechargez la page. Si cela ne suffit pas, copiez les diagnostics depuis Paramètres et envoyez-les à la personne qui gère ce serveur.",
+  "reader_unsent_download": "Télécharger la copie de ce navigateur",
+  "reader_unsent_kept": "Les modifications sont conservées dans ce navigateur et ne sont pas parvenues au serveur.",
+  "reader_unsent_not_stored": "Les modifications ne sont pas parvenues au serveur et ce navigateur ne les a pas enregistrées. Gardez cette page ouverte.",
+  "reader_unsent_permanent": "Cette copie ne peut pas rejoindre le projet sur le serveur : ces modifications ne peuvent pas être envoyées. L’édition est désactivée. Téléchargez une copie pour les conserver.",
+  "reader_unsent_replay_failed": "Certaines modifications enregistrées dans ce navigateur n’ont pas pu être restaurées et n’ont pas été envoyées. Elles restent enregistrées dans ce navigateur.",
   "readerb_backup_failing": "Les sauvegardes sont activées, mais échouent : {error}. Ouvrez Paramètres > Sauvegardes.",
   "readerb_backup_lost_access": "Les sauvegardes sont activées, mais l’application de bureau a perdu l’accès à ce compte. Ouvrez Paramètres > Sauvegardes pour vous reconnecter.",
   "readerb_agent_waiting": "L’agent attend votre autorisation",
@@ -4014,5 +4020,8 @@
   "branchsync_detached": "Aucune branche n’est active dans ce dépôt. Basculez sur une branche, puis réessayez.",
   "branchsync_folder_missing": "Le dossier du dépôt a été déplacé ou supprimé. Choisissez-le à nouveau.",
   "branchsync_worktree_refused": "Git n’a pas pu mettre à jour les fichiers de ce dépôt. Créez un commit de vos modifications ou déplacez les fichiers gênants, puis vérifiez à nouveau.",
-  "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt."
+  "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt.",
+  "syncfolderchanges_suggestions": "La récupération est en attente : acceptez ou rejetez d’abord les suggestions en attente dans {files}.",
+  "syncfiles_not_utf8": "Ces fichiers ont été laissés de côté, car ils ne sont pas du texte UTF-8 valide :",
+  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert."
 }

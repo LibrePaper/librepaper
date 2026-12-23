@@ -20,6 +20,7 @@ export async function q2VisualAssets() {
   if (process.env.LIBREPAPER_Q2_VISUAL === "stress") {
     worker = worker.replace("const result = await render(data.args);", `
         if (self.q2Hold) await new Promise(resolve => { self.q2Release = resolve; });
+        if (self.q2Fail) { self.q2Fail--; throw Error("test render failure"); }
         const result = await render(data.args);`);
   }
   assets.set("/q2-preview-worker.js", Buffer.from(worker));
@@ -200,6 +201,82 @@ async function vimKeys(page) {
   await press("h");
   assert.equal(await head(), offset + 1);
   assert.equal(await read(page), plain);
+}
+
+// The point before `offset` characters of `marker`, for a real mouse drag.
+const textPoint = (locator, marker, offset) => locator.evaluate((element, { marker, offset }) => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const at = node.data.indexOf(marker);
+    if (at < 0) continue;
+    const range = new Range();
+    range.setStart(node, at + offset);
+    range.collapse(true);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+  }
+  throw Error(`Missing text run ${marker}`);
+}, { marker, offset });
+
+async function clipboardAndDrag(page) {
+  const formula = "Let $x$ be here.", second = "Second paragraph here.";
+  const source = `${formula}\n\n${second}\n\n- one\n- two\n\nLast words.\n`;
+  const paper = await open(page, "quarto", source);
+  const settled = async expected => {
+    await page.waitForFunction(expected => window.currentText() === expected, expected);
+    await paper.and(page.locator("[aria-readonly=false]")).waitFor();
+  };
+  const undo = async () => { await page.keyboard.press("Control+z"); await settled(source); };
+  const paragraph = text => paper.locator("p").filter({ hasText: text });
+
+  // Copy keeps the formula's source, and plain text does not lose it.
+  // Select with the mouse: Chromium's Home key stops at the formula.
+  const from = await textPoint(paragraph("be here."), "Let", 0);
+  const to = await textPoint(paragraph("be here."), "be here.", 8);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("Control+c");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), formula);
+  await clickText(paragraph(second), second, 7);
+  await page.keyboard.press("Control+v");
+  let at = source.indexOf(second) + 7;
+  await settled(source.slice(0, at) + formula + source.slice(at));
+  await undo();
+
+  // A trailing newline, and lines pasted into a list item.
+  await page.evaluate(() => navigator.clipboard.writeText(" and\nmore\n"));
+  await clickText(paper.locator("li").first(), "one", 3);
+  await page.keyboard.press("Control+v");
+  await settled(source.replace("- one", "- one and more"));
+  await undo();
+
+  // Dragging selected text moves it as one undoable change.
+  await clickText(paragraph(second), second, 0);
+  for (let i = 0; i < "Second ".length; i++) await page.keyboard.press("Shift+ArrowRight");
+  const start = await textPoint(paragraph(second), second, 3);
+  const end = await textPoint(paragraph("Last words."), "Last words.", 5);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  // Chromium starts a drag only after a first small movement.
+  await page.mouse.move(start.x + 12, start.y, { steps: 4 });
+  await page.waitForTimeout(200);
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
+  at = source.indexOf("Last words.") + 5;
+  await settled((source.slice(0, at) + "Second " + source.slice(at)).replace(second, "paragraph here."));
+  await undo();
+
+  // Vim "dd" removes a verified block with its separator.
+  await page.evaluate(() => window.editorComponent().$set({ keys: "vim" }));
+  await page.locator(".pm-app-vim-status").filter({ hasText: "Vim: NORMAL" }).waitFor();
+  await clickText(paragraph(second), second, 3);
+  await page.keyboard.press("d");
+  await page.keyboard.press("d");
+  await settled(source.replace(`${second}\n\n`, ""));
+  await page.keyboard.press("u");
+  await settled(source);
 }
 
 async function editOverlay(page, pencil, source, before, after) {
@@ -751,6 +828,39 @@ async function benchmark(page) {
   }
 }
 
+// Quarto draws a dash and its spaces as one unit. LaTeX and Typst map each
+// dash, so this projection is written out by hand as theirs would be.
+async function glyphDeletion(page) {
+  const result = await page.evaluate(() => {
+    const host = document.createElement("main");
+    document.body.append(host);
+    let source = "A---x---B\n", locked;
+    const pane = window.surface(host, {
+      source, format: "latex",
+      onEdit({ from, to, insert }) { source = source.slice(0, from) + insert + source.slice(to); return true; },
+      onSelfLock(offset) { locked = offset; },
+    });
+    const doc = new DOMParser().parseFromString("<p>A\u2014x\u2014B</p>", "text/html");
+    const file = "main.tex";
+    const literal = (start, from) => ({ start, end: start + 1, file, from, to: from + 1, origin: "literal", editable: true });
+    const dash = (start, from) => {
+      const range = { file, from, to: from + 3 };
+      return { start, end: start + 1, ...range, origin: "transformed", editable: false, jump: range,
+        glyphEdit: { ...range, insert: "", expected: "---", rendered: "\u2014" } };
+    };
+    pane.reconcile(doc, new Map([[doc.querySelector("p").firstChild,
+      [literal(0, 0), dash(1, 1), literal(2, 4), dash(3, 5), literal(4, 8)]]]), { main: file, active: file, texts: { [file]: source } });
+    const inserted = pane.edit(1, 1, "word");
+    pane.selectSource(source.indexOf("B"));
+    const event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true });
+    pane.view.someProp("handleKeyDown", handle => handle(pane.view, event));
+    pane.view.destroy();
+    host.remove();
+    return { inserted, source, locked };
+  });
+  // The dash before the caret goes, not the equal one now at its old offset.
+  assert.deepEqual(result, { inserted: true, source: "wordA---xB\n", locked: "wordA---x".length });
+}
 async function stress(page, exercise) {
   const title = "Stress heading";
   const paragraph = "Editable target.";
@@ -818,27 +928,54 @@ async function stress(page, exercise) {
       await paper.locator("h3").getByText(title, { exact: true }).waitFor();
       await verify(changed, titleAt + 1, "reconciled undo and redo");
     } else if (exercise === "locked-input") {
+      const rejected = page.getByText("This edit wasn’t applied", { exact: false });
+      // A peer edit inside the caret's own run forces a lock.
+      const lockWith = async (text, at) => {
+        await worker.evaluate(() => { self.q2Hold = true; });
+        await page.evaluate(({ text, at }) => window.remoteInsert(text, at), { text, at });
+        await waitPending();
+      };
       await clickText(paper.getByText(paragraph, { exact: true }), paragraph, offset);
-      const caret = paragraphAt;
-      // Changing the active run forces a lock. A new peer paragraph
-      // outside it can be rebased immediately and wouldn't exercise this path.
-      await page.evaluate(at => window.remoteInsert("peer", at), caret + 2);
-      await waitPending();
-      const queued = await page.evaluate(() => {
-        const editor = document.querySelector(".compiler-visual");
-        if (!editor) return { canceled: false };
-        const event = new InputEvent("beforeinput", {
-          bubbles: true, cancelable: true, inputType: "insertText", data: "queued",
-        });
-        return { canceled: !editor.dispatchEvent(event) || event.defaultPrevented };
-      });
+      // Before the caret, so its old source offset is no longer valid.
+      await lockWith("peer", paragraphAt - 2);
+      await page.keyboard.type("teh");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("he");
+      // A second peer edit while locked moves the queue instead of dropping it.
+      const prefix = "Peer prefix.\n\n";
+      await page.evaluate(text => window.remoteInsert(text, 0), prefix);
+      const peered = prefix + splice(original, paragraphAt - 2, "peer");
+      assert.equal(await read(page), peered, "nothing is written while locked");
       await release();
-      await paper.getByText("peerle target", { exact: false }).waitFor();
-      const without = splice(original, caret + 2, "peer");
-      const withQueued = splice(without, caret, "queued");
-      const actual = await read(page);
-      assert.equal(queued.canceled, true, "locked text input is intercepted before ProseMirror mutates");
-      assert.equal(actual, withQueued, "replay text at the verified caret after the peer edit");
+      await paper.getByText("peeritthe", { exact: false }).waitFor();
+      let at = prefix.length + paragraphAt + 4;
+      let expected = splice(peered, at, "the");
+      await verify(expected, at + 3, "queued text follows both peer edits");
+
+      // Enter cannot be queued: what came before is kept, the rest refused.
+      await lockWith("X", at - 2);
+      expected = splice(expected, at - 2, "X");
+      at += 4;
+      await page.keyboard.type("one");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("two");
+      await rejected.waitFor();
+      await release();
+      expected = splice(expected, at, "one");
+      await paper.getByText("theone", { exact: false }).waitFor();
+      await verify(expected, at + 3, "nothing after Enter is written");
+
+      // A failed render leaves the pane locked until a retry succeeds.
+      // Let the compile that follows the flush finish first.
+      await page.waitForTimeout(1_000);
+      await worker.evaluate(() => { self.q2Fail = 1; });
+      await page.evaluate(at => window.remoteInsert("Y", at), at - 2);
+      expected = splice(expected, at - 2, "Y");
+      await page.getByText("Could not update Visual mode", { exact: false }).waitFor();
+      await paper.getByText("Yheone", { exact: false }).waitFor();
+      await page.locator(".compiler-visual[aria-readonly=false]").waitFor();
+      assert.equal(await read(page), expected, "the retry writes nothing");
       assert.equal(await page.locator(".pmv2-content:not(.compiler-visual)").count(), 0,
         "locked input must not eject Visual");
     } else {
@@ -849,11 +986,36 @@ async function stress(page, exercise) {
       const prefix = "Peer prefix.\n\n";
       await page.evaluate(text => window.remoteInsert(text, 0), prefix);
       await page.keyboard.type("cd");
-      const expected = prefix + splice(original, paragraphAt, "abcd");
+      let expected = prefix + splice(original, paragraphAt, "abcd");
       await verify(expected, prefix.length + paragraphAt + 4, "peer edit during typing");
       await release();
       await paper.getByText("Peer prefix.", { exact: true }).waitFor();
       await verify(expected, prefix.length + paragraphAt + 4, "reconciled peer edit");
+
+      // Enter still works while a peer's edit elsewhere is being compiled.
+      await page.keyboard.press("End");
+      await worker.evaluate(() => { self.q2Hold = true; });
+      const suffix = "\nPeer paragraph.\n";
+      await page.evaluate(({ text, at }) => window.remoteInsert(text, at), { text: suffix, at: expected.length });
+      await waitPending();
+      await page.keyboard.press("Enter");
+      await release();
+      // The compile omits the empty paragraph; the local one must survive it.
+      await page.waitForTimeout(1_000);
+      await page.keyboard.type("two");
+      const end = expected.indexOf("target.") + "target.".length;
+      expected = splice(expected + suffix, end, "\n\ntwo");
+      await paper.locator("p").getByText("Peer paragraph.", { exact: true }).waitFor();
+      await verify(expected, end + 5, "split during a peer's edit");
+
+      // A collaborator's failing render must not make an unlocked pane read-only.
+      await worker.evaluate(() => { self.q2Fail = 100; });
+      const broken = "Broken. ";
+      await page.evaluate(text => window.remoteInsert(text, 0), broken);
+      await page.getByText("Could not update Visual mode", { exact: false }).waitFor();
+      await page.keyboard.type("z");
+      assert.equal(await read(page), broken + splice(expected, end + 5, "z"), "editable after a failed render");
+      await worker.evaluate(() => { self.q2Fail = 0; });
     }
   } finally {
     await release();
@@ -1190,13 +1352,13 @@ export async function checkQ2Visual(page, mode) {
   page.setDefaultTimeout(8_000);
   if (mode === "stress") {
     const failures = [];
-    const exercises = ["heading", "history", "peer", "locked-input", "title"];
+    const exercises = ["heading", "history", "peer", "locked-input", "glyph", "title"];
     const selected = process.env.LIBREPAPER_Q2_STRESS_CASE;
     assert.ok(selected === undefined || exercises.includes(selected),
-      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, locked-input, or title");
+      "LIBREPAPER_Q2_STRESS_CASE must be heading, history, peer, locked-input, glyph, or title");
     for (const exercise of selected === undefined ? exercises : [selected]) {
       try {
-        await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : () => stress(page, exercise));
+        await scenario(page, `stress ${exercise}`, exercise === "title" ? stressTitle : exercise === "glyph" ? glyphDeletion : () => stress(page, exercise));
       } catch (error) {
         failures.push(error);
       }
@@ -1215,6 +1377,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "editing", interactions);
     await scenario(page, "presence selection race", presenceSelectionRace);
     await scenario(page, "Vim keys", vimKeys);
+    await scenario(page, "clipboard and drag", clipboardAndDrag);
     await scenario(page, "Source fallback", sourceFallback);
     await scenario(page, "Quarto preamble host", quartoPreambleHost);
     await scenario(page, "preamble overlay sizing", preambleOverlaySizing);

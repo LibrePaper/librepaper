@@ -31,7 +31,7 @@
   import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
   import { openPreviewSession } from "../lib/reader/preview-window.js";
-  import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
+  import { agentsAllowed, localBuildsAllowed, dropboxAppKey } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
   import { createReviewDecisions } from "../lib/reader/review-decisions.js";
@@ -383,6 +383,12 @@
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
       if ((empty || serverFirst) && rejoinReload(serverFirst)) return;
+      // Unsent edits this copy can never deliver: the banner offers them as a
+      // download instead of asking for another reload.
+      if (!empty && !serverFirst && persistence.pending && session?.usable) {
+        lifecycle.giveUp();
+        return;
+      }
       say(m.reader_unjoinable(), { kind: "problem", id: "reader:unjoinable" });
     },
     localStorageFailed: (error, copyUnread) => {
@@ -458,6 +464,10 @@
   const session = $derived(lifecycle.session);
   const collaboration = $derived(lifecycle.collaboration);
   const atRisk = $derived(lifecycle.atRisk);
+  const sourceLost = $derived(lifecycle.state.lost);
+  // Editing stops once what is typed here could no longer reach the server.
+  const canWrite = $derived(mayEdit && !sourceLost);
+  let replayNoticeClosed = $state(false);
   /** @type {ReaderUser} */
   let me = $state({ id: "" });
   const backupStatus = $derived(backupStatusStore.status);
@@ -533,6 +543,7 @@
   // loadRules has this visit's.
   let hostAgents = $state(agentsAllowed());
   let hostLocalBuilds = $state(localBuildsAllowed());
+  let hostDropbox = $state(Boolean(dropboxAppKey()));
   // Whether a build may be sent to this computer: in the desktop app, on a
   // server whose host allows it.
   const buildsHere = $derived(hasDesktop && hostLocalBuilds);
@@ -4351,6 +4362,7 @@
         // api.js has already handed this answer to lib/host-switches.js.
         hostAgents = agentsAllowed();
         hostLocalBuilds = localBuildsAllowed();
+        hostDropbox = Boolean(dropboxAppKey());
         if (remembered) configRetry = setTimeout(loadRules, 30_000);
         if (remembered && rulesRemembered) return;
         rulesRemembered = remembered;
@@ -5272,6 +5284,21 @@
     <span role="status">{m.readerb_edits_unsaved()}</span>
     <button type="button" class="btn btn-sm lp-control-neutral" disabled={closeInProgress} onclick={reloadAfterClose}>{m.common_retry()}</button>
   </div>
+{:else if sourceLost && sourceBound}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="alert">{m.reader_unsent_permanent()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" onclick={downloadTree}>{m.reader_unsent_download()}</button>
+  </div>
+{:else if lifecycle.state.unsent && sourceBound}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="status">{persistence.local && !persistence.localError ? m.reader_unsent_kept() : m.reader_unsent_not_stored()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" onclick={downloadTree}>{m.reader_unsent_download()}</button>
+  </div>
+{:else if persistence.replayFailed && !replayNoticeClosed && sourceBound}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="alert">{m.reader_unsent_replay_failed()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" onclick={() => (replayNoticeClosed = true)}>{m.common_close()}</button>
+  </div>
 {:else if previousSource && mayEdit && suggestOnly}
   <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
     <span role="status">{m.reader_offline_previous_source()}</span>
@@ -5335,7 +5362,7 @@
       onview={chooseViewCommand}
       onhelp={(id) => void runCommand(id)}>
       {#snippet insert()}
-        <InsertMenu bind:this={insertMenu} getContext={insertContext} oninsert={applyInsertion} onupload={uploadInsertAsset} onpreview={previewInsertAsset} onpalette={(id) => void openPalette(id)} keys={{ symbols: MENU_KEYS.symbols, math: MENU_KEYS.math }} oncancel={(context) => editor?.releaseInsertContext?.(context)} onfocus={() => editor?.focus?.()} onzoterosearch={localQuarto.desktop() && !suggestOnly ? (query) => editor?.zoteroSearch?.(query) : null} onzoteroimport={suggestOnly ? undefined : (items, bibPath, context) => editor?.importZoteroItems?.(items, bibPath, context)} ontargets={() => editor?.bibliographyImportTargets?.() ?? { files: [], declared: false }} ondoilookup={suggestOnly ? null : (text) => editor?.lookupDoi?.(text)} ondoiimport={suggestOnly ? undefined : (entries, bibPath, context) => editor?.importDoiEntries?.(entries, bibPath, context)} disabled={!mayEdit || !editor} demo={DEMO} />
+        <InsertMenu bind:this={insertMenu} getContext={insertContext} oninsert={applyInsertion} onupload={uploadInsertAsset} onpreview={previewInsertAsset} onpalette={(id) => void openPalette(id)} keys={{ symbols: MENU_KEYS.symbols, math: MENU_KEYS.math }} oncancel={(context) => editor?.releaseInsertContext?.(context)} onfocus={() => editor?.focus?.()} onzoterosearch={localQuarto.desktop() && !suggestOnly ? (query) => editor?.zoteroSearch?.(query) : null} onzoteroimport={suggestOnly ? undefined : (items, bibPath, context) => editor?.importZoteroItems?.(items, bibPath, context)} ontargets={() => editor?.bibliographyImportTargets?.() ?? { files: [], declared: false }} ondoilookup={suggestOnly ? null : (text) => editor?.lookupDoi?.(text)} ondoiimport={suggestOnly ? undefined : (entries, bibPath, context) => editor?.importDoiEntries?.(entries, bibPath, context)} disabled={!canWrite || !editor} demo={DEMO} />
       {/snippet}
     </Menus>
   {/snippet}
@@ -5387,7 +5414,7 @@
   {#snippet filesPanel()}
     <PanelBoundary name="the files panel">
     <Files bind:this={fileList} {files} {folders} open={openFile} preview={previewPath} locked={lockedPath}
-      mayEdit={mayEdit && !suggestOnly} {rules} onopen={(file) => openTheFile(file, { fromList: true })} onadd={addFile}
+      mayEdit={canWrite && !suggestOnly} {rules} onopen={(file) => openTheFile(file, { fromList: true })} onadd={addFile}
       onmkdir={(path) => workspace.addFolder(path)} onrelocate={relocateFiles}
       ondelete={deleteFiles} onduplicate={(entry, path) => workspace.duplicate(entry, path)}
       onfigure={addFigure} ontext={addDroppedText} demo={DEMO}
@@ -5408,7 +5435,7 @@
     <PanelBoundary name="the search panel">
     <!-- A figure takes the place of the source editor. -->
     <Search files={searchFiles} textsFor={searchTexts}
-      revision={searchRevision} active={panel === "search" && shown.comments} canReplace={mayEdit && !shownFigure} seed={searchSeed}
+      revision={searchRevision} active={panel === "search" && shown.comments} canReplace={canWrite && !shownFigure} seed={searchSeed}
       onopen={openSearchResult} onreplaceall={replaceInFiles}
       onquery={(options) => (searchMarksQuery = options)} />
     </PanelBoundary>
@@ -5451,8 +5478,8 @@
 
   {#snippet changesPanel()}
     <PanelBoundary name="the changes panel">
-    <Changes changes={changeRows} {files} {identity} tracking={tracking || suggestOnly} canTrack={mayEdit && editing}
-      canReview={mayEdit} {suggestOnly} ownKey={ownWho} selected={selectedChange} ids={changesIds}
+    <Changes changes={changeRows} {files} {identity} tracking={tracking || suggestOnly} canTrack={canWrite && editing}
+      canReview={canWrite} {suggestOnly} ownKey={ownWho} selected={selectedChange} ids={changesIds}
       ontracking={setTracking} onaccept={acceptChange} onreject={rejectChange} onrejectmany={rejectChanges} onreveal={revealChange} />
     {@render pendingRecovery("changes")}
     </PanelBoundary>
@@ -5471,7 +5498,7 @@
     {#if lazy.git.component}
     {@const Git = lazy.git.component}
     <Git open={panel === "git" && shown.comments}
-      web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop}
+      web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
       connection={webConnection} onhistory={() => void openPanel("history")}
       onconflict={(path) => openGitConflict(path)}
@@ -5499,7 +5526,7 @@
     <PanelBoundary name="the history panel">
     {#if lazy.history.component}
     {@const History = lazy.history.component}
-    <History {labels} viewing={historySelectedSha} older={historySource.older} newer={historySource.newer} canEdit={mayEdit && !suggestOnly}
+    <History {labels} viewing={historySelectedSha} older={historySource.older} newer={historySource.newer} canEdit={canWrite && !suggestOnly}
       problem={historyProblem} loaded={timeline.state.loaded} complete={timeline.state.complete}
       loadingMore={timeline.state.loadingMore} moreProblem={timeline.state.moreProblem}
       saved={timeline.state.saved} savedLoaded={timeline.state.savedLoaded}
@@ -5583,17 +5610,19 @@
       {:else if comparing}
         {#if lazy.historyWorkspace.component}
           {@const HistoryWorkspace = lazy.historyWorkspace.component}
-          <HistoryWorkspace source={historySource} versions={labels} canEdit={mayEdit && !suggestOnly} onrestore={restoreLabel}
+          <HistoryWorkspace source={historySource} versions={labels} canEdit={canWrite && !suggestOnly} onrestore={restoreLabel}
             ondownload={downloadArchive}
             downloading={downloadingSha} downloadProblem={downloadProblem} />
         {/if}
       {:else if shownFigure}
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
+        <!-- The editor takes `editable` when it is built, so it is rebuilt to turn read-only. -->
+        {#key canWrite}
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} compilerProject={SLUG} compilerAssets={digests => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false })}
           editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
-                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={canWrite}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
@@ -5602,6 +5631,7 @@
                   onauthorship={(summary) => (authorsSummary = summary)}
                   onfilechange={(id) => { ws.openFile = id; outlineActiveFrom = null; ws.figure = null; noteSourceSelection(); }} />
         </PanelBoundary>
+        {/key}
       {/if}
     </section>
   {/if}

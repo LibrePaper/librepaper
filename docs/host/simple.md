@@ -194,6 +194,12 @@ trusted_networks = ["172.29.0.0/16"]
 # [legal]
 # terms_url = "https://example.org/terms.html"
 # privacy_url = "https://example.org/privacy.html"
+
+# Optional. Lets people sync a project with a folder in their Dropbox. The key of
+# your own Dropbox app; it is public, so never put the app secret here.
+# Setup: https://librepaper.org/docs/dropbox.html
+# [dropbox]
+# app_key = "replace"
 ```
 
 ### Update configuration
@@ -331,6 +337,7 @@ Caddy gets a certificate the first time a name is visited, so the first request 
 
 - It verifies the downloaded kit's attestation with cosign, run from a pinned Docker image, before it runs anything from the kit. Releases before this check have no bundle file. For one of those, `gh attestation download librepaper-deploy.tar.gz --repo LibrePaper/librepaper` fetches the bundle. Verify the kit as in [Upgrades](security.html#upgrades), then pass it with `LIBREPAPER_KIT`, or add `--unverified`.
 - It backs up first when backups are configured. `--no-backup` skips this.
+- Take a backup before you upgrade. A new release can change the database, and an older release then refuses to start on it. Rolling back means restoring the backup with the older release, which loses every edit made after the backup. Without backups configured, set up [backups](advanced.html#backups) before you upgrade.
 - It checks your configuration with the new release before switching. If a check fails, nothing switches.
 - It keeps your `.toml` files and `caddy/local.d/`. It replaces `compose.yaml` on every upgrade, so put your own changes in `compose.override.yaml`.
 - It refuses to move to an older release.

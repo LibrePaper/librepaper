@@ -90,6 +90,7 @@ pub(crate) struct ResolvedConfig {
     pub(crate) erase_inactive_after: Option<String>,
     pub(crate) legal_terms_url: Option<String>,
     pub(crate) legal_privacy_url: Option<String>,
+    pub(crate) dropbox_app_key: Option<String>,
     pub(crate) asset_mirror: String,
     pub(crate) metrics_address: Option<SocketAddr>,
     pub(crate) log_filter: String,
@@ -172,6 +173,7 @@ struct Raw {
     limits: Limits,
     retention: Retention,
     legal: Legal,
+    dropbox: Dropbox,
     assets: Assets,
     metrics: Metrics,
     proxy: Proxy,
@@ -312,6 +314,11 @@ struct Retention {
 struct Legal {
     terms_url: Option<Input<String>>,
     privacy_url: Option<Input<String>>,
+}
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Dropbox {
+    app_key: Option<Input<String>>,
 }
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -497,6 +504,7 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
             "limits",
             "retention",
             "legal",
+            "dropbox",
             "assets",
             "metrics",
             "proxy",
@@ -650,6 +658,16 @@ fn check_keys(v: &toml::Value) -> Result<(), String> {
         &["expire_after", "expire_from", "erase_inactive_after"],
     )?;
     section(v, "legal", &["terms_url", "privacy_url"])?;
+    // Everything under [dropbox] is served to every browser, so a secret pasted
+    // there is named rather than refused as an unknown key.
+    if let Some(dropbox) = v.get("dropbox") {
+        for key in ["app_secret", "client_secret", "secret"] {
+            if dropbox.get(key).is_some() {
+                return Err(format!("dropbox.{key} must not be set: LibrePaper signs in to Dropbox with PKCE and never uses the app secret. Remove it and keep only dropbox.app_key."));
+            }
+        }
+    }
+    section(v, "dropbox", &["app_key"])?;
     section(v, "assets", &["mirror"])?;
     section(v, "metrics", &["address"])?;
     section(v, "proxy", &["trusted_networks"])?;
@@ -844,6 +862,10 @@ pub(crate) fn load_with_postgres_env(
         .optional("legal.privacy_url", raw.legal.privacy_url)?
         .map(|value| check_legal_url("legal.privacy_url", &value))
         .transpose()?;
+    let dropbox_app_key = r
+        .optional("dropbox.app_key", raw.dropbox.app_key)?
+        .map(|value| check_dropbox_app_key(&value))
+        .transpose()?;
     let asset_mirror = r.value(
         "assets.mirror",
         raw.assets.mirror,
@@ -1012,6 +1034,7 @@ pub(crate) fn load_with_postgres_env(
         erase_inactive_after,
         legal_terms_url,
         legal_privacy_url,
+        dropbox_app_key,
         asset_mirror,
         metrics_address,
         log_filter,
@@ -1414,6 +1437,17 @@ fn check_legal_url(key: &str, value: &str) -> Result<String, String> {
     let parsed = url::Url::parse(value).map_err(|_| refused())?;
     if parsed.scheme() != "https" || parsed.host_str().is_none() {
         return Err(refused());
+    }
+    Ok(value.to_owned())
+}
+
+/// The app key is the public half of a Dropbox app and is served to browsers.
+fn check_dropbox_app_key(value: &str) -> Result<String, String> {
+    if value.is_empty() || value.len() > 64 || !value.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(
+            "dropbox.app_key must be 1 to 64 letters and digits, as the Dropbox App Console shows it"
+                .into(),
+        );
     }
     Ok(value.to_owned())
 }
@@ -1995,6 +2029,14 @@ pub(crate) fn show_resolved(c: &ResolvedConfig) -> String {
         "legal.privacy_url",
         "privacy_url",
         c.legal_privacy_url.as_deref(),
+    );
+    section(&mut out, "dropbox");
+    optional(
+        &mut out,
+        &c.sources,
+        "dropbox.app_key",
+        "app_key",
+        c.dropbox_app_key.as_deref(),
     );
     section(&mut out, "assets");
     value(
@@ -2636,6 +2678,29 @@ client_secret = { file = "missing-oauth-secret" }
         let error =
             load_text("[legal]\nterms_url = \"http://example.org/terms.html\"\n").unwrap_err();
         assert!(error.contains("legal.terms_url"), "{error}");
+    }
+    #[test]
+    fn the_dropbox_app_key_is_optional_and_may_come_from_the_environment() {
+        assert_eq!(load_text("").unwrap().dropbox_app_key, None);
+        let loaded = load_text("[dropbox]\napp_key = \"abc123\"\n").unwrap();
+        assert_eq!(loaded.dropbox_app_key.as_deref(), Some("abc123"));
+        assert!(show_resolved(&loaded).contains("app_key = \"abc123\""));
+        std::env::set_var("LIBREPAPER_TEST_DROPBOX_KEY", "envkey1");
+        let loaded =
+            load_text("[dropbox]\napp_key = { env = \"LIBREPAPER_TEST_DROPBOX_KEY\" }\n").unwrap();
+        assert_eq!(loaded.dropbox_app_key.as_deref(), Some("envkey1"));
+        let error = load_text("[dropbox]\napp_key = \"not a key\"\n").unwrap_err();
+        assert!(error.contains("dropbox.app_key"), "{error}");
+    }
+    #[test]
+    fn a_dropbox_app_secret_is_refused() {
+        let error =
+            load_text("[dropbox]\napp_key = \"abc123\"\napp_secret = \"s3cret\"\n").unwrap_err();
+        assert!(
+            error.contains("dropbox.app_secret must not be set"),
+            "{error}"
+        );
+        assert!(!error.contains("s3cret"), "{error}");
     }
     #[test]
     fn display_redacts_database_and_auth_and_is_toml() {

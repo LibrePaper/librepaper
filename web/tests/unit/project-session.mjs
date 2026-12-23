@@ -2243,3 +2243,45 @@ test("rename before announcement and heartbeat lifecycle cover connected and dis
     session.leave();
   }
 });
+
+test("a join answer that arrives damaged is dropped whole and the next open recovers", async () => {
+  const source = new LoroDoc();
+  source.getMap("paths").set("a1", "main.md");
+  source.commit();
+  const base = source.export({ mode: "snapshot" });
+  const sha = async (bytes) => Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+  const head = { protocol: "librepaper.room.v3", vector: encode(source.oplogVersion().encode()) };
+  // The referenced bytes of a rows frame: a length, then that many bytes.
+  const cutHeader = new Uint8Array([0, 0]);
+  const cutBody = new Uint8Array([0, 0, 0, 9, 1]);
+  let answer;
+  const failures = [];
+  const options = { send: () => ({ ok: true }), onState: () => {}, fetchReference: () => answer() };
+  const watched = createProjectSession({ ...options, onJoinFailed: (error) => failures.push(error.message) });
+  // The callback is optional.
+  const unwatched = createProjectSession(options);
+  try {
+    for (const session of [watched, unwatched]) {
+      // A fetch may reject with something that is not an Error.
+      answer = () => Promise.reject("offline");
+      await assert.rejects(session.start({ ...head, ref: "/base", digest: "0" }), /offline/);
+      assert.equal(await session.rows({ ...head, updates: [encode(base)] }), false, "the rest of that answer is ignored");
+      assert.equal(session.joined, false);
+      for (const bytes of [cutHeader, cutBody]) {
+        session.open();
+        answer = async () => bytes;
+        await assert.rejects(session.rows({ ...head, ref: "/rows", digest: await sha(bytes) }));
+        assert.equal(session.joined, false);
+      }
+      session.open();
+      answer = async () => base;
+      await session.start({ ...head, ref: "/base", digest: await sha(base) });
+      await session.rows({ ...head, updates: [] });
+      assert.equal(session.joined, true);
+    }
+    assert.equal(failures.length, 3);
+  } finally {
+    watched.leave();
+    unwatched.leave();
+  }
+});

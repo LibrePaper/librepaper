@@ -22,6 +22,8 @@ import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
 import Git from ${JSON.stringify(join(root, "web/src/components/reader/Git.svelte"))};
 import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};
 import { _testing } from ${JSON.stringify(join(root, "web/src/lib/desktop/client.js"))};
+import { setHostSwitches } from ${JSON.stringify(join(root, "web/src/lib/host-switches.js"))};
+setHostSwitches({ dropbox: { app_key: "test-key" } });
 window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.8.0" } };
 window.calls = [];
 window.mock = { connected: false, url: null, branch: null, local: false, rows: [], uncommitted: null, review_token: "review-1", applyError: null };
@@ -59,7 +61,7 @@ let server;
 let tab;
 try {
   await build({
-    configFile: false, define: { "import.meta.env.VITE_DROPBOX_APP_KEY": JSON.stringify("test-key") },
+    configFile: false,
     root: join(root, "web"), resolve: { alias: loroAlias }, logLevel: "error",
     plugins: [svelte(), tailwindcss()],
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "check.js", cssFileName: "check" }, rollupOptions: { output: { codeSplitting: false } } },

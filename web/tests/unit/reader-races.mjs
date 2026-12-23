@@ -321,6 +321,26 @@ const preview = (values = {}) => {
   return harness;
 };
 
+// A peer's draft is shown, but is not recorded as a build of this browser.
+{
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", everPainted: true },
+    tree: () => ({ main: "main.tex", texts: { "main.tex": "x" }, digests: {} }),
+    renderers: {
+      formatOf: () => "latex", previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async () => ({ html: "<p>peer</p>", diagnostics: [], shared: true }),
+    },
+  });
+  harness.state.lastLog = "own log";
+  harness.state.failure = true;
+  await harness.paint();
+  assert.equal(harness.published.at(-1).html, "<p>peer</p>");
+  assert.equal(harness.state.lastLog, "own log");
+  assert.equal(harness.state.failure, true);
+  assert.deepEqual(harness.diagnostics, []);
+  assert.deepEqual(harness.remembered, []);
+}
+
 // The finished preview retains the project digest captured before the
 // asynchronous render, even if the live project metadata changes meanwhile.
 {
@@ -535,6 +555,74 @@ for (const continuous of [false, true]) {
     continuous,
     continuous ? "a continuous compile shows its result after an edit" : "a result for older text is dropped",
   );
+}
+
+// A Quarto page drawn while Q2 loads is not kept, and is redrawn once Q2 can.
+// When Q2 cannot, it stands and nothing is redrawn.
+{
+  const quarto = () => {
+    const loaded = deferred();
+    let main = "a.qmd";
+    const renders = [];
+    const harness = preview({
+      facts: { format: "quarto" },
+      tree: () => ({ main, texts: { "a.qmd": "a", "b.qmd": "b" }, digests: {} }),
+      renderers: {
+        formatOf: () => "quarto",
+        previewFormatOf: () => "quarto",
+        producesPdf: () => false,
+        render: async (tree, _title, options) => {
+          renders.push(options);
+          // Only the first render finds Q2 still loading.
+          return renders.length === 1
+            ? { html: "<p>older</p>", diagnostics: [], provisional: loaded.promise }
+            : { html: `<p>${tree.main}</p>`, diagnostics: [] };
+        },
+      },
+    });
+    return { harness, renders, loaded, open: (path) => { main = path; harness.facts.navigation += 1; } };
+  };
+  const settle = () => new Promise(setImmediate);
+
+  {
+    const { harness, renders, loaded } = quarto();
+    await harness.paint();
+    assert.equal(renders[0].provisional, true);
+    assert.deepEqual(harness.published.map((page) => page.html), ["<p>older</p>"]);
+    assert.deepEqual(harness.remembered, []);
+    loaded.resolve(true);
+    await settle();
+    assert.equal(harness.repaints, 1);
+    // The redraw compiles again, and that page is the one kept.
+    await harness.paint();
+    assert.equal(renders.length, 2);
+    assert.deepEqual(harness.remembered.map(({ page }) => page.html), ["<p>a.qmd</p>"]);
+  }
+
+  {
+    const { harness, renders, loaded } = quarto();
+    await harness.paint();
+    loaded.resolve(false);
+    await settle();
+    assert.equal(harness.repaints, undefined);
+    assert.deepEqual(harness.remembered.map(({ page }) => page.html), ["<p>older</p>"]);
+    assert.equal(renders.length, 1);
+  }
+
+  {
+    const { harness, renders, loaded, open } = quarto();
+    await harness.paint();
+    open("b.qmd");
+    await harness.paint();
+    loaded.resolve(true);
+    await settle();
+    assert.equal(harness.repaints, undefined);
+    // Back on the first file, its older page was never kept.
+    open("a.qmd");
+    await harness.paint();
+    assert.equal(renders.length, 3);
+    assert.equal(harness.published.at(-1).html, "<p>a.qmd</p>");
+  }
 }
 
 console.log("reader-races: all checks passed");

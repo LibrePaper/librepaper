@@ -1,10 +1,23 @@
-const APP_KEY = import.meta.env?.VITE_DROPBOX_APP_KEY ?? '';
+import { dropboxAppKey } from '../host-switches.js';
+
 const CALLBACK_PATH = '/dropbox-callback.html';
 const API = 'https://api.dropboxapi.com/2';
 const CONTENT = 'https://content.dropboxapi.com/2';
 const HASH_BLOCK_SIZE = 4 * 1024 * 1024;
+// Deadlines for read-only requests. Writes have none: an upload or delete cut
+// off part way may still have happened.
+const READ_TIMEOUT = 60_000;
+const DOWNLOAD_TIMEOUT = 5 * 60_000;
 
-export const configured = Boolean(APP_KEY);
+/** The caller's cancellation and a deadline, as one signal.
+ * @param {AbortSignal | undefined} signal @param {number} [timeout] */
+function bounded(signal, timeout = READ_TIMEOUT) {
+  const deadline = AbortSignal.timeout(timeout);
+  return signal ? AbortSignal.any([signal, deadline]) : deadline;
+}
+
+/** Whether this server has a Dropbox app, as `/api/config` last said. */
+export const configured = () => Boolean(dropboxAppKey());
 
 const b64url = (bytes) => {
   let binary = '';
@@ -41,20 +54,21 @@ async function sha256Text(value) {
   return b64url(await digest(new TextEncoder().encode(value)));
 }
 
-async function clientFromCode(code, verifier, redirectUri) {
-  const tokenBody = new URLSearchParams({ code, grant_type: 'authorization_code', client_id: APP_KEY, code_verifier: verifier });
+async function clientFromCode(code, verifier, redirectUri, signal) {
+  const tokenBody = new URLSearchParams({ code, grant_type: 'authorization_code', client_id: dropboxAppKey(), code_verifier: verifier });
   if (redirectUri) tokenBody.set('redirect_uri', redirectUri);
   const tokenResponse = await fetch('https://api.dropboxapi.com/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: tokenBody,
+    signal,
   });
   if (!tokenResponse.ok) throw new Error(`Dropbox token exchange failed (${tokenResponse.status})`);
   const tokenData = await tokenResponse.json();
   if (!tokenData.access_token || !Number.isFinite(tokenData.expires_in)) throw new Error('Dropbox returned an invalid access token');
   const token = tokenData.access_token;
   const expiresAt = Date.now() + tokenData.expires_in * 1000;
-  const accountResponse = await request(`${API}/users/get_current_account`, token);
+  const accountResponse = await request(`${API}/users/get_current_account`, token, undefined, {}, bounded(signal));
   const account = await accountResponse.json();
   if (!account.account_id) throw new Error('Dropbox returned an invalid account');
   const client = createDropboxClient(token, account.account_id, expiresAt, tokenData.scope);
@@ -65,12 +79,12 @@ async function clientFromCode(code, verifier, redirectUri) {
 /** Starts Dropbox PKCE authorization for a desktop shell that collects the
  * redirect code itself. The verifier never leaves this closure. */
 export async function beginDesktopConnect() {
-  if (!configured) throw new Error('Dropbox is not configured');
+  if (!configured()) throw new Error('Dropbox is not configured');
   const verifier = randomToken();
   const challenge = await sha256Text(verifier);
   const authorization = new URL('https://www.dropbox.com/oauth2/authorize');
   authorization.search = new URLSearchParams({
-    client_id: APP_KEY,
+    client_id: dropboxAppKey(),
     response_type: 'code',
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -94,8 +108,10 @@ function callbackUrl() {
   return new URL(CALLBACK_PATH, location.origin).href;
 }
 
-function popupResult(channel, state) {
+function popupResult(channel, state, signal) {
   return new Promise((resolve, reject) => {
+    const cancel = () => finish(signal.reason);
+    signal?.addEventListener('abort', cancel);
     const timeout = setTimeout(() => finish(new Error('Dropbox authorization timed out')), 5 * 60 * 1000);
     channel.onmessage = (event) => {
       if (event.data?.type !== 'librepaper-dropbox-oauth') return;
@@ -105,6 +121,7 @@ function popupResult(channel, state) {
     };
     function finish(error, code) {
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', cancel);
       channel.close();
       error ? reject(error) : resolve(code);
     }
@@ -140,11 +157,12 @@ function failureFor(response, details) {
   });
 }
 
-async function request(url, token, body, headers = {}) {
+async function request(url, token, body, headers = {}, signal = undefined) {
   const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, ...(body == null ? {} : { 'Content-Type': 'application/json' }), ...headers },
     body: body == null ? undefined : JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
     let details;
@@ -154,18 +172,23 @@ async function request(url, token, body, headers = {}) {
   return response;
 }
 
-export async function connect() {
-  if (!configured) throw new Error('Dropbox is not configured');
+/** Sign in through a popup. The popup cannot be watched from here, so aborting
+ * `signal` is how a person who closed it stops the wait.
+ * @param {{ signal?: AbortSignal }} [options] */
+export async function connect({ signal } = {}) {
+  if (!configured()) throw new Error('Dropbox is not configured');
   const verifier = randomToken();
   const state = randomToken();
   const popup = window.open('', 'librepaper-dropbox', 'popup,width=520,height=720');
   if (!popup) throw new Error('Dropbox authorization popup was blocked');
   const channel = new BroadcastChannel(`librepaper-dropbox:${state}`);
-  const result = popupResult(channel, state);
+  const result = popupResult(channel, state, signal);
+  // Handled below; a cancel may arrive before that.
+  result.catch(() => {});
   const challenge = await sha256Text(verifier);
   const authorization = new URL('https://www.dropbox.com/oauth2/authorize');
   authorization.search = new URLSearchParams({
-    client_id: APP_KEY,
+    client_id: dropboxAppKey(),
     response_type: 'code',
     redirect_uri: callbackUrl(),
     code_challenge: challenge,
@@ -174,8 +197,14 @@ export async function connect() {
     token_access_type: 'online',
   }).toString();
   popup.location.assign(authorization);
-  const code = await result;
-  return clientFromCode(code, verifier, callbackUrl());
+  let code;
+  try {
+    code = await result;
+  } catch (error) {
+    if (signal?.aborted) popup.close();
+    throw error;
+  }
+  return clientFromCode(code, verifier, callbackUrl(), signal);
 }
 
 export function createDropboxClient(token, accountId, expiresAt, scope = null) {
@@ -191,27 +220,41 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
   const client = {
     accountId,
     displayName: null,
-    async listFolders(path) {
+    /** The folder's lasting id and its current path, from either one.
+     * @param {string} pathOrId @param {{ signal?: AbortSignal }} [options] */
+    async folder(pathOrId, { signal } = {}) {
       check();
       requireScope('files.metadata.read');
-      let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: false });
+      const response = await request(`${API}/files/get_metadata`, token, { path: pathOrId }, {}, bounded(signal));
+      const entry = await response.json();
+      const path = entry.path_display ?? entry.path_lower;
+      // An empty path would be the whole account.
+      if (entry['.tag'] !== 'folder' || !entry.id || !path) {
+        throw Object.assign(new Error('Dropbox folder not found'), { tag: 'not_found' });
+      }
+      return { id: entry.id, path };
+    },
+    async listFolders(path, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
+      check();
+      requireScope('files.metadata.read');
+      let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: false }, {}, bounded(signal));
       let page = await result.json();
       const entries = [...page.entries];
       while (page.has_more) {
-        result = await request(`${API}/files/list_folder/continue`, token, { cursor: page.cursor });
+        result = await request(`${API}/files/list_folder/continue`, token, { cursor: page.cursor }, {}, bounded(signal));
         page = await result.json();
         entries.push(...page.entries);
       }
       return entries.filter((entry) => entry['.tag'] === 'folder').map((entry) => ({ path: entry.path_display ?? entry.path_lower, name: entry.name }));
     },
-    async listFiles(path) {
+    async listFiles(path, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       requireScope('files.metadata.read');
-      let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: true });
+      let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: true }, {}, bounded(signal));
       let page = await result.json();
       const entries = [...page.entries];
       while (page.has_more) {
-        result = await request(`${API}/files/list_folder/continue`, token, { cursor: page.cursor });
+        result = await request(`${API}/files/list_folder/continue`, token, { cursor: page.cursor }, {}, bounded(signal));
         page = await result.json();
         entries.push(...page.entries);
       }
@@ -228,11 +271,12 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
             ...(Number.isFinite(entry.size) ? { size: entry.size } : {}) };
         });
     },
-    async download(path, rev, id = null) {
+    async download(path, rev, id = null, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       let response;
       try {
-        response = await request(`${CONTENT}/files/download`, token, null, { 'Dropbox-API-Arg': apiArg({ path }) });
+        response = await request(`${CONTENT}/files/download`, token, null, { 'Dropbox-API-Arg': apiArg({ path }) },
+          bounded(signal, DOWNLOAD_TIMEOUT));
       } catch (error) {
         if (error.tag === 'not_found') Object.assign(error, { tag: 'stale', stale: true });
         throw error;
@@ -243,12 +287,13 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return new Uint8Array(await response.arrayBuffer());
     },
-    async upload(path, bytes, revOrNull) {
+    async upload(path, bytes, revOrNull, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       const mode = revOrNull == null ? { '.tag': 'add' } : { '.tag': 'update', update: revOrNull };
       const response = await fetch(`${CONTENT}/files/upload`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': apiArg({ path, mode, autorename: false, strict_conflict: true, mute: true }) },
         body: bytes,
+        signal,
       });
       if (!response.ok) {
         let details;
@@ -262,11 +307,11 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return { ...(metadata.id ? { id: metadata.id } : {}), rev: metadata.rev, hash: metadata.content_hash };
     },
-    async remove(path, rev) {
+    async remove(path, rev, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       if (!path || !rev) throw new Error('A Dropbox file path and revision are required');
       try {
-        await request(`${API}/files/delete_v2`, token, { path, parent_rev: rev });
+        await request(`${API}/files/delete_v2`, token, { path, parent_rev: rev }, {}, signal);
       } catch (error) {
         if (error.tag === 'not_found') Object.assign(error, { tag: 'stale', stale: true });
         throw error;

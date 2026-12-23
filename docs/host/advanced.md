@@ -211,6 +211,12 @@ restic restore --no-lock latest --target /tmp/replica-test
 
 `list` and `show` change nothing.
 
+### Roll back an upgrade
+
+An older release refuses to start on a database that a newer one has changed, and `./manage upgrade` does not move back. To return to an older release, restore a backup taken before the upgrade. Everything changed after that backup is lost.
+
+Follow the [restore drill](#restore-drill) with the older release's kit, `https://github.com/LibrePaper/librepaper/releases/download/vX.Y.Z/librepaper-deploy.tar.gz`, and the snapshot taken before the upgrade. To serve from the restored copy, put your domain and sign-in settings in its `librepaper.toml`, keep its database settings, and point your domain at that machine.
+
 ### Restore drill
 
 Restore a snapshot into a fresh copy of LibrePaper on another machine, to check that your backups work. Practice this before you need it. The copy publishes ports 80 and 443, so it needs a machine of its own.
@@ -415,6 +421,10 @@ Every limit and the retention settings are listed, with their defaults, at the e
 - `[retention]` deletes documents after `expire_after`, counted from the last update by default or from creation (`expire_from`).
 - `erase_inactive_after` in `[retention]` erases accounts, and their documents, after that long without a sign-in. It is off by default and must be at least 60 days. The admin console shows how many accounts it would erase in the next 30 days.
 - `[legal]` sets `terms_url` and `privacy_url`, which the sign-in page and the share-link notice then link to. Leave them out and no notice is shown.
+
+## Dropbox
+
+`[dropbox]` sets `app_key`, the key of your own Dropbox app, and turns on [Dropbox sync](../dropbox.html). Without it the choice is not offered. See [the Dropbox setup](../dropbox.html#set-up-the-dropbox-app), then run `./manage apply`. There is no app secret: the server refuses to start if one is set there.
 
 ## Other apps on the same server
 

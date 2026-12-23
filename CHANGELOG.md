@@ -7,23 +7,79 @@ are in the next release.
 
 ## Unreleased (development branch)
 
+### Before upgrading from v0.0.105
+
+- Ask everyone with Suggest access to open their projects online and let unsent suggestions sync. After the upgrade, suggestions still waiting in a browser are not sent. The browser can only offer the older project text as a download.
+- Finish any interrupted `librepaper push` or Git panel push before the server is upgraded. An older command-line tool or desktop app can otherwise stay stuck on it.
+- Upgrade the server before people update the desktop app. The new desktop app cannot sync with Git through an older server, and the new server's Sync panel cannot sync with Git through an older desktop app. Reload pages that are still open.
+- After the command-line tool or desktop app is updated, a push can say that some files must be compared once. Pull, then push. In a plain folder, a file that differs from the project may be listed as a conflict even if only one side changed. Choose a side with `--mine PATH` or `--theirs PATH`.
+- Self-hosters: if `[assets]` points to your own mirror, publish this release's files there first. Visual mode and previews need them.
+- Self-hosters: back up before you upgrade, because the server updates the database when it starts. v0.0.105 does not start on the updated database. Going back means restoring a backup from before the upgrade, which loses every edit made since. Take a fresh backup after the upgrade too.
+
+### Added
+
+- Visual mode edits HTML documents.
+- Visual mode is available while you track changes or have Suggest access.
+- Visual mode shows other people's cursors and selections.
+- Visual mode can replace the text it finds, one match at a time, and supports Emacs keys. Vim keys gain `h`, `l` and `x`.
+- Visual mode shortcuts: Ctrl+Alt+1 to 6 for headings, Ctrl+Shift+7 and 8 for lists (Cmd on a Mac), and Tab and Shift+Tab to indent list items.
+- Visual mode underlines errors and warnings in the text.
+- Toolbar buttons for underline, inline code and inline equations in Visual mode.
+- Document settings and Quarto code cells can be edited from Visual mode.
+- Copying in Visual mode keeps equations and citations when you paste them back into Visual mode.
+- Harper can check spelling and grammar in Visual mode.
+- Pasting into an empty paragraph in Visual mode keeps headings, lists, quotes, links, code, basic text styles and tables from web pages, word processors and spreadsheets. Pasting inside other text keeps the links and basic styles of a single paragraph. Images and colors are not pasted, and Org documents get plain text. Ctrl+Shift+V (Cmd+Shift+V on a Mac) always pastes plain text.
+- Desktop app: sync a project with an ordinary folder on your computer, without Git. You review the changes first and choose which side to keep in a conflict.
+- Desktop app: Git (experiment) syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined.
+- Dropbox: sync a project with a Dropbox folder. You review the changes before each Pull or Push. Self-hosters turn it on with the key of their own Dropbox app, `app_key` under `[dropbox]` in `librepaper.toml`.
+- `librepaper pull --rebind` links a plain folder again after it was replaced or restored from a backup.
+- A `.librepaperignore` file keeps chosen files out of syncing, in the app and on the command line. It uses the same patterns as `.gitignore` and can be edited in the Sync panel's Ignore tab, except for Git (experiment).
+
 ### Changed
 
-- Before upgrading from v0.0.105, reconnect while online so pending suggester
-  edits can sync. The new version cannot recover pending suggestions from that
-  version's offline cache.
-- Visual and Preview now render Markdown, Typst, Org, authored HTML, LaTeX and
-  Quarto through their document engines. A collapsed preamble control opens
-  document settings for editing, and Quarto code chunks can be edited from
-  Visual alongside their saved results.
-- Quarto opens in Source mode with a warning when it cannot safely open in
-  Visual. Individual elements can remain read-only when their source is
-  uncertain. Where supported, code execution continues to use the local
-  Quarto CLI.
-- Visual keeps the last rendered page visible during compilation errors.
-  Repeated previews can reuse verified images and skip disabled server caches.
-- Offline project persistence keeps ordinary edits and suggester edits
-  separate. ZIP downloads preserve server-saved source only.
+- Visual mode draws the page with the same engines as the HTML preview, so numbering, citations and figures match.
+- Visual mode keeps the last good page on screen when the document has an error. You cannot edit that page until the error is fixed in Source.
+- Quarto documents that Visual mode cannot edit safely open in Source with a warning.
+- Quarto: draft previews use Quarto's own engine in the browser. Running code still uses Quarto on your computer.
+- The LaTeX HTML preview updates while you type by default, and plain text shows at once. Documents that take more than a second to convert wait for a pause. You can turn this off in Settings.
+- Typst and LaTeX previews show `[ ]` and `[x]` list items as checkboxes.
+- The top bar has an Editor, Split and Preview picker, and the editor has a Source and Visual picker.
+- The Visual mode toolbar stays on one row, with a More menu. The Clean view, Undo and Redo buttons are gone; undo and redo stay in the Edit menu and on the keyboard.
+- Copying from Visual mode gives formatted text instead of the document's markup.
+- The editor font size setting applies to Visual mode.
+- The Git panel is now called Sync.
+- Git pulls and pushes ask before deleting files, and stop if either side changed since you reviewed the comparison.
+- Committing a Git merge no longer continues the pull or push that stopped. Start it again yourself.
+- Disconnecting a Git remote moves the app's copy of the repository to the Trash instead of deleting it. It no longer refuses when that copy holds work you have not pushed.
+- Uploading a file whose name is taken offers Replace or Skip instead of keeping both. Replace keeps the comments on the existing file.
+- `librepaper pull` keeps a recovery copy of each file it replaces or deletes in a plain folder, under `.librepaper-sync-recovery`.
+- `librepaper push` from a plain folder refuses to delete project files when none of the synced files are left in the folder. Syncing also refuses when the folder was replaced by another one.
+- An interrupted `librepaper push` can be retried for 24 hours. After that, pull and review your changes before you push again.
+
+### Fixed
+
+- The editor stays open when the connection drops for a few seconds.
+- Offline edits are no longer lost when the browser's saved copy cannot be read in full.
+- Undo history is kept when you open the version history or a figure and come back.
+- Linux desktop app: opening another document right after editing one no longer leaves it blank.
+- The editor says so when your edits have not reached the server.
+- Restoring a version keeps files and comments when file names were changed, swapped or reused.
+- Versions that contain Windows line endings, or two files with the same name, can be restored.
+- Undo brings a comment back with its text when two people are editing.
+- Insert places content at the Visual mode selection.
+- Edit menu commands act on the Visual mode selection.
+- Exporting a PDF while the preview is updating no longer returns a different version of the document.
+- Command line: a pull into a plain folder no longer overwrites a file you change while it runs. An interrupted pull is recovered on the next pull or push, and two syncs of the same folder cannot run at once.
+- Command line: a push no longer overwrites newer project text with a file that an earlier pull had skipped.
+- Switching the synced Git branch no longer treats files missing from the new branch as deleted. It starts a new first sync.
+- The Git conflict editor keeps unsaved edits when you open another file, and accepts Markdown headings underlined with `=======`.
+- Quarto: saved results stay with the right cells in included files, and output hidden in the project settings stays hidden.
+- Quarto: comments after a value in the document settings or cell options are ignored.
+- Quarto and Typst: errors from Run code show only for the document you ran.
+- Compile now always compiles in your browser instead of showing a collaborator's draft.
+- Neovim: saving after the server refuses an edit reports the error instead of retrying forever, and undo waits for unsent typing.
+- Neovim: pasted Windows line endings become ordinary ones, and your cursor disappears for others when you quit.
+- Neovim: if your access is reduced to Suggest while you are disconnected, your unsent edits are no longer sent as direct edits.
 
 ## v0.0.105 (2026-12-18)
 

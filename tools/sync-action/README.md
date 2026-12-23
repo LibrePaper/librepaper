@@ -73,7 +73,8 @@ Each scheduled run spends GitHub Actions minutes, so hourly is the default. GitH
 
 ## When a push is refused
 
-- The push run fails with a red mark. Its log says the web project changed files that this push also changed.
+- The Action pulls. When that leaves nothing to merge, it pushes once more and opens no pull request. This happens on the first push after an upgrade of `librepaper`, which compares each recorded file again.
+- Otherwise the push run fails with a red mark. Its log says the web project changed files that this push also changed.
 - A pull request titled "LibrePaper changed files you also changed" opens from `librepaper/sync`. Later refusals add a comment to it.
 - Merge the pull request in git, or merge `librepaper/sync` into the branch and resolve any conflicts. The next push sends the merged result to the web project.
 

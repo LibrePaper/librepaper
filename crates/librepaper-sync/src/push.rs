@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use librepaper_base::digest::Digest;
+use librepaper_base::text::LineEnding;
 use serde_json::{json, Value};
 
 use crate::client::{refusal, Client, Snapshot};
@@ -58,6 +60,9 @@ pub enum PushOutcome {
     },
     /// These files changed on the web since they were last pulled.
     Refused { paths: Vec<String> },
+    /// These files differ from a record an earlier version of LibrePaper
+    /// wrote, which is not trusted until a pull has compared them.
+    Uncompared { paths: Vec<String> },
     /// A pending suggestion is in the way of this file.
     Suggestion { path: String },
 }
@@ -341,7 +346,7 @@ async fn settle_pending(
     match sent {
         Sent::SyncExpired => {
             // An unavailable receipt leaves the original outcome unknown.
-            state.uncertain.extend(
+            state.mark_uncertain(
                 pending
                     .upsert_files
                     .keys()
@@ -506,18 +511,17 @@ async fn push_inner(
     // The commit a push from a commit reads. The pending push records this
     // one, not whatever HEAD is once the network has answered.
     let (found, source_commit) = scan_source(dir, &rules, git.as_ref(), options)?;
-    let previous = state.uncertain.len();
-    state
-        .uncertain
-        .extend(found.unavailable(dir, state.files.keys()));
-    state.uncertain.extend(
-        state
-            .files
-            .keys()
-            .filter(|path| rules.check(path).is_err())
-            .cloned(),
-    );
-    if state.uncertain.len() != previous {
+    let previous = (state.uncertain.clone(), state.legacy.clone());
+    state.mark_uncertain(found.unavailable(dir, state.files.keys()));
+    let refused: Vec<String> = state
+        .files
+        .keys()
+        .filter(|path| rules.check(path).is_err())
+        .cloned()
+        .collect();
+    state.mark_uncertain(refused);
+    state.trust_legacy(|path, record| found.holds(path, record));
+    if previous != (state.uncertain.clone(), state.legacy.clone()) {
         store.save(&state)?;
     }
     let changes = sync_changes(
@@ -527,12 +531,23 @@ async fn push_inner(
         git.as_ref(),
         options.from_commit.is_some(),
     )?;
+    if let Some(git) = &git {
+        let unverified = state.legacy.len();
+        trust_recorded_commit(git, &mut state, &changes);
+        if state.legacy.len() != unverified {
+            store.save(&state)?;
+        }
+    }
     if changes.is_empty() {
         return Ok(settled.unwrap_or(PushOutcome::Nothing));
     }
     let unknown = uncertain_changes(&state, &changes);
     if !unknown.is_empty() {
-        return Ok(PushOutcome::Refused { paths: unknown });
+        return Ok(if unknown.iter().all(|path| state.legacy.contains(path)) {
+            PushOutcome::Uncompared { paths: unknown }
+        } else {
+            PushOutcome::Refused { paths: unknown }
+        });
     }
     validate_sync_metadata(options)?;
     if !changes.added.is_empty() && found.files.len() > rules.max_files {
@@ -689,7 +704,7 @@ impl PushContext<'_> {
             for (path, file) in &plan.uploads {
                 upload(self.client, &slug, path, file).await?;
             }
-            if self.store.repository().is_none() {
+            if self.store.binds_directory() {
                 state.bind_directory(self.dir)?;
             }
             let mut sync = json!({"provider": "cli", "message": self.options.message});
@@ -872,6 +887,7 @@ pub async fn plan(
         settle(git, &mut state);
     }
     let (found, _) = scan_source(dir, &rules, git.as_ref(), options)?;
+    state.trust_legacy(|path, record| found.holds(path, record));
     let changes = sync_changes(
         dir,
         &state,
@@ -879,12 +895,12 @@ pub async fn plan(
         git.as_ref(),
         options.from_commit.is_some(),
     )?;
+    if let Some(git) = &git {
+        trust_recorded_commit(git, &mut state, &changes);
+    }
     let unknown = uncertain_changes(&state, &changes);
     if !unknown.is_empty() {
-        return Err(Error::Invalid(format!(
-            "pull to compare these paths again: {}",
-            unknown.join(", ")
-        )));
+        return Err(Error::MustCompare(unknown));
     }
     if changes.is_empty() {
         return Ok(Vec::new());
@@ -1037,6 +1053,36 @@ pub async fn publish(
     Ok(link)
 }
 
+/// A file that has changed or gone since an earlier client recorded it cannot
+/// vouch for its record. The commit the state recorded can, when its tree
+/// holds exactly the recorded contents.
+fn trust_recorded_commit(git: &Git, state: &mut State, changes: &LocalChanges) {
+    let Some(head) = state.head.clone().filter(|head| git.has_commit(head)) else {
+        return;
+    };
+    state.trust_legacy(|path, record| {
+        let sent = changes
+            .changed
+            .iter()
+            .chain(&changes.deleted)
+            .any(|changed| changed == path);
+        if !sent {
+            return false;
+        }
+        let Ok(bytes) = git.read(&["cat-file", "blob", &format!("{head}:{path}")]) else {
+            return false;
+        };
+        let sha = match record.kind {
+            Kind::Text => match std::str::from_utf8(&bytes) {
+                Ok(text) => Digest::of(LineEnding::normalise(text).as_bytes()),
+                Err(_) => return false,
+            },
+            Kind::Asset => Digest::of(&bytes),
+        };
+        sha.to_hex() == record.sha
+    });
+}
+
 fn uncertain_changes(state: &State, changes: &LocalChanges) -> Vec<String> {
     changes
         .added
@@ -1185,7 +1231,6 @@ mod tests {
     use crate::link::Link;
     use crate::pull::{pull, PullOptions, PullOutcome};
     use crate::state::{FileStore, GitRefStore};
-    use librepaper_base::digest::Digest;
 
     fn write(dir: &Path, path: &str, bytes: &[u8]) {
         let target = dir.join(path);
@@ -2821,5 +2866,77 @@ mod tests {
         let outcome = push(&fake.client(), dir.path(), &store, &options).await;
         assert!(matches!(outcome, Err(Error::Invalid(_))), "{outcome:?}");
         assert!(fake.posted().is_empty());
+    }
+
+    // ------------------------------------------------- a record from v0.0.105
+
+    #[tokio::test]
+    async fn a_v0_0_105_folder_record_stops_only_the_file_that_differs_from_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let recorded = [("a.tex", "one\n"), ("b.tex", "two\n")];
+        fake.set_current(fake::files(&recorded));
+        let mut state = State::new(fake.link());
+        state.files = records(&recorded);
+        store.save(&crate::state::as_v0_0_105(&state)).unwrap();
+        write(dir.path(), "a.tex", b"one\n");
+        write(dir.path(), "b.tex", b"mine\n");
+
+        let outcome = push(&fake.client(), dir.path(), &store, &options(None))
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome,
+            PushOutcome::Uncompared {
+                paths: vec!["b.tex".into()]
+            }
+        );
+        assert!(fake.posted().is_empty());
+        let after = store.load().unwrap().unwrap();
+        assert_eq!(after.uncertain, ["b.tex".to_string()].into_iter().collect());
+        assert_eq!(after.files, state.files);
+    }
+
+    #[tokio::test]
+    async fn a_v0_0_105_repository_record_is_vouched_for_by_its_commit() {
+        for has_commit in [true, false] {
+            let Some((dir, git)) = repository() else {
+                return;
+            };
+            identify(&git);
+            let recorded = [("a.tex", "one\n"), ("b.tex", "two\n")];
+            for (path, text) in recorded {
+                write(dir.path(), path, text.as_bytes());
+            }
+            let commit = commit_all(&git, "Base");
+            let fake = Fake::start().await;
+            fake.set_current(fake::files(&recorded));
+            fake.set_after_push(fake::files(&[("a.tex", "one\n"), ("b.tex", "mine\n")]));
+            let store = GitRefStore::open(git.dir()).unwrap();
+            let mut state = State::new(fake.link());
+            state.branch = Some(git.branch().unwrap());
+            state.files = records(&recorded);
+            state.synced = state.files.keys().cloned().collect();
+            state.head = has_commit.then_some(commit);
+            store.save(&crate::state::as_v0_0_105(&state)).unwrap();
+            write(dir.path(), "b.tex", b"mine\n");
+            commit_all(&git, "Edit");
+
+            let outcome = push(&fake.client(), git.dir(), &store, &options(None))
+                .await
+                .unwrap();
+            if has_commit {
+                assert!(matches!(outcome, PushOutcome::Pushed { .. }), "{outcome:?}");
+                assert!(store.load().unwrap().unwrap().uncertain.is_empty());
+            } else {
+                assert!(
+                    matches!(&outcome, PushOutcome::Uncompared { paths } if paths == &["b.tex"]),
+                    "{outcome:?}"
+                );
+                assert!(fake.posted().is_empty());
+            }
+        }
     }
 }

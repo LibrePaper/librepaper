@@ -221,6 +221,20 @@ impl SourceChange {
     fn is_empty(&self) -> bool {
         self.patches.is_empty() && !self.has_file_operations()
     }
+
+    /// Every path the change writes, renames or removes.
+    fn paths(&self) -> Vec<String> {
+        let paths: BTreeSet<&String> = self
+            .patches
+            .iter()
+            .map(|patch| &patch.path)
+            .chain(self.create.iter().map(|file| &file.path))
+            .chain(self.delete.iter().map(|file| &file.path))
+            .chain(self.put_binary.iter().map(|file| &file.path))
+            .chain(self.rename.iter().flat_map(|file| [&file.from, &file.to]))
+            .collect();
+        paths.into_iter().cloned().collect()
+    }
 }
 
 /// A compact durable result. The source itself is intentionally absent: a
@@ -905,26 +919,29 @@ impl SourceChangeCommand<'_> {
         let issued = librepaper_base::util::request_key_timestamp(&self.change.operation.id)
             .expect("validated operation key");
         let age = librepaper_base::util::now_millis().saturating_sub(issued);
-        if !(-SYNC_CLOCK_SKEW_MILLIS..SYNC_ADMISSION_MILLIS).contains(&age)
-            || self.catalog.operation_outcome_exists(receipt).await?
+        let receipt_expired = self.catalog.operation_outcome_exists(receipt).await?;
+        // A label without a receipt was written before receipts existed. It
+        // proves the change ran but cannot verify this body, so nothing is
+        // applied. "changed" is the refusal every client, old ones included,
+        // takes as settled: it drops the saved request and compares again.
+        // This comes before the age check, whose refusal old clients keep
+        // retrying.
+        let error = if !receipt_expired
+            && label_for_request(&self.catalog, self.document_id, self.request_id)
+                .await?
+                .is_some()
         {
-            let error = AgentError::SyncExpired;
-            let message = error.to_string();
-            self.refusal = Some(error);
-            return Err(CommandError::Conflict(message));
-        }
-        // A pre-upgrade label proves execution but cannot establish the
-        // original payload. Keep the same request key and refuse ambiguous
-        // replay rather than authorizing either body.
-        if label_for_request(&self.catalog, self.document_id, self.request_id)
-            .await?
-            .is_some()
+            AgentError::Changed(self.change.paths())
+        } else if receipt_expired
+            || !(-SYNC_CLOCK_SKEW_MILLIS..SYNC_ADMISSION_MILLIS).contains(&age)
         {
-            return Err(CommandError::Conflict(
-                "the sync operation was already recorded without a payload receipt; refresh the project".into(),
-            ));
-        }
-        Ok(None)
+            AgentError::SyncExpired
+        } else {
+            return Ok(None);
+        };
+        let message = error.to_string();
+        self.refusal = Some(error);
+        Err(CommandError::Conflict(message))
     }
 
     /// The checks and the prepared source. A sync change is checked against

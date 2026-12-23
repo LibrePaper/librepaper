@@ -320,6 +320,26 @@ async fn a_push_after_someone_else_pushed_changes_nothing_until_checked_again() 
     );
 }
 
+#[tokio::test]
+async fn a_pull_after_someone_else_pushed_changes_nothing_until_checked_again() {
+    if !git_ready().await {
+        return;
+    }
+    let fixture = Fixture::new(&[("main.tex", "hello\n"), ("paper.tex", "project\n")]).await;
+    fixture.connect(None).await.unwrap();
+    fixture.coauthor("other.tex", "first\n");
+    let review = fixture.check().await;
+    fixture.coauthor("other.tex", "second\n");
+
+    let (code, refused) = fixture.apply(&review, &["other.tex"], "toProject").await;
+    assert_eq!(
+        (code, &refused["reason"]),
+        (409, &json!("review-stale")),
+        "{refused}"
+    );
+    assert_eq!(fixture.site.posted(), 0);
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_hook_refusal_is_reported_with_the_remotes_words() {

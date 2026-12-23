@@ -93,3 +93,38 @@ test("escapes Typst label punctuation in literal clipboard prose", () => {
   const blocks = [block("p", "x <- 1; x < y; <tag>")];
   assert.equal(clipboardSource("typst", blocks, whole), String.raw`x \<- 1; x \< y; \<tag\>`);
 });
+
+test("keeps a Typst call from absorbing the text after it", () => {
+  const styled = tail => [{ kind: "p", runs: [{ text: "f", marks: ["em"] }, { text: tail }] }];
+  assert.equal(clipboardSource("typst", styled("(x)")), "#emph[f];(x)");
+  assert.equal(clipboardSource("typst", styled("; and")), "#emph[f];; and");
+  assert.equal(clipboardSource("typst", styled(".len")), "#emph[f];.len");
+  assert.equal(clipboardSource("typst", styled(". Then")), "#emph[f]. Then");
+  const last = [block("p", "", { runs: [{ text: "a", marks: ["strong"] }] })];
+  assert.equal(clipboardSource("typst", last, { after: "[b]" }), "#strong[a];");
+  assert.equal(clipboardSource("typst", last, { after: " b" }), "#strong[a]");
+});
+
+test("uses asterisks for Markdown emphasis inside a word", () => {
+  const inside = [block("p", "", { runs: [{ text: "n", marks: ["em"] }, { text: "th" }] })];
+  assert.equal(clipboardSource("markdown", inside), "*n*th");
+  const alone = [block("p", "", { runs: [{ text: "n", marks: ["em"] }] })];
+  assert.equal(clipboardSource("markdown", alone, { before: "a" }), "*n*");
+  assert.equal(clipboardSource("markdown", alone, { before: "a " }), "_n_");
+});
+
+test("keeps LaTeX from reading a leading bracket as an option", () => {
+  assert.equal(clipboardSource("latex", [block("p", "a\n[b]")], whole), "a\\\\\n{}[b]");
+  assert.equal(clipboardSource("latex", [block("p", "[b]")], { before: "x\\\\\n" }), "{}[b]");
+  assert.equal(clipboardSource("latex", [block("bullet", "[x]")], whole),
+    "\\begin{itemize}\n\\item {}[x]\n\\end{itemize}");
+  const row = text => block("row", "", { cells: [[{ text }]] });
+  assert.equal(clipboardSource("latex", [row("[a]"), row("[b]")], whole),
+    "\\begin{tabular}{l}\n[a] \\\\\n{}[b]\n\\end{tabular}");
+});
+
+test("does not turn a pasted handle into a citation", () => {
+  const blocks = [block("p", "@jane, jane@example.com (-@k)")];
+  for (const format of ["markdown", "quarto"])
+    assert.equal(clipboardSource(format, blocks), "\\@jane, jane@example.com (-\\@k)");
+});

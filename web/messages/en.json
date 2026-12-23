@@ -1608,6 +1608,7 @@
   "gitsync_review_changed": "The comparison changed. Review the latest changes before syncing.",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Push to repository first",
+  "gitsync_uncompared": "Pull is off until these files have been compared with the project. Push first: it merges the project’s changes into the repository.",
   "gitsync_pull_tip": "From {repository} ({branch}) into this project",
   "gitsync_push_tip": "From this project into {repository} ({branch})",
   "gitsync_push_review_tip": "From this project into the review branch {review} of {repository}",
@@ -2854,6 +2855,11 @@
   "reader_tracking_on": "Tracking changes",
   "reader_tracking_open": "Tracking is on. Open the Changes panel.",
   "reader_unjoinable": "This project could not finish loading on this device. Reload the page. If that does not help, copy the diagnostics from Settings and send them to whoever runs this server.",
+  "reader_unsent_download": "Download this browser’s copy",
+  "reader_unsent_kept": "Edits are kept in this browser and have not reached the server.",
+  "reader_unsent_not_stored": "Edits have not reached the server, and this browser has not stored them. Keep this page open.",
+  "reader_unsent_permanent": "This copy cannot be joined to the project on the server, so these edits cannot be sent. Editing is turned off. Download a copy to keep them.",
+  "reader_unsent_replay_failed": "Some edits saved in this browser could not be restored and have not been sent. They are still stored in this browser.",
   "readerb_backup_failing": "Backups are on but failing: {error}. Open Settings, then Backups.",
   "readerb_backup_lost_access": "Backups are on but the desktop app lost access to this account. Open Settings, then Backups, to reconnect.",
   "readerb_agent_waiting": "Agent is waiting for your permission",
@@ -4014,5 +4020,8 @@
   "branchsync_detached": "No branch is checked out in this repository. Check out a branch, then try again.",
   "branchsync_folder_missing": "The repository’s folder was moved or deleted. Choose it again.",
   "branchsync_worktree_refused": "Git could not update the files in this repository. Commit your changes or move files that are in the way, then check again.",
-  "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file."
+  "syncignore_in_repository": "The rules live in the repository’s .librepaperignore file.",
+  "syncfolderchanges_suggestions": "Pull is waiting: accept or reject the pending suggestions in {files} first.",
+  "syncfiles_not_utf8": "These files were left out because they are not valid UTF-8 text:",
+  "syncfiles_history_unsaved": "Sync history could not be saved in this browser. Check for changes before the next transfer."
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { artifactKey, publishShared, fetchShared, renderCacheAvailable, writeArtifact, readArtifact } from "../../src/lib/compiler-visual/artifacts.js";
 import { batchCompilerAssets, cachedDraft, installArtifactScope } from "../../src/lib/compiler-visual/engine.js";
 import { flushAll } from "../../src/lib/reader/preview-cache.js";
+import { render } from "../../src/lib/renderers.js";
 
 test("artifact keys sort plain object keys and retain array order", async () => {
   assert.equal(await artifactKey({ b: 2, a: [1, 2] }), await artifactKey({ a: [1, 2], b: 2 }));
@@ -120,6 +121,8 @@ test("background opening first shares the in-flight GET with Preview", async t =
   const warm = cachedDraft(fields, compile, background);
   await started.promise;
   const paint = cachedDraft(fields, compile, preview);
+  // Let Preview reach its lookup while the request is still in flight.
+  await new Promise((resolve) => setTimeout(resolve, 20));
   response.resolve(new Response(peerPage));
   assert.equal(await warm, null);
   assert.deepEqual(await paint, { html: peerPage, shared: true });
@@ -145,6 +148,31 @@ test("a stale peer lookup cannot displace an edited local draft", async t => {
   assert.equal(await paint, null);
   assert.deepEqual(calls, ["GET", "PUT"]);
   assert.deepEqual(await readArtifact(scope, await artifactKey({ version: 1, fields: edited })), local);
+});
+
+test("a manual render compiles here instead of using a peer or finished draft", async t => {
+  draftScope(t, () => assert.fail("a manual build must not look for a peer draft"));
+  const original = globalThis.Worker;
+  let compiles = 0;
+  globalThis.Worker = class {
+    postMessage({ id }) {
+      const html = `<p>build ${++compiles}</p>`;
+      queueMicrotask(() => this.onmessage({ data: { id, page: { html } } }));
+    }
+    terminate() {}
+  };
+  t.after(() => { globalThis.Worker = original; });
+  const tree = { main: "manual.md", texts: { "manual.md": "manual build" } };
+  assert.match((await render(tree, "", { manual: true })).html, /build 1/);
+  assert.match((await render(tree, "", { manual: true })).html, /build 2/);
+});
+
+test("a settled peer draft is asked for again, so the server can expire it", async t => {
+  const responses = [new Response(peerPage), new Response(null, { status: 404 })];
+  draftScope(t, async () => responses.shift());
+  const local = { html: "<p>local</p>" };
+  assert.deepEqual(await cachedDraft(fields, () => assert.fail("peer hit"), preview), { html: peerPage, shared: true });
+  assert.deepEqual(await cachedDraft(fields, () => local, preview), local);
 });
 
 test("unscoped Q2 drafts for different inputs complete independently", async () => {

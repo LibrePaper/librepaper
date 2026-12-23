@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "比较结果已更改。请先查看最新更改，再进行同步。",
   "gitsync_pull": "pull",
   "gitsync_pull_first": "请先 push 到仓库",
+  "gitsync_uncompared": "在这些文件与项目完成比较之前，无法 pull。请先 push：这会将项目的更改合并到仓库中。",
   "gitsync_pull_tip": "从 {repository}（{branch}）到此项目",
   "gitsync_push_tip": "从此项目到 {repository}（{branch}）",
   "gitsync_push_review_tip": "从此项目到 {repository} 的审阅分支 {review}",
@@ -2819,6 +2820,11 @@
   "reader_tracking_on": "正在记录修订",
   "reader_tracking_open": "修订记录已开启。打开“修改”面板。",
   "reader_unjoinable": "此项目无法在此设备上完成加载。请重新加载页面。如果仍无法解决，请从设置中复制诊断信息，并发送给管理此服务器的人员。",
+  "reader_unsent_download": "下载此浏览器中的副本",
+  "reader_unsent_kept": "修改内容保存在此浏览器中，尚未到达服务器。",
+  "reader_unsent_not_stored": "修改内容尚未到达服务器，此浏览器也未将其保存。请保持此页面打开。",
+  "reader_unsent_permanent": "此副本无法并入服务器上的项目，因此这些修改无法发送。编辑功能已关闭。请下载副本以保留这些修改。",
+  "reader_unsent_replay_failed": "此浏览器中保存的部分修改无法恢复，也尚未发送。它们仍保存在此浏览器中。",
   "readerb_backup_failing": "备份已开启但失败：{error}。请前往 设置 > 备份。",
   "readerb_backup_lost_access": "备份已开启，但桌面应用失去了对此账户的访问权限。要重新连接，请前往 设置 > 备份。",
   "readerb_agent_waiting": "智能体正在等待你的授权",
@@ -3996,5 +4002,8 @@
   "branchsync_detached": "此仓库未检出任何分支。请先检出一个分支，然后重试。",
   "branchsync_folder_missing": "仓库的文件夹已被移动或删除。请重新选择。",
   "branchsync_worktree_refused": "Git 无法更新此仓库中的文件。请先创建 commit，或移走妨碍的文件，然后重新检查。",
-  "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。"
+  "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。",
+  "syncfolderchanges_suggestions": "拉取正在等待：请先接受或拒绝 {files} 中待处理的建议。",
+  "syncfiles_not_utf8": "以下文件不是有效的 UTF-8 文本，已被略过：",
+  "syncfiles_history_unsaved": "无法在此浏览器中保存同步历史。请在下次传输前检查更改。"
 }

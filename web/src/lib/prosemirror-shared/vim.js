@@ -240,7 +240,7 @@ function innerWord(doc, pos) {
 }
 
 /** A small, source-aware Vim keymap for the ProseMirror visual surface. */
-export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, onEdit = null, blockEdits = true }) {
+export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, onEdit = null, blockEdits = true, onDeleteBlock = null }) {
   let mode = "normal";
   let countText = "";
   let pending = "";
@@ -382,7 +382,9 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, onE
           pending = ""; preferredX = null;
           if (event.key === "d") {
             event.preventDefault();
-            if (!blockEdits || !deleteLogicalBlock(view, node => { register = node; })) unsupported("dd");
+            // A surface with its own source mapping deletes the block itself.
+            if (!(onDeleteBlock ? onDeleteBlock() === true
+              : blockEdits && deleteLogicalBlock(view, node => { register = node; }))) unsupported("dd");
             return true;
           }
           unsupported("d" + event.key, "d" + event.key); event.preventDefault(); return true;

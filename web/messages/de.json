@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "Der Vergleich hat sich geändert. Prüfen Sie vor der Synchronisierung die aktuellen Änderungen.",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
+  "gitsync_uncompared": "Pull ist deaktiviert, bis diese Dateien mit dem Projekt verglichen wurden. Führen Sie zuerst einen Push aus: Er führt die Änderungen des Projekts in das Repository ein.",
   "gitsync_pull_tip": "Von {repository} ({branch}) in dieses Projekt",
   "gitsync_push_tip": "Von diesem Projekt in {repository} ({branch})",
   "gitsync_push_review_tip": "Von diesem Projekt in den Review-Branch {review} von {repository}",
@@ -2834,6 +2835,11 @@
   "reader_tracking_on": "Änderungen werden nachverfolgt",
   "reader_tracking_open": "Nachverfolgung ist aktiv. Das Panel Änderungen öffnen.",
   "reader_unjoinable": "Dieses Projekt konnte auf diesem Gerät nicht vollständig geladen werden. Laden Sie die Seite neu. Hilft das nicht, kopieren Sie die Diagnose aus den Einstellungen und senden Sie sie an die Person, die diesen Server betreut.",
+  "reader_unsent_download": "Kopie dieses Browsers herunterladen",
+  "reader_unsent_kept": "Änderungen werden in diesem Browser aufbewahrt und haben den Server nicht erreicht.",
+  "reader_unsent_not_stored": "Änderungen haben den Server nicht erreicht, und dieser Browser hat sie nicht gespeichert. Lassen Sie diese Seite geöffnet.",
+  "reader_unsent_permanent": "Diese Kopie kann nicht mit dem Projekt auf dem Server zusammengeführt werden, daher können diese Änderungen nicht gesendet werden. Das Bearbeiten ist deaktiviert. Laden Sie eine Kopie herunter, um sie zu behalten.",
+  "reader_unsent_replay_failed": "Einige in diesem Browser gespeicherte Änderungen konnten nicht wiederhergestellt werden und wurden nicht gesendet. Sie bleiben in diesem Browser gespeichert.",
   "readerb_backup_failing": "Backups sind aktiviert, schlagen aber fehl: {error}. Öffnen Sie Einstellungen > Backups.",
   "readerb_backup_lost_access": "Backups sind aktiviert, aber die Desktop-App hat den Zugriff auf dieses Konto verloren. Öffnen Sie Einstellungen > Backups, um die Verbindung wiederherzustellen.",
   "readerb_agent_waiting": "Der Agent wartet auf Ihre Berechtigung",
@@ -4014,5 +4020,8 @@
   "branchsync_detached": "In diesem Repository ist kein Branch ausgecheckt. Checken Sie einen Branch aus und versuchen Sie es erneut.",
   "branchsync_folder_missing": "Der Ordner des Repositorys wurde verschoben oder gelöscht. Wählen Sie ihn erneut aus.",
   "branchsync_worktree_refused": "Git konnte die Dateien in diesem Repository nicht aktualisieren. Committen Sie Ihre Änderungen oder verschieben Sie Dateien, die im Weg sind, und prüfen Sie dann erneut.",
-  "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository."
+  "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository.",
+  "syncfolderchanges_suggestions": "Pull wartet: Nehmen Sie zuerst die offenen Vorschläge in {files} an oder lehnen Sie sie ab.",
+  "syncfiles_not_utf8": "Diese Dateien wurden ausgelassen, weil sie kein gültiger UTF-8-Text sind:",
+  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen."
 }

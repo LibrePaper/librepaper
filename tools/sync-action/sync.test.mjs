@@ -13,13 +13,28 @@ const gitEnvironment = {
   GIT_CONFIG_NOSYSTEM: '1',
 };
 
+const conflictingPull = `if [ "$1" = push ]; then
+  printf '%s\\n' "$@" > "$CLI_LOG"
+  exit 0
+fi
+echo 'conflict while syncing' >&2
+exit 1`;
+
+// The first push is refused, the pull succeeds and the second push goes through.
+const refusedOnce = `echo "$1" >> "$CLI_LOG"
+if [ "$1" = push ] && [ "$(grep -c push "$CLI_LOG")" -eq 1 ]; then
+  echo 'Pull first.' >&2
+  exit 1
+fi
+exit 0`;
+
 function git(directory, ...args) {
   const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8', env: gitEnvironment });
   assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
   return result.stdout.trim();
 }
 
-async function setup({ divergent }) {
+async function setup({ divergent, merged = false, cli = conflictingPull }) {
   const root = await mkdtemp(join(tmpdir(), 'librepaper-sync-action-'));
   const repo = join(root, 'repo');
   const remote = join(root, 'remote.git');
@@ -38,7 +53,7 @@ async function setup({ divergent }) {
   git(repo, 'push', '-q', '-u', 'origin', 'main');
 
   const project = git(repo, 'commit-tree', `${base}^{tree}`, '-p', base, '-m', 'project version');
-  git(repo, 'update-ref', 'refs/librepaper/main', project);
+  git(repo, 'update-ref', 'refs/librepaper/main', merged ? base : project);
   git(repo, 'update-ref', 'refs/librepaper/state', base);
   git(repo, 'push', '-q', 'origin', 'refs/librepaper/main:refs/librepaper/main', 'refs/librepaper/state:refs/librepaper/state');
 
@@ -78,12 +93,7 @@ done
 mkdir -p "$destination/librepaper-x86_64-unknown-linux-musl"
 cat > "$destination/librepaper-x86_64-unknown-linux-musl/librepaper" <<'CLI'
 #!/bin/sh
-if [ "$1" = push ]; then
-  printf '%s\\n' "$@" > "$CLI_LOG"
-  exit 0
-fi
-echo 'conflict while syncing' >&2
-exit 1
+${cli}
 CLI
 chmod +x "$destination/librepaper-x86_64-unknown-linux-musl/librepaper"
 `);
@@ -149,6 +159,16 @@ test('push events let the CLI derive bounded message and author values', async (
   const args = await readFile(fixture.cliLog, 'utf8');
   assert.match(args, /^push\n/);
   assert.doesNotMatch(args, /--message|--author/);
+});
+
+test('a refused push with nothing to merge is retried instead of opening a pull request', async (t) => {
+  const fixture = await setup({ divergent: false, merged: true, cli: refusedOnce });
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  const result = run(fixture, 'push');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(await readFile(fixture.cliLog, 'utf8'), 'push\npull\npush\n');
+  await assert.rejects(readFile(fixture.ghLog));
 });
 
 for (const mode of ['missing', 'empty', 'mismatch']) {

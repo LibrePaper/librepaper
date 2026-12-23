@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "比較結果が変わりました。同期する前に最新の変更を確認してください。",
   "gitsync_pull": "プル",
   "gitsync_pull_first": "先にリポジトリにプッシュしてください",
+  "gitsync_uncompared": "これらのファイルをプロジェクトと比較するまで、プルは使えません。先にプッシュしてください。プロジェクトの変更がリポジトリにマージされます。",
   "gitsync_pull_tip": "{repository}（{branch}）からこのプロジェクトへ",
   "gitsync_push_tip": "このプロジェクトから{repository}（{branch}）へ",
   "gitsync_push_review_tip": "このプロジェクトから{repository}のレビューブランチ{review}へ",
@@ -2819,6 +2820,11 @@
   "reader_tracking_on": "変更履歴を記録中",
   "reader_tracking_open": "変更履歴の記録はオンです。変更パネルを開く。",
   "reader_unjoinable": "このプロジェクトはこのデバイスで読み込みを完了できませんでした。ページを再読み込みしてください。解決しない場合は、設定の診断をコピーして、このサーバーを運用している方に送ってください。",
+  "reader_unsent_download": "このブラウザーのコピーをダウンロード",
+  "reader_unsent_kept": "編集内容はこのブラウザーに保存されており、サーバーには届いていません。",
+  "reader_unsent_not_stored": "編集内容はサーバーに届いておらず、このブラウザーにも保存されていません。このページを開いたままにしてください。",
+  "reader_unsent_permanent": "このコピーはサーバー上のプロジェクトに統合できないため、これらの編集は送信できません。編集は無効になっています。コピーをダウンロードして保存してください。",
+  "reader_unsent_replay_failed": "このブラウザーに保存された一部の編集は復元できず、送信されていません。これらはこのブラウザーに保存されたままです。",
   "readerb_backup_failing": "バックアップはオンですが、失敗しています：{error}。設定 > バックアップを開いてください。",
   "readerb_backup_lost_access": "バックアップはオンですが、デスクトップアプリがこのアカウントへのアクセスを失いました。設定 > バックアップを開いて再接続してください。",
   "readerb_agent_waiting": "エージェントがあなたの許可を待っています",
@@ -3996,5 +4002,8 @@
   "branchsync_detached": "このリポジトリではブランチがチェックアウトされていません。ブランチをチェックアウトしてから、もう一度お試しください。",
   "branchsync_folder_missing": "リポジトリのフォルダーが移動されたか削除されました。もう一度選択してください。",
   "branchsync_worktree_refused": "Git はこのリポジトリのファイルを更新できませんでした。変更をコミットするか、邪魔になっているファイルを移動してから、もう一度確認してください。",
-  "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。"
+  "syncignore_in_repository": "ルールはリポジトリの .librepaperignore ファイルにあります。",
+  "syncfolderchanges_suggestions": "プルは保留中です。まず {files} の未処理の提案を承認または却下してください。",
+  "syncfiles_not_utf8": "次のファイルは有効な UTF-8 テキストではないため、除外されました。",
+  "syncfiles_history_unsaved": "このブラウザに同期の履歴を保存できませんでした。次の転送の前に変更を確認してください。"
 }

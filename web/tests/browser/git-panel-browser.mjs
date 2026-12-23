@@ -476,6 +476,11 @@ window.gitPanelCheck = async () => {
   await flush();
   check(!panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)") && !button("Switch branch…"), "a local folder has no copy button and no Switch branch: " + text());
 
+  // A check that could not compare some files for a Pull still carries a review: Pull is off and says why, and Push is on.
+  await mountWeb({ connection: localStatus, afterConnect: localStatus, checkAnswer: { status: localStatus, ...waiting.check, branch: { ...waiting.check.branch, files: [], uncompared: ["main.tex"] } } }, { desktop: true });
+  await flush();
+  check(button("Pull")?.disabled && !button("Push")?.disabled && text().includes("Pull is off until these files have been compared") && text().includes("main.tex"), "an uncompared file leaves only Push: " + text());
+
   // Merging: the files are settled one at a time, then the merge is committed. Pull and Push wait until then.
   const merging = { ...connectedStatus, merge_review_token: "merge-one", merging: { side: "repository", conflicts: ["intro.tex", "chapters/outline.tex"], ready: false, hunks: { "intro.tex": 2, "chapters/outline.tex": 1 } } };
   await mountWeb({ connection: merging }, { desktop: true, onconflict: (path) => window.scene.calls.push(["openConflict", path]) });

@@ -149,9 +149,7 @@ impl BranchCopy {
         if existing.is_some() {
             return Ok(());
         }
-        let mut state = State::new(link);
-        state.bind_directory(&self.dir)?;
-        self.store().save(&state)
+        self.store().save(&State::new(link))
     }
 
     fn git(&self) -> Git {
@@ -159,9 +157,7 @@ impl BranchCopy {
     }
 
     fn state(&self) -> Result<State, Error> {
-        let mut state = self.store().load()?.ok_or(Error::NotLinked)?;
-        state.bind_directory(&self.dir)?;
-        Ok(state)
+        self.store().load()?.ok_or(Error::NotLinked)
     }
 
     fn save(&self, state: &State) -> Result<(), Error> {
@@ -431,7 +427,7 @@ pub async fn pull(
             }
             copy.save(&review.state)
         }
-        PushOutcome::Refused { .. } => Err(Error::ReviewStale),
+        PushOutcome::Refused { .. } | PushOutcome::Uncompared { .. } => Err(Error::ReviewStale),
         PushOutcome::Suggestion { path } => Err(Error::FolderSuggestion(path)),
     }
 }

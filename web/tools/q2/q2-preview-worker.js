@@ -56,6 +56,23 @@ function apply({ full, texts, assets, removed }) {
   ready = true;
 }
 
+// The page ends a worker that stays silent, so a slow download says that it is
+// still moving, at most once a second.
+function received(response) {
+  if (!response.body) return response.arrayBuffer();
+  let said = 0;
+  const report = new TransformStream({
+    transform(chunk, controller) {
+      if (Date.now() - said >= 1000) {
+        said = Date.now();
+        self.postMessage({ progress: true });
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(response.body.pipeThrough(report)).arrayBuffer();
+}
+
 // The app passes the module's address, whose path holds the SHA-256 of its
 // bytes. Check the bytes before they reach the compiler.
 async function verifiedBytes(address) {
@@ -64,7 +81,8 @@ async function verifiedBytes(address) {
   if (!/^[0-9a-f]{64}$/.test(digest)) throw Error("Q2 module address names no digest");
   const response = await fetch(url);
   if (!response.ok) throw Error(`Q2 module could not be fetched (${response.status})`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const bytes = new Uint8Array(await received(response));
+  self.postMessage({ progress: true });
   const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(byte => byte.toString(16).padStart(2, "0")).join("");
   if (hash !== digest) throw Error("Q2 module failed digest verification");
@@ -78,6 +96,7 @@ async function render({ tree, wasm }) {
     await (wasm ? init({ module_or_path: await verifiedBytes(wasm) }) : init());
     q2.init();
     initialized = true;
+    self.postMessage({ ready: true });
   }
   apply(tree);
   const path = absolute(tree.main);

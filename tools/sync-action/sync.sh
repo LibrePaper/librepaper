@@ -179,7 +179,19 @@ push)
   # Refused: the web project changed files that this push also changed.
   if [[ $status -eq 1 ]] && grep -qi "pull first" "$LOG"; then
     run_cli pull "$PROJECT" --branch "$BRANCH" --no-merge
-    open_sync_pr
+    # A pull that leaves nothing to merge has only compared the files again,
+    # as the first run after an upgrade does. A pull request would be empty,
+    # so the push is tried once more instead.
+    if ! git rev-parse -q --verify refs/librepaper/main >/dev/null ||
+      git merge-base --is-ancestor refs/librepaper/main HEAD; then
+      status=0
+      run_cli push "$PROJECT" --branch "$BRANCH" || status=$?
+      if [[ $status -ne 0 ]]; then
+        echo "::error::the push was refused again, and the project has nothing to merge. Run librepaper pull and librepaper push in a clone, then push the branch and refs/librepaper/*." >&2
+      fi
+    else
+      open_sync_pr
+    fi
   fi
   exit "$status"
   ;;

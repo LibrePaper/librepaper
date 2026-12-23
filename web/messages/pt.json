@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "A comparação mudou. Revise as alterações mais recentes antes de sincronizar.",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Faça push para o repositório primeiro",
+  "gitsync_uncompared": "O Pull fica desativado até que estes arquivos sejam comparados com o projeto. Faça push primeiro: isso mescla as alterações do projeto no repositório.",
   "gitsync_pull_tip": "De {repository} ({branch}) para este projeto",
   "gitsync_push_tip": "Deste projeto para {repository} ({branch})",
   "gitsync_push_review_tip": "Deste projeto para a branch de revisão {review} de {repository}",
@@ -2834,6 +2835,11 @@
   "reader_tracking_on": "Controle de alterações",
   "reader_tracking_open": "O controle de alterações está ativo. Abrir o painel Alterações.",
   "reader_unjoinable": "Este projeto não conseguiu terminar de carregar neste dispositivo. Recarregue a página. Se isso não resolver, copie os diagnósticos em Configurações e envie-os a quem administra este servidor.",
+  "reader_unsent_download": "Baixar a cópia deste navegador",
+  "reader_unsent_kept": "As alterações ficam neste navegador e não chegaram ao servidor.",
+  "reader_unsent_not_stored": "As alterações não chegaram ao servidor e este navegador não as armazenou. Mantenha esta página aberta.",
+  "reader_unsent_permanent": "Esta cópia não pode se juntar ao projeto no servidor, por isso estas alterações não podem ser enviadas. A edição está desativada. Baixe uma cópia para guardá-las.",
+  "reader_unsent_replay_failed": "Algumas alterações salvas neste navegador não puderam ser restauradas e não foram enviadas. Elas continuam armazenadas neste navegador.",
   "readerb_backup_failing": "Os backups estão ativados, mas estão falhando: {error}. Abra Configurações e depois Backups.",
   "readerb_backup_lost_access": "Os backups estão ativados, mas o aplicativo de desktop perdeu o acesso a esta conta. Abra Configurações e depois Backups para reconectar.",
   "readerb_agent_waiting": "O agente está aguardando sua permissão",
@@ -4014,5 +4020,8 @@
   "branchsync_detached": "Nenhum branch está em uso neste repositório. Faça checkout de um branch e tente de novo.",
   "branchsync_folder_missing": "A pasta do repositório foi movida ou apagada. Escolha-a novamente.",
   "branchsync_worktree_refused": "O Git não conseguiu atualizar os arquivos deste repositório. Faça commit das suas alterações ou mova os arquivos que estão no caminho e verifique novamente.",
-  "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório."
+  "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório.",
+  "syncfolderchanges_suggestions": "O Pull está em espera: aceite ou rejeite primeiro as sugestões pendentes em {files}.",
+  "syncfiles_not_utf8": "Estes arquivos foram deixados de fora porque não são texto UTF-8 válido:",
+  "syncfiles_history_unsaved": "Não foi possível salvar o histórico de sincronização neste navegador. Verifique se há alterações antes da próxima transferência."
 }

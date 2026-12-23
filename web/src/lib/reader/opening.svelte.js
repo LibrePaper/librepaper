@@ -24,7 +24,7 @@ import { createGeneration } from "../generation.js";
 import { createReaderCollaboration } from "./collaboration.js";
 
 /**
- * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, copyUnread?: boolean, secondaryError?: string, unresolvedCache?: boolean, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
+ * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, copyUnread?: boolean, secondaryError?: string, unresolvedCache?: boolean, replayFailed?: boolean, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
  * @typedef {{
  *   mayEdit: boolean,
  *   suggestOnly: boolean,
@@ -34,6 +34,8 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   settled: boolean,
  *   openedLocally: boolean,
  *   closing: boolean,
+ *   unsent: boolean,
+ *   lost: boolean,
  * }} OpeningState
  */
 
@@ -62,6 +64,9 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   onDocumentChanged?: Parameters<typeof createReaderCollaboration>[0]["onDocumentChanged"],
  *   onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
  *   localStorageFailed?: (error: string, copyUnread: boolean) => void,
+ *   joinGraceMs?: number,
+ *   setTimer?: typeof setTimeout,
+ *   clearTimer?: typeof clearTimeout,
  *   suggestionsUnavailable?: (error: string) => void,
  *   paint?: () => void,
  *   openFailed?: (error: any) => void,
@@ -115,6 +120,10 @@ export function createOpening({
   paint = () => {},
   // Says that the session could not open.
   openFailed = (_error) => {},
+  // Longer than a join normally takes.
+  joinGraceMs = 10_000,
+  setTimer = globalThis.setTimeout,
+  clearTimer = globalThis.clearTimeout,
 }) {
   const state = $state({
     // What this browser may do with the document: the role endpoint's answer.
@@ -137,6 +146,12 @@ export function createOpening({
     // could not be reached, so the page says it may be missing newer changes.
     openedLocally: false,
     closing: false,
+    // Set when the socket has been up for a while and the join has not
+    // completed: what is typed here is not reaching the server.
+    unsent: false,
+    // Set when this copy can never be joined, so what is typed here will not
+    // reach the server and the source is read-only.
+    lost: false,
   });
   // Raw on purpose, as the header says.
   let session = $state.raw(null);
@@ -145,6 +160,35 @@ export function createOpening({
   let tearingDown = false;
   let roomRetired = false;
   const openings = createGeneration();
+  let graceTimer = null;
+  // A join has failed and is being retried. The retry replaces the socket,
+  // which must not restart the wait.
+  let joinFailing = false;
+
+  function stopGrace() {
+    if (graceTimer !== null) clearTimer(graceTimer);
+    graceTimer = null;
+  }
+
+  function watchJoin() {
+    if (state.persistence.joined) {
+      stopGrace();
+      joinFailing = false;
+      state.unsent = false;
+      return;
+    }
+    if (state.closing || !state.mayEdit || !session) return stopGrace();
+    // An ordinary reconnect starts the wait afresh once the socket is back.
+    if (!state.connected) {
+      if (!joinFailing) stopGrace();
+      return;
+    }
+    if (state.unsent || graceTimer !== null) return;
+    graceTimer = setTimer(() => {
+      graceTimer = null;
+      state.unsent = true;
+    }, joinGraceMs);
+  }
 
   /// What the page hears from a session joined to a room.
   function sessionEvents() {
@@ -157,12 +201,14 @@ export function createOpening({
         const newlyFailed = next.localError && next.localError !== state.persistence.localError;
         const secondaryFailed = next.secondaryError && next.secondaryError !== state.persistence.secondaryError;
         state.persistence = next;
+        watchJoin();
         if (newlyFailed) localStorageFailed(next.localError, next.copyUnread === true);
         if (secondaryFailed) suggestionsUnavailable(next.secondaryError);
       },
       onSession: (active) => {
         if (state.closing) return;
         session = active;
+        watchJoin();
         onSession(active);
       },
       onFiles: (events, active, by) => { if (!state.closing) onFiles(events, active, by); },
@@ -181,7 +227,7 @@ export function createOpening({
     get capabilities() {
       return {
         source: Boolean(state.mayEdit && session && !state.closing),
-        directory: Boolean(state.mayEdit && !state.suggestOnly && session && !state.closing),
+        directory: Boolean(state.mayEdit && !state.suggestOnly && !state.lost && session && !state.closing),
         suggestOnly: Boolean(state.mayEdit && state.suggestOnly && session && !state.closing),
       };
     },
@@ -191,6 +237,10 @@ export function createOpening({
       const { serverDurable, canCloseAfterHydrationFailure, localError, pending, local, localPending } = state.persistence;
       return Boolean((state.mayEdit || state.closing) && !serverDurable && !canCloseAfterHydrationFailure
         && (localError || (pending && (!local || localPending))));
+    },
+    /// This browser's unsent edits can never reach the server.
+    giveUp() {
+      state.lost = true;
     },
     /// The document has answered for this browser, or has been found unable to.
     settle() {
@@ -206,6 +256,7 @@ export function createOpening({
         state.closing = true;
         state.mayEdit = false;
         state.suggestOnly = false;
+        stopGrace();
       }
       closePromise = (async () => {
         let persisted = true;
@@ -243,6 +294,10 @@ export function createOpening({
       collaboration?.close();
       collaboration = null;
       session = null;
+      stopGrace();
+      joinFailing = false;
+      state.unsent = false;
+      state.lost = false;
       const collab = sourceSync ? await loadCollab() : null;
       // Awaiting the module gives a newer opening or teardown time to win.
       if (disposed() || state.closing || stale()) return;
@@ -264,11 +319,13 @@ export function createOpening({
         onConnected: (up) => {
           if (state.closing) return;
           state.connected = up;
+          watchJoin();
           onConnected(up);
         },
         ...sessionEvents(),
         onDocumentChanged: (reason, latest) => { if (!state.closing) onDocumentChanged(reason, latest); },
         onUnjoinable: (info) => { if (!state.closing) onUnjoinable(info); },
+        onJoinFailed: () => { if (!state.closing) joinFailing = true; },
       });
       // onSession installs the session before the collaboration opens its socket.
       collaboration.start(document_);
@@ -334,7 +391,8 @@ export function createOpening({
         const isCurrent = () => !disposed() && !state.closing && active === session;
         active?.receiveJoin(event.type, event)
           .then(() => { if (isCurrent()) paint(); })
-          .catch((error) => { if (isCurrent()) openFailed(error); });
+          // A failure that is being retried says nothing of its own.
+          .catch((error) => { if (isCurrent() && !error?.retryJoin) openFailed(error); });
         if (event.type === "doc-state") state.peers = event.count || 1;
         return true;
       }
@@ -383,6 +441,9 @@ export function createOpening({
       // A local write that failed or is still in flight is not worth
       // reassuring anybody about; the failure says so on its own.
       if (persistence.localError || persistence.localPending || persistence.unresolvedCache) return "";
+      if (state.unsent || state.lost) {
+        return persistence.local ? m.reader_unsent_kept() : m.reader_unsent_not_stored();
+      }
       if (!connected) {
         if (!persistence.local) return "";
         return persistence.pending

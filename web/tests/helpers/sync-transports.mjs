@@ -376,6 +376,11 @@ function dropboxTransport(t, state) {
   };
   const client = {
     accountId: "account",
+    async folder(address) {
+      assert.ok(address === folder || address === "id:folder");
+      if (state.missing) throw refusal("path/not_found", 409);
+      return { id: "id:folder", path: folder };
+    },
     async listFiles(address) {
       assert.equal(address, folder);
       if (state.missing) throw refusal("path/not_found", 409);

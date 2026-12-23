@@ -1,6 +1,6 @@
 import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
 import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
-import { q2Draft } from "./compiler-visual/q2.js";
+import { q2Draft, q2PreviewDraft } from "./compiler-visual/q2.js";
 import { annotateLatexPreview } from "./compiler-visual/latex-preview.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
@@ -239,23 +239,28 @@ export function hasDraftCompiler(format) {
 
 // Only browser HTML drafts use these compilers. The established renderer
 // handles projects and output placements Q2 cannot render.
-async function compilerDraft(format, tree, project, signal = null) {
+async function compilerDraft(format, tree, project, signal = null, onWait = null, manual = false) {
   if (format === "quarto") {
     let shared = false;
-    const html = await q2Draft(project, tree, {
+    const options = {
       preview: true,
+      manual,
       sanitize(raw) {
         shared = true;
         return sharedPreviewHtml(raw);
       },
-    });
+    };
+    // Only a caller that can redraw the page later goes without waiting for Q2.
+    const html = onWait
+      ? await q2PreviewDraft(project, tree, options, signal, onWait)
+      : await q2Draft(project, tree, options);
     if (!html) return null;
     const styled = quartoWithHouseStyle(html, await houseStyleCss());
     if (shared) return { html: styled, diagnostics: [], shared: true };
     return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
   }
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
-  const page = await compilerPage(tree, "", { preview: true, signal });
+  const page = await compilerPage(tree, "", { preview: true, signal, manual });
   if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
   // Remove the searchable generator credit before shared-page sanitization
   // strips its class. Keep the original DOM for Visual provenance paths.
@@ -311,7 +316,7 @@ export async function render(tree, title, options = {}) {
   }
 }
 
-async function renderBuild(tree, title, { manual = false, exact = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, canExecute = null, wanted = [], refreshCache = false, texyonPreview = undefined, warmLatexml = false } = {}, steps = null) {
+async function renderBuild(tree, title, { manual = false, exact = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, canExecute = null, wanted = [], refreshCache = false, texyonPreview = undefined, warmLatexml = false, provisional = false } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -370,9 +375,12 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   const draftHtml = format === "html" || format === "org"
     || ((format === "quarto" || format === "markdown") && buildPreferences?.output !== "pdf")
     || ((format === "latex" || format === "typst") && requestedFormat === "html");
+  // Set when this page is drawn only because Q2 is still loading.
+  let waiting = null;
   if (draftHtml && !configuration && !exact && hasDraftCompiler(format)) {
     signal?.throwIfAborted();
-    const page = await compilerDraft(format, tree, project, signal).catch(() => null);
+    const onWait = provisional ? (ready) => { waiting = ready; } : null;
+    const page = await compilerDraft(format, tree, project, signal, onWait, manual).catch(() => null);
     signal?.throwIfAborted();
     if (page) return page;
   }
@@ -467,11 +475,13 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   // The Org renderer does not follow #+INCLUDE, so the included text goes in first.
   if (format === "org") await orgTreeReady(tree.texts?.[tree.main] ?? "");
   if (format === "quarto") {
+    let result;
     try {
-      return await renderQuarto(tree, title, capturedModules, capturedSettings, source, steps);
+      result = await renderQuarto(tree, title, capturedModules, capturedSettings, source, steps);
     } catch (error) {
-      return quartoFailure(error, tree, title);
+      result = await quartoFailure(error, tree, title);
     }
+    return waiting && result ? { ...result, provisional: waiting } : result;
   }
   const module = format === "markdown" && needsBibliography({ source }) ? "citations" : format;
   const renderable = format === "org" ? expandOrgIncludes(tree) : tree;

@@ -40,3 +40,23 @@ test("protects Markdown links and Typst calls at a seam", () => {
   assert.equal(encode({ texts: { "main.typ": "#call[..](" } }, "main.typ", 9, 9, ""), "");
   assert.equal(encode({ texts: { "main.typ": "#call[..]" } }, "main.typ", 9, 9, "("), "\\(");
 });
+
+test("typing beside a bare citation may not change its key", () => {
+  assert.equal(edit("See @smith2020", 14, 14, "x"), null);
+  assert.equal(edit("See @smith2020.", 15, 15, "a"), null);
+  assert.equal(edit("See @smith2020 too", 14, 15, ""), null);
+  assert.equal(edit("See @smith2020", 14, 14, "."), ".");
+  assert.equal(edit("See @smith2020.", 15, 15, " "), " ");
+  assert.equal(edit("See word.", 9, 9, "a"), "a");
+  const markdown = { texts: { "main.md": "@smith2020" } };
+  assert.equal(encode(markdown, "main.md", 10, 10, "x"), null);
+});
+
+test("Typst names and references are not extended by hyphens or field access", () => {
+  const typst = (source, text) => encode({ texts: { "main.typ": source } }, "main.typ", source.length, source.length, text);
+  assert.equal(typst("#name", "-"), ";-");
+  assert.equal(typst("@fig", "-"), "\\-");
+  assert.equal(typst("#name", ".com"), ";.com");
+  assert.equal(typst("#name.", "com"), null);
+  assert.equal(typst("#name", "."), ".");
+});

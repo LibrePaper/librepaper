@@ -100,6 +100,13 @@ impl Scan {
         &self.exclusions.revision
     }
 
+    /// Whether the scan saw `path` with exactly the recorded contents.
+    pub(crate) fn holds(&self, path: &str, record: &FileRecord) -> bool {
+        self.files
+            .get(path)
+            .is_some_and(|local| local.sha == record.sha)
+    }
+
     pub(crate) fn records(&self) -> BTreeMap<String, FileRecord> {
         self.files
             .iter()

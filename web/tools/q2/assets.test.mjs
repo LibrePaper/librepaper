@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { q2BridgeAssets } from "./assets.mjs";
+import { q2BridgeAssets, q2ScriptAssets } from "./assets.mjs";
 
 test("staged CSL bytes are registered at exact canonical VFS aliases", async () => {
   const directory = await mkdtemp(join(tmpdir(), "q2-csl-"));
@@ -26,4 +26,15 @@ test("staged CSL bytes are registered at exact canonical VFS aliases", async () 
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("the shipped scripts carry every notice the Quarto module needs", async () => {
+  const assets = await q2ScriptAssets();
+  const text = (name) => new TextDecoder().decode(assets.get("/licenses/quarto-" + name));
+  assert.match(text("LICENSE"), /MIT License/);
+  assert.match(text("MPL-2.0.txt"), /Mozilla Public License Version 2\.0/);
+  assert.match(text("Font-Awesome.txt"), /SIL OPEN FONT LICENSE/);
+  const notices = text("THIRD_PARTY_NOTICES.md");
+  for (const part of ["Viz.js", "Graphviz", "cssparser", "selectors", "CSL"]) assert.ok(notices.includes(part), part);
+  for (const name of ["Viz.js.txt", "Mermaid.txt", "Reveal.js.txt", "CARGO-LOCK-SHA256.txt"]) assert.ok(text(name), name);
 });

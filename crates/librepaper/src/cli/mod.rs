@@ -575,6 +575,7 @@ fn serve_options(
         erase_inactive_after: resolved.erase_inactive_after,
         legal_terms_url: resolved.legal_terms_url,
         legal_privacy_url: resolved.legal_privacy_url,
+        dropbox_app_key: resolved.dropbox_app_key,
         asset_mirror: resolved.asset_mirror,
         load_shell: librepaper_shell::load_shell,
         latex_release: librepaper_shell::latex_release(),

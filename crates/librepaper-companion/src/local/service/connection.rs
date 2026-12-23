@@ -1814,6 +1814,14 @@ fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
             false,
             Some(format!("{} files changed in the project", paths.len())),
         ),
+        Ok((PushOutcome::Uncompared { paths }, _)) => steps::note(
+            "librepaper send changes to the project",
+            false,
+            Some(format!(
+                "{} files must be compared with the project once after the upgrade",
+                paths.len()
+            )),
+        ),
         Ok((PushOutcome::Suggestion { .. }, _)) => steps::note(
             "librepaper send changes to the project",
             false,
@@ -1825,7 +1833,9 @@ fn note_web_push(sent: &Result<(PushOutcome, String), Error>) {
 /// The answer for a web push that did not send a version.
 pub(super) fn pushed_refusal(outcome: &PushOutcome) -> Option<Failure> {
     match outcome {
-        PushOutcome::Refused { paths } => Some(
+        // The panel's answer to changed files, bringing the project's side
+        // in first, is also what compares these.
+        PushOutcome::Refused { paths } | PushOutcome::Uncompared { paths } => Some(
             ConflictReply::Changed {
                 paths: paths.clone(),
             }
@@ -1867,6 +1877,10 @@ struct RetryBody {
     pending_id: Option<String>,
 }
 
+/// What a transfer without a review token is told. A page from before reviews
+/// shows these words as they are.
+pub(super) const PAGE_TOO_OLD: &str = "This page is too old to sync with this version of the desktop app. Reload the page and compare again.";
+
 /// The transfer routes of pages from before reviews. Those pages send no review
 /// token, so these answer what any transfer without one is told.
 pub(super) async fn handle_retired(
@@ -1878,11 +1892,7 @@ pub(super) async fn handle_retired(
     if let Err(response) = authenticate(inner, headers, origin) {
         return response;
     }
-    answer(Err(refuse_because(
-        409,
-        "review-required",
-        "This page is too old to sync with this version of the desktop app. Reload the page and compare again.",
-    )))
+    answer(Err(refuse_because(409, "review-required", PAGE_TOO_OLD)))
 }
 
 /// Settles only the saved web push. Any work that appeared since the
@@ -2261,7 +2271,12 @@ async fn to_project(
     super::git::require_same_branch(&repo, &transfer_branch).await?;
     let mut outcome = web_push_reviewed(inner, &connection, message, &review).await?;
     let mut merged_project = false;
-    if is_remote && matches!(outcome, PushOutcome::Refused { .. }) {
+    if is_remote
+        && matches!(
+            outcome,
+            PushOutcome::Refused { .. } | PushOutcome::Uncompared { .. }
+        )
+    {
         if super::connection_plan::web_revision(inner, &connection).await?
             != review.project_revision
         {
@@ -2868,27 +2883,38 @@ pub(super) fn read_ignore_file(root: &Path) -> Result<(bool, String), Failure> {
     match conflict_leaf(root, IGNORE_FILE)? {
         ConflictLeaf::Missing => Ok((false, String::new())),
         ConflictLeaf::Symlink(_) => Err(not_text()),
-        ConflictLeaf::File(file) => {
-            let metadata = std::fs::metadata(&file)
-                .map_err(|error| refuse(500, &format!("could not inspect the file: {error}")))?;
-            if metadata.len() > MAX_IGNORE_BYTES as u64 {
-                return Err(oversized_ignore());
-            }
-            let mut bytes = Vec::new();
-            std::fs::File::open(file)
-                .and_then(|file| {
-                    file.take(MAX_IGNORE_BYTES as u64 + 1)
-                        .read_to_end(&mut bytes)
-                })
-                .map_err(|error| refuse(500, &format!("could not read the file: {error}")))?;
-            if bytes.len() > MAX_IGNORE_BYTES {
-                return Err(oversized_ignore());
-            }
+        ConflictLeaf::File(_) => {
+            let bytes = read_rules_file(root, IGNORE_FILE)?.unwrap_or_default();
             let text = String::from_utf8(bytes).map_err(|_| not_text())?;
             validate_ignore_text(&text)?;
             Ok((true, text))
         }
     }
+}
+
+/// The bytes of the rules file `name` at the top of `root`, or `None` when
+/// there is no regular file there. A link is not followed, as the sync scanner
+/// does not follow one to `.librepaperignore` and Git does not to its own.
+pub(super) fn read_rules_file(root: &Path, name: &str) -> Result<Option<Vec<u8>>, Failure> {
+    let path = root.join(name);
+    let failed = |error: std::io::Error| refuse(500, &format!("could not read {name}: {error}"));
+    match std::fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_file() => {}
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(failed(error)),
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(&path)
+        .and_then(|file| {
+            file.take(MAX_IGNORE_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+        })
+        .map_err(failed)?;
+    if bytes.len() > MAX_IGNORE_BYTES {
+        return Err(oversized_ignore());
+    }
+    Ok(Some(bytes))
 }
 
 async fn connection_ignore(
@@ -6257,6 +6283,142 @@ pub(in crate::local::service) mod tests {
         reviewed_call(fixture, site, route, extra).await
     }
 
+    /// Rewrites the repository's sync state as v0.0.105 wrote it, which named
+    /// no agreement format.
+    fn as_v0_0_105(repo: &Path) {
+        let read = plain_git(repo, &["cat-file", "blob", "refs/librepaper/state"]);
+        let mut state: Value = serde_json::from_str(&read).unwrap();
+        state.as_object_mut().unwrap().remove("agreement_format");
+        let file = repo.join(".git/v0.0.105-state");
+        std::fs::write(&file, state.to_string()).unwrap();
+        let blob = plain_git(repo, &["hash-object", "-w", text(&file)]);
+        plain_git(repo, &["update-ref", "refs/librepaper/state", &blob]);
+    }
+
+    const BASE: &str = "one\ntwo\nthree\nfour\nfive\n";
+
+    /// A synced local repository with a v0.0.105 state file, then a commit to
+    /// `main.tex` here and the separate edit `web` in the project.
+    async fn upgraded(web: &[(&str, &str)]) -> (Fixture, PathBuf, Site) {
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        std::fs::write(repo.join("main.tex"), BASE).unwrap();
+        std::fs::write(repo.join("other.tex"), BASE).unwrap();
+        plain_git(&repo, &["add", "-A"]);
+        plain_git(&repo, &["commit", "-m", "Base"]);
+        let site = Site::start(&[("main.tex", BASE), ("other.tex", BASE)]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        first_sync(&fixture, &site).await;
+        as_v0_0_105(&repo);
+        std::fs::write(repo.join("main.tex"), BASE.replace("one", "mine")).unwrap();
+        plain_git(&repo, &["commit", "-am", "Edit here"]);
+        site.publish(web);
+        (fixture, repo, site)
+    }
+
+    #[tokio::test]
+    async fn a_v0_0_105_state_takes_a_local_commit_beside_an_edit_to_another_file() {
+        if !git_ready().await {
+            return;
+        }
+        let theirs = BASE.replace("five", "theirs");
+        let (fixture, _repo, site) =
+            upgraded(&[("main.tex", BASE), ("other.tex", theirs.as_str())]).await;
+        let (status, checked) =
+            reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{checked}");
+        assert_eq!(checked["branch"]["uncompared"], Value::Null, "{checked}");
+        let (status, body) = reviewed_call(
+            &fixture,
+            &site,
+            "connections/to-project",
+            json!({"review_token": checked["review_token"]}),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(site.posted(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_v0_0_105_state_that_needs_a_comparison_is_reviewed_and_merged() {
+        if !git_ready().await {
+            return;
+        }
+        let theirs = BASE.replace("five", "theirs");
+        let (fixture, repo, site) =
+            upgraded(&[("main.tex", theirs.as_str()), ("other.tex", BASE)]).await;
+
+        // The record cannot be trusted, so nothing is sent until the two
+        // sides are merged. The check still answers a review to do that with.
+        let (status, checked) =
+            reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 200, "{checked}");
+        assert_eq!(
+            checked["branch"]["uncompared"],
+            json!(["main.tex"]),
+            "{checked}"
+        );
+        assert_eq!(checked["branch"]["files"], json!([]), "{checked}");
+        let review = checked["review_token"].as_str().unwrap();
+        let (status, refusal) = reviewed_call(
+            &fixture,
+            &site,
+            "connections/to-project",
+            json!({"review_token": review}),
+        )
+        .await;
+        assert_eq!(
+            (status, &refusal["reason"]),
+            (409, &json!("changed")),
+            "{refusal}"
+        );
+        assert_eq!(site.posted(), 0);
+
+        let (status, body) =
+            transfer(&fixture, &site, "connections/to-repository", json!({})).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("main.tex")).unwrap(),
+            "mine\ntwo\nthree\nfour\ntheirs\n"
+        );
+
+        let (status, body) = transfer(&fixture, &site, "connections/to-project", json!({})).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(site.posted(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_review_neither_follows_a_linked_rules_file_nor_reads_an_unbounded_one() {
+        if !git_ready().await {
+            return;
+        }
+        let fixture = Fixture::new().await;
+        let repo = local_repository(fixture.scratch.path());
+        let site = Site::start(&[("main.tex", "hello\n")]).await;
+        let connection = fixture.connection_on(&site);
+        connect_local(&fixture.inner, &connection, &repo, false)
+            .await
+            .unwrap();
+        let outside = fixture.scratch.path().join("outside");
+        std::fs::write(&outside, "one\n").unwrap();
+        std::os::unix::fs::symlink(&outside, repo.join(".librepaperignore")).unwrap();
+        let first = review_connection(&fixture, &site).await;
+        std::fs::write(&outside, "two\n").unwrap();
+        assert_eq!(review_connection(&fixture, &site).await, first);
+
+        std::fs::write(
+            repo.join(".gitattributes"),
+            "#\n".repeat(MAX_IGNORE_BYTES / 2 + 1),
+        )
+        .unwrap();
+        let (status, body) = reviewed_call(&fixture, &site, "connections/check", json!({})).await;
+        assert_eq!(status, 413, "{body}");
+    }
+
     #[tokio::test]
     async fn first_sync_refuses_a_project_edit_after_review_and_accepts_a_fresh_review() {
         if !git_ready().await {
@@ -6282,6 +6444,8 @@ pub(in crate::local::service) mod tests {
             (409, &json!("review-required")),
             "{refusal}"
         );
+        // A page from before reviews shows these words, so they say what to do.
+        assert_eq!(refusal["error"], json!(PAGE_TOO_OLD), "{refusal}");
         let head = plain_git(&repo, &["rev-parse", "HEAD"]);
         std::fs::write(repo.join("untracked.tex"), "local only\n").unwrap();
         let (status, compared) =
