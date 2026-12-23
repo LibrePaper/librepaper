@@ -58,6 +58,8 @@ A remote starts on its default branch. A folder uses the branch checked out in i
 
 The panel lists the files that changed on each side. Nothing moves until you click a button.
 
+While the panel is open and the window visible, it checks the repository every five minutes. After you edit the project, it checks when you come back to the panel. Choose **Check for changes** to check at any time.
+
 - **Pull** brings the repository's changes into the project and saves one version.
 - **Push** sends the project's changes to the repository as one commit.
 
