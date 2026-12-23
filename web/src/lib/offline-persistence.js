@@ -16,6 +16,20 @@ const COMPACT_AFTER_BYTES = 4 * 1024 * 1024;
 // transaction each time. At most this much typing can be missing from the
 // offline copy if the tab dies; the server has it anyway.
 const WRITE_DELAY = 250;
+// A page frozen mid-write can hold the database's lock, and then a read
+// neither succeeds nor fails. All of hydration's reads share this limit.
+const READ_DEADLINE = 10_000;
+
+// Rejects if the promise is still pending at `expires`. A late result is
+// dropped by the caller, and a late rejection is swallowed so it is never unhandled.
+function withinDeadline(promise, expires) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(m.project_session_local_persistence_failed())), Math.max(0, expires - Date.now()));
+  });
+  promise.catch(() => {});
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
 
 export function loadStoredCopy(saved, rows) {
   const legacy = saved && saved.version !== 2 && saved.version !== 3;
@@ -318,18 +332,26 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
 
       const hydration = (async () => {
         let migrationInFlight = false;
+        const expires = Date.now() + READ_DEADLINE;
         try {
-          database = await openOfflineDatabase(indexedDB_);
+          const opening = openOfflineDatabase(indexedDB_);
+          try {
+            database = await withinDeadline(opening, expires);
+          } catch (error) {
+            // An open that succeeds after the deadline must not leak its handle.
+            opening.then(late => late.close(), () => {});
+            throw error;
+          }
           let saved, pending;
           if (deferUntilJoin) {
-            [saved, pending] = await readCopy(key);
+            [saved, pending] = await withinDeadline(readCopy(key), expires);
           } else {
-            saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key));
+            saved = await withinDeadline(requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key)), expires);
           }
           // A retry follows a healthy hydration, which already migrated any
           // legacy copy. Never open the old identity a second time here.
           if (!deferUntilJoin && !saved && legacyKey && legacyKey !== key) {
-            saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
+            saved = await withinDeadline(requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey)), expires);
             if (saved) {
               // Move the snapshot and old identity's delta rows together.
               const migration = database.transaction([STATES, UPDATES], "readwrite");
@@ -351,7 +373,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           if (closed) return;
           if (saved || pending?.length) {
             facts.found = true;
-            pending ??= await updatesFor(database.transaction(UPDATES, "readonly"));
+            pending ??= await withinDeadline(updatesFor(database.transaction(UPDATES, "readonly")), expires);
             // Validate the disk copy before deciding when its bytes enter
             // the live graph.
             const { legacy, snapshotBytes, pieces, scratch, unresolved } = loadStoredCopy(saved, pending);
@@ -395,7 +417,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
 
         if (database && !closed) {
           try {
-            deferredSuggestions = await readSuggestions();
+            deferredSuggestions = await withinDeadline(readSuggestions(), expires);
             if (closed) return;
             // A failed primary read must still make the separate suggester
             // copy available for replay against the joined server base.

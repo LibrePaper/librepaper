@@ -24,8 +24,8 @@ export const mutations = [
     name: "skip the readable suggestion scope when primary hydration fails",
     file: persistence,
     suites: [projectsSuite],
-    before: "            deferredSuggestions = await readSuggestions();",
-    after: "            if (!facts.failed) deferredSuggestions = await readSuggestions();",
+    before: "            deferredSuggestions = await withinDeadline(readSuggestions(), expires);",
+    after: "            if (!facts.failed) deferredSuggestions = await withinDeadline(readSuggestions(), expires);",
   },
   {
     name: "hide unread suggestion storage after promotion",

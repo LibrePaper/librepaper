@@ -373,6 +373,7 @@ fn open_window(app: &AppHandle, url: Url) -> tauri::Result<tauri::WebviewWindow>
         let target = window.clone();
         window.on_window_event(move |event| drop::handle(&target, event));
         crash::watch(&window);
+        crash::disable_page_cache(&window);
     }
     #[cfg(target_os = "macos")]
     mark_scheme_secure(&window);
