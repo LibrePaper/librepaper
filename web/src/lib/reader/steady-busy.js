@@ -15,9 +15,9 @@
 // The timers are arguments so a check can drive this without waiting.
 
 /// How long a render must run before it is worth reporting.
-export const APPEAR_AFTER_MS = 250;
+const APPEAR_AFTER_MS = 250;
 /// How long a report stays up once it has been made.
-export const HOLD_FOR_MS = 600;
+const HOLD_FOR_MS = 600;
 
 /// Smooths `busy` for display. `onchange` is called with the shown value
 /// whenever it changes, which is what the page renders from; `set` takes the

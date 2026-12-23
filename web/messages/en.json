@@ -2,7 +2,6 @@
   "overlay_source_changed": "The source changed. You can copy your text here, but you can’t apply it.",
   "pm_edit_not_applied": "This edit wasn’t applied. Try editing the source.",
   "pm_compile_failed_retained": "Could not update Visual mode. Showing the last successful render.",
-  "pm_format_unavailable": "This formatting can’t be applied here without changing the document’s structure. Try a smaller selection or edit the source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "This edit crosses a hidden comment. Your source is unchanged. Open Source mode to edit around the comment.",
   "pm_edit_in_source": "Edit in Source mode",
@@ -365,7 +364,6 @@
       }
     }
   ],
-  "changes_accepting": "Accepting…",
   "changes_all_changes": "All changes",
   "changes_author_you": "{author} (you)",
   "changes_clear_selection": "Clear",
@@ -485,7 +483,6 @@
       }
     }
   ],
-  "changes_rejecting": "Rejecting…",
   "changes_review_label": "Changes review",
   "changes_run": "Run {id}",
   "changes_select_addition": "Select addition by {who}",
@@ -572,24 +569,6 @@
   "client_worker_failed": "Pandoc worker failed",
   "client_wrong_digest": "Local builder returned the wrong digest for {name}",
   "client_wrong_size": "Local builder returned the wrong size for {name}",
-  "codecells_not_in_output": "Not in output",
-  "codecells_code_hidden": "Code hidden in output",
-  "codecells_not_run": "Not run",
-  "codecells_lines": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} line",
-        "countPlural=*": "{count} lines"
-      }
-    }
-  ],
   "collaboration_clear_chat": "Clear chat",
   "collaboration_highlight_hint": "Select text in the preview window to highlight.",
   "collaboration_highlights": "Highlights",
@@ -813,7 +792,6 @@
   "common_expand_all": "Expand all",
   "common_favorites": "Favorites",
   "common_figure": "Figure",
-  "common_diagram": "Diagram",
   "common_file": "File",
   "common_files": "Files",
   "common_font": "Font",
@@ -896,7 +874,6 @@
   "common_settings": "Settings",
   "common_setup_instructions": "Setup instructions",
   "common_share": "Share",
-  "common_show_source": "Show the source",
   "common_sign_in": "Sign in",
   "common_sign_out": "Sign out",
   "common_skip": "Skip",
@@ -1232,9 +1209,6 @@
       }
     }
   ],
-  "folds_comment": "Comment",
-  "folds_definitions": "Definitions",
-  "folds_include": "Include",
   "folds_preamble": "Preamble",
   "generalsettings_close_description": "With the tray, LibrePaper keeps running after its last window closes.",
   "generalsettings_close_failed": "The desktop app could not save that.",
@@ -1297,7 +1271,6 @@
       }
     }
   ],
-  "gitrepository_branch_url": "To use another branch, choose Switch branch at the bottom of the Sync tab.",
   "gitlist_added": "Added",
   "gitlist_deleted": "Deleted",
   "gitlist_modified": "Modified",
@@ -1318,7 +1291,6 @@
       }
     }
   ],
-  "gitpreview_author": "Credited to {author}",
   "gitfileworkspace_repository": "The repository's version",
   "gitfileworkspace_too_large": "This file is too large to show.",
   "gitfileworkspace_binary": "This file is not text, so its changes cannot be shown.",
@@ -1533,9 +1505,7 @@
   "index_diagnostics_unused_bibliography": "No citation uses this bibliography",
   "index_diagnostics_unused_footnote": "Footnote {name} is never referenced",
   "index_diagnostics_unused_target": "Nothing refers to {name}",
-  "index_edit_in_source": "Edit in source",
   "index_emoji_lualatex": "The emoji package needs LuaLaTeX.",
-  "index_gloss_unknown": "No acronym named {key}",
   "insert_abstract": "Abstract",
   "insert_add_heading_before_toc": "Add a heading before inserting a table of contents.",
   "insert_add_target_first": "Add a heading or a labelled element first.",
@@ -2006,29 +1976,7 @@
   "livecompile_title": "Update the preview while typing",
   "machine_load_failed": "Could not load this computer's settings.",
   "machine_request_failed": "The request could not be completed.",
-  "markdown_widgets_frontmatter_keys": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Front matter: {count} key",
-        "countPlural=*": "Front matter: {count} keys"
-      }
-    }
-  ],
   "markdown_widgets_include_chip": "Include: {file}",
-  "markdown_widgets_shortcode_embed": "Embed",
-  "markdown_widgets_shortcode_env": "Env",
-  "markdown_widgets_shortcode_meta": "Meta",
-  "markdown_widgets_shortcode_unknown": "Shortcode: {name}",
-  "markdown_widgets_shortcode_var": "Var",
-  "markdown_widgets_shortcode_video": "Video",
-  "markdown_widgets_shortcode_with_value": "{label}: {value}",
   "mathpalette_brackets_angle": "Angle brackets",
   "mathpalette_brackets_ceil": "Ceiling",
   "mathpalette_brackets_curly": "Curly braces",
@@ -2244,22 +2192,6 @@
   "offline_projects_forgotten": "This browser's copies were cleared at sign-out.",
   "offline_projects_unsupported": "This browser does not provide offline storage.",
   "offline_projects_wait_saving": "Wait for the project to finish saving on this device.",
-  "org_widgets_drawer": "{name}: {count}",
-  "org_widgets_properties": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Properties: {count}",
-        "countPlural=*": "Properties: {count}"
-      }
-    }
-  ],
   "outline_document": "Document outline",
   "outline_filter_all": "All headings",
   "outline_filter_label": "Show headings",
@@ -2312,36 +2244,6 @@
   "pendingannotations_section": "Unconfirmed comments",
   "pendingannotations_text": "Unconfirmed text",
   "pendingannotations_waiting": "Waiting for confirmation…",
-  "preamble_meta_class": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{documentClass} · {count} package",
-        "countPlural=*": "{documentClass} · {count} packages"
-      }
-    }
-  ],
-  "preamble_meta_packages": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} package",
-        "countPlural=*": "{count} packages"
-      }
-    }
-  ],
   "preview_notes_shown_inside": "{name} is shown inside {path}.",
   "preview_render_could_not_render": "could not render",
   "preview_render_no_output": "the compiler produced no preview and no log",
@@ -2566,8 +2468,6 @@
   "readerc_insertion_changed": "The document or selected text changed. Close this dialog and choose the insertion point again.",
   "readerc_local_storage_failed": "{error}. This browser can no longer keep its own copy of the project, so a reload while the connection is down would lose what is not yet on the server. Download the project to have a copy that does not depend on either.",
   "readerc_local_storage_edits_missing": "Edits saved in this browser could not be read and may be missing here. They are kept. Reload to try again.",
-  "readerc_menu_edit": "Edit",
-  "readerc_menu_insert": "Insert",
   "readerc_no_renderer": "A {format} document is read where its renderer is built, and this browser has none for it.",
   "readerc_offline_pending": "Offline. Your latest changes are in this browser only, and will be sent as soon as the connection returns.",
   "readerc_offline_saved": "Offline. Everything typed so far has already reached the server.",
@@ -2884,8 +2784,6 @@
   "share_revoke_link_title": "Revoke link?",
   "share_revoke_token_body": "This token will stop working. The agent loses access at once.",
   "share_revoke_token_title": "Revoke token?",
-  "share_tab_links": "Links",
-  "share_tab_tokens": "Agents",
   "shared_expired": "Expired",
   "shared_expiry_180d": "6 months",
   "shared_expiry_1d": "1 day",
@@ -3013,29 +2911,6 @@
   "tag_colours_reddish_purple": "Reddish purple",
   "tag_colours_sky_blue": "Sky blue",
   "tag_colours_vermillion": "Vermillion",
-  "task_widgets_assignee": "Assignee {value}",
-  "task_widgets_assignees": "Assignees {names}",
-  "task_widgets_cancelled_label": "Cancelled date",
-  "task_widgets_created_label": "Created date",
-  "task_widgets_date_chip": "{prefix} {date}",
-  "task_widgets_date_name": "{label} {date}",
-  "task_widgets_date_name_overdue": "{label} {date}, overdue",
-  "task_widgets_done_label": "Completed date",
-  "task_widgets_due_label": "Due date",
-  "task_widgets_estimate": "Estimate {value}",
-  "task_widgets_field_warning_name": "{key}:{value}. {warning}",
-  "task_widgets_prefix_cancelled": "cancelled",
-  "task_widgets_prefix_created": "created",
-  "task_widgets_prefix_done": "done",
-  "task_widgets_prefix_scheduled": "sched.",
-  "task_widgets_prefix_start": "start",
-  "task_widgets_priority_name": "Priority {value}, {label}",
-  "task_widgets_priority_plain": "Priority {value}",
-  "task_widgets_progress": "{done} of {total}",
-  "task_widgets_scheduled_label": "Scheduled date",
-  "task_widgets_start_label": "Start date",
-  "task_widgets_tag_name": "Tag {tag}",
-  "task_widgets_task_box_name": "Task, {state}. Click for {next}.",
   "tasks_date_next_monday": "next Monday",
   "tasks_date_today": "today",
   "tasks_date_tomorrow": "tomorrow",
@@ -3158,12 +3033,6 @@
     }
   ],
   "web_connection_sign_in_again": "Sign in to continue.",
-  "widgets_click_edit_caption_source": "Click to edit caption source",
-  "widgets_edit_caption": "Edit caption",
-  "widgets_edit_subcaption": "Edit subcaption",
-  "widgets_figure_number": "Figure {number}.",
-  "widgets_image_missing": "{name} not found",
-  "widgets_show_table_source": "Show the table source",
   "wordcount_scope": "in {name}",
   "wordcount_scope_included": [
     {
@@ -3311,13 +3180,6 @@
   "desktop_step_cell_labeled": "Cell {done} of {total}: {label}",
   "desktop_step_percent": "{percent}% done",
   "desktop_step_percent_labeled": "{percent}% done: {label}",
-  "pm_prototype": "Local prototype",
-  "pm_open": "Open file",
-  "pm_download": "Download source",
-  "pm_reset": "Restore sample",
-  "pm_format": "Format",
-  "pm_undo": "Undo",
-  "pm_redo": "Redo",
   "pm_bold": "Bold",
   "pm_italic": "Italic",
   "pm_heading1": "Heading 1",
@@ -3338,13 +3200,11 @@
   "pm_math": "Display equation",
   "pm_source": "Source",
   "pm_native_source": "Native source",
-  "pm_source_note": "Edit the original LaTeX or Typst here. Changes stay in this draft until you apply them.",
   "pm_apply": "Apply changes",
   "pm_discard": "Discard draft",
   "pm_dialog_draft_recovered": "Your source changes haven’t been applied. Resume editing or discard the changes.",
   "pm_dialog_draft_stale": "The source changed while this edit was open. Copy the saved draft into the updated source. It cannot be applied here.",
   "pm_resume_draft": "Resume edit",
-  "pm_close": "Close",
   "pm_formatting": "Formatting",
   "pm_document": "Visual document editor",
   "pm_edit_math": "Edit equation",
@@ -3357,19 +3217,8 @@
   "pm_edit_source": "Edit source",
   "pm_figure": "Figure",
   "pm_card": "Card",
-  "pm_saved": "Saved locally",
-  "pm_local_draft": "Local draft",
   "pm_source_outdated": "Visual document changed; apply or discard this source draft before continuing.",
-  "pm_source_unsaved": "Unapplied source changes",
-  "pm_source_unchanged": "Source matches the visual document",
-  "pm_source_applied": "Source changes applied",
   "pm_source_invalid": "These source changes could not be applied. Copy the saved draft or discard it.",
-  "pm_file_unsupported": "Choose a .tex or .typ file.",
-  "pm_file_opened": "File opened as a local draft",
-  "pm_reset_blocked": "Apply or discard the source draft before restoring the sample.",
-  "pm_resolve_source_first": "Apply or discard the source draft before continuing.",
-  "pm_reset_confirm": "Restore the built-in sample for this format? This replaces its saved local draft.",
-  "pm_reset_done": "Sample restored",
   "pm_search": "Find in document",
   "pm_search_placeholder": "Find",
   "pm_search_no_matches": "No matches",
