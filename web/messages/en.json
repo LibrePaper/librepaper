@@ -1184,6 +1184,7 @@
   "files_enter_name": "Enter a name.",
   "files_expand_all": "Expand all folders",
   "files_replace_note": "Replace the existing file with the uploaded file?",
+  "files_apply_to_all": "Apply to all",
   "files_manager_label": "File manager",
   "files_move": "Move",
   "files_move_to": "Move to…",

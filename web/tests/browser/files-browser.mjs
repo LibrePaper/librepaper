@@ -245,6 +245,32 @@ window.filesCheck = async () => {
   check(replaceAsset, 'asset collision dialog offers replace'); replaceAsset.click(); await flush();
   const updatedAsset = session.list().find((file) => file.id === originalAsset.id);
   check(updatedAsset?.path === 'empty/plot.png' && updatedAsset.sha === await sha256Hex(new Uint8Array([4, 5, 6])), 'asset replacement retains its id and path while changing digest');
+  // Apply to all is offered only when a later file in the same upload also conflicts,
+  // starts unticked each time, and applies the pressed choice to the rest of that upload.
+  const batch = (round, ...names) => { const dt = new DataTransfer(); names.forEach((n) => dt.items.add(new File([round + ' ' + n], n, { type: 'text/plain' }))); return dt; };
+  const dropInEmpty = (dt) => row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  const pressed = (text) => [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === text && button.getClientRects().length);
+  const applyBox = () => [...document.querySelectorAll('label')].find((label) => label.textContent.trim() === 'Apply to all')?.querySelector('input');
+  const dialogOpen = () => !!document.querySelector('[role="dialog"][data-state="open"]');
+  const contentsOf = (path) => session.textOf(session.list().find((file) => file.path === path).id).toString();
+  dropInEmpty(batch('first', 'batch-one.tex', 'batch-two.tex')); await flush();
+  check(session.list().some((file) => file.path === 'empty/batch-two.tex'), 'batch files upload without a collision');
+  dropInEmpty(batch('second', 'batch-one.tex', 'batch-two.tex')); await flush();
+  check(applyBox() && applyBox().checked === false, 'apply to all is offered unticked for two conflicting files');
+  applyBox().click(); await flush();
+  pressed('Replace').click(); await flush();
+  check(!dialogOpen() && !pressed('Replace'), 'apply to all replaces the second file without asking again');
+  check(contentsOf('empty/batch-one.tex') === 'second batch-one.tex' && contentsOf('empty/batch-two.tex') === 'second batch-two.tex',
+    'apply to all replaces both files with the uploaded contents');
+  dropInEmpty(batch('third', 'batch-one.tex', 'batch-two.tex')); await flush();
+  check(applyBox() && applyBox().checked === false, 'the next upload offers apply to all unticked again');
+  applyBox().click(); await flush();
+  pressed('Skip').click(); await flush();
+  check(!dialogOpen() && contentsOf('empty/batch-one.tex') === 'second batch-one.tex' && contentsOf('empty/batch-two.tex') === 'second batch-two.tex',
+    'apply to all skip leaves both conflicting files alone');
+  dropInEmpty(batch('fourth', 'batch-one.tex')); await flush();
+  check(dialogOpen() && !applyBox(), 'a single conflicting file shows no apply to all');
+  pressed('Skip').click(); await flush();
   // A ZIP dropped on the explorer is the paper inside it. This is the only
   // way an existing paper gets in, so it is checked where it happens rather
   // than on the landing page it used to live on.

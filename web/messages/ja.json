@@ -1164,6 +1164,7 @@
   "files_enter_name": "名前を入力してください。",
   "files_expand_all": "すべてのフォルダーを展開",
   "files_replace_note": "既存のファイルをアップロードしたファイルに置き換えますか？",
+  "files_apply_to_all": "すべてに適用",
   "files_manager_label": "ファイルマネージャー",
   "files_move": "移動",
   "files_move_to": "移動先…",
