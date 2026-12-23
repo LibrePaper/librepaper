@@ -32,7 +32,6 @@ time.workspace = true
 async-trait.workspace = true
 url.workspace = true
 percent-encoding.workspace = true
-clap.workspace = true
 loro.workspace = true
 zstd.workspace = true
 tar.workspace = true
