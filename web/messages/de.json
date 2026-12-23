@@ -3455,5 +3455,8 @@
   "syncignore_in_repository": "Die Regeln stehen in der Datei .librepaperignore im Repository.",
   "syncfolderchanges_suggestions": "Pull wartet: Nehmen Sie zuerst die offenen Vorschläge in {files} an oder lehnen Sie sie ab.",
   "syncfiles_not_utf8": "Diese Dateien wurden ausgelassen, weil sie kein gültiger UTF-8-Text sind:",
-  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen."
+  "syncfiles_history_unsaved": "Der Synchronisierungsverlauf konnte in diesem Browser nicht gespeichert werden. Suchen Sie vor der nächsten Übertragung nach Änderungen.",
+  "syncfiles_unsynced": "Diese Dateien werden nicht synchronisiert:",
+  "syncfiles_unsynced_not_utf8": "{path}: kein UTF-8-Text",
+  "syncfiles_unsynced_path": "{path}: Pfad ist zu lang oder nicht zulässig"
 }

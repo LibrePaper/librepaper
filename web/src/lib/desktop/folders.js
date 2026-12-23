@@ -31,7 +31,7 @@ export async function disconnectFolder(project, unlinkToken) {
 
 /** Checks both sides and returns a review token with the rows to review.
  * @param {string} project
- * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked", local: boolean, remote: boolean, choice_revision?: string }[], empty_target: boolean }>} */
+ * @returns {Promise<{ review_token: string, rows: { path: string, kind: "import" | "export" | "deletedLocal" | "deletedRemote" | "conflict" | "blocked", local: boolean, remote: boolean, choice_revision?: string }[], empty_target: boolean, unsynced?: { path: string, reason: "notUtf8" | "path" }[] }>} */
 export async function checkFolder(project) {
   return post("check", { project });
 }

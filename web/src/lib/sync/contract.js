@@ -19,12 +19,14 @@
  * }} SyncRow
  * @typedef {ReadonlyMap<string, SyncAction | null>} SyncChoices
  * `uncommitted` lists the files the target cannot compare until the person
- * commits them.
+ * commits them. `unsynced` lists files in the target that are left out of the
+ * sync; they have no row and never move.
  * @typedef {{
  *   revision: string,
  *   rows?: readonly SyncRow[],
  *   emptyTarget?: boolean,
  *   uncommitted?: readonly string[],
+ *   unsynced?: readonly {path: string, reason: "notUtf8" | "path"}[],
  *   [key: string]: any,
  * }} SyncSnapshot
  * @typedef {Readonly<SyncSnapshot & {rows: readonly Readonly<SyncRow>[]}>} SyncReview

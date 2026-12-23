@@ -3455,5 +3455,8 @@
   "syncignore_in_repository": "Les règles se trouvent dans le fichier .librepaperignore du dépôt.",
   "syncfolderchanges_suggestions": "La récupération est en attente : acceptez ou rejetez d’abord les suggestions en attente dans {files}.",
   "syncfiles_not_utf8": "Ces fichiers ont été laissés de côté, car ils ne sont pas du texte UTF-8 valide :",
-  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert."
+  "syncfiles_history_unsaved": "L’historique de synchronisation n’a pas pu être enregistré dans ce navigateur. Recherchez les modifications avant le prochain transfert.",
+  "syncfiles_unsynced": "Ces fichiers ne sont pas synchronisés :",
+  "syncfiles_unsynced_not_utf8": "{path} : n’est pas du texte UTF-8",
+  "syncfiles_unsynced_path": "{path} : chemin trop long ou non autorisé"
 }

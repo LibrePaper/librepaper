@@ -56,7 +56,7 @@ A remote starts on its default branch. A folder uses the branch checked out in i
 
 ### Pull and push files
 
-The panel lists the files that changed on each side. Nothing moves until you click a button.
+The panel lists the files that changed on each side. Nothing moves until you click a button. It also names any file that is left out, here and in **Local folder**, because it is not UTF-8 text or its path is too long or not allowed.
 
 While the panel is open and the window visible, it checks the repository every five minutes. After you edit the project, it checks when you come back to the panel. Choose **Check for changes** to check at any time.
 

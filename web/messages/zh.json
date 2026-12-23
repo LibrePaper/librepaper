@@ -3437,5 +3437,8 @@
   "syncignore_in_repository": "规则位于仓库的 .librepaperignore 文件中。",
   "syncfolderchanges_suggestions": "拉取正在等待：请先接受或拒绝 {files} 中待处理的建议。",
   "syncfiles_not_utf8": "以下文件不是有效的 UTF-8 文本，已被略过：",
-  "syncfiles_history_unsaved": "无法在此浏览器中保存同步历史。请在下次传输前检查更改。"
+  "syncfiles_history_unsaved": "无法在此浏览器中保存同步历史。请在下次传输前检查更改。",
+  "syncfiles_unsynced": "以下文件不会同步：",
+  "syncfiles_unsynced_not_utf8": "{path}：不是 UTF-8 文本",
+  "syncfiles_unsynced_path": "{path}：路径过长或不允许使用"
 }

@@ -3455,5 +3455,8 @@
   "syncignore_in_repository": "As regras ficam no arquivo .librepaperignore do repositório.",
   "syncfolderchanges_suggestions": "O Pull está em espera: aceite ou rejeite primeiro as sugestões pendentes em {files}.",
   "syncfiles_not_utf8": "Estes arquivos foram deixados de fora porque não são texto UTF-8 válido:",
-  "syncfiles_history_unsaved": "Não foi possível salvar o histórico de sincronização neste navegador. Verifique se há alterações antes da próxima transferência."
+  "syncfiles_history_unsaved": "Não foi possível salvar o histórico de sincronização neste navegador. Verifique se há alterações antes da próxima transferência.",
+  "syncfiles_unsynced": "Estes arquivos não são sincronizados:",
+  "syncfiles_unsynced_not_utf8": "{path}: não é texto UTF-8",
+  "syncfiles_unsynced_path": "{path}: o caminho é longo demais ou não é permitido"
 }

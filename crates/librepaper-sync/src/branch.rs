@@ -824,6 +824,7 @@ impl Review {
             review_token,
             rows,
             empty_target,
+            unsynced: self.here.unsynced(),
         })
     }
 
@@ -1585,6 +1586,27 @@ mod tests {
         assert!(fixture.fake.posted().is_empty());
         assert_eq!(fixture.fake.current()["data.csv"], "a,b\n");
         assert_eq!(fixture.branch("data.csv").as_deref(), Some(pointer));
+    }
+
+    #[tokio::test]
+    async fn a_file_that_cannot_be_synced_is_listed_and_moves_nowhere() {
+        let Some(fixture) = Fixture::new(&[("paper.tex", "one\n")]).await else {
+            return;
+        };
+        fixture.refresh();
+        fixture.write("paper.tex", &[0xff, b'\n']);
+        fixture.write("latin.md", &[0xff, b'\n']);
+        fixture.write("data.bin", &[0xff]);
+        fixture.share();
+        let comparison = fixture.review().await;
+        let listed: Vec<&str> = comparison
+            .unsynced
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
+        assert_eq!(listed, ["latin.md", "paper.tex"]);
+        // The file the project holds has left the sync and is not deleted.
+        assert_eq!(kinds(&comparison), [("paper.tex", FolderRowKind::Blocked)]);
     }
 
     #[tokio::test]

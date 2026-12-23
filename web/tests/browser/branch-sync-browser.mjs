@@ -26,7 +26,7 @@ import { setHostSwitches } from ${JSON.stringify(join(root, "web/src/lib/host-sw
 setHostSwitches({ dropbox: { app_key: "test-key" } });
 window.__LIBREPAPER_DESKTOP__ = { base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.8.0" } };
 window.calls = [];
-window.mock = { connected: false, url: null, branch: null, local: false, rows: [], uncommitted: null, review_token: "review-1", applyError: null };
+window.mock = { connected: false, url: null, branch: null, local: false, rows: [], uncommitted: null, review_token: "review-1", applyError: null, unsynced: null };
 const status = () => {
   const { connected, url, branch, local } = window.mock;
   return { connected, signed_in: true, pending: false, ...(connected && { url, branch, ...(local && { local }) }) };
@@ -39,7 +39,7 @@ _testing.inject({ fetch: async (input, init = {}) => {
   if (step === "connect" && body.folder) { Object.assign(window.mock, { connected: true, local: true, url: "/home/me/papers/thesis", branch: "main" }); result = status(); }
   else if (step === "connect") { Object.assign(window.mock, { connected: true, local: false, url: body.url ?? window.mock.url, branch: body.branch ?? "main" }); result = status(); }
   else if (step === "branches") result = { branches: ["main", "draft"], default: "main" };
-  else if (step === "check") result = { review_token: window.mock.review_token, rows: structuredClone(window.mock.rows), empty_target: false, ...(window.mock.uncommitted && { uncommitted: window.mock.uncommitted }) };
+  else if (step === "check") result = { review_token: window.mock.review_token, rows: structuredClone(window.mock.rows), empty_target: false, ...(window.mock.uncommitted && { uncommitted: window.mock.uncommitted }), ...(window.mock.unsynced && { unsynced: window.mock.unsynced }) };
   else if (step === "file") result = { oldText: "mine", newText: "theirs", mergedText: "both" };
   else if (step === "apply" && window.mock.applyError) {
     const failure = window.mock.applyError;
@@ -195,6 +195,12 @@ try {
   // Uncommitted files are named above the comparison, even with nothing to move.
   const warned = () => tab.evaluate("[...document.querySelectorAll('.sync-target [role=status]')].some((node) => node.textContent.includes('uncommitted changes') && [...node.querySelectorAll('li')].some((item) => item.textContent.trim() === 'draft.md'))");
   await until("uncommitted files named", warned, 5000);
+
+  // A file that cannot be synced is named with its reason, and offers no transfer.
+  await tab.evaluate("window.mock.unsynced = [{ path: 'latin.tex', reason: 'notUtf8' }];");
+  await click("Check for changes");
+  await until("unsynced file named", () => panelText("latin.tex: not UTF-8 text"), 5000);
+  assert.equal(await tab.evaluate("[...document.querySelectorAll('.change-section')].some((section) => section.innerText.includes('latin.tex'))"), false);
 
   // With a file to push, the warning stays and a refused push names its file.
   await tab.evaluate("window.mock.rows = [{ path: 'notes.md', kind: 'export', local: true, remote: false }];");

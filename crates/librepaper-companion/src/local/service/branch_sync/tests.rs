@@ -737,3 +737,57 @@ async fn a_push_that_landed_unconfirmed_is_recognised_by_the_next_check() {
     let (_, status) = fixture.send("status", json!({})).await;
     assert_eq!(status["pending"], false);
 }
+
+/// A lock as a killed Git leaves it, `minutes` old.
+fn leave_lock(path: &Path, minutes: u64) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let file = fs::File::create(path).unwrap();
+    let age = std::time::Duration::from_secs(minutes * 60);
+    file.set_modified(std::time::SystemTime::now() - age).unwrap();
+}
+
+#[tokio::test]
+async fn an_old_git_lock_in_the_private_copy_is_removed_and_a_young_one_is_not() {
+    let fixture = Fixture::new(&[("main.tex", BASE)]).await;
+    fixture.coauthor("main.tex", BASE);
+    fixture.connect(None).await.unwrap();
+    fixture.check().await;
+    let target = fixture.target();
+    let git_dir = target.copy(&target.read().unwrap().unwrap()).git_dir();
+    let tracking = git_dir.join("refs/remotes/origin/main.lock");
+
+    // The fetch has to move the ref, so the lock is in its way.
+    fixture.coauthor("main.tex", REMOTE_EDIT);
+    leave_lock(&tracking, 1);
+    let (status, body) = fixture.send("check", json!({})).await;
+    assert_ne!(status, 200, "{body}");
+    assert!(tracking.exists());
+
+    let names = ["HEAD.lock", "config.lock", "packed-refs.lock", "shallow.lock"];
+    for name in names {
+        leave_lock(&git_dir.join(name), 11);
+    }
+    leave_lock(&tracking, 11);
+    fixture.check().await;
+    assert!(!tracking.exists());
+    for name in names {
+        assert!(!git_dir.join(name).exists(), "{name}");
+    }
+
+    // Connecting again is not stopped by one either.
+    leave_lock(&git_dir.join("config.lock"), 11);
+    fixture.connect(None).await.unwrap();
+    assert!(!git_dir.join("config.lock").exists());
+}
+
+#[tokio::test]
+async fn a_lock_in_the_persons_folder_is_left_alone() {
+    let fixture = Fixture::new(&[("main.tex", BASE)]).await;
+    fixture.coauthor("main.tex", BASE);
+    let folder = fixture.local_clone();
+    fixture.connect_folder(&folder, None).await.unwrap();
+    let theirs = folder.join(".git/packed-refs.lock");
+    leave_lock(&theirs, 60);
+    fixture.check().await;
+    assert!(theirs.exists());
+}
