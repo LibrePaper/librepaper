@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { chromiumTargets, spawnChromium, removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
+import { spawnChromium, removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
+import { waitForChromiumPage } from "../helpers/chromium-page.mjs";
 
 // Reads one entry of a zip as text. It walks the central directory, which is always complete, unlike local headers.
 function zipEntry(bytes, name) {
@@ -100,10 +101,7 @@ try {
   const httpPort = server.address().port;
   browser = spawnChromium(profile, port, ["--headless=new", "--no-sandbox", "--disable-gpu"]);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  let info;
-  for (let attempt = 0; attempt < 100; attempt++) { try { info = await chromiumTargets(profile, port); break; } catch { await wait(50); } }
-  const page = info?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
+  const page = await waitForChromiumPage(profile, port);
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
   let sequence = 0; const pending = new Map();

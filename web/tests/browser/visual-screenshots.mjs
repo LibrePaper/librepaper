@@ -26,7 +26,8 @@ import { dirname, join, resolve as resolvePath, sep } from "node:path";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { chromiumTargets, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { waitForChromiumPage } from "../helpers/chromium-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -386,17 +387,7 @@ try {
     "--disable-gpu",
   ]);
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await chromiumTargets(profile, port);
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
+  const page = await waitForChromiumPage(profile, port);
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.addEventListener("open", resolve, { once: true });
