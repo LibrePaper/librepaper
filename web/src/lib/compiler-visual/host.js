@@ -534,7 +534,7 @@ export function createCompilerEditor(host, {
       onUndo: () => { history(-1); },
       onRedo: () => { history(1); },
       onEdit: (from, to, text) => pane.edit(from, to, text),
-      onSearch, onMode, onUnsupported, blockEdits: false,
+      onSearch, onMode, onUnsupported, blockEdits: false, onDeleteBlock: () => pane.deleteBlock(),
     });
   }
   function makeEmacs() {

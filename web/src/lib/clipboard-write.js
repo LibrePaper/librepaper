@@ -29,51 +29,78 @@ function linkText(text, href, format) {
   return `[${text}](<${href}>)`;
 }
 
-function markText(text, mark, format) {
+function markText(text, mark, format, previous = "", following = "") {
   if (format === "html") {
     const tag = htmlMarks[mark];
     return `<${tag}>${text}</${tag}>`;
   }
+  const parts = markdown(format) ? /^(\s*)([\s\S]*?)(\s*)$/.exec(text) : null;
+  // "_" cannot emphasize inside a word.
+  const intraword = parts && (!parts[1] && wordChar.test(previous) || !parts[3] && wordChar.test(following));
   const [open, close] =
-    (format === "typst" || markdown(format) && mark === "em"
+    (format === "typst" || markdown(format) && mark === "em" && !intraword
       ? alternativeStyleDelimiter(format, mark)
       : null) ?? styleDelimiter(format, mark);
-  if (!markdown(format)) return open + text + close;
-  const [, leading, content, trailing] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+  if (!parts) return open + text + close;
+  const [, leading, content, trailing] = parts;
   return content ? leading + open + content + close + trailing : text;
 }
 
-function inline(runs, format) {
+// Source that would join onto its neighbour: a Typst call takes a following
+// argument, field or ";", and LaTeX reads "[" after "\\" or "\item" as an option.
+const typstContinuation = /^(?:[(\[;]|\.[\p{L}_])/u;
+const latexOption = text => /^[[*]/.test(text) ? `{}${text}` : text;
+const wordChar = /[\p{L}\p{N}]/u;
+
+/** Guard the two seams of source inserted between `before` and `after`. */
+export function clipboardSeams(format, insert, { before = "", after = "" } = {}) {
+  if (format === "latex" && /(?:\\\\|\\item)[ \t\r\n]*$/.test(before)) return latexOption(insert);
+  if (format === "typst" && /#(?:emph|strong|super|sub|link)\b[^\n]*\]$/.test(insert) && !insert.endsWith("\\]") &&
+      typstContinuation.test(after)) return `${insert};`;
+  return insert;
+}
+
+function inline(runs, format, before = "", after = "") {
   const segments = runs.filter(run => run.text.length).map(run => {
     const text = run.text.replace(/\r\n?|\n/g, " ");
     let escaped = format === "html" ? escapeHtml(text) : escapeInlineText(text, format);
-    if (markdown(format)) escaped = escaped.replace(/[&!]/g, "\\$&");
+    // "@" after a word is an e-mail address, anywhere else a citation.
+    if (markdown(format)) escaped = escaped.replace(/[&!]|(?<![\p{L}\p{N}._+])@/gu, "\\$&");
     if (format === "typst") escaped = escaped.replace(/[<>]/g, "\\$&");
     const href = safeHref(run.href, format);
     const wrappers = marks.filter(mark => run.marks?.includes(mark));
     if (href) wrappers.unshift(href);
     return { escaped, wrappers };
   });
-  function render(from, to, depth) {
-    let result = "";
+  // `previous` and `following` are the characters around this stretch.
+  function render(from, to, depth, previous, following) {
+    let result = "", called = false;
+    const push = (text, call) => {
+      if (called && typstContinuation.test(text)) result += ";";
+      result += text;
+      called = call;
+    };
     for (let at = from; at < to;) {
       const wrapper = segments[at].wrappers[depth];
       if (!wrapper) {
-        result += segments[at++].escaped;
+        push(segments[at++].escaped, false);
         continue;
       }
       let end = at + 1;
       while (end < to && segments[end].wrappers[depth] === wrapper) end++;
-      const text = render(at, end, depth + 1);
-      result += marks.includes(wrapper) ? markText(text, wrapper, format) : linkText(text, wrapper, format);
+      const left = result.at(-1) ?? previous, right = segments[end]?.escaped[0] ?? following;
+      const text = render(at, end, depth + 1, left, right);
+      push(marks.includes(wrapper) ? markText(text, wrapper, format, left, right) : linkText(text, wrapper, format),
+        format === "typst");
       at = end;
     }
+    if (called && to === segments.length && !depth && typstContinuation.test(after)) result += ";";
     return result;
   }
-  return render(0, segments.length, 0);
+  return render(0, segments.length, 0, before.at(-1) ?? "", after[0] ?? "");
 }
 
-function paragraphText(runs, format) {
+function paragraphText(runs, format, before = "", after = "") {
   const lines = [[]];
   for (const run of runs) {
     const parts = run.text.split(/\r\n?|\n/);
@@ -89,9 +116,10 @@ function paragraphText(runs, format) {
     typst: " \\\n",
     html: "<br>",
   }[format];
-  return lines.map(line => {
-    const text = inline(line, format);
-    return escapeParagraphStart(markdown(format) ? text.trimStart() : text, format);
+  return lines.map((line, index) => {
+    const text = inline(line, format, index ? "" : before, index === lines.length - 1 ? after : "");
+    const escaped = escapeParagraphStart(markdown(format) ? text.trimStart() : text, format);
+    return index && format === "latex" ? latexOption(escaped) : escaped;
   }).join(separator);
 }
 
@@ -130,7 +158,7 @@ function tableBlock(blocks, format) {
     return `#table(columns: ${width},\n${body},\n)`;
   }
   if (format === "latex") {
-    const body = padded.map(row => row.join(" & ")).join(" \\\\\n");
+    const body = padded.map((row, index) => index ? latexOption(row.join(" & ")) : row.join(" & ")).join(" \\\\\n");
     return `\\begin{tabular}{${"l".repeat(width)}}\n${body}\n\\end{tabular}`;
   }
   const [first, ...rest] = padded;
@@ -166,7 +194,7 @@ function listBlock(blocks, format) {
         stack.push(block.kind);
         lines.push(format === "html" ? `<${tag}>` : `\\begin{${tag}}`);
       }
-      lines.push(format === "html" ? `<li>${item}` : `\\item ${item}`);
+      lines.push(format === "html" ? `<li>${item}` : `\\item ${latexOption(item)}`);
     } else {
       const prefix = block.kind === "bullet" ? "- " : format === "typst" ? "+ " : "1. ";
       stack.length = level;
@@ -199,16 +227,19 @@ function proseBlock(block, format) {
   return `> ${escapeParagraphStart(text, format)}`;
 }
 
-/** Serialize supported clipboard blocks as source suitable for the insertion context. */
-export function clipboardSource(format, blocks, { whole = false } = {}) {
+/**
+ * Serialize supported clipboard blocks as source suitable for the insertion context.
+ * `before` and `after` are the source around the insertion point.
+ */
+export function clipboardSource(format, blocks, { whole = false, before = "", after = "" } = {}) {
   if (!formats.has(format) || !blocks?.length || blocks.some(block => !kinds.has(block.kind))) return null;
   if (!whole) {
     if (blocks.length !== 1 || blocks[0].kind === "row" || blocks[0].kind === "code") return null;
     if (blocks[0].kind === "p" && blocks[0].runs.some(run => /[\r\n]/.test(run.text))) {
-      return paragraphText(blocks[0].runs, format);
+      return clipboardSeams(format, paragraphText(blocks[0].runs, format, before, after), { before });
     }
-    const text = inline(blocks[0].runs, format);
-    return escapeParagraphStart(text, format);
+    const text = inline(blocks[0].runs, format, before, after);
+    return clipboardSeams(format, escapeParagraphStart(text, format), { before });
   }
   const result = [];
   for (let at = 0; at < blocks.length;) {
