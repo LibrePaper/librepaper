@@ -2,7 +2,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromiumTargets, createProtocol } from "./browser-driver.mjs";
 
 export async function waitForChromiumPage(directory, port) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  // The first launch on a cold CI runner can take well over ten seconds.
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
     try {
       const browserInfo = await chromiumTargets(directory, port);
       const page = browserInfo.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
