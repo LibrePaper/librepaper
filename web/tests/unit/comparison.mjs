@@ -32,40 +32,23 @@ const { createComparison, createGitWorkspace } = await loadRunes(new URL("../../
   assert.equal(reads, 2, "a new comparison saves the current view");
 }
 
-
 {
   const workspace = createGitWorkspace();
   const arrangement = { layout: "document" };
-  const file = { kind: "file", path: "main.typ", side: "incoming" };
-  const conflict = { kind: "conflict", path: "main.typ" };
-  const closeComparison = () => {};
-
-  assert.equal(workspace.open(file, arrangement, false, closeComparison), true);
-  assert.equal(workspace.current, file);
-  assert.equal(arrangement.layout, "split");
-  assert.equal(workspace.open(conflict, arrangement, false, () => assert.equal(arrangement.layout, "document")), true);
-  assert.equal(workspace.current, conflict);
-  assert.equal(arrangement.layout, "split");
-  assert.equal(workspace.open(file, arrangement, false, () => assert.fail("the conflict owns the pane")), false);
-  assert.equal(workspace.close("file", arrangement, false), false);
-  assert.equal(workspace.close("conflict", arrangement, false), true);
-  assert.equal(arrangement.layout, "document");
-}
-
-{
-  const workspace = createGitWorkspace();
-  const arrangement = { layout: "document" };
-  const file = { kind: "file", path: "main.typ", side: "outgoing" };
+  const file = { path: "main.typ", side: "outgoing" };
   const closeComparison = () => {};
 
   workspace.open(file, arrangement, false, closeComparison);
+  assert.equal(workspace.current, file);
+  assert.equal(arrangement.layout, "split");
   workspace.open({ ...file, path: "chapter.typ" }, arrangement, false, closeComparison);
-  assert.equal(workspace.close("file", arrangement, false), true);
+  assert.equal(workspace.close(arrangement, false), true);
   assert.equal(arrangement.layout, "document", "another file retains the layout to restore");
+  assert.equal(workspace.close(arrangement, false), false);
 
   workspace.open(file, arrangement, false, closeComparison);
   arrangement.layout = "source";
-  workspace.close("file", arrangement, false);
+  workspace.close(arrangement, false);
   assert.equal(arrangement.layout, "source", "closing respects the user's newer layout");
 
   arrangement.layout = "document";

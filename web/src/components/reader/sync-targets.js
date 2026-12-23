@@ -5,10 +5,9 @@ import { m } from "../../lib/paraglide/messages.js";
 import BranchConnection from "./BranchConnection.svelte";
 import DropboxConnection from "./DropboxConnection.svelte";
 import FolderConnection from "./FolderConnection.svelte";
-import GitWeb from "./git/GitWeb.svelte";
 
-// The places a project syncs with, in the order the picker lists them. Git has
-// a panel of its own; the others share SyncFiles.svelte.
+// The places a project syncs with, in the order the picker lists them. All of
+// them share SyncFiles.svelte.
 
 /** @typedef {{
  *   name?: () => string,
@@ -23,23 +22,20 @@ import GitWeb from "./git/GitWeb.svelte";
  * `stale` ends the comparison on screen.
  * @typedef {{message?: string, paths?: string[], status?: Record<string, any>, stale?: boolean}} Explanation
  * `connection` is drawn above the comparison. `explain` reads a failure.
- * `repeats` compares again by itself while the panel is open.
+ * `repeats` compares again by itself while the panel is open. A `desktopOnly`
+ * target is listed but cannot be picked in a browser. `available` leaves a
+ * target out of the list altogether.
  * @typedef {{
  *   id: string,
  *   name: () => string,
- *   available: (context: {desktop: boolean, dropbox: boolean, linked: boolean}) => boolean,
+ *   desktopOnly?: boolean,
+ *   available?: (context: {dropbox: boolean}) => boolean,
  *   repeats?: boolean,
  *   createAdapter: (context: any) => import("../../lib/sync/contract.js").SyncAdapter,
  *   connection: import("svelte").Component<any>,
  *   explain: (failure: any) => Explanation | null,
  *   labels: Labels,
  * }} FileTarget
- * @typedef {{
- *   id: string,
- *   name: () => string,
- *   available: (context: {desktop: boolean, linked: boolean}) => boolean,
- *   component: import("svelte").Component<any>,
- * }} GitTarget
  */
 
 /** @param {any} failure @returns {Explanation | null} */
@@ -91,15 +87,29 @@ function explainDropbox(failure) {
   }
 }
 
-/** @type {(GitTarget | FileTarget)[]} */
+/** @type {FileTarget[]} */
 export const syncTargets = [
-  // The older Git. The browser shows the last change it brought, and the desktop
-  // app keeps it only for a project already connected with it (`linked`).
-  { id: "git", name: m.panels_git, available: ({ desktop, linked }) => !desktop || linked, component: GitWeb },
+  {
+    id: "dropbox",
+    name: m.dropbox_title,
+    available: ({ dropbox }) => dropbox,
+    repeats: true,
+    createAdapter: createDropboxAdapter,
+    connection: DropboxConnection,
+    explain: explainDropbox,
+    labels: {
+      changed: m.sync_changed_dropbox,
+      push: m.sync_push_dropbox,
+      deleteThere: m.dropbox_delete_there,
+      version: m.sync_default_version,
+      diff: m.dropbox_diff_remote,
+      empty: m.sync_empty_target,
+    },
+  },
   {
     id: "branch",
     name: m.panels_git,
-    available: ({ desktop, linked }) => desktop && !linked,
+    desktopOnly: true,
     createAdapter: createBranchAdapter,
     connection: BranchConnection,
     explain: explainBranch,
@@ -116,7 +126,7 @@ export const syncTargets = [
   {
     id: "folder",
     name: m.localfolder_title,
-    available: ({ desktop }) => desktop,
+    desktopOnly: true,
     repeats: true,
     createAdapter: createFolderAdapter,
     connection: FolderConnection,
@@ -128,23 +138,6 @@ export const syncTargets = [
       version: m.localfolder_version,
       diff: m.localfolder_diff,
       empty: m.localfolder_empty_target,
-    },
-  },
-  {
-    id: "dropbox",
-    name: m.dropbox_title,
-    available: ({ dropbox }) => dropbox,
-    repeats: true,
-    createAdapter: createDropboxAdapter,
-    connection: DropboxConnection,
-    explain: explainDropbox,
-    labels: {
-      changed: m.sync_changed_dropbox,
-      push: m.sync_push_dropbox,
-      deleteThere: m.dropbox_delete_there,
-      version: m.sync_default_version,
-      diff: m.dropbox_diff_remote,
-      empty: m.sync_empty_target,
     },
   },
 ];

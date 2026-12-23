@@ -37,9 +37,8 @@ for (const role of ["reader", "commenter"]) {
   }
 }
 
-// Every project that can be edited has a Git panel. A web project's is the
-// GitHub Action's setup, so a browser is offered it with or without the
-// desktop app.
+// Every project that can be edited has a Sync panel, so a browser is offered
+// it with or without the desktop app.
 assert.ok(
   offered({ role: "editor", mayEdit: true, editing: true, canSeeSharing: false, canPublish: true }).includes("git"),
   "a web project's editor is offered the Git panel in a browser",

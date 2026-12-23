@@ -20,8 +20,7 @@
   import { CURRENT, NOTHING } from "../lib/history-endpoints.js";
   import ComparisonBar from "./reader/ComparisonBar.svelte";
   import { createComparison, createGitWorkspace } from "../lib/reader/comparison.svelte.js";
-  import { createWebGit } from "../lib/reader/web-git.svelte.js";
-  import { createWebConnection } from "../lib/reader/web-connection.svelte.js";
+  import { createDesktopSignIn } from "../lib/reader/desktop-sign-in.svelte.js";
   import { diagnosticContext } from "../lib/assistant-review.js";
   import { createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
   import { sourcePassage } from "../lib/assistant.js";
@@ -108,7 +107,6 @@
   import PaneControls from "./reader/PaneControls.svelte";
   import { onPageZoom } from "../lib/desktop/zoom.js";
   import { agentWaitingBadge } from "../lib/agent-permission.js";
-  import { gitBadge } from "../lib/reader/git-badge.js";
   import Grip from "./Grip.svelte";
   import DesktopOnly from "./DesktopOnly.svelte";
   import DesktopMismatch from "./DesktopMismatch.svelte";
@@ -1615,7 +1613,6 @@
     git: lazyComponent(() => import("./reader/Git.svelte")),
     history: lazyComponent(() => import("./reader/History.svelte")),
     historyWorkspace: lazyComponent(() => import("./reader/HistoryWorkspace.svelte")),
-    gitConflictWorkspace: lazyComponent(() => import("./reader/git/GitConflictWorkspace.svelte")),
     gitFileWorkspace: lazyComponent(() => import("./reader/git/GitFileWorkspace.svelte")),
     settings: lazyComponent(() => import("./settings/SettingsDialog.svelte")),
     commandPalette: lazyComponent(() => import("./CommandPalette.svelte")),
@@ -1932,90 +1929,19 @@
     };
   }
   const gitWorkspace = createGitWorkspace();
-  const gitConflictPath = $derived(gitWorkspace.current?.kind === "conflict" ? gitWorkspace.current.path : "");
-  const gitFile = $derived(gitWorkspace.current?.kind === "file" ? gitWorkspace.current : null);
+  const gitFile = $derived(gitWorkspace.current);
 
-  /** @param {import("../lib/reader/comparison.svelte.js").GitWorkspace} next */
-  function openGitWorkspace(next) {
-    if (!gitWorkspace.open(next, arrangement.state, compact, endComparison)) return;
-    const component = next.kind === "conflict" ? lazy.gitConflictWorkspace : lazy.gitFileWorkspace;
-    void component.load().catch(() => {});
-    if (compact) {
-      if (next.kind === "file") arrangement.showMobileView("source");
-      else void startEditing().then(() => {
-        if (gitWorkspace.current === next) arrangement.showMobileView("source");
-      });
-    }
-  }
-  const openGitConflict = (path) => openGitWorkspace({ kind: "conflict", path });
   /** @param {import("../lib/reader/comparison.svelte.js").SyncFile} file */
-  const openSyncFile = (file) => openGitWorkspace({ kind: "file", ...file });
-  function closeGitWorkspace(kind) {
-    if (gitWorkspace.close(kind, arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
+  function openSyncFile(file) {
+    gitWorkspace.open(file, arrangement.state, compact, endComparison);
+    void lazy.gitFileWorkspace.load().catch(() => {});
+    if (compact) arrangement.showMobileView("source");
   }
-  const closeGitConflict = () => closeGitWorkspace("conflict");
-  const closeGitFile = () => closeGitWorkspace("file");
+  function closeGitFile() {
+    if (gitWorkspace.close(arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
+  }
   $effect(() => {
     if (gitFile && !gitFile.valid()) untrack(closeGitFile);
-  });
-  // The time of the last stop this page opened a file for. A stop is only ever
-  // set by a transfer this page ran, so there is none to skip at the start.
-  // (The connection is declared further down, so it cannot be read here.)
-  let gitStopSeen = 0;
-  // A transfer that stops at conflicts opens the first conflicted file, once
-  // the transfer itself is over: the workspace reads the file through the
-  // connection, which runs one action at a time and drops a second one.
-  $effect(() => {
-    const state = webConnection?.state;
-    const at = state?.stopped?.at ?? 0;
-    if (!at || at === gitStopSeen || state.busy) return;
-    gitStopSeen = at;
-    const first = state.stopped.paths?.[0];
-    if (first) untrack(() => openGitConflict(first));
-  });
-  // A file that is settled moves on to the next conflicted file, once its save
-  // is over (for the same reason), and the workspace closes when none is left.
-  // A merge aborted or committed elsewhere leaves nothing to resolve here.
-  $effect(() => {
-    if (!gitConflictPath) return;
-    const state = webConnection?.state;
-    const conflicts = state?.status?.merging?.conflicts;
-    if (!Array.isArray(conflicts) || !conflicts.length) untrack(closeGitConflict);
-    else if (!conflicts.includes(gitConflictPath) && !state.busy) untrack(() => openGitConflict(conflicts[0]));
-  });
-  // The Git icon in the rail says when changes wait without the panel being
-  // open. Each check is one `git fetch` with the person's own credentials, so
-  // it runs about 20 seconds after load and then every 15 minutes, and only
-  // while the page is visible and the Git panel is not open (the panel checks
-  // on its own when it is). The state is read inside the timers, not in the
-  // effect body, so the effect does not re-run on every state change.
-  $effect(() => {
-    if (!hasDesktop || !webConnection) return;
-    const connection = webConnection;
-    const background = async () => {
-      if (document.visibilityState !== "visible") return;
-      if (panel === "git" && shown.comments) return;
-      if (connection.state.busy) return;
-      try {
-        await connection.refresh();
-        const { state } = connection;
-        const status = state.status;
-        if (!state.loaded || !status?.connected || !status.signed_in || status.missing || status.first_sync || status.merging) return;
-        if (state.interrupted || connection.supported === false) return;
-        void connection.check("", { quiet: true });
-      } catch {
-        // A background check that fails stays quiet; the panel shows failures when opened.
-      }
-    };
-    let interval;
-    const first = setTimeout(() => {
-      void background();
-      interval = setInterval(() => void background(), 15 * 60 * 1000);
-    }, 20 * 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(interval);
-    };
   });
   function endComparison() {
     const view = comparison.end();
@@ -2275,33 +2201,21 @@
       say(error.message || m.readerb_quit_failed(), { kind: "problem", id: "reader:quit" });
     }
   }
-  // A web project's Git panel: the last push.
-  const webGit = createWebGit();
-  $effect(() => () => webGit?.dispose());
-  // The desktop app's connection of this project to a git repository, for an
-  // editor. It is made once the session says the person may edit, which is
-  // after this script runs.
-  let webConnection = $state(null);
+  // Signs the desktop app in to this server, for the sync panel of an editor.
+  // It is made once the session says the person may edit, which is after this
+  // script runs.
+  let desktopSignIn = $state(null);
   $effect(() => {
     if (!hasDesktop || !mayEdit || suggestOnly) return;
-    const connection = createWebConnection({
+    const signIn = createDesktopSignIn({
       project: `${location.origin}/docs/${SLUG}`,
-      flush: async () => {
-        // A push captures the project, so the editor's edits must reach the
-        // server first. A session that is reconnecting is waited for, briefly.
-        const deadline = Date.now() + 10000;
-        while (!readerDisposed && (!persistence.joined || persistence.pending) && Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        if (!persistence.joined || persistence.pending) throw new Error(m.readerb_edits_unsaved());
-      },
       signedIn: async () => Boolean((await whoami())?.provider),
       approve: (userCode) => post("/api/auth/device/approve", { user_code: userCode }),
     });
-    webConnection = connection;
+    desktopSignIn = signIn;
     return () => {
-      connection.dispose();
-      webConnection = null;
+      signIn.dispose();
+      desktopSignIn = null;
     };
   });
   // Outline reads the same live text as the editor. The revision dependency
@@ -2413,23 +2327,7 @@
   // screen reader, counts to print under the icon, a dot to mark it. Written
   // here because this is where a diagnostic and a tracked change mean
   // something; the rail draws whatever it is handed.
-  const gitWaits = $derived(gitBadge(webConnection?.state ?? null));
   const badges = $derived({
-    git: webConnection
-      ? {
-          says: gitWaits.merging
-            ? m.readerb_git_merging()
-            : gitWaits.incoming || gitWaits.outgoing
-              ? m.readerb_git_says({ incoming: gitWaits.incoming, outgoing: gitWaits.outgoing })
-              : "",
-          // An arrow tells the two numbers apart: down to pull, up to push.
-          counts: [
-            gitWaits.incoming ? { tone: "neutral", of: `↓${gitWaits.incoming}` } : null,
-            gitWaits.outgoing ? { tone: "neutral", of: `↑${gitWaits.outgoing}` } : null,
-          ].filter(Boolean),
-          dot: gitWaits.merging,
-        }
-      : {},
     diagnostics: {
       says: diagnosticBadge ? m.readerb_diagnostics_says({ badge: diagnosticBadge }) : "",
       counts: diagnostics.length
@@ -5498,10 +5396,9 @@
     {#if lazy.git.component}
     {@const Git = lazy.git.component}
     <Git open={panel === "git" && shown.comments}
-      web={webGit} slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
+      slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
-      connection={webConnection} onhistory={() => void openPanel("history")}
-      onconflict={(path) => openGitConflict(path)}
+      connection={desktopSignIn} onhistory={() => void openPanel("history")}
       onfile={openSyncFile} fileReviewOpen={Boolean(gitFile)} />
     {/if}
     </PanelBoundary>
@@ -5594,15 +5491,10 @@
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
-      {#if comparing && !gitConflictPath && !gitFile}
+      {#if comparing && !gitFile}
         <ComparisonBar says={m.readerb_version_history()} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
-      {#if gitConflictPath}
-        {#if lazy.gitConflictWorkspace.component}
-          {@const GitConflictWorkspace = lazy.gitConflictWorkspace.component}
-          <GitConflictWorkspace connection={webConnection} path={gitConflictPath} onclose={closeGitConflict} />
-        {/if}
-      {:else if gitFile}
+      {#if gitFile}
         {#if lazy.gitFileWorkspace.component}
           {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
           <GitFileWorkspace file={gitFile} onclose={closeGitFile} />

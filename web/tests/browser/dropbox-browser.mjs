@@ -128,8 +128,7 @@ try {
       if (workspace) void unmount(workspace);
       workspace = null;
     }
-    const web = {state:{}, refresh:async()=>{}};
-    const view = createClassComponent({component:Sync, target:document.getElementById('sidebar'), props:{slug:'paper', open:true, web, revision:'saved', onfile(file) {
+    const view = createClassComponent({component:Sync, target:document.getElementById('sidebar'), props:{slug:'paper', open:true, revision:'saved', onfile(file) {
       closeFile();
       workspace = mount(SyncFileWorkspace, {target:source, props:{file, onclose:closeFile}});
     }}});
@@ -140,7 +139,11 @@ try {
       window.folderMissing = false;
       window.desktopMode = true;
       window.desktopTokenCodes = [];
-      window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', open:true, web, desktop:true}});
+      window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', open:true, desktop:true}});
+    };
+    window.mountWithoutDropbox = () => {
+      void unmount(window.sync);
+      window.sync = mount(Sync, {target:document.getElementById('sidebar'), props:{slug:'paper', open:true, dropbox:false}});
     };
   `);
   await build({configFile:false,root:join(root,'web'),resolve:{alias:loroAlias},plugins:[tailwindcss(),svelte()],build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:['es'],fileName:()=>'check.js',cssFileName:'check'}},logLevel:'error'});
@@ -164,6 +167,10 @@ try {
     await until('connection menu opened',()=>q('[...document.querySelectorAll("[role=menuitem]")].some(item=>item.textContent.includes("Change"))'));
   };
   await until('Dropbox panel',()=>q('Boolean(document.querySelector("section[aria-label=Dropbox]"))'));
+  const menu = () => q('[...document.querySelectorAll(".sync-provider option")].map(option=>[option.textContent.trim(),option.disabled])');
+  const desktopOnly = 'Other sync options are available in the desktop app';
+  assert.deepEqual(await menu(),[['Dropbox',false],['Git',true],['Local folder',true],[desktopOnly,true]]);
+  assert.equal(await q('document.querySelector(".sync-provider select").value'),'dropbox');
   // A closed popup answers nothing, so Cancel is the way out of the wait.
   await clickText('Connect Dropbox');
   await clickText('Cancel');
@@ -397,6 +404,8 @@ try {
   // Exercise the desktop-only manual PKCE handoff in the same mounted panel.
   await q('window.mountDesktop()');
   await until('desktop Dropbox provider selector',()=>q('Boolean(document.querySelector(".sync-provider select")?.querySelector("option[value=dropbox]"))'));
+  assert.deepEqual(await menu(),[['Dropbox',false],['Git',false],['Local folder',false]]);
+  assert.equal(await q('document.querySelector(".sync-provider select").value'),'branch','the desktop app starts on Git');
   await q(`(() => { const selector=document.querySelector('.sync-provider select'); selector.value='dropbox'; selector.dispatchEvent(new Event('change',{bubbles:true})); })()`);
   await clickText('Connect Dropbox');
   await until('desktop Dropbox code dialog',()=>q('Boolean(document.querySelector("#dropbox-authorization-code"))'));
@@ -420,6 +429,13 @@ try {
   assert.deepEqual(await q('window.desktopTokenCodes'),['desktop-fake-code'],'manual code reaches the token exchange');
   await until('desktop folder chooser or remembered listing',()=>q('Boolean(document.querySelector(".sync-target-empty") || document.querySelector(".folder-list") || document.querySelector(".sync-target-menu"))'));
   assert.equal(await q('window.desktopAuthorizationUrls.length'),1,'desktop flow used the captured system-window URL without opening a popup');
+  // A browser with no Dropbox has nothing to pick: the menu, and why.
+  await q('window.mountWithoutDropbox()');
+  await until('menu without Dropbox',()=>q('!document.querySelector(".sync-target") && Boolean(document.querySelector(".sync-provider select"))'));
+  assert.deepEqual(await menu(),[['Git',true],['Local folder',true],[desktopOnly,true]]);
+  assert.equal(await q('document.querySelector(".sync-provider select").value'),'branch');
+  assert.equal(await q('document.querySelector(".git-panel > p").textContent.trim()'),desktopOnly);
+  assert.equal(await q('document.querySelectorAll(".git-panel [role=tab], .git-panel a").length'),0);
   assert.deepEqual(await q('window.testErrors'),[]);
   console.log('dropbox-browser: OAuth, remembered folder, reviewed transfers, refresh, and compact sidebar passed');
 } finally { await tab?.close(); server?.close(); removeTemporary(temp); }

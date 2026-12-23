@@ -1,8 +1,8 @@
 <script>
   // The Sync panel. Every project that can be edited has one.
   //
-  // Every target shares the tab strip. SyncFiles draws the two file targets;
-  // Git has a component of its own.
+  // SyncFiles draws the target picked here. The desktop-only targets are listed
+  // in a browser too, but cannot be picked, and none of them is mounted there.
   import PanelTabs from "../PanelTabs.svelte";
   import SyncFiles from "./SyncFiles.svelte";
   import { syncTargets } from "./sync-targets.js";
@@ -11,11 +11,9 @@
 
   let {
     open = false,
-    // The controller, the project and what the reader may do.
-    web = null,
     slug = "",
     linkKey = "",
-    // The desktop app connects a repository: its connection.
+    // Whether this is the desktop app, and what signs it in to the server.
     desktop = false,
     connection = null,
     // Whether the server has a Dropbox app. It is known once its rules arrive.
@@ -24,57 +22,50 @@
     pending = false,
     // Opens the history panel.
     onhistory = null,
-    // Opens a conflicted file in the main area: `(path) => void`.
-    onconflict = null,
-    // Opens either provider’s comparison in the main area.
+    // Opens a target's comparison in the main area.
     onfile = null,
     fileReviewOpen = false,
   } = $props();
   let selected = $state("");
   let tab = $state("sync");
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  // Whether the project is connected with the older Git. Until that is known its
-  // own panel stays, because that panel is what reads the answer.
-  const linked = $derived(Boolean(connection && (!connection.state.loaded || connection.state.status?.connected)));
-  const available = $derived(syncTargets.filter((target) => target.available({ desktop, dropbox, linked })));
-  // What the person picked, else Dropbox on the website when it is there, else the first.
-  const chosen = $derived((available.find(({ id }) => id === selected)
-    ?? (desktop ? undefined : available.find(({ id }) => id === "dropbox")) ?? available[0])?.id);
+  const listed = $derived(syncTargets.filter((target) => target.available?.({ dropbox }) ?? true));
+  const usable = $derived(listed.filter((target) => desktop || !target.desktopOnly));
+  // What the person picked, else Git in the desktop app and Dropbox in a browser.
+  const chosen = $derived((usable.find(({ id }) => id === selected)
+    ?? usable.find(({ id }) => id === (desktop ? "branch" : "dropbox")))?.id);
 </script>
 
 {#snippet picker()}
   <label class="sync-provider">
     <span>{m.sync_with()}</span>
-    <select value={chosen} onchange={(event) => selected = event.currentTarget.value}>
-      {#each available as target (target.id)}
-        <option value={target.id}>{target.name()}</option>
+    <!-- With nothing to pick, it shows Git. -->
+    <select value={chosen ?? "branch"} onchange={(event) => selected = event.currentTarget.value}>
+      {#each listed as target (target.id)}
+        <option value={target.id} disabled={!desktop && target.desktopOnly}>{target.name()}</option>
       {/each}
+      {#if !desktop}<option value="" disabled>{m.sync_desktop_only()}</option>{/if}
     </select>
   </label>
 {/snippet}
 
-<section class="panel panel-tabbed git-panel" aria-label={m.gitweb_tab_sync()}>
-  <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
-             tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
-    {#if available.length > 1}<header>{@render picker()}</header>{/if}
-    {#each available as target (target.id)}
-      <!-- The file targets stay mounted: a sign-in may live in memory only. -->
-      {#if "component" in target}
-        {#if chosen === target.id}
-          {#key JSON.stringify([project, linkKey])}
-            {@const Component = target.component}
-            <Component {web} {slug} {linkKey} {open} {desktop} {connection} {tab}
-              {onhistory} {onconflict} {onfile} {fileReviewOpen} />
-          {/key}
-        {/if}
-      {:else}
+<section class="panel git-panel" class:panel-tabbed={chosen} aria-label={m.gitweb_tab_sync()}>
+  {#if chosen}
+    <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
+               tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>
+      <header>{@render picker()}</header>
+      {#each usable as target (target.id)}
+        <!-- Every usable target stays mounted: a sign-in may live in memory only. -->
         {#key JSON.stringify([project, linkKey])}
           <SyncFiles {target} {project} {slug} {linkKey} {open} {desktop} {connection} {revision} {pending} {tab}
             {onhistory} {onfile} {fileReviewOpen} active={chosen === target.id} />
         {/key}
-      {/if}
-    {/each}
-  </PanelTabs>
+      {/each}
+    </PanelTabs>
+  {:else}
+    {@render picker()}
+    <p>{m.sync_desktop_only()}</p>
+  {/if}
 </section>
 
 <style>

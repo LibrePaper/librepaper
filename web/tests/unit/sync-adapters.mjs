@@ -3,11 +3,10 @@ import { test } from "node:test";
 import { createBranchAdapter } from "../../src/lib/sync/branch.js";
 import { createDropboxAdapter } from "../../src/lib/sync/dropbox.js";
 import { createFolderAdapter } from "../../src/lib/sync/folder.js";
-import { createGitAdapter } from "../../src/lib/sync/git.js";
 import { createSync } from "../../src/lib/sync/orchestrator.js";
 import { syncTransportFixtures } from "../helpers/sync-transports.mjs";
 
-const adapters = { dropbox: createDropboxAdapter, folder: createFolderAdapter, git: createGitAdapter };
+const adapters = { dropbox: createDropboxAdapter, folder: createFolderAdapter };
 const stale = (error) => error?.stale === true || error?.code === "stale" || error?.body?.reason === "review-stale";
 const progress = (events, phase) => {
   assert.ok(events.length >= 2, "reports before and after the transfer");
@@ -19,7 +18,7 @@ const progress = (events, phase) => {
 const text = (entry) => entry == null ? null : new TextDecoder().decode(entry.bytes);
 
 async function sandbox(t, name) {
-  const { state, context, connectArgs, whole, firstDirection, firstOptions, renameDeletions, retryId } = syncTransportFixtures[name](t);
+  const { state, context, connectArgs, retryId } = syncTransportFixtures[name](t);
   const sync = createSync(adapters[name](context));
   const plan = (direction, options) => sync.plan(direction, options);
   const id = (side, path) => state.file(side, path)?.id;
@@ -35,7 +34,7 @@ async function sandbox(t, name) {
     const reviewed = await sync.refresh();
     assert.ok(reviewed.rows.some((row) => row.path === "first.md"));
     const events = [];
-    const approved = plan(firstDirection, firstOptions);
+    const approved = plan("toTarget");
     assert.deepEqual(approved.rows.map(({ path, action }) => [path, action]), [["first.md", "export"]]);
     await sync.apply(approved, { onProgress: (event) => events.push(event) });
     progress(events, "complete");
@@ -44,7 +43,7 @@ async function sandbox(t, name) {
     assert.deepEqual(state.writes.map(({ side, path }) => [side, path]), [["target", "first.md"]]);
   }
 
-  return { sync, plan, apply, state, id, content, firstSync, context, connectArgs, renameDeletions, retryId, whole };
+  return { sync, plan, apply, state, id, content, firstSync, context, connectArgs, retryId };
 }
 
 for (const name of Object.keys(adapters)) {
@@ -122,7 +121,7 @@ for (const name of Object.keys(adapters)) {
     });
 
     await t.test("conflict review keeps both versions until a deliberate resolution", async (t) => {
-      const { sync, plan, state, id, content, firstSync, whole } = await sandbox(t, name);
+      const { sync, plan, state, id, content, firstSync } = await sandbox(t, name);
       await firstSync();
       const local = state.put("project", "paper.md", "project edit\n");
       const remote = state.put("target", "paper.md", "target edit\n");
@@ -132,23 +131,18 @@ for (const name of Object.keys(adapters)) {
       assert.equal(diff.old, "project edit\n");
       assert.equal(diff.new, "target edit\n");
       const untouched = state.writes.length;
-      // A conflict is skipped until someone picks a side. A whole-transfer target has no sides to pick.
-      if (!whole) assert.throws(() => sync.plan("toProject"), { code: "selection" });
+      // A conflict is skipped until someone picks a side.
+      assert.throws(() => sync.plan("toProject"), { code: "selection" });
       assert.equal(state.writes.length, untouched);
       assert.equal(content("project", "paper.md"), "project edit\n");
       assert.equal(content("target", "paper.md"), "target edit\n");
       assert.equal(id("project", "paper.md"), local.id);
       assert.equal(id("target", "paper.md"), remote.id);
 
-      if (!whole) sync.chooseConflict(reviewed, "remote", "paper.md");
+      sync.chooseConflict(reviewed, "remote", "paper.md");
       const resolved = plan("toProject");
-      const outcome = await sync.apply(resolved);
-      if (outcome?.stopped === "conflicts") {
-        assert.equal(content("project", "paper.md"), "project edit\n");
-        assert.equal(state.writes.length, untouched);
-      } else {
-        assert.equal(content("project", "paper.md"), "target edit\n");
-      }
+      await sync.apply(resolved);
+      assert.equal(content("project", "paper.md"), "target edit\n");
       assert.equal(content("target", "paper.md"), "target edit\n");
       assert.equal(id("project", "paper.md"), local.id);
       assert.equal(id("target", "paper.md"), remote.id);
@@ -183,7 +177,7 @@ for (const name of Object.keys(adapters)) {
     });
 
     await t.test("a rename moves the reviewed bytes and preserves identity in both trees", async (t) => {
-      const { sync, apply, state, id, content, firstSync, renameDeletions } = await sandbox(t, name);
+      const { sync, apply, state, id, content, firstSync } = await sandbox(t, name);
       const original = "Keep this file's identity and its contents.\n";
       const projectFile = state.put("project", "old.md", original);
       const targetFile = state.put("target", "old.md", original);
@@ -191,7 +185,7 @@ for (const name of Object.keys(adapters)) {
       state.rename("target", "old.md", "new.md");
       const reviewed = await sync.refresh();
       assert.ok(reviewed.rows.some(({ path, action }) => path === "new.md" && action === "import"));
-      await apply("toProject", { reviewedDeletions: renameDeletions });
+      await apply("toProject", { reviewedDeletions: ["old.md"] });
       assert.equal(content("project", "old.md"), null);
       assert.equal(content("target", "old.md"), null);
       assert.equal(content("project", "new.md"), original);
