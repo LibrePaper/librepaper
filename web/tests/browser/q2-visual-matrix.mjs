@@ -229,9 +229,13 @@ async function clipboardAndDrag(page) {
   const paragraph = text => paper.locator("p").filter({ hasText: text });
 
   // Copy keeps the formula's source, and plain text does not lose it.
-  await clickText(paragraph("be here."), "be here.", 2);
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+End");
+  // Select with the mouse: Chromium's Home key stops at the formula.
+  const from = await textPoint(paragraph("be here."), "Let", 0);
+  const to = await textPoint(paragraph("be here."), "be here.", 8);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
   await page.keyboard.press("Control+c");
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), formula);
   await clickText(paragraph(second), second, 7);
@@ -254,6 +258,9 @@ async function clipboardAndDrag(page) {
   const end = await textPoint(paragraph("Last words."), "Last words.", 5);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
+  // Chromium starts a drag only after a first small movement.
+  await page.mouse.move(start.x + 12, start.y, { steps: 4 });
+  await page.waitForTimeout(200);
   await page.mouse.move(end.x, end.y, { steps: 8 });
   await page.mouse.up();
   at = source.indexOf("Last words.") + 5;
