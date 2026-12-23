@@ -239,11 +239,12 @@ export function hasDraftCompiler(format) {
 
 // Only browser HTML drafts use these compilers. The established renderer
 // handles projects and output placements Q2 cannot render.
-async function compilerDraft(format, tree, project, signal = null, onWait = null) {
+async function compilerDraft(format, tree, project, signal = null, onWait = null, manual = false) {
   if (format === "quarto") {
     let shared = false;
     const options = {
       preview: true,
+      manual,
       sanitize(raw) {
         shared = true;
         return sharedPreviewHtml(raw);
@@ -259,7 +260,7 @@ async function compilerDraft(format, tree, project, signal = null, onWait = null
     return { html: resolveHtmlAssetUrls(styled, tree), diagnostics: [] };
   }
   if (format === "typst" && (tree.calepinResults || calepin.usesCalepin(tree.texts))) return null;
-  const page = await compilerPage(tree, "", { preview: true, signal });
+  const page = await compilerPage(tree, "", { preview: true, signal, manual });
   if (!page?.html) return format === "latex" && page?.ok === false ? page : null;
   // Remove the searchable generator credit before shared-page sanitization
   // strips its class. Keep the original DOM for Visual provenance paths.
@@ -379,7 +380,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   if (draftHtml && !configuration && !exact && hasDraftCompiler(format)) {
     signal?.throwIfAborted();
     const onWait = provisional ? (ready) => { waiting = ready; } : null;
-    const page = await compilerDraft(format, tree, project, signal, onWait).catch(() => null);
+    const page = await compilerDraft(format, tree, project, signal, onWait, manual).catch(() => null);
     signal?.throwIfAborted();
     if (page) return page;
   }

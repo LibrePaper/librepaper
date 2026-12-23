@@ -450,6 +450,19 @@ export function createPreviewRenderer({
       }
       if (liveTexyon && !liveCurrent()) return;
       if (patchedSource > publicationSource || !coordinator.commit(ticket)) return;
+      // A sanitized peer draft is display-only. Publish without an export
+      // identity, project figures, navigation metadata or a reusable copy, and
+      // leave this browser's log, status and diagnostics as its own builds left
+      // them.
+      if (rendered.shared && typeof html === "string") {
+        prose = null;
+        patchedSource = -1;
+        onsynctex(null);
+        status.clearDocx();
+        framePreview.publish({ kind: "html", html }, publicationSource);
+        onRendered(identity, capturedProjectDigest);
+        return;
+      }
       recordOutput();
       if (rendered.ok !== false && rendered.texyonPages?.length) {
         onsynctex(null);
@@ -471,18 +484,6 @@ export function createPreviewRenderer({
           navigation: capturedNavigation,
         });
       } else if (artifactKind !== "docx") status.clearDocx();
-      // A sanitized peer draft is display-only. Publish without an export
-      // identity, project figures, navigation metadata or a reusable copy.
-      if (rendered.shared && typeof html === "string") {
-        prose = null;
-        patchedSource = -1;
-        onsynctex(null);
-        status.succeeded();
-        framePreview.publish({ kind: "html", html }, publicationSource);
-        onRendered(identity, capturedProjectDigest);
-        if (publicationSource === facts().source) diagnostics.rendered({ page: Boolean(html), diagnostics: contextual });
-        return;
-      }
       // A render carries `html` or `pdf`, and the reader posts whichever it
       // has. The page is what the document says now, so every error said
       // about an earlier state of it is cleared at once, and the warnings that

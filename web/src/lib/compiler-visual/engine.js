@@ -197,21 +197,26 @@ export async function cachedDraft(input, compile, options = {}, job = undefined)
     return await current() ? page : null;
   }
   installed.firstKey ??= key;
-  const read = () => options.retain && installed.retained?.key === key ? installed.retained.page
+  // A manual request compiles here: no finished page and no peer draft.
+  const read = () => options.manual ? null
+    : options.retain && installed.retained?.key === key ? installed.retained.page
     : options.private ? null : readArtifact(scope, key);
   let page = await read();
   if (!await current()) return null;
   // On first open the background job may reach the cache before Preview.
   // Subsequent edits warm locally without waiting for a network round trip.
   const background = options.background;
-  const lookup = !options.private && (options.preview || (background && (installed.firstKey === key || installed.peer?.key === key)));
+  const lookup = !options.manual && !options.private && (options.preview || (background && (installed.firstKey === key || installed.peer?.key === key)));
   if (background && installed.peer?.key === key && installed.peer.hit) return null;
   if (!page && !pending.has(key) && lookup && renderCacheAvailable()) {
-    if (installed.peer?.key !== key) {
+    if (installed.peer?.key !== key || !installed.peer.response) {
       installed.peer = { key, response: fetchShared(scope, key), hit: false };
     }
     const peer = installed.peer;
     const html = await peer.response;
+    // Share the request only while it is in flight. The server expires drafts,
+    // so a later lookup has to ask it again.
+    peer.response = null;
     if (!await current()) return null;
     if (html) {
       peer.hit = true;
@@ -299,11 +304,13 @@ export async function compilerPage(tree, title = "", options = {}) {
       if (route === "latex" && !inScope()) return null;
       const key = JSON.stringify(input);
       let entry = latest;
-      if (entry?.key !== key) {
+      if (entry?.key !== key || (options.manual && entry.done)) {
         const work = oxideAdapter
           ? oxideAdapter.compile({ main, texts, assets }, configuration, { signal: options.signal, protected: !options.preview && !options.background })
           : requestDraft({ main, texts, title, assets, route, assetDigests: digests });
-        entry = { key, page: work.catch(() => null) };
+        const started = { key, done: false };
+        started.page = work.catch(() => null).finally(() => { started.done = true; });
+        entry = started;
         if (inScope()) latest = entry;
       }
       const result = await entry.page;
