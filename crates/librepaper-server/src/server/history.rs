@@ -25,82 +25,134 @@ fn is_label_id(value: &str) -> bool {
     uuid::Uuid::parse_str(value).is_ok()
 }
 
-/// Restore text bodies by stable Loro identity. All paths that can conflict
-/// are vacated before any desired path is assigned, so swaps and path reuse
-/// have the same semantics as a simultaneous rename.
+/// One entry of the live document, by id. A document can hold two texts at one
+/// path, and a path entry can outlive its text, so the entries are listed per
+/// id rather than per path.
+struct LiveEntry {
+    id: String,
+    path: Option<String>,
+    has_text: bool,
+}
+
+/// Every id that has a text or a path entry in `draft`, duplicates included.
+fn live_entries(draft: &loro::LoroDoc) -> Vec<LiveEntry> {
+    use librepaper_document::document::roots::Roots;
+    let roots = Roots::new(draft);
+    let ids: std::collections::BTreeSet<String> = roots
+        .files()
+        .keys()
+        .chain(roots.paths().keys())
+        .map(|key| key.to_string())
+        .collect();
+    ids.into_iter()
+        .map(|id| LiveEntry {
+            path: roots.path_of(&id),
+            has_text: roots.text_by_id(&id).is_some(),
+            id,
+        })
+        .collect()
+}
+
+/// Restore text bodies by stable Loro identity, working id by id.
+///
+/// Each saved text lands on one id: its own id, or, for a saved version that
+/// carries no ids, the first live text at its path that no saved id claims, or
+/// a fresh id. Every named live id not landing anywhere is removed, which takes
+/// out duplicates and path entries whose text is gone. A text with no path is
+/// not in any saved version and is left alone unless a saved id lands on it.
+/// Then the ids that stay are moved to their saved paths and given their saved
+/// bodies, and the missing ones are recreated. Paths are only assigned once every id that is going is
+/// gone, so swaps and path reuse have the same semantics as a simultaneous
+/// rename. The result is checked by id before the draft is used.
 fn restore_texts(draft: &loro::LoroDoc, texts: &[(String, String, String)]) -> Result<(), String> {
+    use librepaper_base::text::LineEnding;
+    use librepaper_document::document::roots::Roots;
     use librepaper_document::document::session::{
-        put_text, put_text_with_id, remove_path, rename_path, text_ids_of,
+        mint_id, put_text_body_by_id, put_text_with_id, remove_id, set_path_by_id,
     };
-    let wanted_ids: std::collections::HashSet<&str> = texts
+    let live = live_entries(draft);
+
+    // The id each saved text lands on.
+    let mut claimed: std::collections::HashSet<String> = texts
         .iter()
         .filter(|(_, _, id)| !id.is_empty())
-        .map(|(_, _, id)| id.as_str())
+        .map(|(_, _, id)| id.clone())
         .collect();
-    let wanted_paths: std::collections::HashSet<&str> = texts
-        .iter()
-        .filter(|(_, _, id)| id.is_empty())
-        .map(|(path, _, _)| path.as_str())
-        .collect();
-    let mut live = text_ids_of(draft);
-    for (path, id) in &live {
-        if !wanted_ids.contains(id.as_str())
-            && !wanted_paths.contains(path.as_str())
-            && !remove_path(draft, path)
-        {
-            return Err(format!("could not remove conflicting text at {path}"));
+    let mut targets: Vec<String> = Vec::with_capacity(texts.len());
+    for (path, _, id) in texts {
+        if !id.is_empty() {
+            targets.push(id.clone());
+            continue;
         }
-    }
-    live = text_ids_of(draft);
-    let mut staging = Vec::new();
-    for (path, id) in &live {
-        if let Some((wanted_path, _, _)) = texts.iter().find(|(wanted_path, _, wanted_id)| {
-            wanted_id == id || (wanted_id.is_empty() && wanted_path == path)
-        }) {
-            if wanted_path != path {
-                let mut temp = format!(".librepaper-restore/{id}");
-                let mut suffix = 0u32;
-                while text_ids_of(draft).contains_key(&temp) {
-                    suffix += 1;
-                    temp = format!(".librepaper-restore/{id}-{suffix}");
-                }
-                if !rename_path(draft, path, &temp) {
-                    return Err(format!("could not stage text identity {id}"));
-                }
-                staging.push((temp, wanted_path.clone(), id.clone()));
-            }
-        }
-    }
-    for (temp, wanted, id) in staging {
-        if !rename_path(draft, &temp, &wanted) {
-            return Err(format!("could not restore text identity {id} at {wanted}"));
-        }
-    }
-    let mut current_ids = text_ids_of(draft);
-    for (path, body, id) in texts {
-        let current_id = current_ids.get(path).cloned();
-        if current_id.is_some() && (id.is_empty() || current_id.as_deref() == Some(id.as_str())) {
-            put_text(draft, path, body);
-        } else if !id.is_empty() {
-            if !put_text_with_id(draft, id, path, body) {
-                return Err(format!("could not recreate text identity {id} at {path}"));
-            }
-            current_ids.insert(path.clone(), id.clone());
-        } else {
-            let created_id = put_text(draft, path, body);
-            current_ids.insert(path.clone(), created_id);
-        }
-    }
-    let final_ids = text_ids_of(draft);
-    if final_ids.len() != texts.len()
-        || texts.iter().any(|(path, body, id)| {
-            final_ids.get(path).is_none_or(|actual_id| {
-                (!id.is_empty() && actual_id != id)
-                    || librepaper_document::document::session::text_of(draft, path).as_deref()
-                        != Some(body.as_str())
+        let target = live
+            .iter()
+            .find(|entry| {
+                entry.has_text
+                    && entry.path.as_deref() == Some(path.as_str())
+                    && !claimed.contains(&entry.id)
             })
-        })
-    {
+            .map(|entry| entry.id.clone())
+            .unwrap_or_else(mint_id);
+        claimed.insert(target.clone());
+        targets.push(target);
+    }
+
+    // Remove every named entry that is not kept, and the path entries of kept
+    // ids whose text is gone, so their paths are free for the recreation below.
+    let kept: std::collections::HashSet<&str> = targets.iter().map(String::as_str).collect();
+    for entry in &live {
+        let keep = kept.contains(entry.id.as_str()) && entry.has_text;
+        if !keep && entry.path.is_some() {
+            remove_id(draft, &entry.id);
+        }
+    }
+
+    // Move the ids that stay and write their bodies.
+    let roots = Roots::new(draft);
+    let mut missing = Vec::new();
+    for ((path, body, _), target) in texts.iter().zip(&targets) {
+        if roots.text_by_id(target).is_some() {
+            // An unchanged path is left alone, so a rename made at the same time survives.
+            let placed = roots.path_of(target).as_deref() == Some(path.as_str())
+                || set_path_by_id(draft, target, path);
+            if !placed || !put_text_body_by_id(draft, target, body) {
+                return Err(format!(
+                    "could not restore text identity {target} at {path}"
+                ));
+            }
+        } else {
+            missing.push((path, body, target));
+        }
+    }
+
+    // Recreate the missing ids, now that every kept id is at its saved path.
+    for (path, body, target) in missing {
+        if !put_text_with_id(draft, target, path, body) {
+            return Err(format!(
+                "could not recreate text identity {target} at {path}"
+            ));
+        }
+    }
+
+    // Check by id: one file per saved text, at its path, with its body, and no
+    // two files at one path.
+    let named: Vec<LiveEntry> = live_entries(draft)
+        .into_iter()
+        .filter(|entry| entry.has_text && entry.path.is_some())
+        .collect();
+    let mut seen_paths = std::collections::HashSet::new();
+    let paths_unique = named
+        .iter()
+        .all(|entry| seen_paths.insert(entry.path.clone()));
+    let roots = Roots::new(draft);
+    let identities_match = texts.iter().zip(&targets).all(|((path, body, _), target)| {
+        let expected = LineEnding::normalise(body);
+        roots.path_of(target).as_deref() == Some(path.as_str())
+            && roots
+                .text_by_id(target)
+                .is_some_and(|text| text.to_string() == expected.as_ref())
+    });
+    if named.len() != texts.len() || !paths_unique || !identities_match {
         return Err("restored text identity mapping did not match the saved version".into());
     }
     Ok(())
@@ -1459,7 +1511,155 @@ mod retained_wire_tests {
 #[cfg(test)]
 mod restore_identity_tests {
     use super::restore_texts;
-    use librepaper_document::document::session::{new_doc, put_text_with_id, text_ids_of, text_of};
+    use librepaper_document::document::roots::Roots;
+    use librepaper_document::document::session::{
+        new_doc, paths_of, put_text, put_text_with_id, rename_path, text_ids_of, text_of,
+    };
+    use loro::{ExportMode, LoroDoc};
+
+    fn saved(path: &str, body: &str, id: &str) -> (String, String, String) {
+        (path.into(), body.into(), id.into())
+    }
+
+    /// Two files named `main.tex`, made as two people make them while apart:
+    /// each creates one, then the documents merge. Returns the merged document
+    /// and the ids of the first and the second file.
+    fn two_main_files() -> (LoroDoc, String, String) {
+        let mine = new_doc();
+        let first = put_text(&mine, "main.tex", "first");
+        let theirs = new_doc();
+        let second = put_text(&theirs, "main.tex", "second");
+        mine.import(&theirs.export(ExportMode::Snapshot).unwrap())
+            .unwrap();
+        (mine, first, second)
+    }
+
+    /// A live `main.tex` (id `y`) and a path entry for `x` left by a concurrent
+    /// rename and delete: one side renamed `x` while the other deleted its text.
+    fn orphaned_path_doc() -> LoroDoc {
+        let base = new_doc();
+        assert!(put_text_with_id(&base, "y", "main.tex", "main"));
+        assert!(put_text_with_id(&base, "x", "old.tex", "old"));
+        let renamer = base.fork();
+        let deleter = base.fork();
+        assert!(rename_path(&renamer, "old.tex", "new.tex"));
+        Roots::new(&deleter).files().delete("x").unwrap();
+        renamer
+            .import(&deleter.export(ExportMode::Snapshot).unwrap())
+            .unwrap();
+        assert_eq!(
+            paths_of(&renamer).get("x").map(String::as_str),
+            Some("new.tex")
+        );
+        renamer
+    }
+
+    #[test]
+    fn crlf_and_cr_bodies_restore_with_lf_line_endings() {
+        for (body, expected) in [("a\r\nb\r\n", "a\nb\n"), ("a\rb\r", "a\nb\n")] {
+            let doc = new_doc();
+            assert!(put_text_with_id(&doc, "x", "main.tex", "old"));
+            restore_texts(&doc, &[saved("main.tex", body, "x")]).unwrap();
+            assert_eq!(text_of(&doc, "main.tex").as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn crlf_body_restores_for_a_saved_version_without_ids() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "x", "main.tex", "old"));
+        restore_texts(&doc, &[saved("main.tex", "a\r\nb", "")]).unwrap();
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("a\nb"));
+        assert_eq!(text_ids_of(&doc).len(), 1);
+    }
+
+    #[test]
+    fn two_files_at_one_path_keep_only_the_first_when_only_it_is_saved() {
+        let (doc, first, second) = two_main_files();
+        restore_texts(&doc, &[saved("main.tex", "kept", &first)]).unwrap();
+        assert_eq!(
+            paths_of(&doc),
+            std::collections::HashMap::from([(first.clone(), "main.tex".into())])
+        );
+        assert!(Roots::new(&doc).text_by_id(&second).is_none());
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("kept"));
+    }
+
+    #[test]
+    fn two_files_at_one_path_keep_only_the_second_when_only_it_is_saved() {
+        let (doc, first, second) = two_main_files();
+        restore_texts(&doc, &[saved("main.tex", "kept", &second)]).unwrap();
+        assert_eq!(
+            paths_of(&doc),
+            std::collections::HashMap::from([(second.clone(), "main.tex".into())])
+        );
+        assert!(Roots::new(&doc).text_by_id(&first).is_none());
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("kept"));
+    }
+
+    #[test]
+    fn two_files_at_one_path_keep_both_when_both_are_saved_under_their_names() {
+        let (doc, first, second) = two_main_files();
+        restore_texts(
+            &doc,
+            &[
+                saved("main.tex", "one", &first),
+                saved("main (2).tex", "two", &second),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            paths_of(&doc),
+            std::collections::HashMap::from([
+                (first.clone(), "main.tex".into()),
+                (second.clone(), "main (2).tex".into()),
+            ])
+        );
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("one"));
+        assert_eq!(text_of(&doc, "main (2).tex").as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn two_saved_files_at_one_path_are_refused() {
+        let (doc, first, second) = two_main_files();
+        assert!(restore_texts(
+            &doc,
+            &[
+                saved("main.tex", "one", &first),
+                saved("main.tex", "two", &second),
+            ],
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn an_orphaned_path_entry_is_removed_when_not_saved() {
+        let doc = orphaned_path_doc();
+        restore_texts(&doc, &[saved("main.tex", "main-saved", "y")]).unwrap();
+        assert_eq!(
+            paths_of(&doc),
+            std::collections::HashMap::from([("y".into(), "main.tex".into())])
+        );
+    }
+
+    #[test]
+    fn an_orphaned_path_entry_is_recreated_when_saved() {
+        let doc = orphaned_path_doc();
+        restore_texts(
+            &doc,
+            &[
+                saved("main.tex", "main-saved", "y"),
+                saved("new.tex", "recreated", "x"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(text_of(&doc, "new.tex").as_deref(), Some("recreated"));
+        assert_eq!(
+            text_ids_of(&doc).get("new.tex").map(String::as_str),
+            Some("x")
+        );
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("main-saved"));
+    }
 
     #[test]
     fn restores_old_identity_when_its_path_was_reused() {
