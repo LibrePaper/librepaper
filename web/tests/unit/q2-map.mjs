@@ -152,3 +152,31 @@ test("Q2 title paragraph insertion starts after the front matter", () => {
     assert.equal(q2TitleParagraph(tight, q2Title(tight).yaml), null);
   }
 });
+
+test("Q2 title accepts a trailing space and the word typed after it", () => {
+  const main = "p.qmd";
+  const html = '<body>\n<section class="section level1">\n<h1>My Title</h1>\n</section>\n</body>';
+  for (const quote of ["", '"']) {
+    const source = `---\ntitle: ${quote}My Title${quote}\n---\n\nBody.\n`;
+    let { yaml } = q2Title(source);
+    const run = { ...yaml };
+    let text = source, at = run.to;
+    for (const char of " Again") {
+      assert.equal(q2TitleEdit(text, at, at, char, run), char);
+      text = text.slice(0, at) + char + text.slice(at);
+      at++;
+      run.to++;
+    }
+    assert.equal(q2Title(text).text, "My Title Again");
+
+    // A page compiled while the space is last ends its title run before it.
+    const spaced = source.replace("My Title", "My Title ");
+    const [node] = q2Map({ html, records: new Uint32Array(), paths: [] }, { main, texts: { [main]: spaced } }).nodes;
+    const from = spaced.indexOf("My");
+    assert.deepEqual(node.runs[0].source.range, [from, from + "My Title".length]);
+    ({ yaml } = q2Title(spaced));
+    assert.equal(yaml.to, from + "My Title".length);
+    assert.equal(q2TitleEdit(spaced, yaml.to, yaml.to, "s", yaml), "s");
+    assert.equal(q2TitleEdit(spaced, from, from, " ", yaml), null);
+  }
+});
