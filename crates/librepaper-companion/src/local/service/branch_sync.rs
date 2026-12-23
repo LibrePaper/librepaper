@@ -597,15 +597,19 @@ impl Target {
             Action::Apply { direction, options } => {
                 waiting()?;
                 let client = client_for(inner, &self.link.site)?;
-                let tip = runtime.block_on(tip_of(&copy, &record.branch))?;
                 match direction {
                     FolderDirection::ToProject => {
+                        self.require_allowed(inner, &record)?;
+                        // Someone may have pushed since the check. The review
+                        // names the commit it compared, so a new one refuses it.
+                        let tip = runtime.block_on(fetch(inner, &copy, &record))?;
                         runtime
                             .block_on(branch::pull(&client, &copy, tip.as_deref(), &options))
                             .map_err(|error| pending_failure(&store, &error))?;
                     }
                     FolderDirection::ToTarget => {
                         self.require_allowed(inner, &record)?;
+                        let tip = runtime.block_on(tip_of(&copy, &record.branch))?;
                         runtime.block_on(ready_for_push(&record))?;
                         runtime.block_on(send(
                             &client,
