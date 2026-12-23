@@ -391,9 +391,9 @@
       }
       say(m.reader_unjoinable(), { kind: "problem", id: "reader:unjoinable" });
     },
-    localStorageFailed: (error) => {
+    localStorageFailed: (error, copyUnread) => {
       warn(String(error), "reader:local-storage-failed");
-      say(m.readerc_local_storage_failed({ error }), { kind: "problem", id: "reader:local-storage-failed" });
+      say(copyUnread ? m.readerc_local_storage_edits_missing() : m.readerc_local_storage_failed({ error }), { kind: "problem", id: "reader:local-storage-failed" });
     },
     suggestionsUnavailable: (error) => {
       warn(error, "reader:previous-suggestions-unavailable");

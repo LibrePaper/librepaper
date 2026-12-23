@@ -24,7 +24,7 @@ import { createGeneration } from "../generation.js";
 import { createReaderCollaboration } from "./collaboration.js";
 
 /**
- * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, secondaryError?: string, unresolvedCache?: boolean, replayFailed?: boolean, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
+ * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, copyUnread?: boolean, secondaryError?: string, unresolvedCache?: boolean, replayFailed?: boolean, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
  * @typedef {{
  *   mayEdit: boolean,
  *   suggestOnly: boolean,
@@ -63,7 +63,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   onAwareness?: (session: any) => void,
  *   onDocumentChanged?: Parameters<typeof createReaderCollaboration>[0]["onDocumentChanged"],
  *   onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
- *   localStorageFailed?: (error: string) => void,
+ *   localStorageFailed?: (error: string, copyUnread: boolean) => void,
  *   joinGraceMs?: number,
  *   setTimer?: typeof setTimeout,
  *   clearTimer?: typeof clearTimeout,
@@ -114,7 +114,7 @@ export function createOpening({
   // The join ended short with nothing left to complete it. See createProjectSession.
   onUnjoinable = (_info) => {},
   // A local write failed that had not failed before.
-  localStorageFailed = (_error) => {},
+  localStorageFailed = (_error, _copyUnread) => {},
   suggestionsUnavailable = (_error) => {},
   // Paints the preview.
   paint = () => {},
@@ -202,7 +202,7 @@ export function createOpening({
         const secondaryFailed = next.secondaryError && next.secondaryError !== state.persistence.secondaryError;
         state.persistence = next;
         watchJoin();
-        if (newlyFailed) localStorageFailed(next.localError);
+        if (newlyFailed) localStorageFailed(next.localError, next.copyUnread === true);
         if (secondaryFailed) suggestionsUnavailable(next.secondaryError);
       },
       onSession: (active) => {

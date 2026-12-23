@@ -2938,6 +2938,7 @@
   ],
   "readerc_insertion_changed": "The document or selected text changed. Close this dialog and choose the insertion point again.",
   "readerc_local_storage_failed": "{error}. This browser can no longer keep its own copy of the project, so a reload while the connection is down would lose what is not yet on the server. Download the project to have a copy that does not depend on either.",
+  "readerc_local_storage_edits_missing": "Edits saved in this browser could not be read and may be missing here. They are kept. Reload to try again.",
   "readerc_menu_edit": "Edit",
   "readerc_menu_insert": "Insert",
   "readerc_no_renderer": "A {format} document is read where its renderer is built, and this browser has none for it.",

@@ -2918,6 +2918,7 @@
   ],
   "readerc_insertion_changed": "Das Dokument oder der ausgewählte Text hat sich geändert. Schließen Sie diesen Dialog und wählen Sie die Einfügestelle erneut aus.",
   "readerc_local_storage_failed": "{error}. Dieser Browser kann keine eigene Kopie des Projekts mehr speichern. Ein Neuladen bei unterbrochener Verbindung würde daher verlieren, was noch nicht auf dem Server ist. Laden Sie das Projekt herunter, um eine Kopie zu haben, die von beidem unabhängig ist.",
+  "readerc_local_storage_edits_missing": "Änderungen, die in diesem Browser gespeichert wurden, konnten nicht gelesen werden und fehlen hier möglicherweise. Sie bleiben erhalten. Laden Sie die Seite neu, um es erneut zu versuchen.",
   "readerc_menu_edit": "Bearbeiten",
   "readerc_menu_insert": "Einfügen",
   "readerc_no_renderer": "Ein {format}-Dokument wird dort gelesen, wo sein Renderer eingerichtet ist. Dieser Browser hat keinen dafür.",

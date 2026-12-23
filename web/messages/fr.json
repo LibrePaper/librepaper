@@ -2918,6 +2918,7 @@
   ],
   "readerc_insertion_changed": "Le document ou le texte sélectionné a changé. Fermez cette boîte de dialogue et choisissez de nouveau l’emplacement d’insertion.",
   "readerc_local_storage_failed": "{error} : ce navigateur ne peut plus garder sa propre copie du projet, donc un rechargement pendant une coupure de connexion ferait perdre ce qui n’est pas encore sur le serveur. Téléchargez le projet pour en avoir une copie indépendante de l’un et de l’autre.",
+  "readerc_local_storage_edits_missing": "Les modifications enregistrées dans ce navigateur n’ont pas pu être lues et peuvent manquer ici. Elles sont conservées. Rechargez la page pour réessayer.",
   "readerc_menu_edit": "Édition",
   "readerc_menu_insert": "Insertion",
   "readerc_no_renderer": "Un document {format} se lit là où son moteur de rendu est installé, et ce navigateur n’en a aucun pour ce format.",

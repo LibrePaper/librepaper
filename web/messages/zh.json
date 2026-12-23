@@ -2903,6 +2903,7 @@
   ],
   "readerc_insertion_changed": "文档或所选文本已更改。请关闭此对话框，然后重新选择插入位置。",
   "readerc_local_storage_failed": "{error}。此浏览器已无法再保留项目的本地副本，因此在连接中断时重新加载页面会丢失尚未同步到服务器的内容。请下载项目，以获得不依赖两者的副本。",
+  "readerc_local_storage_edits_missing": "无法读取此浏览器中保存的编辑内容，这些内容在此处可能缺失。它们已被保留。请重新加载以再次尝试。",
   "readerc_menu_edit": "编辑",
   "readerc_menu_insert": "插入",
   "readerc_no_renderer": "{format} 文档需要在其渲染器所在的位置读取，而此浏览器没有对应的渲染器。",
