@@ -21,7 +21,7 @@ app_key = "your-app-key"
 
 The key is public: the server sends it to every browser. LibrePaper never uses the **App secret**, and the server refuses to start if one is set under `[dropbox]`. Like other settings, the key may come from `{ env = "NAME" }` or `{ file = "/path" }`.
 
-A new Dropbox app is in development status, which limits how many accounts may connect. Apply for production status in the App Console before opening it to more people.
+A new Dropbox app is in development status, and only your own Dropbox account can connect. To let other people connect, click **Enable additional users** on the **Settings** tab. Once 50 accounts have connected, you have two weeks to get production status, or no new accounts can connect. You can apply earlier, but Dropbox reviews the request only once 50 accounts have connected.
 
 The browser opens a popup for OAuth authorization code flow with PKCE. While it waits, **Cancel** ends the attempt, for instance after closing the popup. In the desktop app, Dropbox opens in the system browser and you paste the code it shows. The access token is temporary and held in browser memory only. It is lost on reload and expires according to Dropbox's returned lifetime. Disconnect revokes the token. It is not stored in LibrePaper's database.
 

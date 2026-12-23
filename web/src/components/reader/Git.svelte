@@ -33,7 +33,10 @@
   let selected = $state("");
   let tab = $state("sync");
   const project = $derived(`${globalThis.location?.origin ?? ""}/docs/${slug}`);
-  const available = $derived(syncTargets.filter((target) => target.available({ desktop, dropbox })));
+  // Whether the project is connected with the older Git. Until that is known its
+  // own panel stays, because that panel is what reads the answer.
+  const linked = $derived(Boolean(connection && (!connection.state.loaded || connection.state.status?.connected)));
+  const available = $derived(syncTargets.filter((target) => target.available({ desktop, dropbox, linked })));
   // What the person picked, else Dropbox on the website when it is there, else the first.
   const chosen = $derived((available.find(({ id }) => id === selected)
     ?? (desktop ? undefined : available.find(({ id }) => id === "dropbox")) ?? available[0])?.id);

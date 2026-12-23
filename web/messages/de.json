@@ -4004,7 +4004,6 @@
   "syncignore_load_failed": "Die Ausschlussregeln konnten nicht geladen werden. Versuche es erneut.",
   "syncignore_save_failed": "Die Ausschlussregeln konnten nicht gespeichert werden. Sie wurden möglicherweise an anderer Stelle geändert. Lade sie neu und versuche es erneut.",
   "syncignore_connect": "Verbinde ein Sync-Ziel, um dessen Ausschlussregeln zu bearbeiten.",
-  "branchsync_title": "Git (Experiment)",
   "branchsync_intro": "Synchronisieren Sie Ihre Projektdateien mit einem Branch eines Git-Repositorys.",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "Repository wechseln…",

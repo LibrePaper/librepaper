@@ -219,30 +219,16 @@ window.gitPanelCheck = async () => {
   await flush();
   check(text().includes("The last change sent from a repository could not be read."), "a history that cannot be read is said: " + text());
 
-  // In the desktop app and not connected, the panel connects the project: the address is checked and trimmed.
   const connectedStatus = { connected: true, features: 3, signed_in: true, url: "https://github.com/you/paper.git", branch: "main", merging: null };
-  await mountWeb({ connection: { connected: false, signed_in: true }, afterConnect: connectedStatus }, { desktop: true });
+  // The desktop app connects new projects with the Git that compares files. This
+  // panel stays only for a project already connected with it, and never beside the other.
+  const providers = () => [...panel().querySelectorAll(".sync-provider option")].map((node) => node.value).join("|");
+  await mountWeb({ connection: { connected: false, signed_in: true } }, { desktop: true });
   await flush();
-  check(headings() === "Connect a repository" && tabLabels() === "Sync|History|Ignore", "the desktop app shows the shared tabs before connection: " + headings());
-  check(text().includes("Connect a repository"), "and says what it does: " + text());
-  check(text().includes("Git documentation") && !button("Disconnect") && !text().includes("Read the Git docs"), "the disconnected footer has the docs link and no Disconnect: " + text());
-  check(!button("Browse…")?.disabled && button("Connect")?.disabled, "Connect is disabled while the field is empty");
-  check(field("Repository")?.placeholder === "URL or local path", "an address field with an example");
-  check(button("Browse…") && !text().includes("never asks for your password") && !text().includes("existing credentials"), "a Browse button and no sign-in note: " + text());
-  await widths("with the connect form");
-
-  await type(field("Repository"), "https://user:secret@github.com/you/paper.git");
-  await press("Connect");
-  check(alert().includes("That address contains a password") && calls("connectRepository").length === 0, "an address with a password is refused here, and not sent: " + alert());
-
-  await type(field("Repository"), "repo");
-  await press("Connect");
-  check(alert().length > 0 && calls("connectRepository").length === 0 && calls("connectLocalRepository").length === 0, "an unrecognized input shows its error and calls nothing: " + alert());
-
-  await type(field("Repository"), "   https://github.com/you/paper.git  ");
-  check(!alert() && !button("Connect").disabled, "editing the field clears the error, and Connect is enabled");
-  await press("Connect");
-  check(calls("connectRepository").length === 1 && calls("connectRepository")[0][1] === "https://github.com/you/paper.git", "the trimmed address is connected: " + JSON.stringify(calls("connectRepository")));
+  check(providers() === "branch|folder" && !button("Browse…"), "a project that is not connected gets the other Git: " + providers());
+  await mountWeb({ connection: connectedStatus }, { desktop: true });
+  await flush();
+  check(providers() === "git|folder", "a connected project keeps this panel: " + providers());
   check(tabLabels() === "Sync|History|Ignore" && document.getElementById("git-tab-sync").getAttribute("aria-selected") === "true", "a connected project shows the Sync, History and Ignore tabs, with Sync selected: " + tabLabels());
   check(!text().includes("Connected") && panel().querySelector(".git-name")?.textContent === "you/paper", "a healthy repository says nothing about its status, and is shown by its name: " + text());
   check(!panel().querySelector(".git-repo-full") && text().includes("main") && panel().querySelector(".git-branch").getAttribute("data-tip"), "the repository footer shows no address, and the branch rule is in the branch's tooltip: " + text());
@@ -273,49 +259,10 @@ window.gitPanelCheck = async () => {
   check(panel().querySelector("#sync-ignore-editor")?.value === "unsaved/", "a rule draft survives remounting its branch");
   await press("Revert");
 
-  // A connect the desktop app refuses says why, and the form stays.
-  await mountWeb({ connection: { connected: false, signed_in: true }, connectFails: true }, { desktop: true });
-  await flush();
-  await type(field("Repository"), "https://github.com/you/paper.git");
-  await press("Connect");
-  check(alert() === "this repository is linked to another LibrePaper project" && button("Connect") && !button("Connecting…"), "a refused connect shows its message: " + alert());
-  await widths("with a refusal shown");
-
-  // A repository linked to another project: Unlink and connect here takes the
-  // place of Connect, beside Cancel; Cancel or a new address brings Connect back.
-  await mountWeb({ connection: { connected: false, signed_in: true }, connectLinked: true }, { desktop: true });
-  await type(field("Repository"), "https://github.com/you/paper.git");
-  await press("Connect");
-  check(button("Unlink and connect here") && button("Cancel") && !button("Connect") && text().includes("https://app.example/docs/other"), "a linked repository offers Unlink and connect here and Cancel, not Connect: " + text());
-  await press("Cancel");
-  check(button("Connect") && !button("Unlink and connect here"), "Cancel brings Connect back: " + text());
-  await press("Connect");
-  check(button("Unlink and connect here") && !button("Connect"), "connecting again shows the choice again: " + text());
-  await type(field("Repository"), "https://github.com/you/other.git");
-  check(button("Connect") && !button("Unlink and connect here"), "a new address brings Connect back: " + text());
-
-  // Browse: a cancelled chooser changes nothing; a chosen folder fills the field, and Connect connects it.
   const localStatus = { connected: true, features: 3, local: true, signed_in: true, path: "/home/you/paper", branch: "main", merging: null };
-  await mountWeb({ connection: { connected: false, signed_in: true }, afterLocal: localStatus, cancelLocal: true }, { desktop: true });
+  await mountWeb({ connection: localStatus }, { desktop: true });
   await flush();
-  await press("Browse…");
-  check(calls("chooseLocalRepository").length === 1 && field("Repository").value === "" && !alert() && calls("connectLocalRepository").length === 0, "a cancelled chooser changes nothing: " + text());
-  await widths("with the local choice");
-
-  await mountWeb({ connection: { connected: false, signed_in: true }, localFails: true }, { desktop: true });
-  await flush();
-  await press("Browse…");
-  check(field("Repository").value === "/home/you/paper", "a chosen folder shows its path in the field");
-  await press("Connect");
-  check(calls("connectLocalRepository").length === 1 && calls("connectLocalRepository")[0][1] === "/home/you/paper", "Connect connects the chosen folder by its path: " + JSON.stringify(calls("connectLocalRepository")));
-  check(alert() === "Choose the top folder of a git repository." && button("Connect"), "a refused folder shows its message: " + alert());
-
-  await mountWeb({ connection: { connected: false, signed_in: true }, afterLocal: localStatus }, { desktop: true });
-  await flush();
-  await press("Browse…");
-  check(field("Repository").value === "/home/you/paper", "the chosen path is in the field before connecting");
-  await press("Connect");
-  // Connecting reads the comparison at once: a folder with nothing to move is up to date.
+  // The panel reads the comparison at once: a folder with nothing to move is up to date.
   check(calls("checkConnection").length >= 1 && text().includes("Up to date") && !text().includes("Sync with origin") && field("Repository") === null, "a connected folder reads its comparison at once and shows no origin: " + text());
   check(!panel().querySelector(".git-repo-full") && panel().querySelector(".git-name")?.textContent === "paper" && panel().querySelector(".git-branch")?.getAttribute("data-tip") === "This branch must stay checked out.", "the identity line shows the name and the branch rule, and the footer shows no folder path: " + text());
   check(!panel().querySelector(".git-repo button:not(.git-action):not(.git-branch-button)") && !anchor("Open on the host") && button("Disconnect repository…"), "a local folder's footer has no copy button and offers Disconnect repository, with no host: " + text());
@@ -394,7 +341,7 @@ window.gitPanelCheck = async () => {
   check(!dialog() && calls("disconnectConnection").length === 0 && panel().querySelector(".git-name"), "Cancel keeps the connection");
   await press("Disconnect repository…");
   await press("Disconnect", dialog());
-  check(calls("disconnectConnection").length === 1 && field("Repository") !== null, "the confirm disconnects and shows the connect form: " + text());
+  check(calls("disconnectConnection").length === 1 && providers() === "branch|folder", "the confirm disconnects, and the other Git takes over: " + text());
 
   // A deletion confirmation belongs to the result that listed those paths.
   const deleteCheck = { status: connectedStatus, ...waiting.check, branch: {

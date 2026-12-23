@@ -6,11 +6,11 @@ LibrePaper can keep a web project and a Git repository in step. Coauthors who pr
 
 Git does all the merging. When a file changed on both sides, Git's usual conflict tools take over. LibrePaper never stores a GitHub credential.
 
-There are three ways to sync. The command line names them from the repository: `librepaper pull` brings the latest versions from the LibrePaper server into the repository, and `librepaper push` sends the repository's changes to the server. The Git panel sits in the project, so it names them from the project: **Push** does what `librepaper pull` does, and **Pull** does what `librepaper push` does.
+There are three ways to sync. The command line names them from the repository: `librepaper pull` brings the latest versions from the LibrePaper server into the repository, and `librepaper push` sends the repository's changes to the server. The Sync panel sits in the project, so it names them from the project: **Push** does what `librepaper pull` does, and **Pull** does what `librepaper push` does.
 
 | Way | Best for |
 | --- | --- |
-| The desktop Sync panel | Syncing by hand with [Git](#the-git-panel) or a [local folder](#sync-a-local-folder) |
+| The desktop Sync panel | Syncing by hand with [Git](#sync-a-git-repository) or a [local folder](#sync-a-local-folder) |
 | [The `librepaper` command](#the-command-line) | Scripts, servers, and plain folders without Git |
 | [The GitHub Action](#github-action) | Syncing automatically, with nobody's laptop involved |
 
@@ -40,17 +40,34 @@ every file, so a file that differs waits for your choice and nothing is deleted
 without your confirmation. **Retry** finishes an interrupted sync even while the
 folder is missing.
 
-## The Git panel
+## Sync a Git repository
 
-The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would. The refusal for a project that has changed since the last push reads **Push to repository first**.
+In the desktop app, **Git** syncs a project with one branch of a repository. It compares files, the way **Local folder** and Dropbox do.
 
 ### Connect a repository
 
-Open a project in the [desktop app](desktop-app.html) and open **Sync**. Type the repository's address into the **Repository** field and click **Connect**. The address can be an `https://` URL, an SSH address such as `git@github.com:owner/repo.git`, or a folder on your computer. For a folder, click the folder button beside the field (labelled **Browse…**), choose it, and click **Connect**. A path you type is confirmed in the folder chooser before it connects.
+1. Open the project in the [desktop app](desktop-app.html), open **Sync** and choose **Git** under **Sync with**.
+2. Type the repository's address into **Repository** and click **Connect**. For a repository already on your computer, click **Choose a folder on this computer…** and pick its top folder.
+3. The first time a project uses a remote address, the desktop app asks you to allow it.
 
-For a remote address, LibrePaper keeps a copy of the repository in a folder on this computer. The first time a project connects to a remote, the desktop app asks you in a dialog, with Allow and Cancel buttons, to allow it. The grant is saved on this computer and covers this project and this exact remote address. Later fetches and pushes use that grant without asking again; another project or remote address needs its own approval. Git still uses your SSH key or credential helper to authenticate with the host.
+A remote starts on its default branch. A folder uses the branch checked out in it. Git signs in to the host with your own SSH key or credential helper. See [Credentials](#credentials).
 
-If the repository is already linked to another LibrePaper project, the panel says so and links to that project. Click **Unlink and connect here** to remove the other project's link from the repository. That deletes its `refs/librepaper/` references and nothing else. The other project and your files stay as they are.
+### Pull and push files
+
+The panel lists the files that changed on each side. Nothing moves until you click a button.
+
+- **Pull** brings the repository's changes into the project and saves one version.
+- **Push** sends the project's changes to the repository as one commit.
+
+When both sides edited different parts of a text file, the edits are combined. Otherwise the file is listed as a conflict, and you choose which side's file to keep. Conflicts start on **Skip**, which leaves both sides as they are. Deletions need your confirmation.
+
+In a folder on your computer, commit your own changes before you push. A protected branch can refuse a push. The rules for [ignored files](ignore.html) are read from the repository's `.librepaperignore` file, so edit them there.
+
+## The older Git panel
+
+Earlier versions of the desktop app connected repositories in another way, which merges Git histories. A project already connected that way keeps the panel described here. To move it to the newer Git, finish any open merge, push what is waiting, click **Disconnect repository…**, and connect again. New projects cannot use the older panel.
+
+The project behaves like a Git remote that cannot merge. Its named versions arrive on a reference called `refs/librepaper/main`, and it accepts a push as one new named version. So every merge happens in the repository, where Git can do it. Each button moves changes one way, and nothing runs the other direction behind your back. When an action cannot run yet, the panel says why, as Git would. The refusal for a project that has changed since the last push reads **Push to repository first**.
 
 ### The first sync
 

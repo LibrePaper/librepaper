@@ -4004,7 +4004,6 @@
   "syncignore_load_failed": "No se pudieron cargar las reglas de exclusión. Inténtalo de nuevo.",
   "syncignore_save_failed": "No se pudieron guardar las reglas de exclusión. Puede que hayan cambiado en otro lugar. Vuelve a cargarlas antes de intentarlo de nuevo.",
   "syncignore_connect": "Conecta un destino de sincronización para editar sus reglas de exclusión.",
-  "branchsync_title": "Git (experimento)",
   "branchsync_intro": "Sincronice los archivos del proyecto con una rama de un repositorio de Git.",
   "branchsync_address_placeholder": "https://example.com/name/project.git",
   "branchsync_change_repository": "Cambiar de repositorio…",

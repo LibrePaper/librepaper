@@ -96,6 +96,11 @@ trusted_networks = ["172.29.0.0/16"]
 terms_url = "https://librepaper.org/terms.html"
 privacy_url = "https://librepaper.org/privacy.html"
 
+# Lets people sync a project with a folder in their Dropbox. This is the app
+# key, which every browser receives. The app secret must never be set.
+[dropbox]
+app_key = "8tedlao4z1bvbfa"
+
 # Optional tracing filter for application logs.
 # [logging]
 # filter = "info,loro_internal=warn"
