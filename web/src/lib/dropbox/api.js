@@ -234,7 +234,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return { id: entry.id, path };
     },
-    async listFolders(path, { signal } = {}) {
+    async listFolders(path, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       requireScope('files.metadata.read');
       let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: false }, {}, bounded(signal));
@@ -247,7 +247,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return entries.filter((entry) => entry['.tag'] === 'folder').map((entry) => ({ path: entry.path_display ?? entry.path_lower, name: entry.name }));
     },
-    async listFiles(path, { signal } = {}) {
+    async listFiles(path, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       requireScope('files.metadata.read');
       let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: true }, {}, bounded(signal));
@@ -271,7 +271,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
             ...(Number.isFinite(entry.size) ? { size: entry.size } : {}) };
         });
     },
-    async download(path, rev, id = null, { signal } = {}) {
+    async download(path, rev, id = null, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       let response;
       try {
@@ -287,7 +287,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return new Uint8Array(await response.arrayBuffer());
     },
-    async upload(path, bytes, revOrNull, { signal } = {}) {
+    async upload(path, bytes, revOrNull, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       const mode = revOrNull == null ? { '.tag': 'add' } : { '.tag': 'update', update: revOrNull };
       const response = await fetch(`${CONTENT}/files/upload`, {
@@ -307,7 +307,7 @@ export function createDropboxClient(token, accountId, expiresAt, scope = null) {
       }
       return { ...(metadata.id ? { id: metadata.id } : {}), rev: metadata.rev, hash: metadata.content_hash };
     },
-    async remove(path, rev, { signal } = {}) {
+    async remove(path, rev, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
       check();
       if (!path || !rev) throw new Error('A Dropbox file path and revision are required');
       try {
