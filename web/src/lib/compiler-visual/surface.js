@@ -563,7 +563,7 @@ function isVisualTextblock($pos) {
   return $pos.depth === 1 || ($pos.depth === 2 && $pos.node(1).type === schema.nodes.visualWindow);
 }
 
-export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onLockedBackspace = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null, proofing = "off", dialect = "american" }) {
+export function surface(host, { onEdit, onEditRejected = null, onLockedInput = null, onLockedBackspace = null, onSelfLock = null, onHiddenComment = null, objectClipboard = null, onJump = null, onHistory = null, onSelect = null, review = null, source = null, format = null, proofing = "off", dialect = "american" }) {
   let localCaret, lastEscape, partial = false;
   let intervals = [], jumps = [], snapshot, locked = true, pending, disposed = false;
   // Leaves are disjoint and sorted by PM position. For a point selection
@@ -898,12 +898,14 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
     const selection = view.state.selection, head = selection.$head;
     if (locked || partial || disposed || view.composing || !snapshot || !selection.empty ||
         !head.nodeBefore || head.nodeBefore.type !== schema.nodes.locked) return false;
-    const jump = jumps[head.nodeBefore.attrs.id], change = jump?.glyphEdit;
+    const jump = jumps[head.nodeBefore.attrs.id];
+    // The jump follows edits made since the last compile; its glyphEdit does not.
+    const change = jump?.glyphEdit && { ...jump.glyphEdit, from: jump.from, to: jump.to };
     const file = snapshot?.active || snapshot?.main;
     if (!change || jump.duplicate || change.file !== file || head.nodeBefore.attrs.text !== change.rendered ||
         snapshot.texts[file].slice(change.from, change.to) !== change.expected) return false;
     if (onEdit({ file, from: change.from, to: change.to, insert: "", isolateUndo: true }, false) !== true) return true;
-    lock();
+    lockAt(change.from);
     return true;
   }
   function unwrapVisualWindows(from, to) {
@@ -1136,7 +1138,8 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
       ? { file: r.file, offset: head < caret ? a + head - from : a + insert.length + head - caret }
       : null;
     view.updateState(view.state.apply(tr));
-    if ((insert !== text && !split) || (!literal && r.hi === r.lo)) lock();
+    if ((insert !== text && !split) || (!literal && r.hi === r.lo))
+      lockAt(head < caret ? a : a + insert.length + head - caret);
     return true;
   }
   function applyEdit(from, to, text, input, direct) {
@@ -1716,6 +1719,12 @@ export function surface(host, { onEdit, onEditRejected = null, onLockedInput = n
   view.dom.addEventListener("beforeinput", lockedInput, true);
   view.dom.addEventListener("keydown", lockedKey, true);
   view.dom.addEventListener("paste", lockedPaste, true);
+  // Lock until the next compile, with the caret's place in the new source, so
+  // that the host can keep what is typed meanwhile.
+  function lockAt(offset) {
+    lock();
+    onSelfLock?.(offset);
+  }
   function lock() {
     if (disposed) return;
     localCaret = lastEscape = null;

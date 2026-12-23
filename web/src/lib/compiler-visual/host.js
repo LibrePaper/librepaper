@@ -163,6 +163,13 @@ export function createCompilerEditor(host, {
     objectClipboard, review, source, format, proofing, dialect,
     onLockedInput: queueLockedInput,
     onLockedBackspace: lockedBackspace,
+    onSelfLock(offset) {
+      if (ime.active) return;
+      locked = true;
+      readPendingSelection = null;
+      restore = { anchor: offset, head: offset, focus: pane.view.hasFocus() };
+      lockSelection = pane.view.state.selection;
+    },
     onEditRejected: () => locked || pane.locked ? reject() : onStatus?.("edit-rejected"),
     onHiddenComment({ from, to }, text) {
       if (retained || !active()) return;
