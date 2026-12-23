@@ -30,10 +30,10 @@ are in the next release.
 - Harper can check spelling and grammar in Visual mode.
 - Pasting into an empty paragraph in Visual mode keeps headings, lists, quotes, links, code, basic text styles and tables from web pages, word processors and spreadsheets. Pasting inside other text keeps the links and basic styles of a single paragraph. Images and colors are not pasted, and Org documents get plain text. Ctrl+Shift+V (Cmd+Shift+V on a Mac) always pastes plain text.
 - Desktop app: sync a project with an ordinary folder on your computer, without Git. You review the changes first and choose which side to keep in a conflict.
-- Desktop app: Git (experiment) syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined.
+- Desktop app: Git now syncs a project with one branch of a remote repository or of a Git folder on your computer, as a set of files. Each pull saves one version and each push makes one commit. Edits to different parts of a text file are combined. Projects already connected to a repository keep the older Git panel until you disconnect them.
 - Dropbox: sync a project with a Dropbox folder. You review the changes before each Pull or Push. Self-hosters turn it on with the key of their own Dropbox app, `app_key` under `[dropbox]` in `librepaper.toml`.
 - `librepaper pull --rebind` links a plain folder again after it was replaced or restored from a backup.
-- A `.librepaperignore` file keeps chosen files out of syncing, in the app and on the command line. It uses the same patterns as `.gitignore` and can be edited in the Sync panel's Ignore tab, except for Git (experiment).
+- A `.librepaperignore` file keeps chosen files out of syncing, in the app and on the command line. It uses the same patterns as `.gitignore` and can be edited in the Sync panel's Ignore tab. For Git, edit the file in the repository.
 
 ### Changed
 
