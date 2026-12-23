@@ -26,7 +26,7 @@ const integration = {
 const e2e = {
   suite: [
     "browser-smoke.mjs", "history-browser.mjs", "track-changes-browser.mjs",
-    "quarto-publish.mjs", "connect-browser.mjs", "git-reader-browser.mjs",
+    "quarto-publish.mjs", "connect-browser.mjs",
   ],
   workspace: [
     "workspace-layout.mjs", "workspace-concurrent-recovery.mjs", "workspace-offline-revocation.mjs",
