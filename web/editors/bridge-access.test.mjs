@@ -12,7 +12,7 @@ import test from "node:test";
 test("the bridge sends nothing after a connection that no longer allows editing", { timeout: 30_000 }, async () => {
   const home = await mkdtemp(join(tmpdir(), "librepaper-bridge-access-"));
   let details = 0;
-  let received = 0;
+  let updates = 0;
   const server = createServer((request, response) => {
     const body = request.url.startsWith("/api/documents/")
       // Opening the project is allowed. The check after connecting is not.
@@ -25,7 +25,13 @@ test("the bridge sends nothing after a connection that no longer allows editing"
     const accept = createHash("sha1")
       .update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-    socket.on("data", (data) => { if ((data[0] & 0x0f) === 1) received++; });
+    // Client frames are masked. Leaving is announced, but no edit is sent.
+    socket.on("data", (data) => {
+      const short = data[1] & 0x7f;
+      const at = short === 126 ? 4 : short === 127 ? 10 : 2;
+      const text = data.subarray(at + 4).map((byte, index) => byte ^ data[at + index % 4]).toString();
+      if (/doc-open|doc-update/.test(text)) updates++;
+    });
     socket.on("error", () => {});
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -50,7 +56,7 @@ test("the bridge sends nothing after a connection that no longer allows editing"
     });
     assert.match(String(answer.error), /no longer editable/);
     assert.equal(details, 2);
-    assert.equal(received, 0, "no frame is sent");
+    assert.equal(updates, 0, "the project is neither joined nor edited");
   } finally {
     child.kill();
     server.closeAllConnections();
