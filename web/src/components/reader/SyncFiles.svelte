@@ -66,6 +66,9 @@
       : status.pending_id ? "pending"
         : status.missing ? "missing" : "");
   const stale = $derived(Boolean(snapshot) && (pending || reviewedRevision !== revision));
+  // The person edited the project, and a new comparison comes without being asked.
+  const updating = $derived(!busy && !blocker
+    && (stale ? Boolean(target.repeats || settling || checkWanted) : pending));
   const disabled = $derived(Boolean(busy || blocker || pending || stale));
   // A target that recovers by itself offers its pending transfer instead.
   const canRetry = $derived(Boolean(progress) && !sync.recover && !refused && !disabled);
@@ -324,8 +327,7 @@
           login={connection ? login : null} onfailure={(failure) => fail(describe(failure, m.syncprovider_connect_failed()))} {refreshButton} />
       {/if}
       <div class="sync-target-body">
-        {#if !blocker && pending}<p class="lp-text-warning" role="status">{m.readerb_edits_unsaved()}</p>
-        {:else if stale}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
+        {#if stale && !updating && !busy}<p class="lp-text-warning" role="status">{m.dropbox_stale()}</p>{/if}
         {#if busy && busy !== "transfer"}
           <p class="panel-meta sync-target-loading" role="status">{busy === "check" ? m.dropbox_preview_loading() : m.common_loading()}</p>
         {/if}
@@ -373,7 +375,7 @@
           {#if lastSync}
             <time datetime={lastSync} data-tip={stamp(lastSync)}>{m.gitweb_last_synced({ when: since(lastSync, new Date(now)) })}</time>
           {/if}
-          <p>{m.sync_manual()}</p>
+          <p role="status">{updating ? m.sync_updating() : m.sync_manual()}</p>
         </div>
       {/if}
     </section>

@@ -3357,6 +3357,7 @@
   "sync_default_version": "Dropboxから取り込み",
   "sync_empty_target": "Dropboxにはこのフォルダ内のファイルが表示されていません。正しいフォルダか確認してください。",
   "sync_manual": "PullまたはPushをクリックするまで何も移動しません。",
+  "sync_updating": "編集内容に合わせて一覧を更新しています…",
   "sync_with": "同期先",
   "sync_desktop_only": "その他の同期オプションはデスクトップアプリで利用できます",
   "sync_pull_count": [

@@ -3375,6 +3375,7 @@
   "sync_default_version": "Traído de Dropbox",
   "sync_empty_target": "Dropbox no muestra archivos en esta carpeta. Comprueba que sea la carpeta correcta.",
   "sync_manual": "Nada se mueve hasta que pulses Traer o Enviar.",
+  "sync_updating": "Actualizando la lista tras tus cambios…",
   "sync_with": "Sincronizar con",
   "sync_desktop_only": "Hay otras opciones de sincronización disponibles en la aplicación de escritorio",
   "sync_pull_count": [

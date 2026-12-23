@@ -3375,6 +3375,7 @@
   "sync_default_version": "Récupéré depuis Dropbox",
   "sync_empty_target": "Dropbox n’affiche aucun fichier dans ce dossier. Vérifiez qu’il s’agit du bon dossier.",
   "sync_manual": "Rien ne sera déplacé avant que vous cliquiez sur Récupérer ou Envoyer.",
+  "sync_updating": "Mise à jour de la liste après vos modifications…",
   "sync_with": "Synchroniser avec",
   "sync_desktop_only": "D’autres options de synchronisation sont disponibles dans l’application de bureau",
   "sync_pull_count": [

@@ -3375,6 +3375,7 @@
   "sync_default_version": "Trazido do Dropbox",
   "sync_empty_target": "O Dropbox não mostra arquivos nesta pasta. Confira se é a pasta certa.",
   "sync_manual": "Nada será movido até você clicar em Trazer ou Enviar.",
+  "sync_updating": "Atualizando a lista após suas edições…",
   "sync_with": "Sincronizar com",
   "sync_desktop_only": "Outras opções de sincronização estão disponíveis no aplicativo de desktop",
   "sync_pull_count": [

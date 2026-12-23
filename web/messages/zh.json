@@ -3357,6 +3357,7 @@
   "sync_default_version": "从 Dropbox 拉取",
   "sync_empty_target": "Dropbox 在此文件夹中未显示任何文件。请确认这是正确的文件夹。",
   "sync_manual": "点击拉取或推送之前不会移动任何内容。",
+  "sync_updating": "正在根据你的编辑更新列表…",
   "sync_with": "同步目标",
   "sync_desktop_only": "其他同步选项可在桌面应用中使用",
   "sync_pull_count": [

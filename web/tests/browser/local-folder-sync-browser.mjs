@@ -141,7 +141,12 @@ try {
   await refresh();
   await until("new folder review loaded", () => tab.evaluate("document.body.innerText.includes('next.md')"), 5000);
   await tab.evaluate("window.component.$set({ revision: 'r2' })");
-  await until("stale review shown", () => tab.evaluate("document.body.innerText.includes('changed') || document.body.innerText.includes('review')"), 3000);
+  // The panel compares again by itself, so one quiet line says so and nothing warns.
+  const quietly = () => tab.evaluate("document.body.innerText.includes('Updating the list after your edits') && !document.querySelector('.sync-target .lp-text-warning')");
+  await until("update after an edit announced quietly", quietly, 3000);
+  await tab.evaluate("window.component.$set({ pending: true })");
+  await until("unsaved edits announced quietly", quietly, 3000);
+  await tab.evaluate("window.component.$set({ pending: false })");
   assert.equal(await tab.evaluate("[...document.querySelectorAll('button')].some((item) => item.textContent.includes('Push') && !item.disabled)"), false);
 
   // Ignore is the same real panel and uses the folder revision for saving.
