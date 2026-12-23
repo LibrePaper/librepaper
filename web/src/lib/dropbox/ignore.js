@@ -2,8 +2,7 @@ import ignore from "ignore";
 
 const pathFor = (folder) => `${folder.replace(/\/$/, "")}/.librepaperignore`;
 
-/** @param {{ signal?: AbortSignal }} [options] */
-export async function readDropboxIgnore(client, folder, listedFiles = undefined, { signal } = {}) {
+export async function readDropboxIgnore(client, folder, listedFiles = undefined, { signal } = /** @type {{ signal?: AbortSignal }} */ ({})) {
   const files = listedFiles ?? await client.listFiles(folder, { signal });
   const file = files.find((entry) => entry.path.toLowerCase() === ".librepaperignore");
   if (!file) return { text: "", revision: null };
