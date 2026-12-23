@@ -70,6 +70,6 @@ librepaper push --title "Thesis draft"                           # publish a fol
 - A schedule more often than every 15 minutes buys nothing. Hourly fits a private repository's free GitHub minutes. Every 15 minutes does not.
 - The Action never force-pushes or bypasses branch protection.
 
-## The desktop app's Git panel
+## The desktop app's Git sync
 
-The desktop app can connect a web project to a repository from its Git panel, without the CLI. It uses the user's own SSH key or credential helper. On GitHub, use the SSH address (`git@github.com:owner/repo.git`), because the `https://` address does not sign in through the GitHub CLI there.
+The desktop app can connect a web project to a repository with **Git** under **Sync with**, without the CLI. It uses the user's own SSH key or credential helper. On GitHub, use the SSH address (`git@github.com:owner/repo.git`), because the `https://` address does not sign in through the GitHub CLI there.
