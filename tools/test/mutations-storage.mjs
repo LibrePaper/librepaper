@@ -24,7 +24,7 @@ export const mutations = [
     name: "skip the readable suggestion scope when primary hydration fails",
     file: persistence,
     suites: [projectsSuite],
-    before: "            deferredSuggestions = await withinDeadline(readSuggestions(), expires);",
+    before: "            if (!facts.deadlineMissed) deferredSuggestions = await withinDeadline(readSuggestions(), expires);",
     after: "            if (!facts.failed) deferredSuggestions = await withinDeadline(readSuggestions(), expires);",
   },
   {
