@@ -1,20 +1,20 @@
-// From web/: Q2_ROOT=/tmp/q2-clean-out Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs
+// From web/: Q2_CORPUS=/path/to/corpus node tools/q2/corpus.mjs (the Quarto package comes from web/glue and web/wasm)
 // BROWSER overrides the Chromium executable. Output is anonymized JSONL.
 // Uses only an in-memory VFS, with no Quarto CLI or source writes.
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { chromium } from "playwright-core";
 import { build } from "vite";
 import { loroAlias } from "../../tests/helpers/loro.mjs";
-import { q2BridgeAssets } from "./assets.mjs";
+import { q2Assets } from "./assets.mjs";
 import { corpusProjects } from "./corpus-projects.mjs";
 import { classify } from "./corpus-report.mjs";
 
-const { Q2_ROOT, Q2_CORPUS } = process.env;
-if (!Q2_ROOT || !Q2_CORPUS) throw Error("Set Q2_ROOT and Q2_CORPUS");
+const { Q2_CORPUS } = process.env;
+if (!Q2_CORPUS) throw Error("Set Q2_CORPUS");
 const editorWorker = "/q2-preview-worker.js";
 const safeMetadata = `execute:
   enabled: false
@@ -34,10 +34,7 @@ format:
     theme: none
     source-location: none
 ` + safeMetadata;
-const assets = await q2BridgeAssets();
-for (const name of ["wasm_quarto_hub_client.js", "wasm_quarto_hub_client_bg.wasm"]) {
-  assets.set("/pkg/" + name, await readFile(join(Q2_ROOT, "pkg", name)));
-}
+const assets = await q2Assets();
 const worker = await readFile(new URL("./q2-preview-worker.js", import.meta.url), "utf8");
 const marker = "\nsource-location: none\n";
 if (!worker.includes(marker)) throw Error("Q2 worker metadata anchor missing");

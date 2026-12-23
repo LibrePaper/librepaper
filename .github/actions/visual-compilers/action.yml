@@ -1,9 +1,0 @@
-name: Stage Visual compilers
-description: Download the portable compilers built by the Linux job in this run.
-runs:
-  using: composite
-  steps:
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-      with:
-        name: visual-compilers
-        path: web/wasm

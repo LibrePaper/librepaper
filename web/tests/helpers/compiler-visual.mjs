@@ -1,19 +1,18 @@
-import { join } from "node:path";
 import { readFileSync } from "node:fs";
+import { modulePath, moduleAddress } from "../../tools/compiler-visual/assets.mjs";
 
-// Shared browser-harness wiring for the real compiler probes.
+// Shared browser-harness wiring for the fetched compiler modules.
 export function compilerVisualHarness(root, names = ["markdown"]) {
-  const compilerRoot = process.env.LP_COMPILER_VISUAL || join(root, "web/wasm/compiler-visual");
-  const probes = new Map(names.map(name => [
-    `/compiler-visual/${name}-probe.wasm`, readFileSync(join(compilerRoot, `${name}-probe.wasm`)),
-  ]));
+  const addresses = Object.fromEntries(names.map(name => [name, moduleAddress(name)]));
+  const files = new Map(names.map(name => [moduleAddress(name), modulePath(name)]));
   return {
-    define: { "import.meta.env.LP_COMPILER_VISUAL": JSON.stringify("/compiler-visual") },
+    // A line for the page's entry. Addresses the page already holds win.
+    setup: `globalThis.LIBREPAPER_MODULES = { ...${JSON.stringify(addresses)}, ...globalThis.LIBREPAPER_MODULES };`,
     serve(request, response) {
-      const probe = probes.get(request.url?.split("?")[0]);
-      if (!probe) return false;
+      const file = files.get(request.url?.split("?")[0]);
+      if (!file) return false;
       response.setHeader("Content-Type", "application/wasm");
-      response.end(probe);
+      response.end(readFileSync(file));
       return true;
     },
   };

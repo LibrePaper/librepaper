@@ -11,7 +11,6 @@ const root = resolve(import.meta.dirname, "../..");
 const bundle = await build({
   root, configFile: false, publicDir: false, logLevel: "warn",
   define: {
-    "import.meta.env.LP_COMPILER_VISUAL": '"/probes"',
     "import.meta.env.LP_OXIDE": '""',
   },
   build: {

@@ -40,6 +40,7 @@ const fromAPeer = (target, edit) => {
   peer.commit();
   target.import(peer.export({ mode: "update", from: target.oplogVersion() }));
 };
+${compilerVisual.setup}
 window.paletteRequests=[];window.testErrors=[];addEventListener("error",e=>window.testErrors.push(e.message));addEventListener("unhandledrejection",e=>window.testErrors.push(String(e.reason)));
 const session = joinSession({send: () => {}, mayEdit: true});
 const entries = [{key:'smith2020',authors:['Jane Smith'],title:'A Study of Rivers',year:'2020'}, {key:'jones2021',authors:['Alice Jones'],title:'Mountains',year:'2021'}];
@@ -671,7 +672,7 @@ window.insertReady=true;
 `);
 let server, page;
 try {
-  await build({configFile:false,root,define:compilerVisual.define,plugins:[svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
+  await build({configFile:false,root,plugins:[svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
   server=createServer((request,response)=>{
     if (compilerVisual.serve(request,response)) return;
     const pathname = new URL(request.url,"http://localhost").pathname;

@@ -92,6 +92,7 @@ import ${JSON.stringify(join(root,"web/src/styles/app.css"))};
 import { EditorView } from ${JSON.stringify(join(root,"web/node_modules/@codemirror/view/dist/index.js"))};
 window.EditorView = EditorView;
 globalThis.LIBREPAPER_MODULES = ${JSON.stringify(modules)};
+${compilerVisual.setup}
 window.testErrors = [];
 window.addEventListener('error', event => window.testErrors.push(event.message));
 window.addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
@@ -119,7 +120,7 @@ mount(Reader, {target:document.body});
 
 let serverHttp, b;
 try {
-  await build({ configFile:false, define: { ...KATEX_DEFINE, ...compilerVisual.define }, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
+  await build({ configFile:false, define: { ...KATEX_DEFINE }, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
   serverHttp = createServer((req, res) => {
     if (serveKatex(req, res)) return;
     if (compilerVisual.serve(req, res)) return;

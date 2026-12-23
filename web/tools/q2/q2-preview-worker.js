@@ -56,9 +56,26 @@ function apply({ full, texts, assets, removed }) {
   ready = true;
 }
 
-async function render({ tree }) {
+// The app passes the module's address, whose path holds the SHA-256 of its
+// bytes. Check the bytes before they reach the compiler.
+async function verifiedBytes(address) {
+  const url = new URL(address, self.location.href);
+  const digest = url.pathname.split("/").at(-2) ?? "";
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw Error("Q2 module address names no digest");
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`Q2 module could not be fetched (${response.status})`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map(byte => byte.toString(16).padStart(2, "0")).join("");
+  if (hash !== digest) throw Error("Q2 module failed digest verification");
+  return bytes;
+}
+
+async function render({ tree, wasm }) {
   if (!initialized) {
-    await init();
+    // A failed check or init leaves this unset, so the next message tries again.
+    // Harnesses without an address keep the default location.
+    await (wasm ? init({ module_or_path: await verifiedBytes(wasm) }) : init());
     q2.init();
     initialized = true;
   }

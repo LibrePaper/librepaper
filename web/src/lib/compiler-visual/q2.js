@@ -31,6 +31,8 @@ export async function q2Page(project, tree, options = {}) {
     inlines: quartoResults.inlines ?? null,
     note: quartoResults.note ?? "",
   } : null;
+  // The identity is the worker's own URL. Its directory digest covers the
+  // Quarto module's SHA-256, so the module address needs no place here.
   const input = async () => {
     const verified = {};
     try {
@@ -58,7 +60,8 @@ export async function q2Page(project, tree, options = {}) {
 async function render(project, { main, texts, assets }) {
   const url = new URL(q2Worker, globalThis.location.href);
   if (url.origin !== globalThis.location.origin) return null;
-  const request = tree => rendererRequest(url.href, "render", { tree, project },
+  const wasm = globalThis.LIBREPAPER_MODULES?.quarto;
+  const request = tree => rendererRequest(url.href, "render", { tree, project, wasm },
     (href) => new Worker(href, { type: "module" }));
   const tree = { main, texts, assets };
   try {

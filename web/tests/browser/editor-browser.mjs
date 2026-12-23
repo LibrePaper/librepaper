@@ -75,6 +75,7 @@ import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modul
 import { setSize, setFont, setLineHeight, start as startEditorType } from ${JSON.stringify(join(root, "web/src/lib/editor-type.js"))};
 import { htmlToSource, parseClipboardHtml } from ${JSON.stringify(join(root, "web/src/lib/paste-html.js"))};
 
+${compilerVisual.setup}
 const session = joinSession({ send: () => {}, mayEdit: true });
 const firstFile = session.addText("a.md", "alpha");
 const secondFile = session.addText("b.md", "beta");
@@ -1329,7 +1330,6 @@ try {
   await build({
     configFile: false,
     root: join(root, "web"),
-    define: compilerVisual.define,
     resolve: { alias: loroAlias },
     plugins: [svelte()],
     logLevel: "error",

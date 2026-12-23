@@ -25,14 +25,13 @@ async function engine(url) {
 }
 
 // Isolate the full export from worker transport, validation and PM projection.
-// The direct WASMs are measuring instruments, separate from the app's worker.
+// The direct module is a measuring instrument, separate from the app's worker.
 async function measure(source, files, edits, fixture) {
-  const stock = await engine(window.LIBREPAPER_MODULES.org);
-  const observer = await engine(import.meta.env.LP_COMPILER_VISUAL + "/org-probe.wasm");
+  const org = await engine(window.LIBREPAPER_MODULES.org);
   const pane = surface(root, { source, format: "org", onEdit: () => false });
-  const samples = { stock: [], observer: [], worker: [], validate: [], reconcile: [] };
+  const samples = { direct: [], worker: [], validate: [], reconcile: [] };
   const initial = performance.memory?.usedJSHeapSize;
-  let peak = initial, equal = 0, workerEqual = 0, coverage, cold, words;
+  let peak = initial, coverage, cold, words;
   try {
     for (let i = 0; i <= edits; i++) {
       // Every warm request has a new source, preventing draft-cache hits.
@@ -40,20 +39,14 @@ async function measure(source, files, edits, fixture) {
       await orgTreeReady(project.texts[main]);
       const input = expandOrgIncludes(project).texts[main];
       const timing = {};
-      const render = (wasm, method, field) => {
-        const start = now();
-        const reply = call(wasm, method, input, "");
-        timing[field] = now() - start;
-        if (!reply.ok) throw Error(JSON.stringify(reply.diagnostics));
-        return reply.text;
-      };
-      const html = render(stock, "compile", "stock");
-      if (render(observer, "compile_with_provenance", "observer") === html) equal++;
       const start = now();
+      const reply = call(org, "compile_with_provenance", input, "");
+      timing.direct = now() - start;
+      if (!reply.ok) throw Error(JSON.stringify(reply.diagnostics));
+      const workerStart = now();
       const page = await compilerPage(project, "");
-      timing.worker = now() - start;
+      timing.worker = now() - workerStart;
       if (!page?.map) throw Error("Org worker returned no source map");
-      if (page.html === html) workerEqual++;
       const parse = now();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const result = validate(doc, page.map, project);
@@ -77,14 +70,14 @@ async function measure(source, files, edits, fixture) {
         }
         cold = timing;
         coverage = result.stats;
-        words = observer.provenance_len();
+        words = org.provenance_len();
       } else for (const key in samples) samples[key].push(timing[key]);
       peak = Math.max(peak, performance.memory?.usedJSHeapSize);
     }
-    return { equal, workerEqual, total: edits + 1, coverage, sidecarBytes: words * 4, cold,
+    return { total: edits + 1, coverage, sidecarBytes: words * 4, cold,
       warm: Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, stats(values)])),
       memory: { initial, sampledPeak: peak, end: performance.memory?.usedJSHeapSize,
-        stockLinearBytes: stock.memory.buffer.byteLength, observerLinearBytes: observer.memory.buffer.byteLength } };
+        linearBytes: org.memory.buffer.byteLength } };
   } finally { pane.destroy(); }
 }
 
