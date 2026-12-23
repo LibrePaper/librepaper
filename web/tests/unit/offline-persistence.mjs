@@ -1051,8 +1051,11 @@ test("a read blocked by another connection gives up at the deadline and keeps th
     const facts = handle.hydrationFacts();
     assert.equal(facts.failed, true);
     assert.equal(facts.failedCopyPreserved, true);
-    assert.ok(facts.secondaryError);
+    // The suggester read is skipped once the shared deadline is spent, so it
+    // reports no second failure.
+    assert.equal(facts.secondaryError, "");
     assert.equal(failures.length, 1);
+    assert.equal(facts.deadlineMissed, true);
     assert.equal(hydrated, 0);
 
     release();
@@ -1062,6 +1065,24 @@ test("a read blocked by another connection gives up at the deadline and keeps th
     assert.equal(store.state, record);
     assert.deepEqual(store.state.snapshot, bytes);
     assert.equal(store.rows, rows);
+  } finally {
+    handle.close();
+  }
+});
+
+test("a failed read that is not a deadline still reads the suggester copy", async () => {
+  const corrupt = { version: 3, snapshot: Uint8Array.of(1, 2, 3) };
+  const suggester = { identity: { ...identity, access: "suggester" }, state: corrupt };
+  const store = storedCopy(corrupt, [], null, { suggester });
+  const { handle, doc } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    const facts = handle.hydrationFacts();
+    assert.equal(facts.failed, true);
+    assert.equal(facts.failedCopyPreserved, true);
+    // The suggester copy is attempted, so its own failure is reported.
+    assert.ok(facts.secondaryError);
+    assert.equal(doc.oplogVersion().length(), 0);
   } finally {
     handle.close();
   }

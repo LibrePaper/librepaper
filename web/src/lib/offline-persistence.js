@@ -20,12 +20,17 @@ const WRITE_DELAY = 250;
 // neither succeeds nor fails. All of hydration's reads share this limit.
 const READ_DEADLINE = 10_000;
 
+// Marked so the caller can tell a missed deadline from other read failures.
+function deadlineError() {
+  return Object.assign(new Error(m.project_session_local_persistence_failed()), { deadlineMissed: true });
+}
+
 // Rejects if the promise is still pending at `expires`. A late result is
 // dropped by the caller, and a late rejection is swallowed so it is never unhandled.
 function withinDeadline(promise, expires) {
   let timer;
   const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(m.project_session_local_persistence_failed())), Math.max(0, expires - Date.now()));
+    timer = setTimeout(() => reject(deadlineError()), Math.max(0, expires - Date.now()));
   });
   promise.catch(() => {});
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
@@ -74,7 +79,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       const localRetryUpdates = [];
       let deferredSuggestions = [];
       let hydrationError;
-      const facts = { failed: false, failedCopyPreserved: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
+      const facts = { failed: false, failedCopyPreserved: false, deadlineMissed: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
       // Set by close() so the final write can run after `closed` is true,
       // including the re-runs that writes and compaction chain onto themselves.
       let finishing = false;
@@ -413,11 +418,13 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           // Outside a migration transaction, hydration only reads the stored copy.
           facts.failedCopyPreserved = !migrationInFlight;
           hydrationError = error;
+          // The shared deadline is spent, so the suggestion read would fail at once.
+          facts.deadlineMissed = error?.deadlineMissed === true;
         }
 
         if (database && !closed) {
           try {
-            deferredSuggestions = await withinDeadline(readSuggestions(), expires);
+            if (!facts.deadlineMissed) deferredSuggestions = await withinDeadline(readSuggestions(), expires);
             if (closed) return;
             // A failed primary read must still make the separate suggester
             // copy available for replay against the joined server base.
