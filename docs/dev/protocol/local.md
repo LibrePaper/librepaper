@@ -35,6 +35,14 @@ review tokens, so the page shows the connection and asks for a newer app. `check
 `review_token`, which `first-sync`, `to-project`, `to-repository` and `file` require. A missing
 token is refused with 409 `review-required`, a token that no longer matches with `review-stale`.
 
+A page from before `3.7.0` can connect and check, but its transfers and file reads send no token.
+Their `review-required` answer says the page is too old and to reload it, and such a page shows
+those words. A newer page does not check or transfer on an app older than `3.7.0`: it asks for a
+desktop app update first.
+
+The token covers the root `.librepaperignore`, `.gitignore` and `.gitattributes` when they are
+regular files. A link is not followed. A file over 4 MiB fails the check with 413.
+
 `connections/pull`, `connections/push`, `connections/project/pull`, `connections/project/push`
 and `connections/origin/sync` belong to pages that send no token. They answer 409
 `review-required` and do nothing else. They stay in the wire because removing a route needs a
@@ -42,7 +50,10 @@ new major version.
 
 - `connections/check` `{branch?}`: fetches without merging. Before a URL connection's first sync, `branch` switches the clone to that branch first. Answers `status`, `first_sync` (preview,
   `branches`, `branch`), `project` (new versions and files), `branch` (what a push would
-  send), `origin` (incoming and outgoing commits) and `steps`. After the first sync, an origin that
+  send), `origin` (incoming and outgoing commits) and `steps`. When some files cannot be sent
+  until they are compared with the project, `branch.files` is empty and `branch.uncompared`
+  lists those paths. The answer still has a `review_token`: `to-repository` merges the project
+  into the branch, which compares them, and the page offers no `to-project` until then. After the first sync, an origin that
   cannot be fetched does not fail the check: `origin` is `{error}`, the failure's JSON body
   (with its `reason` and `message`), and the other sides are still answered. Before the first
   sync it fails the check. `origin` also carries `incoming_files` and `outgoing_files`, lists of

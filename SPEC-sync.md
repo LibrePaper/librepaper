@@ -1400,15 +1400,20 @@ reverse.
 
 | Combination | Result |
 | --- | --- |
-| New page, old desktop app | Git works except pinned transfers, which require an update. Folder is greyed out with an update note. Configured Dropbox sign-in uses a one-time code |
-| Old page, new desktop app | The old Git panel works. A folder connection shows as a missing repository |
-| Server rolled back after Phase 4 | The extra table is ignored. Dropbox is unavailable. No project data is affected |
+| New page, old desktop app | The Git panel shows the connection and asks for a desktop app update. It compares and transfers nothing until then. Folder is greyed out with an update note. Configured Dropbox sign-in uses a one-time code |
+| Old page, new desktop app | The old panel connects and compares. Every transfer and file view is refused: the page is too old, reload it. Folder connections do not appear in it |
+| Server rolled back to v0.0.105 | The old server refuses to start on the upgraded database. See below |
 | Desktop app rolled back after Phase 3 | Folder connections show as missing and return after updating |
 | Old command line or GitHub Action, new `.librepaperignore` | The older tool does not know the file and syncs those paths. Update it, or use `.gitignore` in a repository |
-| Existing Git connections | Kept as they are. The panel opens with the right Git target active |
+| Existing Git connections | Kept as they are. The panel opens with the right Git target active. A file whose v0.0.105 record cannot be confirmed turns Pull off until a Push has merged the project into the repository |
 
 No stored document format changes. Dropbox history starts empty, since #168 was
 never released.
+
+The database does change. Migration `0025_source_change_outcomes.sql` is unknown
+to v0.0.105, which by design refuses a database that has it. Take a backup before
+upgrading. Rolling back means restoring that backup with the old release, and
+every edit made after the backup is lost.
 
 Dropbox can be turned off by removing the key from the configuration, without a
 release.

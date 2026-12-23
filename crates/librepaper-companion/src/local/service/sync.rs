@@ -89,6 +89,7 @@ pub(super) fn failed(error: &Error) -> Failure {
         | Error::Link(_)
         | Error::Rules(_)
         | Error::Invalid(_)
+        | Error::MustCompare(_)
         | Error::ReplacedDirectory => refuse(400, &error.to_string()),
         Error::Network(_) | Error::Http { .. } | Error::Trimmed => refuse(502, &error.to_string()),
         Error::Io { .. }

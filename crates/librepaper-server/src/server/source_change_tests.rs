@@ -555,6 +555,47 @@ async fn a_source_change_does_not_admit_an_expired_operation_without_evidence() 
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_push_recorded_without_a_receipt_is_answered_as_changed() {
+    let Some(d) = deployment("sync-label-without-receipt").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    // One key just sent, and one that leaves the admission window while the
+    // test waits: both were recorded, so both answer alike.
+    // The admission window: a day, less a second and the clock skew allowed.
+    let admission = (24 * 60 * 60 - 1) * 1000 - 5 * 60 * 1000;
+    let aging = librepaper_base::util::now_millis() - admission + 5_000;
+    let recent = edit_body(&operation(), &sha(SOURCE), sync_block("Edit the intro"));
+    let old = create_body(&operation_at(aging), "late.md", sync_block("Add a file"));
+    for body in [&recent, &old] {
+        let (status, value) = source_change(&d, &owner, body).await;
+        assert_eq!(status, 200, "{value}");
+    }
+    let written = label_count(&d).await;
+    let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
+    // As the version before receipts left them.
+    sqlx::query("DELETE FROM operation_outcomes WHERE document_id=$1 AND tool='source_change'")
+        .bind(room.document_id)
+        .execute(room.catalog().pool())
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+
+    for (body, paths) in [
+        (&recent, json!(["intro.md", "paper.md"])),
+        (&old, json!(["late.md"])),
+    ] {
+        let (status, value) = source_change(&d, &owner, body).await;
+        assert_eq!(status, 409, "{value}");
+        assert_eq!(value["reason"], "changed", "{value}");
+        assert_eq!(value["paths"], paths, "{value}");
+    }
+    assert_eq!(label_count(&d).await, written, "retries write nothing");
+    assert_eq!(source_of(&d).await, SOURCE.replace("Old", "New"));
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn rejected_dropbox_imports_write_neither_source_nor_labels() {
     let Some(d) = deployment("sync-dropbox-rejected").await else {
         return;

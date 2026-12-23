@@ -900,10 +900,7 @@ pub async fn plan(
     }
     let unknown = uncertain_changes(&state, &changes);
     if !unknown.is_empty() {
-        return Err(Error::Invalid(format!(
-            "pull to compare these paths again: {}",
-            unknown.join(", ")
-        )));
+        return Err(Error::MustCompare(unknown));
     }
     if changes.is_empty() {
         return Ok(Vec::new());

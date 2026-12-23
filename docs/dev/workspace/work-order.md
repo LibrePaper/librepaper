@@ -159,4 +159,6 @@ Git outcome presentation can be fixed independently. The companion's typed inter
 
 Use one rollback rule. Revert the last change and release the prior compatible build. Test that rollback in the same browser profile with its existing local storage, service worker, cached offline shell and pending work. The old build must open and deliver the pending edits once. Never clear local work to make a rollback pass. Preserve recoverable bytes and reconcile later confirmed server edits. Restore a server backup only for a demonstrated server data incident, with document-scoped repair where possible.
 
+A database migration is the exception. A release refuses a database that holds a migration it does not know, so going back past one means restoring the backup taken before the upgrade, and later edits are lost. Migration `0025` is one past v0.0.105: `web/tests/e2e/workspace-rollback.mjs` cannot pass with that release as the previous binary.
+
 Stop expanding a phase when its owner becomes a forwarding layer, duplicate mutable state grows, an invariant lacks a behavioral test, or a migration needs an unexplained storage or protocol change. Keep the useful completed extractions. The success criterion is lower coupling and safer document behavior, even if the hidden CodeMirror view remains.

@@ -43,6 +43,9 @@
   const project = $derived(check?.project ?? null);
   const plan = $derived(check?.branch ?? null);
   const reviewed = $derived(Boolean(check?.review_token));
+  // Files the check could not compare for a Pull. Push merges the project into
+  // the repository, which compares them.
+  const uncompared = $derived(plan?.uncompared ?? []);
   const rawOrigin = $derived(local ? null : (check?.origin ?? null));
   // Origin could not be reached after the first sync: the check then carries
   // an error in place of the comparison, and both buttons say why.
@@ -129,11 +132,11 @@
   // comparison is missing, the repository is dirty, origin cannot be reached, or
   // a transfer is refused. Before the first comparison both wait with their reason.
   const incomingShown = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(origin?.incoming_total) || Boolean(originError)
-    || refusal?.reason === "changed" || suggestionOn("incoming"));
+    || uncompared.length > 0 || refusal?.reason === "changed" || suggestionOn("incoming"));
   const outgoingShown = $derived(dirty || !check || moves.outgoing.length > 0 || Boolean(origin?.outgoing_total) || Boolean(originError)
     || suggestionOn("outgoing") || refusal?.reason === "review-moved" || Boolean(link.compareUrl) || Boolean(origin && !origin.upstream));
   // A local folder's button shows only when there is something to move, or the comparison is missing.
-  const incomingButton = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(originError));
+  const incomingButton = $derived(dirty || !check || moves.incoming.length > 0 || Boolean(originError) || uncompared.length > 0);
   const outgoingButton = $derived(!local || dirty || !check || moves.outgoing.length > 0);
   // Nothing moves and nothing needs saying: the tab shows one Up to date status, with both buttons off.
   const upToDate = $derived(moves.known && !originError && !dirty && !refusal && !incomingShown && !outgoingShown);
@@ -147,6 +150,7 @@
     incoming: dirty ? m.gitactions_reason_dirty()
       : originMessage ? originMessage
       : !reviewed || !plan ? waiting
+      : uncompared.length ? m.gitsync_uncompared()
       : !versionName.trim() ? m.gitsync_name_needed() : "",
     outgoing: dirty ? m.gitactions_reason_dirty()
       : originMessage ? originMessage
@@ -211,6 +215,9 @@
             disabled={busy || Boolean(reasons.incoming)} onclick={() => requestTransfer("incoming")} />
         {/if}
         {@render reasonLine(reasons.incoming)}
+        {#if uncompared.length && reasons.incoming}
+          <ul class="git-paths">{#each uncompared as path (path)}<li data-tip-wait="long" data-tip={path}>{path}</li>{/each}</ul>
+        {/if}
         {#if refusal?.reason === "changed"}
           <div class="git-refusal" role="alert">
             <p>{m.gitweb_changed_files()}</p>

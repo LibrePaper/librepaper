@@ -1588,6 +1588,7 @@
   "gitsync_review_changed": "Der Vergleich hat sich geändert. Prüfen Sie vor der Synchronisierung die aktuellen Änderungen.",
   "gitsync_pull": "Pull",
   "gitsync_pull_first": "Zuerst in das Repository pushen",
+  "gitsync_uncompared": "Pull ist deaktiviert, bis diese Dateien mit dem Projekt verglichen wurden. Führen Sie zuerst einen Push aus: Er führt die Änderungen des Projekts in das Repository ein.",
   "gitsync_pull_tip": "Von {repository} ({branch}) in dieses Projekt",
   "gitsync_push_tip": "Von diesem Projekt in {repository} ({branch})",
   "gitsync_push_review_tip": "Von diesem Projekt in den Review-Branch {review} von {repository}",

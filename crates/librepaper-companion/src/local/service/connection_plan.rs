@@ -110,7 +110,9 @@ fn require_wire_review(token: Option<&str>) -> Result<&str, Failure> {
         refuse_because(
             409,
             "review-required",
-            "Compare this connection again before syncing.",
+            // Only a page from before reviews leaves the token out, and
+            // comparing again on that page cannot give it one.
+            super::connection::PAGE_TOO_OLD,
         )
     })
 }
@@ -134,11 +136,10 @@ async fn reviewed_inputs(
     };
     let mut rules = Vec::new();
     for name in [".librepaperignore", ".gitignore", ".gitattributes"] {
-        rules.push(match std::fs::read(repo.join(name)) {
-            Ok(bytes) => Some(librepaper_base::digest::Digest::of(&bytes).to_hex()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(refuse(500, &format!("could not read {name}: {error}"))),
-        });
+        rules.push(
+            super::connection::read_rules_file(&repo, name)?
+                .map(|bytes| librepaper_base::digest::Digest::of(&bytes).to_hex()),
+        );
     }
     // Include the connection identity and sync baseline as well as the Git
     // inputs. An approval is only reusable while its inputs still agree.
@@ -255,12 +256,16 @@ async fn web_fetch(
     Ok(outcome)
 }
 
-/// The files a push from the branch would send now, with the version name and
+/// The files a push from the branch would send now, or the paths that must be
+/// compared before anything can be sent.
+type Planned = Result<Vec<PlannedChange>, Vec<String>>;
+
+/// What a push from the branch would send now, with the version name and
 /// author it would use.
 async fn web_plan(
     inner: &Inner,
     connection: &Connection,
-) -> Result<(Vec<PlannedChange>, String, Option<String>), Failure> {
+) -> Result<(Planned, String, Option<String>), Failure> {
     let client = Arc::new(client_for(inner, &connection.link.site)?);
     let (root, state_home) = (connection.repo(), inner.state_home.clone());
     let handle = tokio::runtime::Handle::current();
@@ -280,7 +285,11 @@ async fn web_plan(
             branch: sync_branch(&root, local)?,
             from_commit,
         };
-        let planned = handle.block_on(plan(&client, &root, store.as_ref(), &options))?;
+        let planned = match handle.block_on(plan(&client, &root, store.as_ref(), &options)) {
+            Ok(files) => Ok(files),
+            Err(Error::MustCompare(paths)) => Err(paths),
+            Err(error) => return Err(error),
+        };
         Ok((planned, message, author))
     })
     .await
@@ -547,12 +556,21 @@ async fn check(
             project_side = project_changes(&repo).await?;
             let planned = web_plan(inner, &connection).await;
             note_result("librepaper list the files a push would send", &planned);
-            let (files, message, author) = planned?;
+            let (planned, message, author) = planned?;
+            // A plan that needs a comparison first must still answer a review:
+            // merging the project into the branch is what compares them.
+            let (files, uncompared) = match planned {
+                Ok(files) => (files, Vec::new()),
+                Err(paths) => (Vec::new(), paths),
+            };
             let files: Vec<Value> = files
                 .iter()
                 .map(|file| json!({"path": file.path, "change": file.change}))
                 .collect();
             branch_side = json!({"files": files, "message": message, "author": author});
+            if !uncompared.is_empty() {
+                branch_side["uncompared"] = json!(uncompared);
+            }
         }
         let origin_side = if let Some(error) = origin_error {
             json!({"error": error})
