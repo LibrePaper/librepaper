@@ -52,7 +52,6 @@ _testing.inject({ fetch: async (input, init = {}) => {
 } });
 window.component = createClassComponent({ component: Git, target: document.body, props: {
   open: true, desktop: true, slug: "paper", revision: "r1", pending: false,
-  web: { state: {}, refresh: async () => {} },
   onfile: async (file) => { window.openedFile = file; window.openedFileResult = await file.read(); },
 } });
 `);
@@ -84,11 +83,11 @@ try {
   const calls = (step) => tab.evaluate(`window.calls.filter((call) => call.step === ${JSON.stringify(step)}).map((call) => call.body)`);
   const pull = () => tab.evaluate(`([...document.querySelectorAll('button')].find((item) => item.textContent.includes('Pull'))).click()`);
 
-  // The target is the experimental one, and it starts with a field for the address.
-  await tab.evaluate(`document.querySelector('.sync-provider select').value = 'branch'; document.querySelector('.sync-provider select').dispatchEvent(new Event('change', { bubbles: true }));`);
+  // The desktop app starts on Git, with every target enabled and a field for the address.
+  assert.deepEqual(await tab.evaluate("[...document.querySelectorAll('.sync-provider option')].map((option) => [option.textContent.trim(), option.disabled])"),
+    [["Dropbox", false], ["Git", false], ["Local folder", false]]);
+  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select').value"), "branch");
   await until("branch provider selected", () => tab.evaluate("Boolean(document.querySelector('#branch-address'))"), 5000);
-  assert.equal(await tab.evaluate("document.querySelector('.sync-provider select option[value=branch]').textContent.trim()"), "Git");
-  assert.equal(await tab.evaluate("Boolean(document.querySelector('.sync-provider select option[value=git]'))"), false);
   assert.equal(await tab.evaluate("document.querySelector('label[for=branch-address]')?.textContent.trim()"), "Repository");
   await tab.evaluate(`window.mock.rows = [
     { path: 'incoming.md', kind: 'import', local: false, remote: true },

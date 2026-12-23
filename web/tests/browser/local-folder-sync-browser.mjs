@@ -50,7 +50,6 @@ _testing.inject({ fetch: async (input, init = {}) => {
 } });
 window.component = createClassComponent({ component: Git, target: document.body, props: {
   open: true, desktop: true, slug: "paper", revision: "r1", pending: false,
-  web: { state: {}, refresh: async () => {} },
   onfile: async (file) => { window.openedFile = file; window.openedFileResult = await file.read(); },
 } });
 `);

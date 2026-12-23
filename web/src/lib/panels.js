@@ -29,8 +29,7 @@ export const TABS = [
   // History is readable by link-holders too: reviewers need the “since”
   // view even when they cannot edit or restore the live source.
   { id: "history", says: m.common_history(), icon: "history" },
-  // Every project that can be edited has a Git panel. A web project cannot
-  // run git: its panel sets up the GitHub Action that does.
+  // Every project that can be edited has a Sync panel.
   { id: "git", says: m.gitweb_tab_sync(), icon: "refresh-cw", when: (who) => who.mayEdit && !who.suggestOnly },
   { id: "share", says: m.common_share(), icon: "users", when: (who) => who.canSeeSharing || who.canPublish },
   // Last, because it comes and goes with the source pane: at the end of the

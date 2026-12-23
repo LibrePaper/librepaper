@@ -1230,54 +1230,21 @@
   "generalsettings_theme_light": "Clair",
   "generalsettings_theme_system": "Système",
   "git_url_empty": "Saisissez une adresse.",
-  "git_url_empty_input": "Saisissez l’adresse d’un dépôt ou le chemin d’un dossier.",
-  "git_url_file_scheme": "Saisissez le chemin du dossier sans file://.",
   "git_url_invalid": "Cette adresse n’est pas valide.",
   "git_url_no_host": "Cette adresse n’a pas d’hôte utilisable.",
   "git_url_password": "Cette adresse contient un mot de passe. Utilisez plutôt un assistant d’identification ou une clé SSH.",
-  "git_url_path_control": "Ce chemin contient un caractère de contrôle.",
-  "git_url_path_too_long": "Ce chemin est trop long.",
-  "git_url_relative_path": "Saisissez le chemin complet du dossier, et non un chemin relatif.",
   "git_url_space_or_control": "Cette adresse contient un espace ou un caractère de contrôle.",
   "git_url_ssh_form": "Une adresse SSH doit avoir la forme user@host:path.",
   "git_url_starts_dash": "Cette adresse ne peut pas commencer par un tiret.",
   "git_url_too_long": "Cette adresse est trop longue.",
-  "git_url_unrecognized": "Saisissez une adresse https:// ou ssh://, user@host:path, ou le chemin complet d’un dossier.",
   "git_url_use_scheme": "Utilisez une adresse https:// ou ssh://, ou user@host:path.",
   "gitactions_dirty_refusal": "Créez d’abord un commit de vos modifications. Ces fichiers ont des modifications qui ne font pas encore partie d’un commit :",
-  "gitactions_first_sync_refusal": "La première synchronisation n’a pas encore été faite.",
-  "gitactions_open_pull_request": "Ouvrir une demande d’extraction",
-  "gitactions_pull_busy": "Envoi vers le dépôt…",
-  "gitactions_reason_dirty": "Créez d’abord un commit de vos modifications.",
-  "gitactions_review_moved": "La branche de revue {review} sur origin contient des commits absents de cette copie. Supprimez-la sur origin ou fusionnez-la, puis réessayez.",
-  "gitactions_sync_choose": "Choisir où envoyer",
-  "gitactions_target_branch": "Envoie vers {branch}",
-  "gitactions_target_review": "Envoie vers la branche de revue {review}",
-  "gitactions_to_branch": "Vers {branch}",
-  "gitactions_to_review": "Vers une branche de revue",
-  "gitactivity_synced_heading": "Dernier commit synchronisé",
   "gitactivity_recent_heading": "Activité récente",
   "gitactivity_today": "Aujourd’hui",
   "gitactivity_yesterday": "Hier",
   "gitactivity_none": "Aucune opération n’a encore été effectuée.",
-  "gitactivity_stopped": "Arrêtée : des fichiers ont changé des deux côtés.",
   "gitactivity_outcome_ok": "Réussi",
-  "gitactivity_outcome_stopped": "À résoudre",
-  "gitactivity_outcome_failed": "Échec",
-  "gitactivity_outcome_refused": "Refusé",
-  "gitactivity_aborted": "La fusion a été annulée.",
-  "gitactivity_pushed_review": "Envoyé au dépôt : la branche de revue a été envoyée.",
-  "gitactivity_pushed": "Envoyé au dépôt : la branche a été envoyée.",
-  "gitactivity_committed": "Le commit de fusion a été créé.",
-  "gitactivity_connected": "Le dépôt a été connecté.",
   "gitactivity_view_history": "Voir l’historique du projet",
-  "gitactivity_label_aborted": "Fusion annulée",
-  "gitactivity_label_connect_failed": "La connexion a échoué",
-  "gitactivity_label_connected": "Dépôt connecté",
-  "gitactivity_label_failed": "Échoué",
-  "gitactivity_label_first_sync": "Synchronisation initiale",
-  "gitactivity_label_first_sync_failed": "La synchronisation initiale a échoué",
-  "gitactivity_label_pull_failed": "L’obtention a échoué",
   "gitactivity_label_pulled": "Obtenu du dépôt",
   "gitactivity_label_pulled_files": [
     {
@@ -1294,7 +1261,6 @@
       }
     }
   ],
-  "gitactivity_label_push_failed": "L’envoi a échoué",
   "gitactivity_label_pushed": "Envoyé au dépôt",
   "gitactivity_label_pushed_files": [
     {
@@ -1311,208 +1277,10 @@
       }
     }
   ],
-  "gitactivity_label_pushed_review": "Envoyé à une branche de révision",
-  "gitactivity_label_resolved": "Conflits résolus",
-  "gitactivity_label_stopped": "Arrêtée à cause de conflits",
-  "gitactivity_label_synced": "Synchronisé avec origin",
-  "gitactivity_technical_details": "Détails techniques",
-  "gitrepository_repository": "Dépôt",
-  "gitrepository_branch_local": "Cette branche doit rester active.",
   "gitrepository_branch_url": "Pour utiliser une autre branche, choisissez Changer de branche en bas de l’onglet Synchronisation.",
-  "gitrepository_missing_help": "Remettez le dossier là où il était et actualisez, ou déconnectez-le et connectez son nouvel emplacement.",
-  "gitconflicts_abort": "Annuler la fusion",
-  "gitconflicts_abort_origin": "La branche revient à son état d’avant la fusion avec origin. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_project": "La branche revient à son état d’avant la fusion des versions du projet. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_other": "La branche revient à son état d’avant le début de cette fusion. Les choix faits sur les fichiers sont perdus.",
-  "gitconflicts_abort_title": "Annuler la fusion?",
-  "gitconflicts_aborting": "Annulation…",
-  "gitconflicts_branch": "Branche",
-  "gitconflicts_incoming": "Entrant",
-  "gitconflicts_lead": "Ouvrez un fichier pour le résoudre.",
-  "gitconflicts_heading": "Modifications en conflit",
-  "gitconflicts_resolve_row": "Résoudre",
-  "gitconflicts_remaining": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier restant",
-        "countPlural=*": "{count} fichiers restants"
-      }
-    }
-  ],
-  "gitfirstsync_blocked": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier reste dans le dépôt (non envoyé)",
-        "countPlural=*": "{count} fichiers restent dans le dépôt (non envoyés)"
-      }
-    }
-  ],
-  "gitfirstsync_branch": "Branche",
-  "gitfirstsync_busy": "Synchronisation…",
-  "gitfirstsync_check_again": "Vérifier à nouveau",
-  "gitfirstsync_checking": "Comparaison du dépôt avec le projet…",
-  "gitfirstsync_choose": "En cas de différence",
-  "gitfirstsync_confirm": "Faire la première synchronisation",
-  "gitfirstsync_different": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère : votre choix ci-dessous décide",
-        "countPlural=*": "{count} fichiers diffèrent : votre choix ci-dessous décide"
-      }
-    }
-  ],
-  "gitfirstsync_equal": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier est identique",
-        "countPlural=*": "{count} fichiers sont identiques"
-      }
-    }
-  ],
-  "gitfirstsync_excluded": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier reste dans le dépôt (exclu)",
-        "countPlural=*": "{count} fichiers restent dans le dépôt (exclus)"
-      }
-    }
-  ],
-  "gitfirstsync_finish": "Terminer la première synchronisation",
-  "gitfirstsync_finish_lead": "La première synchronisation n’a pas abouti. Vous pouvez la relancer pour envoyer le résultat au projet.",
-  "gitfirstsync_keep_merge": "Fusionner ligne par ligne",
-  "gitfirstsync_keep_merge_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Les lignes modifiées des deux côtés vous seront laissées à régler.",
-        "countPlural=*": "{count} fichiers diffèrent. Les lignes modifiées des deux côtés vous seront laissées à régler."
-      }
-    }
-  ],
-  "gitfirstsync_keep_project": "Pour les fichiers des deux côtés : garder celle du projet",
-  "gitfirstsync_keep_project_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Ce sont les lignes du projet qui l’emportent.",
-        "countPlural=*": "{count} fichiers diffèrent. Ce sont les lignes du projet qui l’emportent."
-      }
-    }
-  ],
-  "gitfirstsync_keep_repository": "Pour les fichiers des deux côtés : garder celle du dépôt",
-  "gitfirstsync_keep_repository_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier diffère. Ce sont les lignes du dépôt qui l’emportent.",
-        "countPlural=*": "{count} fichiers diffèrent. Ce sont les lignes du dépôt qui l’emportent."
-      }
-    }
-  ],
-  "gitfirstsync_lead": "Première synchronisation : un fichier présent d’un seul côté est copié de l’autre. Rien n’est supprimé.",
-  "gitfirstsync_local_branch": "Synchronise {branch}, la branche extraite dans ce dossier.",
-  "gitfirstsync_local_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier seulement dans le dépôt : ajouté au projet",
-        "countPlural=*": "{count} fichiers seulement dans le dépôt : ajoutés au projet"
-      }
-    }
-  ],
-  "gitfirstsync_project_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier seulement dans le projet : ajouté au dépôt",
-        "countPlural=*": "{count} fichiers seulement dans le projet : ajoutés au dépôt"
-      }
-    }
-  ],
-  "gitfirstsync_unread": "La comparaison a échoué. Vérifiez à nouveau, ou consultez l’erreur ci-dessous.",
   "gitlist_added": "Ajouté",
   "gitlist_deleted": "Supprimé",
   "gitlist_modified": "Modifié",
-  "gitlist_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} commit de plus non affiché",
-        "countPlural=*": "{count} commits de plus non affichés"
-      }
-    }
-  ],
   "gitlist_renamed": "Renommé",
   "gitlist_open_changes": "Afficher les modifications de {path}",
   "gitlist_show_more": [
@@ -1531,30 +1299,6 @@
     }
   ],
   "gitpreview_author": "Attribué à {author}",
-  "gitconflictworkspace_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflit restant",
-        "countPlural=*": "{count} conflits restants"
-      }
-    }
-  ],
-  "gitconflictworkspace_editor_label": "Conflits de fusion dans {path}",
-  "gitconflictworkspace_none": "Aucun conflit restant. Enregistrez pour terminer ce fichier.",
-  "gitconflictworkspace_use_both": "Garder les deux",
-  "gitconflictworkspace_use_side": "Utiliser {label}",
-  "gitconflictworkspace_side_project": "la version du projet",
-  "gitconflictworkspace_side_repository": "la version du dépôt",
-  "gitfileworkspace_says_incoming": "{path} : ce que le projet recevrait",
-  "gitfileworkspace_says_outgoing": "{path} : ce que le dépôt recevrait",
-  "gitfileworkspace_project": "La version du projet",
   "gitfileworkspace_repository": "La version du dépôt",
   "gitfileworkspace_too_large": "Ce fichier est trop volumineux pour être affiché.",
   "gitfileworkspace_binary": "Ce fichier n'est pas du texte, ses modifications ne peuvent donc pas être affichées.",
@@ -1562,136 +1306,19 @@
   "gitfileworkspace_removed": "Ce fichier serait supprimé.",
   "gitfileworkspace_editor_failed": "Les modifications n'ont pas pu être affichées. Vérifiez votre connexion et réessayez.",
   "gitfileworkspace_same": "Les deux versions sont identiques.",
-  "gitsigninhelp_copy_command": "Copier {command}",
-  "gitsigninhelp_dismiss": "Ignorer",
-  "gitsigninhelp_read_more": "En savoir plus",
-  "gitstatus_checking": "Vérification…",
-  "gitstatus_local_changes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} fichier a des modifications qui ne font pas encore partie d’un commit. Créez un commit avant d’obtenir ou d’envoyer des modifications.",
-        "countPlural=*": "{count} fichiers ont des modifications qui ne font pas encore partie d’un commit. Créez un commit avant d’obtenir ou d’envoyer des modifications."
-      }
-    }
-  ],
-  "gitstatus_no_upstream": "Origin : la branche ne suit pas encore de branche distante",
-  "gitstatus_refresh": "Vérifier à nouveau",
-  "gitsync_up_to_date": "À jour",
-  "gitsync_delete_project": "Supprimer les fichiers du projet ?",
   "gitsync_delete_repository": "Supprimer les fichiers du dépôt ?",
-  "gitsync_review_changed": "La comparaison a changé. Consultez les dernières modifications avant de synchroniser.",
-  "gitsync_pull": "Obtenir",
-  "gitsync_pull_first": "Envoyer d’abord au dépôt",
-  "gitsync_uncompared": "Obtenir reste désactivé tant que ces fichiers n’ont pas été comparés avec le projet. Envoyez d’abord : cela fusionne les modifications du projet dans le dépôt.",
-  "gitsync_pull_tip": "Depuis {repository} ({branch}) vers ce projet",
-  "gitsync_push_tip": "De ce projet vers {repository} ({branch})",
-  "gitsync_push_review_tip": "De ce projet vers la branche de revue {review} de {repository}",
-  "gitsync_push": "Envoyer",
-  "gitsync_checking_changes": "Vérification des modifications…",
-  "gitsync_check_needed": "Vérifiez à nouveau pour voir ce qui serait transféré.",
-  "gitsync_name_needed": "Saisissez un nom de version pour envoyer ces fichiers.",
-  "gitsync_nothing_to_move": "Aucune modification entrante ni sortante.",
-  "gitsync_versions_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Versions du projet ({count})",
-        "countPlural=*": "Versions du projet ({count})"
-      }
-    }
-  ],
-  "gitsteps_heading": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "Commandes ({count})",
-        "countPlural=*": "Commandes ({count})"
-      }
-    }
-  ],
-  "gitweb_a_file": "un fichier",
-  "gitweb_action_pull": "l’envoi vers le dépôt",
-  "gitweb_action_push": "l’obtention depuis le dépôt",
-  "gitweb_activity_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} commit de plus",
-        "countPlural=*": "{count} commits de plus"
-      }
-    }
-  ],
-  "gitweb_activity_untitled": "Modifications d’un dépôt",
-  "gitweb_browse": "Parcourir…",
-  "gitweb_changed_files": "Le projet a modifié ces fichiers depuis la dernière lecture du dépôt :",
-  "gitweb_conflict_files": "Fichiers modifiés des deux côtés",
   "gitweb_connect": "Connecter",
-  "gitweb_connect_title": "Connecter un dépôt",
   "gitweb_repository_label": "Dépôt",
-  "gitweb_address_placeholder": "URL ou chemin local",
   "gitweb_disconnect": "Déconnecter",
-  "gitweb_disconnect_local_body": "LibrePaper cessera de connecter ce projet à ce dossier. Le dossier, son dépôt et le projet restent tels qu’ils sont.",
-  "gitweb_disconnect_remote_body": "LibrePaper cessera de connecter ce projet au dépôt et mettra à la corbeille sa copie du dépôt sur cet ordinateur. Ce que vous n’avez pas envoyé au dépôt ne se trouve que dans cette copie. Le dépôt et le projet restent tels qu’ils sont.",
   "gitweb_disconnect_repository": "Déconnecter le dépôt…",
   "gitweb_disconnect_title": "Déconnecter le dépôt Git?",
-  "gitweb_disconnect_unlink": "Supprimer aussi le lien du dépôt",
-  "gitweb_folder_gone": "Le dossier du dépôt a disparu.",
-  "gitweb_git_documentation": "Documentation de Git",
-  "gitweb_interrupted_wait": "L’obtention et l’envoi attendent que tout soit réglé.",
-  "gitweb_last_activity": "Dernière activité",
   "gitweb_last_synced": "Dernière synchronisation {when}",
-  "gitweb_linked_lead": "Ce dépôt est déjà lié à un autre projet LibrePaper :",
-  "gitweb_open_desktop": "Pour envoyer et obtenir des modifications avec git, ouvrez ce projet dans l’application de bureau LibrePaper.",
-  "gitweb_open_host": "Ouvrir chez l’hébergeur",
-  "gitweb_push_problem": "La dernière modification envoyée depuis un dépôt n’a pas pu être lue.",
-  "gitweb_refresh_checked": "Vérifier à nouveau (dernière vérification {when})",
-  "gitweb_retry_busy": "Nouvelle tentative…",
-  "gitweb_retry_transfer": "Réessayer le transfert interrompu",
-  "gitweb_reveal": "Afficher le dossier",
-  "gitweb_sign_in_busy": "Connexion…",
-  "gitweb_signin_lead": "Connectez-vous à LibrePaper pour utiliser Git avec ce projet.",
-  "gitweb_status_missing": "Dossier introuvable",
-  "gitweb_status_sign_in": "Connexion requise",
-  "gitweb_suggestion_refusal": "Une suggestion en attente dans {path} bloque {action}. Acceptez-la ou refusez-la, puis réessayez.",
-  "gitweb_summary_failed": "Le transfert a échoué",
-  "gitweb_summary_first_sync_failed": "La première synchronisation a échoué",
-  "gitweb_summary_get_failed": "L’envoi vers le dépôt a échoué",
-  "gitweb_summary_send_failed": "L’obtention depuis le dépôt a échoué",
   "gitweb_switch_menu": "Changer de branche…",
   "gitweb_switch_title": "Changer de branche",
   "gitweb_switch_body": "Le projet est ensuite comparé à la branche choisie. Rien n’est obtenu ni envoyé tant que vous ne le faites pas.",
   "gitweb_switch_label": "Branche",
   "gitweb_switch_confirm": "Changer",
   "gitweb_tab_sync": "Synchronisation",
-  "gitweb_unlink_body": "LibrePaper supprimera le lien de l’autre projet dans ce dépôt (ses références refs/librepaper/) et reliera le dépôt à ce projet. L’autre projet et vos fichiers restent tels quels.",
-  "gitweb_unlink_connect": "Délier et connecter ici",
-  "gitweb_unlink_title": "Délier et connecter ici?",
-  "gitweb_view_history": "Voir l’historique",
   "history_all_short": "Tout",
   "history_authors": "Auteurs",
   "history_authors_agent": "Agent : {name}",
@@ -2883,8 +2510,6 @@
   "readerb_edit_find": "Rechercher…",
   "readerb_edit_replace": "Remplacer…",
   "readerb_edits_unsaved": "Vos dernières modifications n’ont pas encore atteint le serveur. Réessayez une fois qu’elles sont enregistrées.",
-  "readerb_git_merging": "Git : une fusion est en cours",
-  "readerb_git_says": "Git : {incoming} à obtenir, {outgoing} à envoyer",
   "readerb_preparing_export": "Préparation du {format}.",
   "readerb_quit_failed": "L’application de bureau n’a pas pu se fermer.",
   "readerb_run_failed": "L’exécution a échoué. Consultez le journal dans Diagnostics.",
@@ -3285,21 +2910,6 @@
   "sidebar_sections": "{label} : sections",
   "sidebar_toggle_section": "Afficher ou masquer la section",
   "sidebar_workspace_controls": "Commandes de l’espace de travail",
-  "sign_in_help_github_install": "Installez GitHub CLI.",
-  "sign_in_help_github_login": "Connectez-vous une fois dans un terminal.",
-  "sign_in_help_github_setup": "Laissez Git utiliser cette connexion.",
-  "sign_in_help_github_title": "Git n’a pas pu se connecter à github.com.",
-  "sign_in_help_https_title": "Git n’a pas pu se connecter à {host}.",
-  "sign_in_help_linux_install": "Installez Git Credential Manager, qui conserve les connexions dans le trousseau du système.",
-  "sign_in_help_mac_keychain": "Enregistrez les identifiants dans le trousseau macOS.",
-  "sign_in_help_retry": "Puis réessayez.",
-  "sign_in_help_setup_remote": "Configurez un assistant d’identification ou une clé SSH pour ce dépôt distant, puis réessayez.",
-  "sign_in_help_ssh_add": "Ajoutez votre clé SSH à l’agent.",
-  "sign_in_help_ssh_check": "Vérifiez que {host} accepte la clé. Répondez « yes » si SSH demande de faire confiance à l’hôte.",
-  "sign_in_help_ssh_title": "Git n’a pas pu se connecter à {host} par SSH.",
-  "sign_in_help_title_remote": "Git n’a pas pu se connecter au dépôt distant.",
-  "sign_in_help_token_signin": "Connectez-vous une fois depuis un terminal. Utilisez un jeton d’accès de {host} comme mot de passe.",
-  "sign_in_help_windows_signin": "Git pour Windows inclut Git Credential Manager. Connectez-vous une fois depuis un terminal.",
   "signin_app_did_not_open": "Si LibrePaper ne s’est pas ouvert, copiez ce code et collez-le dans l’application :",
   "signin_app_link": "l’application de bureau",
   "signin_backups_link": "sauvegardes locales automatiques",
@@ -3512,14 +3122,6 @@
   "wait_stage_packages": "Récupération des paquets LaTeX",
   "wait_stage_preparing": "Préparation de l’aperçu",
   "web_connection_code_not_approved": "Le code n’a pas été approuvé à temps. Connectez-vous de nouveau pour en obtenir un nouveau.",
-  "web_connection_desktop_read_failed": "L’application de bureau n’a pas pu lire la connexion.",
-  "web_connection_first_sync_done": "La première synchronisation est terminée. Le projet et la branche concordent désormais.",
-  "web_connection_interrupted_default": "Un envoi précédent au projet a été interrompu avant que son résultat soit connu.",
-  "web_connection_origin_pushed": "Synchronisé avec origin : la branche a été envoyée.",
-  "web_connection_origin_review_pushed": "Synchronisé avec origin : la branche de revue a été envoyée.",
-  "web_connection_origin_up_to_date": "Synchronisé avec origin : rien de nouveau à envoyer.",
-  "web_connection_pulled_project_fast_forward": "Envoi au dépôt : la branche a avancé jusqu’à la dernière version du projet.",
-  "web_connection_pulled_project_merged": "Envoi au dépôt : les versions du projet ont été fusionnées dans la branche.",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3535,10 +3137,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Le projet est déjà à jour par rapport au dépôt.",
-  "web_connection_repository_up_to_date": "Le dépôt est à jour.",
   "web_connection_sign_in_again": "Connectez-vous pour continuer.",
-  "web_git_history_unreadable": "L’historique n’a pas pu être lu.",
   "widgets_click_edit_caption_source": "Cliquez pour modifier la source de la légende",
   "widgets_edit_caption": "Modifier la légende",
   "widgets_edit_subcaption": "Modifier la sous-légende",
@@ -3692,27 +3291,6 @@
   "desktop_step_cell_labeled": "Cellule {done} sur {total} : {label}",
   "desktop_step_percent": "{percent} % effectué",
   "desktop_step_percent_labeled": "{percent} % effectué : {label}",
-  "gitconflicts_title_both": "Le projet et le dépôt ont modifié les mêmes lignes.",
-  "gitconflicts_title_other": "Une fusion dans {branch} est en cours",
-  "gitconflicts_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} conflit",
-        "countPlural=*": "{count} conflits"
-      }
-    }
-  ],
-  "gitconflicts_commit": "Créer le commit de fusion",
-  "gitconflicts_committing": "Création du commit…",
-  "gitconflicts_settled_both": "Tous les fichiers sont réglés.",
-  "gitconflicts_settled_other": "Tous les conflits sont résolus. Créez le commit de fusion pour terminer.",
   "pm_prototype": "Prototype local",
   "pm_open": "Ouvrir un fichier",
   "pm_download": "Télécharger la source",
@@ -3949,6 +3527,7 @@
   "sync_empty_target": "Dropbox n’affiche aucun fichier dans ce dossier. Vérifiez qu’il s’agit du bon dossier.",
   "sync_manual": "Rien ne sera déplacé avant que vous cliquiez sur Récupérer ou Envoyer.",
   "sync_with": "Synchroniser avec",
+  "sync_desktop_only": "D’autres options de synchronisation sont disponibles dans l’application de bureau",
   "sync_pull_count": [
     {
       "declarations": [

@@ -1230,54 +1230,21 @@
   "generalsettings_theme_light": "浅色",
   "generalsettings_theme_system": "跟随系统",
   "git_url_empty": "请输入地址。",
-  "git_url_empty_input": "请输入仓库地址或文件夹路径。",
-  "git_url_file_scheme": "请输入不带 file:// 的文件夹路径。",
   "git_url_invalid": "该地址无效。",
   "git_url_no_host": "该地址没有可用的主机。",
   "git_url_password": "该地址包含密码。请改用凭据助手或 SSH 密钥。",
-  "git_url_path_control": "该路径包含控制字符。",
-  "git_url_path_too_long": "该路径太长。",
-  "git_url_relative_path": "请输入文件夹的完整路径，而不是相对路径。",
   "git_url_space_or_control": "该地址包含空格或控制字符。",
   "git_url_ssh_form": "SSH 地址的格式应为 user@host:path。",
   "git_url_starts_dash": "地址不能以连字符开头。",
   "git_url_too_long": "该地址太长。",
-  "git_url_unrecognized": "请输入 https:// 或 ssh:// 地址、user@host:path，或文件夹的完整路径。",
   "git_url_use_scheme": "请使用 https:// 或 ssh:// 地址，或 user@host:path。",
   "gitactions_dirty_refusal": "请先创建 commit。以下文件有未提交的更改：",
-  "gitactions_first_sync_refusal": "尚未完成首次同步。",
-  "gitactions_open_pull_request": "打开 pull request",
-  "gitactions_pull_busy": "正在 push 到仓库…",
-  "gitactions_reason_dirty": "请先创建 commit。",
-  "gitactions_review_moved": "origin 上的审阅分支 {review} 包含此副本没有的 commit。请在 origin 上删除它或将其合并，然后重试。",
-  "gitactions_sync_choose": "选择推送位置",
-  "gitactions_target_branch": "推送到 {branch}",
-  "gitactions_target_review": "推送到审阅分支 {review}",
-  "gitactions_to_branch": "到 {branch}",
-  "gitactions_to_review": "到审阅分支",
-  "gitactivity_synced_heading": "上次同步的 commit",
   "gitactivity_recent_heading": "最近活动",
   "gitactivity_today": "今天",
   "gitactivity_yesterday": "昨天",
   "gitactivity_none": "尚未运行任何操作。",
-  "gitactivity_stopped": "因两侧都有文件被修改而停止。",
   "gitactivity_outcome_ok": "成功",
-  "gitactivity_outcome_stopped": "需要处理",
-  "gitactivity_outcome_failed": "失败",
-  "gitactivity_outcome_refused": "已拒绝",
-  "gitactivity_aborted": "合并已中止。",
-  "gitactivity_pushed_review": "已推送到仓库：审阅分支已 push。",
-  "gitactivity_pushed": "已推送到仓库：分支已 push。",
-  "gitactivity_committed": "合并已创建 commit。",
-  "gitactivity_connected": "仓库已关联。",
   "gitactivity_view_history": "查看项目历史记录",
-  "gitactivity_label_aborted": "已取消合并",
-  "gitactivity_label_connect_failed": "连接失败",
-  "gitactivity_label_connected": "已关联仓库",
-  "gitactivity_label_failed": "失败",
-  "gitactivity_label_first_sync": "首次同步",
-  "gitactivity_label_first_sync_failed": "首次同步失败",
-  "gitactivity_label_pull_failed": "pull 失败",
   "gitactivity_label_pulled": "已从仓库 pull",
   "gitactivity_label_pulled_files": [
     {
@@ -1294,7 +1261,6 @@
       }
     }
   ],
-  "gitactivity_label_push_failed": "push 失败",
   "gitactivity_label_pushed": "已推送到仓库",
   "gitactivity_label_pushed_files": [
     {
@@ -1311,208 +1277,10 @@
       }
     }
   ],
-  "gitactivity_label_pushed_review": "已推送到审阅分支",
-  "gitactivity_label_resolved": "冲突已解决",
-  "gitactivity_label_stopped": "因冲突而停止",
-  "gitactivity_label_synced": "已与 origin 同步",
-  "gitactivity_technical_details": "技术细节",
-  "gitrepository_repository": "仓库",
-  "gitrepository_branch_local": "此分支必须保持检出状态。",
   "gitrepository_branch_url": "要使用其他分支，请在“同步”标签页底部选择“切换分支”。",
-  "gitrepository_missing_help": "把文件夹放回原处后点击刷新，或断开连接后连接其新位置。",
-  "gitconflicts_abort": "中止合并",
-  "gitconflicts_abort_origin": "分支将恢复到合并 origin 之前的状态。你对文件做出的选择将丢失。",
-  "gitconflicts_abort_project": "分支将恢复到合并项目版本之前的状态。你对文件做出的选择将丢失。",
-  "gitconflicts_abort_other": "分支将恢复到本次合并开始之前的状态。你对文件做出的选择将丢失。",
-  "gitconflicts_abort_title": "中止合并？",
-  "gitconflicts_aborting": "正在中止…",
-  "gitconflicts_branch": "分支",
-  "gitconflicts_incoming": "传入",
-  "gitconflicts_lead": "打开文件以解决冲突。",
-  "gitconflicts_heading": "冲突的更改",
-  "gitconflicts_resolve_row": "解决",
-  "gitconflicts_remaining": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "还剩 {count} 个文件",
-        "countPlural=*": "还剩 {count} 个文件"
-      }
-    }
-  ],
-  "gitfirstsync_blocked": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件留在仓库中（不发送）",
-        "countPlural=*": "{count} 个文件留在仓库中（不发送）"
-      }
-    }
-  ],
-  "gitfirstsync_branch": "分支",
-  "gitfirstsync_busy": "正在同步…",
-  "gitfirstsync_check_again": "再次检查",
-  "gitfirstsync_checking": "正在比较仓库与项目…",
-  "gitfirstsync_choose": "文件有差异时",
-  "gitfirstsync_confirm": "执行首次同步",
-  "gitfirstsync_different": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件有差异：由下方的选择决定",
-        "countPlural=*": "{count} 个文件有差异：由下方的选择决定"
-      }
-    }
-  ],
-  "gitfirstsync_equal": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件完全相同",
-        "countPlural=*": "{count} 个文件完全相同"
-      }
-    }
-  ],
-  "gitfirstsync_excluded": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件留在仓库中（已排除）",
-        "countPlural=*": "{count} 个文件留在仓库中（已排除）"
-      }
-    }
-  ],
-  "gitfirstsync_finish": "完成首次同步",
-  "gitfirstsync_finish_lead": "首次同步未能完成。可以再试一次，将结果发送到项目。",
-  "gitfirstsync_keep_merge": "逐行合并",
-  "gitfirstsync_keep_merge_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件有差异。两侧都改动过的行留给你处理。",
-        "countPlural=*": "{count} 个文件有差异。两侧都改动过的行留给你处理。"
-      }
-    }
-  ],
-  "gitfirstsync_keep_project": "对于两侧都有改动的文件：保留项目的版本",
-  "gitfirstsync_keep_project_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件有差异。其中项目的行优先。",
-        "countPlural=*": "{count} 个文件有差异。其中项目的行优先。"
-      }
-    }
-  ],
-  "gitfirstsync_keep_repository": "对于两侧都有改动的文件：保留仓库的版本",
-  "gitfirstsync_keep_repository_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件有差异。其中仓库的行优先。",
-        "countPlural=*": "{count} 个文件有差异。其中仓库的行优先。"
-      }
-    }
-  ],
-  "gitfirstsync_lead": "首次同步：只存在于一侧的文件会被复制到另一侧。不会删除任何内容。",
-  "gitfirstsync_local_branch": "同步 {branch}，即此文件夹中检出的分支。",
-  "gitfirstsync_local_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件只存在于仓库中：将添加到项目",
-        "countPlural=*": "{count} 个文件只存在于仓库中：将添加到项目"
-      }
-    }
-  ],
-  "gitfirstsync_project_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件只存在于项目中：将添加到仓库",
-        "countPlural=*": "{count} 个文件只存在于项目中：将添加到仓库"
-      }
-    }
-  ],
-  "gitfirstsync_unread": "比较失败。请重新检查，或查看下方的错误。",
   "gitlist_added": "已添加",
   "gitlist_deleted": "已删除",
   "gitlist_modified": "已修改",
-  "gitlist_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "另有 {count} 个 commit 未显示",
-        "countPlural=*": "另有 {count} 个 commit 未显示"
-      }
-    }
-  ],
   "gitlist_renamed": "已重命名",
   "gitlist_open_changes": "显示 {path} 的更改",
   "gitlist_show_more": [
@@ -1531,30 +1299,6 @@
     }
   ],
   "gitpreview_author": "归属于 {author}",
-  "gitconflictworkspace_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "还剩 {count} 个冲突",
-        "countPlural=*": "还剩 {count} 个冲突"
-      }
-    }
-  ],
-  "gitconflictworkspace_editor_label": "{path} 中的合并冲突",
-  "gitconflictworkspace_none": "冲突已全部解决。保存此文件即可完成。",
-  "gitconflictworkspace_use_both": "两者都保留",
-  "gitconflictworkspace_use_side": "使用 {label}",
-  "gitconflictworkspace_side_project": "项目的版本",
-  "gitconflictworkspace_side_repository": "仓库的版本",
-  "gitfileworkspace_says_incoming": "{path}：项目将会接收的内容",
-  "gitfileworkspace_says_outgoing": "{path}：仓库将会接收的内容",
-  "gitfileworkspace_project": "项目的版本",
   "gitfileworkspace_repository": "仓库的版本",
   "gitfileworkspace_too_large": "此文件太大，无法显示。",
   "gitfileworkspace_binary": "此文件不是文本，因此无法显示其更改。",
@@ -1562,136 +1306,19 @@
   "gitfileworkspace_removed": "此文件将被删除。",
   "gitfileworkspace_editor_failed": "无法显示这些更改。请检查网络连接后重试。",
   "gitfileworkspace_same": "两边内容相同。",
-  "gitsigninhelp_copy_command": "复制 {command}",
-  "gitsigninhelp_dismiss": "关闭",
-  "gitsigninhelp_read_more": "了解更多",
-  "gitstatus_checking": "正在检查…",
-  "gitstatus_local_changes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个文件有未提交的更改。请先创建 commit，再 pull 或 push。",
-        "countPlural=*": "{count} 个文件有未提交的更改。请先创建 commit，再 pull 或 push。"
-      }
-    }
-  ],
-  "gitstatus_no_upstream": "Origin：此分支尚无上游",
-  "gitstatus_refresh": "再次检查",
-  "gitsync_up_to_date": "已是最新",
-  "gitsync_delete_project": "从项目中删除文件？",
   "gitsync_delete_repository": "从仓库中删除文件？",
-  "gitsync_review_changed": "比较结果已更改。请先查看最新更改，再进行同步。",
-  "gitsync_pull": "pull",
-  "gitsync_pull_first": "请先 push 到仓库",
-  "gitsync_uncompared": "在这些文件与项目完成比较之前，无法 pull。请先 push：这会将项目的更改合并到仓库中。",
-  "gitsync_pull_tip": "从 {repository}（{branch}）到此项目",
-  "gitsync_push_tip": "从此项目到 {repository}（{branch}）",
-  "gitsync_push_review_tip": "从此项目到 {repository} 的审阅分支 {review}",
-  "gitsync_push": "push",
-  "gitsync_checking_changes": "正在检查更改…",
-  "gitsync_check_needed": "再次检查以查看将要移动的内容。",
-  "gitsync_name_needed": "请输入版本名称以发送这些文件。",
-  "gitsync_nothing_to_move": "没有待接收或待发送的更改。",
-  "gitsync_versions_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "项目版本（{count}）",
-        "countPlural=*": "项目版本（{count}）"
-      }
-    }
-  ],
-  "gitsteps_heading": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "命令（{count}）",
-        "countPlural=*": "命令（{count}）"
-      }
-    }
-  ],
-  "gitweb_a_file": "一个文件",
-  "gitweb_action_pull": "push 到仓库",
-  "gitweb_action_push": "从仓库 pull",
-  "gitweb_activity_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "另外 {count} 个 commit",
-        "countPlural=*": "另外 {count} 个 commit"
-      }
-    }
-  ],
-  "gitweb_activity_untitled": "来自仓库的修改",
-  "gitweb_browse": "浏览…",
-  "gitweb_changed_files": "自上次读取仓库以来，项目修改了这些文件：",
-  "gitweb_conflict_files": "两边都修改过的文件",
   "gitweb_connect": "连接",
-  "gitweb_connect_title": "连接仓库",
   "gitweb_repository_label": "仓库",
-  "gitweb_address_placeholder": "URL 或本地路径",
   "gitweb_disconnect": "断开连接",
-  "gitweb_disconnect_local_body": "LibrePaper 将停止把此项目连接到此文件夹。文件夹、其中的仓库和项目保持不变。",
-  "gitweb_disconnect_remote_body": "LibrePaper 将停止把此项目连接到该仓库，并把这台电脑上的仓库副本移到回收站。你尚未发送到仓库的内容只在该副本中。仓库和项目保持不变。",
   "gitweb_disconnect_repository": "断开仓库…",
   "gitweb_disconnect_title": "断开 Git 仓库连接？",
-  "gitweb_disconnect_unlink": "同时删除仓库中的关联",
-  "gitweb_folder_gone": "仓库文件夹已不存在。",
-  "gitweb_git_documentation": "Git 文档",
-  "gitweb_interrupted_wait": "pull 和 push 会等到问题处理完毕后再进行。",
-  "gitweb_last_activity": "最近活动",
   "gitweb_last_synced": "上次同步 {when}",
-  "gitweb_linked_lead": "此仓库已关联到另一个 LibrePaper 项目：",
-  "gitweb_open_desktop": "要用 git 发送和获取修改，请在 LibrePaper 桌面应用中打开此项目。",
-  "gitweb_open_host": "在托管网站上打开",
-  "gitweb_push_problem": "无法读取最近一次从仓库发送的修改。",
-  "gitweb_refresh_checked": "再次检查（上次检查 {when}）",
-  "gitweb_retry_busy": "正在重试…",
-  "gitweb_retry_transfer": "重试中断的传输",
-  "gitweb_reveal": "在文件夹中显示",
-  "gitweb_sign_in_busy": "正在登录…",
-  "gitweb_signin_lead": "登录 LibrePaper 后即可在此项目中使用 Git。",
-  "gitweb_status_missing": "文件夹缺失",
-  "gitweb_status_sign_in": "需要登录",
-  "gitweb_suggestion_refusal": "{path} 中有待处理的建议，导致无法{action}。请接受或拒绝该建议，然后重试。",
-  "gitweb_summary_failed": "传输失败",
-  "gitweb_summary_first_sync_failed": "首次同步失败",
-  "gitweb_summary_get_failed": "push 到仓库失败",
-  "gitweb_summary_send_failed": "从仓库 pull 失败",
   "gitweb_switch_menu": "切换分支…",
   "gitweb_switch_title": "切换分支",
   "gitweb_switch_body": "随后，项目会与您选择的分支进行比较。在您操作之前，不会 pull 或 push 任何内容。",
   "gitweb_switch_label": "分支",
   "gitweb_switch_confirm": "切换",
   "gitweb_tab_sync": "同步",
-  "gitweb_unlink_body": "LibrePaper 将删除此仓库中另一个项目的关联（其 refs/librepaper/ 引用），并将仓库连接到此项目。另一个项目和你的文件保持不变。",
-  "gitweb_unlink_connect": "取消关联并在此连接",
-  "gitweb_unlink_title": "取消关联并在此连接？",
-  "gitweb_view_history": "查看历史",
   "history_all_short": "全部",
   "history_authors": "作者",
   "history_authors_agent": "智能体：{name}",
@@ -2868,8 +2495,6 @@
   "readerb_edit_find": "查找…",
   "readerb_edit_replace": "替换…",
   "readerb_edits_unsaved": "你的最新编辑尚未到达服务器。请在保存后重试。",
-  "readerb_git_merging": "Git：合并正在进行中",
-  "readerb_git_says": "Git：{incoming} 个待 pull，{outgoing} 个待 push",
   "readerb_preparing_export": "正在准备 {format}。",
   "readerb_quit_failed": "桌面应用无法退出。",
   "readerb_run_failed": "运行失败。请在“诊断”中查看日志。",
@@ -3270,21 +2895,6 @@
   "sidebar_sections": "{label}章节",
   "sidebar_toggle_section": "展开或折叠章节",
   "sidebar_workspace_controls": "工作区控件",
-  "sign_in_help_github_install": "安装 GitHub CLI。",
-  "sign_in_help_github_login": "在终端中登录一次。",
-  "sign_in_help_github_setup": "让 Git 使用该登录信息。",
-  "sign_in_help_github_title": "Git 无法登录 github.com。",
-  "sign_in_help_https_title": "Git 无法登录 {host}。",
-  "sign_in_help_linux_install": "安装 Git Credential Manager，它会把登录信息存入系统密钥环。",
-  "sign_in_help_mac_keychain": "将凭据保存到 macOS 钥匙串。",
-  "sign_in_help_retry": "然后重试。",
-  "sign_in_help_setup_remote": "为此远程设置凭据助手或 SSH 密钥，然后重试。",
-  "sign_in_help_ssh_add": "将你的 SSH 密钥添加到 ssh-agent。",
-  "sign_in_help_ssh_check": "检查 {host} 是否接受该密钥。如果 SSH 询问是否信任该主机，请回答 yes。",
-  "sign_in_help_ssh_title": "Git 无法通过 SSH 登录 {host}。",
-  "sign_in_help_title_remote": "Git 无法登录远程仓库。",
-  "sign_in_help_token_signin": "在终端中登录一次，使用 {host} 的访问令牌作为密码。",
-  "sign_in_help_windows_signin": "Git for Windows 自带 Git Credential Manager。请在终端中登录一次。",
   "signin_app_did_not_open": "如果 LibrePaper 没有打开，请复制此代码并粘贴到应用中：",
   "signin_app_link": "桌面应用",
   "signin_backups_link": "自动本地备份",
@@ -3497,14 +3107,6 @@
   "wait_stage_packages": "正在获取 LaTeX 宏包",
   "wait_stage_preparing": "正在准备预览",
   "web_connection_code_not_approved": "代码未及时获得批准。请重新登录以获取新代码。",
-  "web_connection_desktop_read_failed": "桌面应用无法读取该连接。",
-  "web_connection_first_sync_done": "首次同步已完成。项目与分支现已一致。",
-  "web_connection_interrupted_default": "此前向项目的一次发送在结果确认前被中断。",
-  "web_connection_origin_pushed": "已与 origin 同步：分支已 push。",
-  "web_connection_origin_review_pushed": "已与 origin 同步：审阅分支已 push。",
-  "web_connection_origin_up_to_date": "已与 origin 同步：没有需要 push 的新内容。",
-  "web_connection_pulled_project_fast_forward": "已 push 到仓库：分支已快进到项目的最新版本。",
-  "web_connection_pulled_project_merged": "已 push 到仓库：项目的版本已合并到分支中。",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3520,10 +3122,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "项目已与仓库保持同步。",
-  "web_connection_repository_up_to_date": "仓库已是最新。",
   "web_connection_sign_in_again": "请登录以继续。",
-  "web_git_history_unreadable": "无法读取历史记录。",
   "widgets_click_edit_caption_source": "点击编辑图注源码",
   "widgets_edit_caption": "编辑图注",
   "widgets_edit_subcaption": "编辑子图注",
@@ -3677,27 +3276,6 @@
   "desktop_step_cell_labeled": "第 {done} 个单元格，共 {total} 个：{label}",
   "desktop_step_percent": "已完成 {percent}%",
   "desktop_step_percent_labeled": "已完成 {percent}%：{label}",
-  "gitconflicts_title_both": "项目和仓库修改了相同的行。",
-  "gitconflicts_title_other": "{branch} 中的合并正在进行",
-  "gitconflicts_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} 个冲突",
-        "countPlural=*": "{count} 个冲突"
-      }
-    }
-  ],
-  "gitconflicts_commit": "创建合并 commit",
-  "gitconflicts_committing": "正在创建 commit…",
-  "gitconflicts_settled_both": "所有文件都已解决。",
-  "gitconflicts_settled_other": "所有冲突已解决。创建合并 commit 即可完成。",
   "pm_prototype": "本地原型",
   "pm_open": "打开文件",
   "pm_download": "下载源文件",
@@ -3931,6 +3509,7 @@
   "sync_empty_target": "Dropbox 在此文件夹中未显示任何文件。请确认这是正确的文件夹。",
   "sync_manual": "点击拉取或推送之前不会移动任何内容。",
   "sync_with": "同步目标",
+  "sync_desktop_only": "其他同步选项可在桌面应用中使用",
   "sync_pull_count": [
     {
       "declarations": [

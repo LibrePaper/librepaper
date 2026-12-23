@@ -1,22 +1,13 @@
 <script>
-  // The History tab of the Git panel: every transfer on the connection, newest
-  // first, grouped by the local day they ran on, and at the end the last commit
-  // the project and the branch agree on, as one line. Each row reads as a past-tense
-  // label with its time. Rows start closed, except failed ones, which start open.
-  // A row opens to one sentence about what it did (or the error, if it failed),
-  // then the commands it ran under Technical details.
-  // The panel reads the log again whenever the connection changes.
+  // The History tab of the Sync panel: every transfer this browser ran with the
+  // target, newest first, grouped by the local day they ran on. Each row reads
+  // as a past-tense label with its time, and opens to what it did.
   import { day } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
-  import { presentGitActivity } from "../../../lib/reader/git-activity.js";
   import Icon from "../../Icon.svelte";
-  import GitSteps from "./GitSteps.svelte";
 
-  let { status, entries = [], now = Date.now(), onhistory = null } = $props();
-
-  const synced = $derived(status?.synced ?? null);
-  const web = $derived(status?.remote_web || "");
+  let { entries = [], now = Date.now(), onhistory = null } = $props();
 
   // A row's key is its time and action, plus how many earlier rows share both:
   // `at` is only to the second. Counted from the oldest, it stays the same when
@@ -34,18 +25,6 @@
   });
   const keyOf = (entry, index) => keys[index];
 
-  // Rows the person has opened or closed, by key. A row they have not touched
-  // starts open only if it failed, so a failure is seen without a click.
-  let toggled = $state.raw(new Map());
-  const isOpen = (entry, index, kind) => toggled.get(keyOf(entry, index)) ?? (kind === "failed" || kind === "refused");
-
-  function setOpen(key, open) {
-    if (toggled.get(key) === open) return;
-    const next = new Map(toggled);
-    next.set(key, open);
-    toggled = next;
-  }
-
   // The rows of each local day, newest day first. A day heading is the word
   // for today or yesterday, else the date as the reader's language writes it.
   const groups = $derived.by(() => {
@@ -62,82 +41,30 @@
         group = { key, label, items: [] };
         out.push(group);
       }
-      group.items.push({ entry, index, view: presentGitActivity(entry) });
+      group.items.push({ entry, index });
     });
     return out;
   });
 
-  function announcement({ outcome }) {
-    if (outcome.kind === "conflicts") return m.gitactivity_outcome_stopped();
-    if (outcome.kind === "refused") return m.gitactivity_outcome_refused();
-    if (outcome.kind === "failed") return m.gitactivity_outcome_failed();
-    if (outcome.kind !== "unclassified" || outcome.completedAction) return m.gitactivity_outcome_ok();
-    return "";
-  }
+  // An entry is a pull into the project or a push to the target.
+  const pulled = (entry) => entry.action === "to-project";
 
-  function label(action, { done, direction, files, icon, outcome }) {
-    if (!icon) return action;
-    if (outcome.kind === "conflicts") return m.gitactivity_label_stopped();
-    if (outcome.kind === "refused") return m.gitactivity_outcome_refused();
-    if (outcome.kind === "failed") {
-      if (direction === "to-repository") return m.gitactivity_label_push_failed();
-      if (direction === "to-project") return m.gitactivity_label_pull_failed();
-      if (action === "first-sync") return m.gitactivity_label_first_sync_failed();
-      if (action === "connect") return m.gitactivity_label_connect_failed();
-      return m.gitactivity_label_failed();
-    }
-    if (outcome.kind === "unchanged") return m.gitsync_up_to_date();
-    if (outcome.kind === "transferred") {
-      if (direction === "to-repository") {
-        if (done.target === "review" && done.pushed === "pushed") return m.gitactivity_label_pushed_review();
-        return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
-      }
-      return files ? m.gitactivity_label_pulled_files({ count: files }) : m.gitactivity_label_pulled();
-    }
-    if (outcome.kind === "unclassified" && !outcome.completedAction) {
-      if (direction === "to-repository") return m.gitsync_push();
-      if (direction === "to-project") return m.gitsync_pull();
-      return action;
-    }
-    if (action === "sync-origin") return m.gitactivity_label_synced();
-    if (action === "first-sync") return m.gitactivity_label_first_sync();
-    if (action === "connect") return m.gitactivity_label_connected();
-    if (action === "commit") return m.gitactivity_label_resolved();
-    if (action === "abort") return m.gitactivity_label_aborted();
-    return action;
+  function label(entry) {
+    const count = entry.summary?.files;
+    if (pulled(entry)) return count ? m.gitactivity_label_pulled_files({ count }) : m.gitactivity_label_pulled();
+    return count ? m.gitactivity_label_pushed_files({ count }) : m.gitactivity_label_pushed();
   }
 
   // The time alone within a day group, and the full date and time for its tip.
   const clock = (at) => new Intl.DateTimeFormat(locale(), { hour: "numeric", minute: "2-digit" }).format(new Date(at));
   const stamp = (at) => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 
-  // What a transfer did, in one sentence, from the small fields of its answer.
-  function sentence(entry, { done, direction, files, outcome }) {
+  // What a transfer did, in one sentence.
+  function sentence(entry) {
     if (entry.detail) return entry.detail;
-    if (outcome.kind === "conflicts") return m.gitactivity_stopped();
-    if (outcome.kind === "failed") return entry.error || m.gitweb_summary_failed();
-    if (outcome.kind === "refused") return entry.error || m.gitactivity_outcome_refused();
-    if (outcome.kind === "unclassified" && !outcome.completedAction) return entry.error || "";
-    if (direction === "to-repository") {
-      if (outcome.kind === "unchanged") return m.web_connection_repository_up_to_date();
-      if (done.pushed === "pushed") {
-        return done.target === "review" ? m.gitactivity_pushed_review() : m.gitactivity_pushed();
-      }
-      if (done.merged === "merged") return m.web_connection_pulled_project_merged();
-      if (done.merged === "fast-forward") return m.web_connection_pulled_project_fast_forward();
-      return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
-    }
-    if (direction === "to-project") {
-      if (outcome.kind === "unchanged") return m.web_connection_pushed_project_nothing();
-      return files ? m.web_connection_pushed_project_files({ count: files }) : m.gitactivity_label_pulled();
-    }
-    if (entry.action === "sync-origin") {
-      return done.pushed === "pushed" ? (done.compare_url ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed()) : m.web_connection_origin_up_to_date();
-    }
-    if (entry.action === "first-sync") return m.web_connection_first_sync_done();
-    if (entry.action === "abort") return m.gitactivity_aborted();
-    if (entry.action === "commit") return m.gitactivity_committed();
-    return m.gitactivity_connected();
+    const count = entry.summary?.files;
+    if (pulled(entry)) return count ? m.web_connection_pushed_project_files({ count }) : m.gitactivity_label_pulled();
+    return label(entry);
   }
 </script>
 
@@ -147,31 +74,18 @@
       {#each groups as group (group.key)}
         <h4 class="panel-meta git-day">{group.label}</h4>
         <ul class="git-entries">
-          {#each group.items as { entry, index, view } (keyOf(entry, index))}
-            {@const kind = view.outcome.kind}
-            {@const detail = sentence(entry, view)}
+          {#each group.items as { entry, index } (keyOf(entry, index))}
             <li>
-              <details class="git-entry" open={isOpen(entry, index, kind)} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
+              <details class="git-entry">
                 <summary>
                   <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-                  {#if kind === "failed" || kind === "conflicts" || kind === "refused"}
-                    <span class="git-flag" class:lp-text-error={kind === "failed"} class:lp-text-warning={kind !== "failed"} aria-hidden="true"><Icon name="triangle-alert" size={14} /></span>
-                  {/if}
-                  <span class="sr-only">{announcement(view)}</span>
-                  {#if view.icon}<span class="git-direction panel-meta" aria-hidden="true"><Icon name={view.icon} size={14} /></span>{/if}
-                  <span class="git-entry-name">{label(entry.action, view)}</span>
+                  <span class="sr-only">{m.gitactivity_outcome_ok()}</span>
+                  <span class="git-direction panel-meta" aria-hidden="true"><Icon name={pulled(entry) ? "arrow-down" : "arrow-up"} size={14} /></span>
+                  <span class="git-entry-name">{label(entry)}</span>
                   <span class="panel-meta git-entry-when" data-tip={stamp(entry.at)}>{clock(entry.at)}</span>
                 </summary>
                 <div class="git-entry-body">
-                  {#if detail}
-                    <p class:lp-text-error={kind === "failed"}>{detail}</p>
-                  {/if}
-                  {#if entry.steps?.length}
-                    <details class="git-tech">
-                      <summary class="panel-meta"><span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>{m.gitactivity_technical_details()}</summary>
-                      <GitSteps steps={entry.steps} plain />
-                    </details>
-                  {/if}
+                  <p>{sentence(entry)}</p>
                 </div>
               </details>
             </li>
@@ -183,18 +97,6 @@
     {/if}
   </section>
 
-  {#if synced}
-    <p class="panel-meta git-synced">
-      <span class="git-synced-label">{m.gitactivity_synced_heading()}</span>
-      {#if web}
-        <a class="git-sha" href="{web}/commit/{synced.commit}" target="_blank" rel="noopener noreferrer">{synced.short}</a>
-      {:else}
-        <span class="git-sha">{synced.short}</span>
-      {/if}
-      <span class="git-subject" data-tip-wait="long" data-tip={synced.subject}>{synced.subject}</span>
-    </p>
-  {/if}
-
   {#if onhistory}
     <div class="git-foot">
       <button type="button" class="git-action" onclick={onhistory}>{m.gitactivity_view_history()}</button>
@@ -204,10 +106,6 @@
 
 <style>
   .git-recent { margin-top: calc(var(--spacing) * 1); }
-  .git-synced { display: flex; align-items: baseline; gap: calc(var(--spacing) * 2); min-width: 0; margin: calc(var(--spacing) * 3) 0 0; }
-  .git-synced-label { flex: none; }
-  .git-sha { flex: none; font-family: var(--font-mono, monospace); }
-  .git-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-when { margin: calc(var(--spacing) * 1) 0 0; }
   .git-day { margin: calc(var(--spacing) * 3) 0 0; font-weight: 500; }
   .git-entries { margin: calc(var(--spacing) * 1) 0 0; padding: 0; list-style: none; }
@@ -216,18 +114,13 @@
   .git-chev { flex: none; display: inline-flex; transition: transform .15s; }
   @media (prefers-reduced-motion: reduce) { .git-chev { transition: none; } }
   details[open] > summary .git-chev { transform: rotate(90deg); }
-  .git-flag { flex: none; display: inline-flex; }
   .git-direction { flex: none; display: inline-flex; }
   .git-entry-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .git-entry-when { flex: none; font-variant-numeric: tabular-nums; }
   .git-entry-body { padding: 0 0 calc(var(--spacing) * 2) calc(var(--spacing) * 6); overflow-wrap: anywhere; }
   .git-entry-body p { margin: 0 0 calc(var(--spacing) * 1); }
-  .git-tech { margin-top: calc(var(--spacing) * 2); }
-  .git-tech summary { display: flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; list-style: none; color: var(--color-link); }
-  .git-tech summary::-webkit-details-marker { display: none; }
   .git-foot { margin-top: calc(var(--spacing) * 3); padding-top: calc(var(--spacing) * 3); border-top: 1px solid var(--color-divider); }
   .git-action { display: inline-flex; align-items: center; padding: .15rem .35rem; margin-inline-start: calc(var(--spacing) * -1.5); border: 0; border-radius: .25rem; background: none; color: var(--color-link); font: inherit; cursor: pointer; }
   .git-action:hover { background: var(--color-row-hover); }
-  a { color: var(--color-link); }
   @media (max-width: 767px) { .git-action { min-height: 2.75rem; } }
 </style>

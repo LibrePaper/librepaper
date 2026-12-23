@@ -380,7 +380,7 @@
   </Tabs.Content>
   <Tabs.Content value="history">
     <div class="sync-target-history">
-      <GitActivity status={null} entries={history} {now} {onhistory} />
+      <GitActivity entries={history} {now} {onhistory} />
     </div>
   </Tabs.Content>
   <Tabs.Content value="ignore">

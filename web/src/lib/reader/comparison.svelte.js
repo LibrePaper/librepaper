@@ -23,14 +23,12 @@ export function createComparison(save) {
   };
 }
 
-// Incoming/outgoing files and merge conflicts both occupy the source pane.
-// A conflict can replace a read-only file, and owns the pane until resolved.
+// A sync target's incoming or outgoing file occupies the source pane.
 /** @typedef {{ old?: string | null, new?: string | null, binary?: boolean, too_large?: boolean, problem?: string }} SyncFileDiff */
 /** @typedef {{ path: string, says: string, oldLabel: string, newLabel: string, read: () => Promise<SyncFileDiff>, valid: () => boolean }} SyncFile */
-/** @typedef {{ kind: "conflict", path: string } | ({ kind: "file" } & SyncFile)} GitWorkspace */
 /** @typedef {{ layout: string }} WorkspaceLayout */
 export function createGitWorkspace() {
-  /** @type {GitWorkspace | null} */
+  /** @type {SyncFile | null} */
   let current = $state.raw(null);
   let splitForGit = false;
 
@@ -42,24 +40,18 @@ export function createGitWorkspace() {
 
   return {
     get current() { return current; },
-    /** @param {GitWorkspace} next @param {WorkspaceLayout} arrangement @param {boolean} compact @param {() => void} closeComparison */
+    /** @param {SyncFile} next @param {WorkspaceLayout} arrangement @param {boolean} compact @param {() => void} closeComparison */
     open(next, arrangement, compact, closeComparison) {
-      if (current?.kind === "conflict" && next.kind === "file") return false;
-      if (current?.kind === "file" && next.kind === "conflict") {
-        current = null;
-        restoreLayout(arrangement, compact);
-      }
       closeComparison();
       current = next;
       if (!compact && arrangement.layout === "document") {
         splitForGit = true;
         arrangement.layout = "split";
       }
-      return true;
     },
-    /** @param {GitWorkspace["kind"]} kind @param {WorkspaceLayout} arrangement @param {boolean} compact */
-    close(kind, arrangement, compact) {
-      if (current?.kind !== kind) return false;
+    /** @param {WorkspaceLayout} arrangement @param {boolean} compact */
+    close(arrangement, compact) {
+      if (!current) return false;
       current = null;
       restoreLayout(arrangement, compact);
       return true;

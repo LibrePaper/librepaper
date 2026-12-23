@@ -1230,54 +1230,21 @@
   "generalsettings_theme_light": "ライト",
   "generalsettings_theme_system": "システム",
   "git_url_empty": "アドレスを入力してください。",
-  "git_url_empty_input": "リポジトリのURLまたはフォルダーのパスを入力してください。",
-  "git_url_file_scheme": "file://を除いて、フォルダーのパスを入力してください。",
   "git_url_invalid": "有効なアドレスではありません。",
   "git_url_no_host": "このアドレスには使用できるホストがありません。",
   "git_url_password": "このアドレスにはパスワードが含まれています。代わりに資格情報ヘルパーまたはSSHキーを使ってください。",
-  "git_url_path_control": "このパスには制御文字が含まれています。",
-  "git_url_path_too_long": "このパスは長すぎます。",
-  "git_url_relative_path": "相対パスではなく、フォルダーの完全なパスを入力してください。",
   "git_url_space_or_control": "このアドレスには空白または制御文字が含まれています。",
   "git_url_ssh_form": "SSHアドレスはuser@host:pathの形式にする必要があります。",
   "git_url_starts_dash": "アドレスの先頭にハイフンは使えません。",
   "git_url_too_long": "このアドレスは長すぎます。",
-  "git_url_unrecognized": "https://またはssh://のアドレス、user@host:path、またはフォルダーの完全なパスを入力してください。",
   "git_url_use_scheme": "https://またはssh://のアドレス、もしくはuser@host:pathを使ってください。",
   "gitactions_dirty_refusal": "先にコミットしてください。次のファイルに未コミットの変更があります：",
-  "gitactions_first_sync_refusal": "最初の同期がまだ行われていません。",
-  "gitactions_open_pull_request": "プルリクエストを開く",
-  "gitactions_pull_busy": "リポジトリにプッシュ中…",
-  "gitactions_reason_dirty": "先にコミットしてください。",
-  "gitactions_review_moved": "origin上のレビューブランチ{review}に、このコピーにないコミットがあります。originで削除するか、マージしてから、もう一度お試しください。",
-  "gitactions_sync_choose": "プッシュ先を選択",
-  "gitactions_target_branch": "{branch}にプッシュします",
-  "gitactions_target_review": "レビューブランチ{review}にプッシュします",
-  "gitactions_to_branch": "{branch}へ",
-  "gitactions_to_review": "レビューブランチへ",
-  "gitactivity_synced_heading": "最後に同期したコミット",
   "gitactivity_recent_heading": "最近のアクティビティ",
   "gitactivity_today": "今日",
   "gitactivity_yesterday": "昨日",
   "gitactivity_none": "まだ何も実行されていません。",
-  "gitactivity_stopped": "両側で変更されたファイルがあるため、停止しました。",
   "gitactivity_outcome_ok": "成功",
-  "gitactivity_outcome_stopped": "要解決",
-  "gitactivity_outcome_failed": "失敗",
-  "gitactivity_outcome_refused": "拒否",
-  "gitactivity_aborted": "マージは中止されました。",
-  "gitactivity_pushed_review": "リポジトリに送信しました。レビューブランチがプッシュされました。",
-  "gitactivity_pushed": "リポジトリに送信しました。ブランチがプッシュされました。",
-  "gitactivity_committed": "マージはコミットされました。",
-  "gitactivity_connected": "リポジトリが接続されました。",
   "gitactivity_view_history": "プロジェクトの履歴を表示",
-  "gitactivity_label_aborted": "マージを中止しました",
-  "gitactivity_label_connect_failed": "接続に失敗しました",
-  "gitactivity_label_connected": "リポジトリを接続しました",
-  "gitactivity_label_failed": "失敗しました",
-  "gitactivity_label_first_sync": "初回同期",
-  "gitactivity_label_first_sync_failed": "初回同期に失敗しました",
-  "gitactivity_label_pull_failed": "プルに失敗しました",
   "gitactivity_label_pulled": "リポジトリからプルしました",
   "gitactivity_label_pulled_files": [
     {
@@ -1294,7 +1261,6 @@
       }
     }
   ],
-  "gitactivity_label_push_failed": "プッシュに失敗しました",
   "gitactivity_label_pushed": "リポジトリにプッシュしました",
   "gitactivity_label_pushed_files": [
     {
@@ -1311,208 +1277,10 @@
       }
     }
   ],
-  "gitactivity_label_pushed_review": "レビュー用ブランチにプッシュしました",
-  "gitactivity_label_resolved": "競合を解決しました",
-  "gitactivity_label_stopped": "競合のため停止しました",
-  "gitactivity_label_synced": "originと同期しました",
-  "gitactivity_technical_details": "技術的な詳細",
-  "gitrepository_repository": "リポジトリ",
-  "gitrepository_branch_local": "このブランチはチェックアウトされたままにしてください。",
   "gitrepository_branch_url": "別のブランチを使うには、同期タブの下部にある「ブランチを切り替え」を選んでください。",
-  "gitrepository_missing_help": "フォルダーを元の場所に戻して更新するか、切断して新しい場所を接続してください。",
-  "gitconflicts_abort": "マージを中止",
-  "gitconflicts_abort_origin": "ブランチは、originがマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
-  "gitconflicts_abort_project": "ブランチは、プロジェクトの変更がマージされる前の状態に戻ります。ファイルで行った選択は失われます。",
-  "gitconflicts_abort_other": "ブランチは、このマージが始まる前の状態に戻ります。ファイルで行った選択は失われます。",
-  "gitconflicts_abort_title": "マージを中止しますか？",
-  "gitconflicts_aborting": "中止中…",
-  "gitconflicts_branch": "ブランチ",
-  "gitconflicts_incoming": "取り込み側",
-  "gitconflicts_lead": "ファイルを開いて解決します。",
-  "gitconflicts_heading": "競合する変更",
-  "gitconflicts_resolve_row": "解決",
-  "gitconflicts_remaining": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "残り{count}ファイル",
-        "countPlural=*": "残り{count}ファイル"
-      }
-    }
-  ],
-  "gitfirstsync_blocked": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルがリポジトリに残ります（送信されません）",
-        "countPlural=*": "{count}個のファイルがリポジトリに残ります（送信されません）"
-      }
-    }
-  ],
-  "gitfirstsync_branch": "ブランチ",
-  "gitfirstsync_busy": "同期中…",
-  "gitfirstsync_check_again": "再確認",
-  "gitfirstsync_checking": "リポジトリとプロジェクトを比較しています…",
-  "gitfirstsync_choose": "ファイルが異なる場合",
-  "gitfirstsync_confirm": "最初の同期を実行",
-  "gitfirstsync_different": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルが異なります。下の選択が適用されます。",
-        "countPlural=*": "{count}個のファイルが異なります。下の選択が適用されます。"
-      }
-    }
-  ],
-  "gitfirstsync_equal": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルは同一です。",
-        "countPlural=*": "{count}個のファイルは同一です。"
-      }
-    }
-  ],
-  "gitfirstsync_excluded": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルがリポジトリに残ります（除外）。",
-        "countPlural=*": "{count}個のファイルがリポジトリに残ります（除外）。"
-      }
-    }
-  ],
-  "gitfirstsync_finish": "最初の同期を完了",
-  "gitfirstsync_finish_lead": "最初の同期は完了しませんでした。もう一度試して、結果をプロジェクトに送信できます。",
-  "gitfirstsync_keep_merge": "行単位でマージ",
-  "gitfirstsync_keep_merge_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルが異なります。両側で変更された行は、あなたが解決するために残されます。",
-        "countPlural=*": "{count}個のファイルが異なります。両側で変更された行は、あなたが解決するために残されます。"
-      }
-    }
-  ],
-  "gitfirstsync_keep_project": "両側にあるファイルは、プロジェクトの変更を保持",
-  "gitfirstsync_keep_project_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルが異なります。それらのファイルでは、プロジェクトの行が優先されます。",
-        "countPlural=*": "{count}個のファイルが異なります。それらのファイルでは、プロジェクトの行が優先されます。"
-      }
-    }
-  ],
-  "gitfirstsync_keep_repository": "両側にあるファイルは、リポジトリの変更を保持",
-  "gitfirstsync_keep_repository_help": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルが異なります。それらのファイルでは、リポジトリの行が優先されます。",
-        "countPlural=*": "{count}個のファイルが異なります。それらのファイルでは、リポジトリの行が優先されます。"
-      }
-    }
-  ],
-  "gitfirstsync_lead": "初回同期：片側にだけあるファイルは、もう一方にコピーされます。何も削除されません。",
-  "gitfirstsync_local_branch": "{branch} を同期します。このフォルダーでチェックアウトしているブランチです。",
-  "gitfirstsync_local_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "リポジトリにのみある{count}個のファイル：プロジェクトに追加されます",
-        "countPlural=*": "リポジトリにのみある{count}個のファイル：プロジェクトに追加されます"
-      }
-    }
-  ],
-  "gitfirstsync_project_only": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "プロジェクトにのみある{count}個のファイル：リポジトリに追加されます",
-        "countPlural=*": "プロジェクトにのみある{count}個のファイル：リポジトリに追加されます"
-      }
-    }
-  ],
-  "gitfirstsync_unread": "比較に失敗しました。もう一度確認するか、下のエラーを確認してください。",
   "gitlist_added": "追加",
   "gitlist_deleted": "削除",
   "gitlist_modified": "変更",
-  "gitlist_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "さらに{count}件のコミットが表示されていません",
-        "countPlural=*": "さらに{count}件のコミットが表示されていません"
-      }
-    }
-  ],
   "gitlist_renamed": "名前の変更",
   "gitlist_open_changes": "{path} の変更を表示",
   "gitlist_show_more": [
@@ -1531,30 +1299,6 @@
     }
   ],
   "gitpreview_author": "作成者：{author}",
-  "gitconflictworkspace_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "残り{count}件の競合",
-        "countPlural=*": "残り{count}件の競合"
-      }
-    }
-  ],
-  "gitconflictworkspace_editor_label": "{path}のマージ競合",
-  "gitconflictworkspace_none": "競合は残っていません。このファイルを完了するには保存してください。",
-  "gitconflictworkspace_use_both": "両方を使う",
-  "gitconflictworkspace_use_side": "{label}を使う",
-  "gitconflictworkspace_side_project": "プロジェクトの版",
-  "gitconflictworkspace_side_repository": "リポジトリの版",
-  "gitfileworkspace_says_incoming": "{path}: プロジェクトが受け取る内容",
-  "gitfileworkspace_says_outgoing": "{path}: リポジトリが受け取る内容",
-  "gitfileworkspace_project": "プロジェクトの版",
   "gitfileworkspace_repository": "リポジトリの版",
   "gitfileworkspace_too_large": "このファイルは大きすぎて表示できません。",
   "gitfileworkspace_binary": "このファイルはテキストではないため、変更を表示できません。",
@@ -1562,136 +1306,19 @@
   "gitfileworkspace_removed": "このファイルは削除されます。",
   "gitfileworkspace_editor_failed": "変更を表示できませんでした。接続を確認して、もう一度お試しください。",
   "gitfileworkspace_same": "両方の内容は同じです。",
-  "gitsigninhelp_copy_command": "{command}をコピー",
-  "gitsigninhelp_dismiss": "閉じる",
-  "gitsigninhelp_read_more": "詳細を読む",
-  "gitstatus_checking": "確認中…",
-  "gitstatus_local_changes": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}個のファイルに未コミットの変更があります。プルまたはプッシュの前にコミットしてください。",
-        "countPlural=*": "{count}個のファイルに未コミットの変更があります。プルまたはプッシュの前にコミットしてください。"
-      }
-    }
-  ],
-  "gitstatus_no_upstream": "origin：このブランチにはまだアップストリームがありません",
-  "gitstatus_refresh": "再確認",
-  "gitsync_up_to_date": "最新です",
-  "gitsync_delete_project": "プロジェクトからファイルを削除しますか？",
   "gitsync_delete_repository": "リポジトリからファイルを削除しますか？",
-  "gitsync_review_changed": "比較結果が変わりました。同期する前に最新の変更を確認してください。",
-  "gitsync_pull": "プル",
-  "gitsync_pull_first": "先にリポジトリにプッシュしてください",
-  "gitsync_uncompared": "これらのファイルをプロジェクトと比較するまで、プルは使えません。先にプッシュしてください。プロジェクトの変更がリポジトリにマージされます。",
-  "gitsync_pull_tip": "{repository}（{branch}）からこのプロジェクトへ",
-  "gitsync_push_tip": "このプロジェクトから{repository}（{branch}）へ",
-  "gitsync_push_review_tip": "このプロジェクトから{repository}のレビューブランチ{review}へ",
-  "gitsync_push": "プッシュ",
-  "gitsync_checking_changes": "変更を確認中…",
-  "gitsync_check_needed": "もう一度確認して、移動される内容を確かめてください。",
-  "gitsync_name_needed": "これらのファイルを送信するにはバージョン名を入力してください。",
-  "gitsync_nothing_to_move": "受信・送信する変更はありません。",
-  "gitsync_versions_label": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "プロジェクトのバージョン（{count}）",
-        "countPlural=*": "プロジェクトのバージョン（{count}）"
-      }
-    }
-  ],
-  "gitsteps_heading": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "コマンド（{count}）",
-        "countPlural=*": "コマンド（{count}）"
-      }
-    }
-  ],
-  "gitweb_a_file": "ファイル",
-  "gitweb_action_pull": "リポジトリへのプッシュ中",
-  "gitweb_action_push": "リポジトリからのプル中",
-  "gitweb_activity_more_commits": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "さらに{count}件のコミット",
-        "countPlural=*": "さらに{count}件のコミット"
-      }
-    }
-  ],
-  "gitweb_activity_untitled": "リポジトリからの変更",
-  "gitweb_browse": "参照…",
-  "gitweb_changed_files": "リポジトリを最後に読み取った後に、プロジェクトで次のファイルが変更されました：",
-  "gitweb_conflict_files": "両方で変更されたファイル",
   "gitweb_connect": "接続",
-  "gitweb_connect_title": "リポジトリを接続",
   "gitweb_repository_label": "リポジトリ",
-  "gitweb_address_placeholder": "URL またはローカルのパス",
   "gitweb_disconnect": "接続を解除",
-  "gitweb_disconnect_local_body": "LibrePaperは、このプロジェクトとこのフォルダーの接続を解除します。フォルダー、そのリポジトリ、プロジェクトはそのまま残ります。",
-  "gitweb_disconnect_remote_body": "LibrePaperは、このプロジェクトとリポジトリの接続を解除し、このコンピューター上のリポジトリのコピーをごみ箱に移動します。リポジトリにまだ送信していない内容は、そのコピーにしかありません。リポジトリとプロジェクトはそのまま残ります。",
   "gitweb_disconnect_repository": "リポジトリの接続を解除…",
   "gitweb_disconnect_title": "Gitリポジトリの接続を解除しますか？",
-  "gitweb_disconnect_unlink": "リポジトリからもリンクを削除する",
-  "gitweb_folder_gone": "リポジトリのフォルダーが見つかりません。",
-  "gitweb_git_documentation": "Gitのドキュメント",
-  "gitweb_interrupted_wait": "プルとプッシュは、状態が落ち着くまで待機します。",
-  "gitweb_last_activity": "最近のアクティビティ",
   "gitweb_last_synced": "最終同期 {when}",
-  "gitweb_linked_lead": "このリポジトリは、すでに別のLibrePaperプロジェクトにリンクされています：",
-  "gitweb_open_desktop": "Gitで変更を送信・取得するには、このプロジェクトをLibrePaperデスクトップアプリで開いてください。",
-  "gitweb_open_host": "ホストで開く",
-  "gitweb_push_problem": "リポジトリから最後に送信された変更を読み取れませんでした。",
-  "gitweb_refresh_checked": "再確認（最終確認 {when}）",
-  "gitweb_retry_busy": "再試行中…",
-  "gitweb_retry_transfer": "中断した転送を再試行",
-  "gitweb_reveal": "フォルダーを表示",
-  "gitweb_sign_in_busy": "サインイン中…",
-  "gitweb_signin_lead": "このプロジェクトで Git を使うには、LibrePaper にサインインしてください。",
-  "gitweb_status_missing": "フォルダーが見つかりません",
-  "gitweb_status_sign_in": "サインインが必要です",
-  "gitweb_suggestion_refusal": "{path}に保留中の提案があるため、{action}ができません。承諾または却下してから、もう一度お試しください。",
-  "gitweb_summary_failed": "転送に失敗しました",
-  "gitweb_summary_first_sync_failed": "最初の同期を完了できませんでした",
-  "gitweb_summary_get_failed": "リポジトリへのプッシュができませんでした",
-  "gitweb_summary_send_failed": "リポジトリからのプルができませんでした",
   "gitweb_switch_menu": "ブランチを切り替え…",
   "gitweb_switch_title": "ブランチを切り替え",
   "gitweb_switch_body": "その後、プロジェクトは選んだブランチと比べられます。実行するまで、プルもプッシュもされません。",
   "gitweb_switch_label": "ブランチ",
   "gitweb_switch_confirm": "切り替え",
   "gitweb_tab_sync": "同期",
-  "gitweb_unlink_body": "LibrePaperは、このリポジトリから他のプロジェクトのリンク（refs/librepaper/の参照）を削除し、このリポジトリをこのプロジェクトに接続します。他のプロジェクトとお使いのファイルはそのまま残ります。",
-  "gitweb_unlink_connect": "リンクを解除してここに接続",
-  "gitweb_unlink_title": "リンクを解除してここに接続しますか？",
-  "gitweb_view_history": "履歴を表示",
   "history_all_short": "すべて",
   "history_authors": "作成者",
   "history_authors_agent": "エージェント：{name}",
@@ -2868,8 +2495,6 @@
   "readerb_edit_find": "検索…",
   "readerb_edit_replace": "置換…",
   "readerb_edits_unsaved": "最新の編集がまだサーバーに届いていません。保存されてからもう一度お試しください。",
-  "readerb_git_merging": "Git：マージが進行中です",
-  "readerb_git_says": "Git：プル待ち{incoming}件、プッシュ待ち{outgoing}件",
   "readerb_preparing_export": "{format}を準備中です。",
   "readerb_quit_failed": "デスクトップアプリを終了できませんでした。",
   "readerb_run_failed": "実行に失敗しました。診断のログを確認してください。",
@@ -3270,21 +2895,6 @@
   "sidebar_sections": "{label}のセクション",
   "sidebar_toggle_section": "セクションを切り替え",
   "sidebar_workspace_controls": "ワークスペースの操作",
-  "sign_in_help_github_install": "GitHub CLIをインストールします。",
-  "sign_in_help_github_login": "ターミナルで一度サインインします。",
-  "sign_in_help_github_setup": "そのサインインをGitで使えるようにします。",
-  "sign_in_help_github_title": "Gitがgithub.comにサインインできませんでした。",
-  "sign_in_help_https_title": "Gitが{host}にサインインできませんでした。",
-  "sign_in_help_linux_install": "システムのキーリングにサインイン情報を保存するGit Credential Managerをインストールします。",
-  "sign_in_help_mac_keychain": "認証情報をmacOSのキーチェーンに保存します。",
-  "sign_in_help_retry": "その後、もう一度お試しください。",
-  "sign_in_help_setup_remote": "このリモートに対してクレデンシャルヘルパーまたはSSHキーを設定してから、もう一度お試しください。",
-  "sign_in_help_ssh_add": "SSHキーをエージェントに追加します。",
-  "sign_in_help_ssh_check": "{host}がそのキーを受け付けることを確認します。SSHがホストを信頼するか尋ねてきたら、yesと答えます。",
-  "sign_in_help_ssh_title": "GitがSSHで{host}にサインインできませんでした。",
-  "sign_in_help_title_remote": "Gitがリモートにサインインできませんでした。",
-  "sign_in_help_token_signin": "ターミナルで一度サインインします。パスワードには{host}のアクセストークンを使います。",
-  "sign_in_help_windows_signin": "Git for WindowsにはGit Credential Managerが含まれています。ターミナルで一度サインインします。",
   "signin_app_did_not_open": "LibrePaperが開かない場合は、このコードをコピーしてアプリに貼り付けてください。",
   "signin_app_link": "デスクトップアプリ",
   "signin_backups_link": "自動ローカルバックアップ",
@@ -3497,14 +3107,6 @@
   "wait_stage_packages": "LaTeXパッケージを取得中",
   "wait_stage_preparing": "プレビューを準備中",
   "web_connection_code_not_approved": "コードが時間内に承認されませんでした。もう一度サインインして、新しいコードを取得してください。",
-  "web_connection_desktop_read_failed": "デスクトップアプリが接続を読み取れませんでした。",
-  "web_connection_first_sync_done": "最初の同期が完了しました。プロジェクトとブランチの内容が一致しています。",
-  "web_connection_interrupted_default": "以前のプロジェクトへの送信が、結果がわからないまま中断されました。",
-  "web_connection_origin_pushed": "originと同期しました：ブランチをプッシュしました。",
-  "web_connection_origin_review_pushed": "originと同期しました：レビューブランチをプッシュしました。",
-  "web_connection_origin_up_to_date": "originと同期しました：プッシュする新しい変更はありません。",
-  "web_connection_pulled_project_fast_forward": "リポジトリにプッシュしました：ブランチがプロジェクトの最新バージョンまで進みました。",
-  "web_connection_pulled_project_merged": "リポジトリにプッシュしました：プロジェクトの変更をブランチにマージしました。",
   "web_connection_pushed_project_files": [
     {
       "declarations": [
@@ -3520,10 +3122,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "プロジェクトはすでにリポジトリの最新状態と一致しています。",
-  "web_connection_repository_up_to_date": "リポジトリは最新です。",
   "web_connection_sign_in_again": "続行するにはサインインしてください。",
-  "web_git_history_unreadable": "履歴を読み込めませんでした。",
   "widgets_click_edit_caption_source": "クリックしてキャプションのソースを編集",
   "widgets_edit_caption": "キャプションを編集",
   "widgets_edit_subcaption": "サブキャプションを編集",
@@ -3677,27 +3276,6 @@
   "desktop_step_cell_labeled": "セル {done} / {total}: {label}",
   "desktop_step_percent": "{percent}% 完了",
   "desktop_step_percent_labeled": "{percent}% 完了: {label}",
-  "gitconflicts_title_both": "プロジェクトとリポジトリで同じ行が変更されました。",
-  "gitconflicts_title_other": "{branch}へのマージが進行中です",
-  "gitconflicts_count": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count}件の競合",
-        "countPlural=*": "{count}件の競合"
-      }
-    }
-  ],
-  "gitconflicts_commit": "マージをコミット",
-  "gitconflicts_committing": "コミット中…",
-  "gitconflicts_settled_both": "すべてのファイルが解決されました。",
-  "gitconflicts_settled_other": "すべての競合が解決されました。マージをコミットして完了してください。",
   "pm_prototype": "ローカルプロトタイプ",
   "pm_open": "ファイルを開く",
   "pm_download": "ソースをダウンロード",
@@ -3931,6 +3509,7 @@
   "sync_empty_target": "Dropboxにはこのフォルダ内のファイルが表示されていません。正しいフォルダか確認してください。",
   "sync_manual": "PullまたはPushをクリックするまで何も移動しません。",
   "sync_with": "同期先",
+  "sync_desktop_only": "その他の同期オプションはデスクトップアプリで利用できます",
   "sync_pull_count": [
     {
       "declarations": [
