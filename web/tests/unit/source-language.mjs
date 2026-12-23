@@ -25,8 +25,7 @@ assert.equal(codeLanguage(""), null);
 await Promise.all([codeLanguage("r").load(), codeLanguage("python").load()]);
 
 // A new state gets 20 ms to parse, which a slow machine can exceed. The clock
-// stands still here, so the parse always finishes.
-const now = Date.now;
+// stands still in this file, so every parse finishes.
 Date.now = () => 0;
 for (const [before, after] of [["notes.md", "draft.md"], ["paper.qmd", "draft.qmd"]]) {
   const language = new Compartment();
@@ -36,7 +35,6 @@ for (const [before, after] of [["notes.md", "draft.md"], ["paper.qmd", "draft.qm
   const updated = initial.update({ effects: language.reconfigure(sourceLanguage(after)) }).state;
   assert.strictEqual(syntaxTree(updated), tree, `${before} lost its parse tree during reconfiguration`);
 }
-Date.now = now;
 
 function highlighted(path, source, fallback = "") {
   const state = EditorState.create({ doc: source, extensions: sourceLanguage(path, fallback) });
