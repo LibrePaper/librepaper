@@ -1,0 +1,166 @@
+% A response to the editor and reviewers. Each comment is numbered by its
+% reviewer, so 1.2 is the second comment of Reviewer 1.
+%
+% Start each section with \reviewer{Name}{prefix}, where the prefix is E for
+% the editor and 1, 2, ... for reviewers. It resets the comment counter.
+%
+% Quote each comment in reviewercomment. Give it a label to refer to it:
+%   \begin{reviewercomment}[rc:1-2] ... \end{reviewercomment}
+% Then \ref{rc:1-2} prints 1.2. Put the reply below it in reply, and quote
+% new manuscript text in manuscriptquote, with its section and page.
+\documentclass[11pt]{scrartcl}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{1F4E79}
+
+% Comment counter, reset for each reviewer. The prefix is set by \reviewer.
+\newcommand{\reviewerprefix}{}
+\newcounter{revcomment}
+\renewcommand{\therevcomment}{\reviewerprefix.\arabic{revcomment}}
+
+% Boxes: the reviewer's comment in navy, new manuscript text in grey.
+\newtcolorbox{commentbox}[1]{
+  colback=navy!5, colframe=navy, fonttitle=\bfseries,
+  title={#1}, breakable, left=8pt, right=8pt
+}
+\newtcolorbox{manuscriptbox}{
+  colback=gray!8, boxrule=0pt, leftrule=2pt, colframe=gray!60,
+  left=10pt, right=10pt, breakable,
+  title={New manuscript text}, fonttitle=\itshape\small,
+  colbacktitle=gray!20, coltitle=black!75
+}
+
+% \reviewer{Name}{prefix} starts a section and resets the counter.
+\newcommand{\reviewer}[2]{%
+  \renewcommand{\reviewerprefix}{#2}%
+  \setcounter{revcomment}{0}%
+  \section*{#1}%
+}
+
+% reviewercomment: the numbered, quoted comment. The optional argument is a label.
+\newenvironment{reviewercomment}[1][]{%
+  \refstepcounter{revcomment}%
+  \ifx\empty#1\empty\else\label{#1}\fi%
+  \begin{commentbox}{Comment \therevcomment}%
+}{%
+  \end{commentbox}%
+}
+
+% reply: the author's answer, with a bold lead-in.
+\newenvironment{reply}{%
+  \par\medskip\noindent\textbf{Reply.}\enspace
+}{%
+  \par
+}
+
+% manuscriptquote: text added to or changed in the manuscript.
+\newenvironment{manuscriptquote}{\begin{manuscriptbox}}{\end{manuscriptbox}}
+
+% Title block. The title and author come from the project.
+\subject{Manuscript 2027-0142}
+\title{Response to reviewers}
+\subtitle{{{title}}}
+\author{{{author}}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+Dear Editor and Reviewers,
+
+Thank you for the careful reading of our manuscript and for the constructive comments. We have revised the paper along the lines you suggested. The main changes are:
+
+\begin{enumerate}[nosep]
+  \item We state the identification assumptions explicitly and discuss noncompliance (Section 3).
+  \item We add a design with heterogeneous treatment effects to the simulation (Section 4).
+  \item We report the number of replications, the Monte Carlo error and a data and code availability statement (Sections 4 and 5).
+\end{enumerate}
+
+Each comment below is quoted in a box and numbered so that it can be found. Our reply follows it. Text that we added to the manuscript is shown in a grey box, with its location.
+
+\reviewer{Editor}{E}
+
+\begin{reviewercomment}[rc:E-1]
+  ``The authors should state where the replication code and data can be obtained. Please add a data and code availability statement.''
+\end{reviewercomment}
+
+\begin{reply}
+  We agree. We have added a data and code availability statement at the end of Section 5, page 11. It gives the archive address and the commands needed to rerun the simulation and to rebuild the tables.
+\end{reply}
+
+\begin{manuscriptquote}
+  Replication code for all tables and figures is available in a public archive. The archive includes the commands that rerun the simulation.
+\end{manuscriptquote}
+
+\reviewer{Reviewer 1}{1}
+
+\begin{reviewercomment}[rc:1-1]
+  ``The identification result in Section 3 assumes that the error term is independent of treatment. What happens when some assigned units do not take the treatment? A short discussion would help readers.''
+\end{reviewercomment}
+
+\begin{reply}
+  We agree that this needs to be explicit. Section 3, page 7 now states that, with noncompliance, the difference in means identifies the intention-to-treat effect rather than the effect on compliers.
+\end{reply}
+
+\begin{manuscriptquote}
+  Under random assignment, the intention-to-treat effect is identified even when some units do not take up treatment. Section 3, page 7.
+\end{manuscriptquote}
+
+\begin{reviewercomment}[rc:1-2]
+  ``The bootstrap intervals in Table 2 look too narrow for a sample of 250 units. Please check them.''
+\end{reviewercomment}
+
+\begin{reply}
+  We thank the reviewer for checking. We respectfully disagree that the intervals are too narrow. With 250 units and a residual standard deviation near one, the standard error of the difference in means is about 0.13, which matches the width reported in Table 2. We have added this calculation to Section 4, page 9, so that readers can verify it.
+\end{reply}
+
+\begin{reviewercomment}[rc:1-3]
+  ``The coverage results in Section 4 do not say how many replications were run. Please report this and the Monte Carlo error.''
+\end{reviewercomment}
+
+\begin{reply}
+  We ran 2{,}000 replications per design. Section 4, page 9 now reports this and the Monte Carlo standard error of each coverage rate, which is about 0.5 percentage points. The third design, described in our reply to comment \ref{rc:2-1}, uses the same number of replications.
+\end{reply}
+
+\reviewer{Reviewer 2}{2}
+
+\begin{reviewercomment}[rc:2-1]
+  ``The simulation uses one data-generating process. Please add a case with heterogeneous treatment effects, where regression adjustment may behave differently.''
+\end{reviewercomment}
+
+\begin{reply}
+  We added a third design in which the effect depends on a binary covariate. Section 4.1, page 8 describes it, and Table 3 reports bias and coverage for all three designs.
+\end{reply}
+
+\begin{manuscriptquote}
+  A third design lets the treatment effect vary with a binary covariate, so that the average effect and the subgroup effects differ. Section 4.1, page 8.
+\end{manuscriptquote}
+
+\begin{reviewercomment}[rc:2-2]
+  ``The paper cites only two studies on covariate adjustment. Please discuss the estimator of Lin (2013) and how it differs from regression adjustment without a treatment interaction.''
+\end{reviewercomment}
+
+\begin{reply}
+  We now discuss this estimator in Section 2, page 3. We explain that it differs from our specification only through the interaction terms, and we cite the two additional studies the reviewer suggested.
+\end{reply}
+
+\begin{manuscriptquote}
+  Lin (2013) proposes a regression estimator that interacts treatment with centred covariates. Section 2, page 3.
+\end{manuscriptquote}
+
+\medskip
+
+Sincerely,
+
+{{author}}
+
+\end{document}

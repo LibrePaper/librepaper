@@ -1,40 +1,82 @@
 ---
 title: "{{title}}"
 author: "{{author}}"
+date: today
+# Edit the abstract below to summarize your own work.
 abstract: |
-  This is a placeholder abstract. Replace this text with a summary of your research, findings, or main argument.
-format: html
+  We study how a simple linear model recovers a treatment effect from a randomized experiment. We compare a difference in means with a regression-adjusted estimate on simulated data and report their standard errors. The comparison shows what the covariate adds and when the simpler estimate is enough.
+format:
+  html:
+    toc: false
 bibliography: references.bib
-bibliography-style: apa
+execute:
+  echo: false
 ---
 
 ## Introduction
 
-This is the introduction section. Present the background and context for your work. You can cite other authors, such as the foundational work by Smith [@smith2020].
+Random assignment makes treated and control units comparable on average, so a difference in their outcomes can be read as a causal effect [@rubin1974]. Resampling then gives a way to judge the uncertainty of that difference without strong distributional assumptions [@efron1979].
 
-## Methods
+This paper asks how much a simple model can recover from a randomized experiment.
 
-Describe your methodology or approach in this section. Include relevant details about your process, tools, or theoretical framework.
+We first state the model, then compare two estimates of the effect, and end with what the comparison means for practice.
+
+## Data and model
+
+We simulate a sample in which each unit has a covariate that predicts the outcome. Treatment is assigned by a coin flip, independent of the covariate. The outcome follows the linear model in @eq-model.
+
+$$
+Y_i = \beta_0 + \beta_1 D_i + \gamma X_i + \varepsilon_i
+$$ {#eq-model}
+
+Here $Y_i$ is the outcome, $D_i$ the treatment indicator, $X_i$ the covariate and $\varepsilon_i$ the noise. Under randomization, both the difference in means and the regression coefficient on $D_i$ target $\beta_1$. We fix the true effect in advance, so the simulation has a known target to check against.
+
+```{r}
+#| label: setup
+set.seed(2026)
+n <- 200
+x <- rnorm(n)
+d <- rbinom(n, 1, 0.5)
+# Replace this simulation with your own data, for example read.csv("data.csv"),
+# keeping the file in the Run directory next to this document.
+y <- 0.5 * d + 0.8 * x + rnorm(n)
+
+diff_means <- mean(y[d == 1]) - mean(y[d == 0])
+se_dm <- sqrt(var(y[d == 1]) / sum(d == 1) + var(y[d == 0]) / sum(d == 0))
+
+fit <- lm(y ~ d + x)
+est_adj <- unname(coef(fit)["d"])
+se_adj <- summary(fit)$coefficients["d", "Std. Error"]
+```
 
 ## Results
 
-Present your findings in this section. The equation below shows an important relationship:
+@fig-outcomes compares the distribution of the outcome in the control and treatment arms. @tbl-estimates reports both estimates with their standard errors. The regression-adjusted row uses the covariate, which absorbs part of the noise in the outcome.
 
-$$
-y = mx + b
-$$
+```{r}
+#| label: fig-outcomes
+#| fig-cap: "Outcome by treatment arm. Each box summarizes the units in one arm of the randomized sample."
+#| fig-alt: "Box plots of the outcome in the control and treatment arms."
+boxplot(y ~ d, names = c("Control", "Treatment"), xlab = "Arm", ylab = "Outcome", col = "grey90")
+```
 
-The results can be summarized in a table:
+```{r}
+#| label: tbl-estimates
+#| tbl-cap: "Estimated treatment effect and standard error for each estimator."
+est <- data.frame(
+  Estimator = c("Difference in means", "Regression adjustment"),
+  Estimate = c(diff_means, est_adj),
+  "Std. error" = c(se_dm, se_adj),
+  check.names = FALSE
+)
+knitr::kable(est, digits = 3)
+```
 
-| Variable | Value | Unit |
-| --- | --- | --- |
-| Sample size | 100 | |
-| Mean | 42.5 | units |
-| Std Dev | 5.2 | units |
+Compare the two rows of @tbl-estimates with the true effect, $\beta_1$ in @eq-model. A smaller standard error means a more precise estimate for the same design.
 
-## Discussion
+## Conclusion
 
-Interpret your results in the context of existing literature. Discuss the implications, limitations, and potential future directions for this work. A comprehensive overview of the field is provided by Jones [@jones2019].
+Under randomization, a linear model gives a transparent route to the treatment effect. Adding a predictive covariate costs little and can improve precision. A bootstrap of either estimator [@efron1979] would give a second check on the intervals.
 
 ## References
 

@@ -2,204 +2,483 @@
   {
     "body": {
       "from": 4,
-      "to": 235
+      "to": 507
     },
     "from": 0,
     "kind": "container",
     "name": "frontmatter",
-    "to": 238
+    "to": 510
   },
   {
-    "from": 238,
+    "from": 510,
     "kind": "text",
-    "to": 240
+    "to": 512
   },
   {
     "body": {
-      "from": 243,
-      "to": 255
+      "from": 515,
+      "to": 527
     },
     "children": [
       {
-        "from": 243,
+        "from": 515,
         "kind": "text",
-        "to": 255
+        "to": 527
       }
     ],
-    "from": 240,
+    "from": 512,
     "kind": "heading",
     "level": 2,
-    "to": 255
+    "to": 527
   },
   {
-    "from": 255,
+    "from": 527,
     "kind": "text",
-    "to": 408
+    "to": 667
   },
   {
     "body": {
-      "from": 409,
-      "to": 419
+      "from": 668,
+      "to": 678
     },
-    "from": 408,
+    "from": 667,
     "kind": "command",
     "meta": {
       "bracketed": "true",
-      "text": "@smith2020"
+      "text": "@rubin1974"
     },
     "name": "mdcite",
-    "to": 420
+    "to": 679
   },
   {
-    "from": 420,
+    "from": 679,
     "kind": "text",
-    "to": 423
+    "to": 795
   },
   {
     "body": {
-      "from": 426,
-      "to": 433
+      "from": 796,
+      "to": 806
+    },
+    "from": 795,
+    "kind": "command",
+    "meta": {
+      "bracketed": "true",
+      "text": "@efron1979"
+    },
+    "name": "mdcite",
+    "to": 807
+  },
+  {
+    "from": 807,
+    "kind": "text",
+    "to": 1015
+  },
+  {
+    "body": {
+      "from": 1018,
+      "to": 1032
     },
     "children": [
       {
-        "from": 426,
+        "from": 1018,
         "kind": "text",
-        "to": 433
+        "to": 1032
       }
     ],
-    "from": 423,
+    "from": 1015,
     "kind": "heading",
     "level": 2,
-    "to": 433
+    "to": 1032
   },
   {
-    "from": 433,
+    "from": 1032,
     "kind": "text",
-    "to": 569
+    "to": 1225
   },
   {
-    "body": {
-      "from": 572,
-      "to": 579
+    "from": 1225,
+    "kind": "command",
+    "meta": {
+      "key": "eq-model",
+      "prefix": "eq"
     },
-    "children": [
-      {
-        "from": 572,
-        "kind": "text",
-        "to": 579
-      }
-    ],
-    "from": 569,
-    "kind": "heading",
-    "level": 2,
-    "to": 579
+    "name": "xref",
+    "to": 1234
   },
   {
-    "from": 579,
+    "from": 1234,
     "kind": "text",
-    "to": 673
+    "to": 1237
   },
   {
     "body": {
-      "from": 675,
-      "to": 687
+      "from": 1239,
+      "to": 1297
     },
     "display": true,
-    "from": 673,
+    "from": 1237,
     "kind": "math",
     "meta": {
       "close": "$$",
+      "id": "eq-model",
       "open": "$$"
     },
-    "to": 689
+    "to": 1311
   },
   {
-    "from": 689,
+    "from": 1311,
     "kind": "text",
-    "to": 734
-  },
-  {
-    "from": 734,
-    "kind": "container",
-    "meta": {},
-    "name": "mdtable",
-    "to": 855
-  },
-  {
-    "from": 855,
-    "kind": "text",
-    "to": 857
+    "to": 1318
   },
   {
     "body": {
-      "from": 860,
-      "to": 870
+      "from": 1319,
+      "to": 1322
+    },
+    "display": false,
+    "from": 1318,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1323
+  },
+  {
+    "from": 1323,
+    "kind": "text",
+    "to": 1340
+  },
+  {
+    "body": {
+      "from": 1341,
+      "to": 1344
+    },
+    "display": false,
+    "from": 1340,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1345
+  },
+  {
+    "from": 1345,
+    "kind": "text",
+    "to": 1371
+  },
+  {
+    "body": {
+      "from": 1372,
+      "to": 1375
+    },
+    "display": false,
+    "from": 1371,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1376
+  },
+  {
+    "from": 1376,
+    "kind": "text",
+    "to": 1395
+  },
+  {
+    "body": {
+      "from": 1396,
+      "to": 1409
+    },
+    "display": false,
+    "from": 1395,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1410
+  },
+  {
+    "from": 1410,
+    "kind": "text",
+    "to": 1506
+  },
+  {
+    "body": {
+      "from": 1507,
+      "to": 1510
+    },
+    "display": false,
+    "from": 1506,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1511
+  },
+  {
+    "from": 1511,
+    "kind": "text",
+    "to": 1519
+  },
+  {
+    "body": {
+      "from": 1520,
+      "to": 1527
+    },
+    "display": false,
+    "from": 1519,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 1528
+  },
+  {
+    "from": 1528,
+    "kind": "text",
+    "to": 1621
+  },
+  {
+    "body": {
+      "from": 1644,
+      "to": 2116
+    },
+    "from": 1621,
+    "kind": "container",
+    "meta": {
+      "cell": "true",
+      "label": "setup",
+      "lang": "r"
+    },
+    "name": "codeblock",
+    "to": 2120
+  },
+  {
+    "from": 2120,
+    "kind": "text",
+    "to": 2122
+  },
+  {
+    "body": {
+      "from": 2125,
+      "to": 2132
     },
     "children": [
       {
-        "from": 860,
+        "from": 2125,
         "kind": "text",
-        "to": 870
+        "to": 2132
       }
     ],
-    "from": 857,
+    "from": 2122,
     "kind": "heading",
     "level": 2,
-    "to": 870
+    "to": 2132
   },
   {
-    "from": 870,
+    "from": 2132,
     "kind": "text",
-    "to": 1079
+    "to": 2134
+  },
+  {
+    "from": 2134,
+    "kind": "command",
+    "meta": {
+      "key": "fig-outcomes",
+      "prefix": "fig"
+    },
+    "name": "xref",
+    "to": 2147
+  },
+  {
+    "from": 2147,
+    "kind": "text",
+    "to": 2224
+  },
+  {
+    "from": 2224,
+    "kind": "command",
+    "meta": {
+      "key": "tbl-estimates",
+      "prefix": "tbl"
+    },
+    "name": "xref",
+    "to": 2238
+  },
+  {
+    "from": 2238,
+    "kind": "text",
+    "to": 2387
   },
   {
     "body": {
-      "from": 1080,
-      "to": 1090
+      "from": 2598,
+      "to": 2695
     },
-    "from": 1079,
+    "from": 2387,
+    "kind": "container",
+    "meta": {
+      "caption": "Outcome by treatment arm. Each box summarizes the units in one arm of the randomized sample.",
+      "cell": "true",
+      "label": "fig-outcomes",
+      "lang": "r",
+      "options": "[[\"fig-alt\",\"Box plots of the outcome in the control and treatment arms.\"]]"
+    },
+    "name": "codeblock",
+    "to": 2699
+  },
+  {
+    "from": 2699,
+    "kind": "text",
+    "to": 2701
+  },
+  {
+    "body": {
+      "from": 2812,
+      "to": 3021
+    },
+    "from": 2701,
+    "kind": "container",
+    "meta": {
+      "caption": "Estimated treatment effect and standard error for each estimator.",
+      "cell": "true",
+      "label": "tbl-estimates",
+      "lang": "r"
+    },
+    "name": "codeblock",
+    "to": 3025
+  },
+  {
+    "from": 3025,
+    "kind": "text",
+    "to": 3051
+  },
+  {
+    "from": 3051,
+    "kind": "command",
+    "meta": {
+      "key": "tbl-estimates",
+      "prefix": "tbl"
+    },
+    "name": "xref",
+    "to": 3065
+  },
+  {
+    "from": 3065,
+    "kind": "text",
+    "to": 3088
+  },
+  {
+    "body": {
+      "from": 3089,
+      "to": 3096
+    },
+    "display": false,
+    "from": 3088,
+    "kind": "math",
+    "meta": {
+      "close": "$",
+      "open": "$"
+    },
+    "to": 3097
+  },
+  {
+    "from": 3097,
+    "kind": "text",
+    "to": 3101
+  },
+  {
+    "from": 3101,
+    "kind": "command",
+    "meta": {
+      "key": "eq-model",
+      "prefix": "eq"
+    },
+    "name": "xref",
+    "to": 3110
+  },
+  {
+    "from": 3110,
+    "kind": "text",
+    "to": 3189
+  },
+  {
+    "body": {
+      "from": 3192,
+      "to": 3202
+    },
+    "children": [
+      {
+        "from": 3192,
+        "kind": "text",
+        "to": 3202
+      }
+    ],
+    "from": 3189,
+    "kind": "heading",
+    "level": 2,
+    "to": 3202
+  },
+  {
+    "from": 3202,
+    "kind": "text",
+    "to": 3393
+  },
+  {
+    "body": {
+      "from": 3394,
+      "to": 3404
+    },
+    "from": 3393,
     "kind": "command",
     "meta": {
       "bracketed": "true",
-      "text": "@jones2019"
+      "text": "@efron1979"
     },
     "name": "mdcite",
-    "to": 1091
+    "to": 3405
   },
   {
-    "from": 1091,
+    "from": 3405,
     "kind": "text",
-    "to": 1094
+    "to": 3451
   },
   {
     "body": {
-      "from": 1097,
-      "to": 1107
+      "from": 3454,
+      "to": 3464
     },
     "children": [
       {
-        "from": 1097,
+        "from": 3454,
         "kind": "text",
-        "to": 1107
+        "to": 3464
       }
     ],
-    "from": 1094,
+    "from": 3451,
     "kind": "heading",
     "level": 2,
-    "to": 1107
+    "to": 3464
   },
   {
-    "from": 1107,
+    "from": 3464,
     "kind": "text",
-    "to": 1109
+    "to": 3466
   },
   {
     "body": {
-      "from": 1121,
-      "to": 1121
+      "from": 3478,
+      "to": 3478
     },
     "children": [],
-    "from": 1109,
+    "from": 3466,
     "kind": "container",
     "meta": {
       "attrs": "#refs",
@@ -207,11 +486,11 @@
       "id": "refs"
     },
     "name": "div",
-    "to": 1124
+    "to": 3481
   },
   {
-    "from": 1124,
+    "from": 3481,
     "kind": "text",
-    "to": 1125
+    "to": 3482
   }
 ]

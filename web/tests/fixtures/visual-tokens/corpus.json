@@ -215,6 +215,26 @@
     "path": "web/src/templates/blank/org/main.org"
   },
   {
+    "name": "web__src__templates__poster__latex__main.tex",
+    "language": "latex",
+    "path": "web/src/templates/poster/latex/main.tex"
+  },
+  {
+    "name": "web__src__templates__poster__typst__main.typ",
+    "language": "typst",
+    "path": "web/src/templates/poster/typst/main.typ"
+  },
+  {
+    "name": "web__src__templates__response__latex__main.tex",
+    "language": "latex",
+    "path": "web/src/templates/response/latex/main.tex"
+  },
+  {
+    "name": "web__src__templates__response__typst__main.typ",
+    "language": "typst",
+    "path": "web/src/templates/response/typst/main.typ"
+  },
+  {
     "name": "web__tests__fixtures__visual-tokens__edge__edge.org",
     "language": "org",
     "path": "web/tests/fixtures/visual-tokens/edge/edge.org"
