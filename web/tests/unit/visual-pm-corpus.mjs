@@ -41,7 +41,7 @@ const editableExamples = new Map([
   ...markdownExamples,
   ["docs/examples/tutorial-quarto/librepaper.qmd", "Welcome to LibrePaper. Edit this sentence in the browser"],
   ["docs/examples/tutorial-quarto/sections/rendering.qmd", "Where rendering happens"],
-  ["web/src/templates/article/quarto/main.qmd", "This is the introduction section."],
+  ["web/src/templates/article/quarto/main.qmd", "This paper asks how much a simple model can recover from a randomized experiment."],
   ["web/src/templates/blank/quarto/main.qmd", "Your content here."],
   ["web/src/templates/homework/quarto/main.qmd", "Show your work step by step."],
   ["web/tests/fixtures/quarto/r.qmd", "This example is editable as Quarto source."],
