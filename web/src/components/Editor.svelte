@@ -38,12 +38,10 @@
   import { sourceHighlighting } from "../lib/source-highlight.js";
   import { analyzeBibliography } from "../lib/bibliography-engine.js";
   import { cslText, cslToBibtex, cslYear, fetchDoi, normaliseDoi } from "../lib/doi.js";
-  import { bibliographyCache, bibliographyCacheKey, bibliographyCompletion, bibliographyNeedsAnalysis, citationContext, selectedBibliographyFiles } from "../lib/bibliography.js";
-  import { citationKeysExtension, citationsChanged } from "../lib/citation-keys-extension.js";
+  import { bibliographyCompletion, citationContext } from "../lib/bibliography.js";
   import { completionExtension, formatOfPath } from "../lib/completion/index.js";
-  import { createLiveIndex } from "../lib/document-index/live.js";
   import { labelList } from "../lib/document-index/labels.js";
-  import { indexEditing, indexDiagnostics, indexChanged } from "../lib/document-index-extensions/index.js";
+  import { indexEditing, indexDiagnostics } from "../lib/document-index-extensions/index.js";
   import { goToDefinition } from "../lib/document-index-extensions/navigation.js";
   import { findReferencesCommand } from "../lib/document-index-extensions/references.js";
   import { renameCommand } from "../lib/document-index-extensions/rename.js";
@@ -60,7 +58,7 @@
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { changedRange } from "../lib/changed-range.js";
-  import { projectDirectory } from "../lib/projection.js";
+  import { createProjectFacts } from "../lib/project-facts.svelte.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
   import { mapAdditionalInsertEdit, insertStartAfterEdits, insertResultSelection } from "../lib/insert-plan.js";
@@ -154,11 +152,6 @@
   // The same reasoning as `pendingChanges`: one field per editor, shared by
   // every file's state.
   const authorMarks = authorshipMarks();
-  // Raw, because the result is replaced and never changed in place. As deep
-  // state, the assignment would store a proxy of it, which is never `===` to
-  // the cached result, so the cache-hit check in refreshBibliography would
-  // always fail.
-  let parsedBibliography = $state.raw(null);
   const editorController = createEditorController({
     getBinding: () => fileTarget,
     getSurfaceToken: surface => {
@@ -204,124 +197,25 @@
     return tracked;
   }
 
-  let bibliographyGeneration = 0;
-  let bibliographyTimer = null;
-  let lastBibliographyKey = "";
-  function bibliographyEntries() { return parsedBibliography?.entries || []; }
-  function bibliographyRequest() {
-    const doc = session.doc;
-    const tree = doc ? treeForDoc(doc) : { texts: {} };
-    const id = showing;
-    const main = pathOfDoc(doc, id) || entry;
-    const activeFormat = formatOf(main);
-    return { main, format: activeFormat, source: getTextFromDoc(id)?.toString?.() ?? tree.texts?.[main] ?? "", texts: tree.texts || {} };
-  }
-  function refreshBibliography() {
-    if (typeof analyze !== "function" || !session) return;
-    const generation = ++bibliographyGeneration;
-    const request = bibliographyRequest();
-    const key = bibliographyCacheKey(request);
-    if (!bibliographyNeedsAnalysis(request)) {
-      const changed = parsedBibliography !== null || key !== lastBibliographyKey;
-      parsedBibliography = null; lastBibliographyKey = key;
-      if (changed) citationsUpdated();
-      onbibliography?.({ entries: [], diagnostics: [] }, request);
-      return;
-    }
-    if (key !== lastBibliographyKey) { parsedBibliography = null; citationsUpdated(); }
-    lastBibliographyKey = key;
-    bibliographyCache.get(request, analyze, key).then((result) => {
-      if (generation !== bibliographyGeneration) return;
-      const newlyAvailable = !parsedBibliography && result.entries.length > 0;
-      // A cache hit returns the very result already shown, so the citation
-      // underlines have nothing new to draw.
-      const unchanged = result === parsedBibliography;
-      parsedBibliography = result;
-      if (!unchanged) citationsUpdated();
-      scheduleFacts();
-      onbibliography?.(result, request);
-      if (newlyAvailable && view?.hasFocus) {
-        const currentFormat = formatOf(pathOfDoc(session.doc, showing));
-        if (citationContext(view.state.doc.toString(), view.state.selection.main.head, currentFormat)) startCompletion(view);
-      }
-    }).catch((error) => {
-      if (generation !== bibliographyGeneration) return;
-      parsedBibliography = null;
-      citationsUpdated();
-      scheduleFacts();
-      onbibliography?.({ entries: [], diagnostics: [{ severity: "warning", message: m.editor_bibliography_unavailable({ reason: error?.message || m.editor_parser_not_loaded() }), file: request.main, line: 0 }] }, request);
-    });
-  }
-  // The project index follows any edit to any text, local or remote, any file
-  // switch, and the parsed bibliography arriving.
-  function scheduleFacts() {
-    clearTimeout(indexTimer);
-    indexDirty = true;
-    indexTimer = setTimeout(refreshIndex, 300);
-  }
-  // The project index behind go to definition, hover, references, rename and
-  // the index diagnostics. It follows the facts' cadence.
-  const liveIndex = createLiveIndex();
-  let indexTimer = null;
-  // Set by any edit, local or remote, and cleared by a refresh. A query reads
-  // the index through `currentIndex`, which refreshes first while it is set, so
-  // offsets are never those of text that has since changed.
-  let indexDirty = true;
-  function currentIndex() {
-    if (indexDirty) refreshIndex();
-    return liveIndex.project;
-  }
-  function refreshIndex() {
-    clearTimeout(indexTimer);
-    indexDirty = false;
-    untrack(() => {
-      if (!session?.doc) return;
-      const tree = treeForDoc(session.doc);
-      /** @type {Record<string, string>} */
-      const texts = {};
-      for (const [file, text] of Object.entries(tree.texts)) texts[file] = String(text ?? "");
-      const bibliography = parsedBibliography ? parsedBibliography.entries.map((entry) => entry.key) : null;
-      // The signal is sent after the current task: a query can refresh the
-      // index from inside a view update, where dispatching would throw.
-      if (liveIndex.refresh({ texts, files: Object.keys(tree.files), bibliography })) {
-        queueMicrotask(() => view?.dispatch({ effects: indexChanged.of(null) }));
-      }
-    });
-  }
-  function scheduleBibliography() {
-    bibliographyGeneration += 1;
-    clearTimeout(bibliographyTimer);
-    bibliographyTimer = setTimeout(refreshBibliography, 120);
-    scheduleFacts();
-  }
-
-  // Redraws the citation underlines once the bibliography has changed.
-  function citationsUpdated() {
-    view?.dispatch({ effects: citationsChanged.of(null) });
-  }
-
-  // Unknown citations are underlined only once the bibliography is parsed, or
-  // when the file names one, so a file with neither gets no underlines.
-  const citationKeys = citationKeysExtension({
-    entries: () => {
-      if (!parsedBibliography) return null;
-      const source = getTextFromDoc(showing)?.toString?.() ?? "";
-      const format = formatOf(pathOfDoc(session?.doc, showing));
-      if (!parsedBibliography.entries.length && !selectedBibliographyFiles(source, format).length) return null;
-      return parsedBibliography.entries;
+  const facts = createProjectFacts({
+    get session() { return session; },
+    get file() { return showing; },
+    get entry() { return entry; },
+    get analyze() { return analyze; },
+    textOf: getTextFromDoc,
+    signal: (effect) => view?.dispatch({ effects: effect }),
+    onbibliography: (result, request) => onbibliography?.(result, request),
+    onavailable: () => {
+      if (!view?.hasFocus) return;
+      const currentFormat = formatOf(pathOfDoc(session.doc, showing));
+      if (citationContext(view.state.doc.toString(), view.state.selection.main.head, currentFormat)) startCompletion(view);
     },
-    format: () => formatOf(pathOfDoc(session?.doc, showing)),
-    // Typst's @name is a reference when a label of that name exists. This can
-    // run inside a view update; currentIndex() defers its signal, so it is safe.
-    labels: () => (formatOf(pathOfDoc(session?.doc, showing)) === "typst"
-      ? new Set(labelList(currentIndex(), {}, { formats: new Set(["typst"]) }).map((label) => label.id))
-      : new Set()),
   });
 
   // What the document-index extensions read and do through the editor.
   /** @type {import("../lib/document-index-extensions/context.js").IndexContext} */
   const indexContext = {
-    project: currentIndex,
+    project: facts.index,
     path: () => pathOfDoc(session.doc, showing),
     open: (path, at) => {
       const id = textIdForPath(session.doc, path);
@@ -457,7 +351,7 @@
       if (error?.code === "bibliography_not_bibtex") throw new Error(m.editor_bibliography_not_bibtex());
       throw error;
     }
-    scheduleBibliography();
+    facts.schedule();
     return keys;
   }
 
@@ -1434,7 +1328,7 @@
     const doc = target.doc;
     const path = pathOfDoc(doc, showing);
     const insertFormat = documentFormat(path) || (!path ? format : "");
-    const tree = treeForDoc(doc);
+    const tree = session.tree();
     const entryPath = entry || path;
     const entryText = tree.texts?.[entryPath] || "";
     const source = target.visualSource ?? view?.state.doc.toString();
@@ -1468,7 +1362,7 @@
       entryText,
       entryPath,
       files: Object.entries(tree.texts || {}).map(([filePath, text]) => ({ path: filePath, text: String(text ?? "") })),
-      bibliography: bibliographyEntries(),
+      bibliography: facts.entries,
       targetId,
     };
   }
@@ -1766,7 +1660,7 @@
       check: untrack(() => check), searchQuery: untrack(() => searchQuery),
     }),
     project: completionProject,
-    citations: citationKeys,
+    citations: facts.citationKeys,
     index: indexChecks,
     isShown: (target) => target === view,
   });
@@ -1817,7 +1711,7 @@
         pieces.completion,
         completionExtension({
           project: completionProject,
-          sources: [bibliographyCompletion({ entries: bibliographyEntries, format: () => formatOf(pathOfDoc(session.doc, showing)) })],
+          sources: [bibliographyCompletion({ entries: () => facts.entries, format: () => formatOf(pathOfDoc(session.doc, showing)) })],
         }),
         // Go to definition, hover, references and rename over the project index.
         indexEditing(indexContext),
@@ -1990,7 +1884,7 @@
     sourceSelection = null;
     visualSnippet = null;
     viewEdited = false;
-    indexDirty = true;
+    facts.touch();
     if (!sameText && oldTarget) topMap(doc).delete(showing);
     const draft = recovery?.get(showing);
     if (draft && oldTarget) oldTarget.onRecovery(showing, { ...draft, stale: true, reason: "source-changed" });
@@ -2035,12 +1929,13 @@
   function completionProject() {
     const doc = session.doc;
     if (!doc) return { path: "", format: "", texts: {}, files: [] };
+    const owner = session;
     const raw = doc.getMap("paths").get(showing);
     const rawPath = typeof raw === "string" ? raw : "";
     let tree = null;
     let projected = null;
     const load = () => {
-      if (!tree) tree = treeForDoc(doc);
+      if (!tree) tree = owner.tree();
       return tree;
     };
     /** @type {Record<string, string> | null} the stringified texts, built once */
@@ -2068,29 +1963,9 @@
       },
       // Labels from the live index, which refreshes before it answers.
       labels(options) {
-        return labelList(currentIndex(), allTexts(), options);
+        return labelList(facts.index(), allTexts(), options);
       },
     };
-  }
-  // The project directory as the editor reads it. For the session's own doc
-  // this is session.tree(), which caches the projection by the document's
-  // version and its rules, so the several refreshes that follow one edit share
-  // one build. Its top-level maps are fresh per call and its texts are strings,
-  // so callers may read them freely. Any other doc is projected directly.
-  function treeForDoc(doc) {
-    if (session && doc === session.doc) return session.tree();
-    const projection = projectDirectory(doc, rules ?? null);
-    const texts = Object.create(null), files = Object.create(null), digests = Object.create(null);
-    for (const [path, file] of projection.files) {
-      if (file.kind === "text") {
-        texts[path] = projection.texts.get(path);
-        files[path] = { kind: "text", id: file.id };
-      } else {
-        digests[path] = file.digest;
-        files[path] = { kind: "asset", sha: file.digest };
-      }
-    }
-    return { texts, files, digests };
   }
   function watchIncludeFiles(refresh, currentFile) {
     return session.onFiles?.(events => {
@@ -2105,7 +1980,7 @@
     return () => { projectRefreshers.delete(refresh); stop?.(); };
   }
   function visualEditorProject(path) {
-    const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
+    const tree = session.doc ? session.tree() : { texts: {}, digests: {} };
     return {
       main: path,
       // The preview's file, which may include the open one; its macros apply to the open file too.
@@ -2330,9 +2205,7 @@
 
       function cleanup() {
         observing = false;
-        bibliographyGeneration += 1;
-        clearTimeout(bibliographyTimer);
-        clearTimeout(indexTimer);
+        facts.stop();
         reviewMarks.stop();
         // Finish all cleanup even if destroying a view or subscription throws.
         const errors = [];
@@ -2377,9 +2250,9 @@
           globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
         }));
         subscriptions.push(onLineHeight(() => view?.requestMeasure()));
-        const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
+        const unsubscribeBibliography = activeSession.onFiles?.(facts.schedule);
         if (typeof unsubscribeBibliography === "function") subscriptions.push(unsubscribeBibliography);
-        const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
+        const first = file || textIdForPath(doc, openingFile(activeSession.tree().texts)) || "";
         show(first, { announce: false });
         subscriptions.push(editing.documentSession.observeChanges((batch) => {
           untrack(() => {
@@ -2387,7 +2260,7 @@
             const activeTextId = fileTarget?.editFile.containerId;
             if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
                 event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-            indexDirty = true;
+            facts.touch();
             if (useProseMirror) {
               const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
               const snippet = visualSnippet;
@@ -2430,8 +2303,7 @@
             reviewMarks.changed();
           });
         }));
-        refreshBibliography();
-        refreshIndex();
+        facts.refresh();
       }
 
       try {
@@ -2450,7 +2322,7 @@
     const activeSession = session;
     if (activeSession && id) untrack(() => {
       show(id);
-      scheduleBibliography();
+      facts.schedule();
     });
   });
 
@@ -2489,7 +2361,7 @@
 
   $effect(() => {
     void format;
-    if (session) untrack(scheduleBibliography);
+    if (session) untrack(facts.schedule);
   });
 
   // Draw the pending changes again when the selection or the viewer changes.
@@ -2508,8 +2380,7 @@
 
   // Turning the Authors view on or off, or isolating one author, redraws the
   // marks at once: the reader is waiting on the answer, so the pause that
-  // document changes take does not apply. A pending timer belongs to the old
-  // `authorship`, so it is dropped first.
+  // document changes take does not apply.
   $effect(() => {
     void authorship;
     if (showing) untrack(() => reviewMarks.drawAuthorship());
@@ -2553,17 +2424,9 @@
   // without a tree until now, so the index reads them again. The spellcheck
   // and Harper plugins rescan on their own, and the reader follows the load
   // itself for the outline.
-  $effect(() => onTypstSyntax(() => {
-    liveIndex.invalidate((path) => path.endsWith(".typ"));
-    indexDirty = true;
-    refreshIndex();
-  }));
+  $effect(() => onTypstSyntax(() => facts.reindex(".typ")));
   // The same for org.wasm and the Org files.
-  $effect(() => onOrgSyntax(() => {
-    liveIndex.invalidate((path) => path.endsWith(".org"));
-    indexDirty = true;
-    refreshIndex();
-  }));
+  $effect(() => onOrgSyntax(() => facts.reindex(".org")));
   // Switching the preview's entry changes the macros of the open file; refresh the mounted editor, which keeps its document.
   let entrySeen = untrack(() => entry);
   $effect(() => {
@@ -2588,7 +2451,7 @@
       proofing={proofing === "harper" && usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "") ? "harper" : "off"} {dialect}
       project={() => visualEditorProject(boundTarget.path)}
       subscribeProject={(refresh) => subscribeVisualProject(refresh, boundTarget.id)}
-      bibliography={bibliographyEntries()}
+      bibliography={facts.entries}
       {keys}
       review={pmReview}
       {quartoResults}

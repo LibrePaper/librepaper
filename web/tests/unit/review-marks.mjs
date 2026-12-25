@@ -149,7 +149,7 @@ test("authorship does nothing while it is off, and publishes null when turned of
 // A document with one tracked change, so that a prune has records to tidy, and
 // a record of each commit that prune makes.
 function pruning(t) {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
   const doc = makeDoc("hello");
   trackedSplice(doc, "f1", 0, 1, "J", ME);
   doc.commit();
@@ -176,10 +176,12 @@ test("prune runs 4 s after the last edit", (t) => {
 
 test("prune runs at most 30 s after a continuous run of edits began", (t) => {
   const { marks, pruned } = pruning(t);
-  for (let at = 0; at < 30000; at += 1000) {
+  for (let at = 0; at < 29000; at += 1000) {
     marks.schedulePrune();
     t.mock.timers.tick(1000);
   }
+  marks.schedulePrune();
+  t.mock.timers.tick(999);
   assert.deepEqual(pruned, []);
   t.mock.timers.tick(10);
   assert.equal(pruned.length, 1);

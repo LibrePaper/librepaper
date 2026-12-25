@@ -215,13 +215,15 @@ export function createSourceSettings({ read, project, citations, index, isShown 
     check: { compartment: checkCompartment, build: (s) => checkOn(s.check, citations, index) },
   };
 
-  /** The named extension pieces for a new state. `text` is a getter for its text. */
+  /**
+   * The named extension pieces for a new state. `text` is a getter for its text.
+   * @param {() => string} text
+   * @returns {Record<keyof typeof features | "keys" | "theme" | "search", import("@codemirror/state").Extension>}
+   */
   function extensions(text) {
     const s = read();
-    const pieces = {};
-    for (const [name, { compartment, build }] of Object.entries(features)) {
-      pieces[name] = compartment.of(build(s, text));
-    }
+    const pieces = /** @type {Record<keyof typeof features, import("@codemirror/state").Extension>} */ (Object.fromEntries(
+      Object.entries(features).map(([name, { compartment, build }]) => [name, compartment.of(build(s, text))])));
     return {
       ...pieces,
       keys: vimCompartment.of(resolvedKeys(s.keys) || []),
