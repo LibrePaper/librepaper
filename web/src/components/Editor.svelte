@@ -249,13 +249,13 @@
   import { findReferencesCommand } from "../lib/document-index-extensions/references.js";
   import { renameCommand } from "../lib/document-index-extensions/rename.js";
   import { searchZotero, zoteroItem } from "../lib/desktop/client.js";
-  import { changeMarks, changeMarkClicks, setChangeMarks } from "../lib/change-marks.js";
+  import { changeMarks, changeMarkClicks } from "../lib/change-marks.js";
   import { sourceCommentBar } from "../lib/source-comment-bar.js";
   import { VERBS } from "../lib/annotating.js";
-  import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
-  import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
-  import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
-  import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
+  import { commentMarks } from "../lib/source-comment-marks.js";
+  import { createReviewMarks } from "../lib/review-marks.svelte.js";
+  import { authorshipMarks } from "../lib/authorship-marks.js";
+  import { PRUNE_ORIGIN } from "../lib/track-changes.js";
   import { bibliographyFormat as formatOf, bibliographyImportTargets as listBibliographyImportTargets, planBibliographyImports } from "../lib/bibliography-import.js";
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
@@ -331,56 +331,22 @@
   // The same reasoning: a click on a tracked change selects its row in the Changes panel.
   const changeMarkClickExtension = changeMarkClicks({ onselect: (id) => onchangeselect?.(id) });
 
-  // Every file's comment marks, as the reader sent them. Only the file on
-  // screen is drawn; `show` draws it again when the file changes.
-  /** @type {Array<import("../lib/source-comment-marks.js").CommentMark & { file: string }>} */
-  let commentList = [];
-  let pmReviewComments = $state.raw([]);
-  function drawCommentMarks() {
-    if (!showing) return;
-    const marks = commentList.filter((entry) => entry.file === showing).map(({ file, ...mark }) => mark);
-    pmReviewComments = marks;
-    view?.dispatch({
-      effects: setCommentMarksEffect.of(marks),
-    });
-  }
-
-  // CodeMirror already maps these decorations through every local, remote
-  // and undo transaction. Publish their resulting ranges before PM sync can
-  // redraw review from the new source; never reuse the host's old offsets.
-  function syncMappedCommentMarks(state, id) {
-    if (!commentList.some(entry => entry.file === id)) return;
-    const marks = state.field(commentMarksField, false);
-    if (!marks) return;
-    const byId = new Map(commentList.filter(entry => entry.file === id).map(entry => [String(entry.id), entry]));
-    const mapped = [];
-    marks.between(0, state.doc.length, (from, to, decoration) => {
-      const entry = byId.get(decoration.spec.attributes?.["data-comment-id"]);
-      if (entry) mapped.push({ ...entry, from, to });
-    });
-    commentList = [...commentList.filter(entry => entry.file !== id), ...mapped];
-    pmReviewComments = mapped.map(({ file, ...mark }) => mark);
-  }
-
-  function syncVisualCommentMarks(id, changes) {
-    if (id !== showing || !commentList.some((entry) => entry.file === id)) return;
-    commentList = commentList.flatMap((entry) => {
-      if (entry.file !== id) return [entry];
-      const start = Math.max(0, entry.from);
-      const end = Math.min(changes.length, entry.to);
-      if (!(start < end)) return [];
-      const from = changes.mapPos(start, 1);
-      const to = changes.mapPos(end, -1);
-      return from < to ? [{ ...entry, from, to }] : [];
-    });
-    pmReviewComments = commentList.filter((entry) => entry.file === id).map(({ file, ...mark }) => mark);
-  }
+  // Review marks over the file on screen. See review-marks.svelte.js.
+  const reviewMarks = createReviewMarks({
+    get view() { return view; },
+    get doc() { return session?.doc; },
+    get file() { return showing; },
+    get me() { return me; },
+    get selected() { return selectedChange; },
+    get authorship() { return authorship; },
+    textOf: getTextFromDoc,
+    onauthorship: (summary) => untrack(() => onauthorship?.(summary)),
+  });
 
   /// Sets the comment marks for every file, and draws the one on screen.
   /// Entries are `{id, file, from, to, highlight, color, selected}`.
   export function setCommentMarks(list) {
-    commentList = list;
-    drawCommentMarks();
+    reviewMarks.setComments(list);
   }
 
   // The bar over a selection, with the verbs to annotate it. Like the pending
@@ -393,127 +359,6 @@
   // The same reasoning as `pendingChanges`: one field per editor, shared by
   // every file's state.
   const authorMarks = authorshipMarks();
-  let pmReviewAuthors = $state.raw(null);
-  let pmReviewChanges = $state.raw({ changes: [], gaps: [], orphans: [] });
-
-  /// Redraw the pending changes over whichever file is on screen.
-  ///
-  /// A state carries no decorations until something puts them there, so this
-  /// runs when a file is shown, after every document change (local or
-  /// imported), and when the selection or the viewer changes.
-  let drawnEmpty = null; // [view, file] of the last draw that held no changes
-  function drawChanges() {
-    if (!showing || !session) return;
-    const resolved = session.doc.getMap(CHANGES).size
-      ? resolveFileCached(session.doc, showing)
-      : { changes: [], gaps: [], orphans: [] };
-    pmReviewChanges = resolved;
-    if (!view) return;
-    // No changes now and none drawn last time: the marks are already empty.
-    if (!session.doc.getMap(CHANGES).size) {
-      if (drawnEmpty && drawnEmpty[0] === view && drawnEmpty[1] === showing) return;
-      drawnEmpty = [view, showing];
-    } else drawnEmpty = null;
-    view.dispatch({
-      effects: setChangeMarks.of({
-        ...resolved,
-        me,
-        selected: selectedChange,
-      }),
-    });
-  }
-
-  // One redraw per tick, however many commits and transactions asked for it.
-  let drawQueued = false;
-  function scheduleDraw() {
-    if (drawQueued) return;
-    drawQueued = true;
-    queueMicrotask(() => {
-      drawQueued = false;
-      drawChanges();
-    });
-  }
-
-  /// Redraw the authorship marks over the file on screen, and tell the reader
-  /// who wrote how much of it.
-  ///
-  /// Every run of text is found by walking the whole file, so this is not run
-  /// on each keystroke: see `scheduleAuthorship`, which waits for a pause.
-  function drawAuthorship() {
-    if (!showing || !session) return;
-    if (!authorship) {
-      pmReviewAuthors = null;
-      view?.dispatch({ effects: setAuthorshipMarks.of(null) });
-      untrack(() => onauthorship?.(null));
-      return;
-    }
-    const text = getTextFromDoc(showing);
-    if (!text) {
-      untrack(() => onauthorship?.(null));
-      return;
-    }
-    const runs = authorshipRuns(session.doc, text);
-    const { rows, since, missing } = summarize(runs, authorship.authors);
-    pmReviewAuthors = { spans: markSpans(runs, authorship.authors, rows), only: authorship.only };
-    view?.dispatch({
-      effects: setAuthorshipMarks.of(pmReviewAuthors),
-    });
-    untrack(() => onauthorship?.({ rows, since, missing }));
-  }
-
-  // A document change re-walks the file only after 400 ms without another
-  // change, and only while the Authors view is on. Remote edits come through
-  // the document subscription, so they wait the same way.
-  let authorshipTimer = 0;
-  function scheduleAuthorship() {
-    if (!authorship) return;
-    clearTimeout(authorshipTimer);
-    authorshipTimer = setTimeout(() => {
-      authorshipTimer = 0;
-      drawAuthorship();
-    }, 400);
-  }
-
-  // Prune tidies records that have rested; it need not run on a keystroke. It
-  // runs a few seconds after the last local edit, and at most about every 30
-  // seconds of continuous typing, when the browser is idle.
-  const PRUNE_QUIET_MS = 4000;
-  const PRUNE_MAX_WAIT_MS = 30000;
-  let pruneTimer = null;
-  let pruneIdle = null;
-  let pruneWaitingSince = 0;
-  function scheduleIdlePrune() {
-    const now = Date.now();
-    if (!pruneWaitingSince) pruneWaitingSince = now;
-    clearTimeout(pruneTimer);
-    pruneTimer = setTimeout(runIdlePrune, Math.max(0, Math.min(PRUNE_QUIET_MS, pruneWaitingSince + PRUNE_MAX_WAIT_MS - now)));
-  }
-  function runIdlePrune() {
-    pruneTimer = null;
-    pruneWaitingSince = 0;
-    const run = () => {
-      pruneIdle = null;
-      pruneTrackedRecords(session?.doc);
-    };
-    pruneIdle = typeof globalThis.requestIdleCallback === "function"
-      ? { idle: globalThis.requestIdleCallback(run, { timeout: 5000 }) }
-      : { timer: setTimeout(run, 0) };
-  }
-  function pruneTrackedRecords(doc) {
-    if (!doc?.getMap(CHANGES).size) return;
-    prune(doc);
-    doc.commit({ origin: PRUNE_ORIGIN });
-  }
-
-  function cancelIdlePrune() {
-    clearTimeout(pruneTimer);
-    pruneTimer = null;
-    pruneWaitingSince = 0;
-    if (pruneIdle?.idle !== undefined) globalThis.cancelIdleCallback?.(pruneIdle.idle);
-    if (pruneIdle?.timer !== undefined) clearTimeout(pruneIdle.timer);
-    pruneIdle = null;
-  }
-
   // Raw, because the result is replaced and never changed in place. As deep
   // state, the assignment would store a proxy of it, which is never `===` to
   // the cached result, so the cache-hit check in refreshBibliography would
@@ -760,7 +605,7 @@
       return true;
     });
     if (committed) history?.isolateNextLocalEdit();
-    if (accepted && tracked) pruneTrackedRecords(doc);
+    if (accepted && tracked) reviewMarks.prune(doc);
     return { accepted, committed };
   }
 
@@ -909,7 +754,7 @@
     });
   }
   function visualEditOptions() {
-    return { tracked, me, schedulePrune: scheduleIdlePrune };
+    return { tracked, me, schedulePrune: reviewMarks.schedulePrune };
   }
   function makeFileTarget(owner, id, textId, path, restoreVisualFocus) {
     const ownerSession = session;
@@ -991,9 +836,9 @@
     return target;
   }
   const pmReview = $derived({
-    comments: pmReviewComments,
-    authors: pmReviewAuthors,
-    changes: { ...pmReviewChanges, me, selected: selectedChange },
+    comments: reviewMarks.comments,
+    authors: reviewMarks.authors,
+    changes: { ...reviewMarks.changes, me, selected: selectedChange },
     tracked: tracked || suggestOnly,
     selectedChange,
     annotating,
@@ -1294,7 +1139,7 @@
     if (!write) return refusedReplacement;
     const { accepted, committed = false } = owner.runSourceBatch(write);
     if (committed) history?.isolateNextLocalEdit();
-    if (accepted && tracked) pruneTrackedRecords(session.doc);
+    if (accepted && tracked) reviewMarks.prune(session.doc);
     return { accepted, committed };
   }
 
@@ -2167,7 +2012,7 @@
         // Go to definition, hover, references and rename over the project index.
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) syncMappedCommentMarks(update.state, id);
+          if (update.docChanged) reviewMarks.mapFromSource(update.state, id);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2265,7 +2110,7 @@
           isCurrent: () => owner === documentSession && session?.doc === bound,
           presence: store ? { store, user: { name: userName, colorClassName } } : undefined,
           readReview: () => ({ tracked, me }),
-          schedulePrune: scheduleIdlePrune,
+          schedulePrune: reviewMarks.schedulePrune,
           onLocalEdit: () => { viewEdited = true; },
         }),
         commentMarkExtension,
@@ -2276,8 +2121,7 @@
             // the document picks up the change the edit just recorded, and
             // has to happen after the transaction rather than inside it. The
             // draw is queued, so the commits of one tick share one redraw.
-            scheduleDraw();
-            scheduleAuthorship();
+            reviewMarks.changed();
             onchange?.();
           }
           // Only a deliberate move counts: typing moves the caret constantly,
@@ -2623,7 +2467,6 @@
     stopSourceScroll?.();
     stopSourceScroll = null;
     viewCallbacks.delete(view);
-    drawnEmpty = null;
     try {
       view.destroy();
     } finally {
@@ -2642,9 +2485,7 @@
     syncTheme(view);
     syncSearch(view);
     setDiagnostics(all);
-    drawChanges();
-    drawCommentMarks();
-    drawAuthorship();
+    reviewMarks.draw();
     if (focus) view.focus();
     const saved = topMap(activeDocument).get(showing);
     if (saved !== undefined) scrollBack(saved);
@@ -2704,9 +2545,7 @@
     if (useProseMirror) {
       unmountSource();
       setDiagnostics(all);
-      drawChanges();
-      drawCommentMarks();
-      drawAuthorship();
+      reviewMarks.draw();
     } else if (view) {
       view.setState(sourceState(id));
       prepareSource(focus);
@@ -2755,8 +2594,7 @@
         bibliographyGeneration += 1;
         clearTimeout(bibliographyTimer);
         clearTimeout(indexTimer);
-        clearTimeout(authorshipTimer);
-        cancelIdlePrune();
+        reviewMarks.stop();
         // Finish all cleanup even if destroying a view or subscription throws.
         const errors = [];
         for (const dispose of [...subscriptions, unmountSource, detachHistory, mounted.release]) {
@@ -2815,7 +2653,7 @@
               const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
               const snippet = visualSnippet;
               visualSnippet = null;
-              const hasCommentMarks = commentList.some(entry => entry.file === showing);
+              const hasCommentMarks = reviewMarks.hasComments(showing);
               // A pane submitting its own plan will update from the writer's
               // acknowledgment. Map decorations here only when they need it.
               const paneNeedsSync = pane && !(batch.by === "local" && pane.isApplyingEdit());
@@ -2835,7 +2673,7 @@
                   }
                   if (hasCommentMarks) {
                     const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
-                    if (marks) syncVisualCommentMarks(showing, marks);
+                    if (marks) reviewMarks.mapFromVisual(showing, marks);
                   }
                   if (paneNeedsSync) pane.syncDocument(before == null ? null : changes);
                 }
@@ -2850,8 +2688,7 @@
               if (viewEdited) viewEdited = false;
               else reconcileShown();
             }
-            scheduleDraw();
-            scheduleAuthorship();
+            reviewMarks.changed();
           });
         }));
         refreshBibliography();
@@ -2924,7 +2761,7 @@
     void me;
     if (!showing) return;
     try {
-      drawChanges();
+      reviewMarks.drawChanges();
     } catch (error) {
       report(error, "tracked changes");
     }
@@ -2936,10 +2773,7 @@
   // `authorship`, so it is dropped first.
   $effect(() => {
     void authorship;
-    if (showing) {
-      clearTimeout(authorshipTimer);
-      untrack(() => drawAuthorship());
-    }
+    if (showing) untrack(() => reviewMarks.drawAuthorship());
   });
 
   // `:w` and `:q` run through the WeakMap rather than closing over this
