@@ -545,8 +545,8 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     deliver: (list) => editor?.setDiagnostics?.(list.filter((item) => !item.accessibility)),
   });
 
-  // The preview and the run are two controllers. Reader makes them here and
-  // watches them once, at the end of this script. Every callback is lazy.
+  // The preview and the run each have one owner, and this page is their client.
+  // Every callback is lazy, so it may name things declared further down.
   // `access` is one object of getters, so a reader of one fact is not
   // invalidated by the others.
   const access = {
@@ -578,6 +578,9 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       onNavigate: () => {
         frameReady = false;
         frameHasPage = false;
+        // A new frame has nothing drawn in it and no tool set; it says so once
+        // it loads. Until then the controls go away rather than describing the
+        // document that just left.
         viewerView = null;
         viewerTool = "select";
         invertSent = false;
@@ -587,6 +590,8 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       },
       onPublished: (published, sourceGeneration = null) => {
         previewSourceGeneration = sourceGeneration;
+        // The system viewer's copy of the PDF is rewritten after every compile,
+        // so the viewer (which reloads a file that changes) shows the latest one.
         if (systemViewer && published.kind === "pdf") rewriteSystemViewer(published.bytes);
       },
       onDelivered: (payload) => {
@@ -620,6 +625,8 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       else say(m.readerb_run_unmatched());
     },
   });
+  previewer.watch();
+  runs.watch();
 
   /// Which document this browser tab is about, as far as the desktop app is
   /// concerned. It picks up whatever binding the client already remembers for
@@ -709,7 +716,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   const placeComments = createCommentPlacement();
   function anchorComments(list, { rendered = true } = {}) {
-    placeComments(list, { rendered, docText, docView, mayEdit, session, treeNow });
+    placeComments(list, { rendered, docText, docView, mayEdit, session, treeNow: () => previewer.tree() });
   }
 
   function reanchor() {
@@ -1020,7 +1027,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       if (runs.running) return errorReply("busy", "A run is already in progress.");
       // No await between the check, the capture and the start, so the run and
       // the reply describe the same file.
-      const tree = capturePreviewTree(treeNow());
+      const tree = capturePreviewTree(previewer.tree());
       const started = runs.run({ output, tree, agentPath: request.path });
       const digest = renderers.snapshotDigest({ ...tree, main: "" });
       const outcome = await started;
@@ -2024,7 +2031,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   }
 
   // The document as a renderer takes it: every text in it and the figures by
-  // digest. The file the render builds is named by `treeNow` below.
+  // digest. The file the render builds is named by `previewer.tree()`.
   //
   // Before a session arrives there is no source tree to render.
   // The file manager always operates on the live directory. In particular,
@@ -2266,7 +2273,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   // Share the Visual host's draft and any simultaneous Preview paint.
   const warmCompiler = createCompilerBackground(async current => {
-    const tree = treeNow();
+    const tree = previewer.tree();
     const format = sourceFormat;
     if (!tree.texts[previewPath]?.trim()) return;
     if (format === "typst" && usesCalepin(tree.texts)) return;
@@ -2592,7 +2599,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       } catch { return; }
     }
     const text = !synctex && offset !== null && offset !== undefined
-      ? sourceTextTarget(docText, offset, treeNow(), session, openFile)
+      ? sourceTextTarget(docText, offset, previewer.tree(), session, openFile)
       : null;
     if (!synctex && !text) return;
     const focus = !compact;
@@ -3260,7 +3267,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       // Everything that names the document is read before the first await, so
       // a file switched to while figures load cannot pair one source with
       // another format.
-      const tree = capturePreviewTree(treeNow());
+      const tree = capturePreviewTree(previewer.tree());
       const format = sourceFormat;
       const reusablePreview = previewer.frame.exportPreview();
       const local = exportsLocally;
@@ -3363,7 +3370,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         };
       });
       const markdown = commentsMarkdown({
-        title: await headingOf(capturePreviewTree(treeNow())),
+        title: await headingOf(capturePreviewTree(previewer.tree())),
         url: `${location.origin}/docs/${SLUG}`,
         exportedAt: new Date(),
         comments: threads,
@@ -4420,10 +4427,6 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   $effect(() => revealOnNavFocus(() => {
     barHidden = false;
   }, "body > nav, .mobile-mode-switch, .tool-band-slot"));
-
-  // The preview's and the run's effects, registered once while the component is set up.
-  previewer.watch();
-  runs.watch();
 </script>
 
 <svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={pageHidden} />

@@ -40,6 +40,7 @@ function setup({ hold = false, ...options } = {}) {
     results: null,
     directory: "",
     directoryHas: null,
+    readerOwner: {},
   };
   const log = { sent: [], sources: [], navigations: 0, latexConfigured: [] };
   const calls = { render: [], cancel: [] };
@@ -111,7 +112,7 @@ function setup({ hold = false, ...options } = {}) {
     painter,
     gather: async () => ({ held: { assets: {}, urls: {}, references: [] }, missing: [] }),
     heading: async () => "",
-    readerOwner: {},
+    readerOwner: w.readerOwner,
     renderers,
     latex,
     checkPdf: async () => [],
@@ -389,4 +390,32 @@ test("a finished page is kept for the next visit", async () => {
   controller.target.update();
   await flush();
   assert.deepEqual(kept, [["a.md", "<p>a.md</p>"]]);
+});
+
+test("an edit makes older renders stale and repaints, and an empty preview waits again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { controller, w, calls } = setup();
+  controller.target.update();
+  await flush();
+  controller.painted.reset({ empty: true });
+  const { generation } = controller;
+  w.texts = { ...w.texts, "a.md": "# A, edited\n" };
+  controller.sourceChanged();
+  assert.equal(controller.generation, generation + 1);
+  assert.equal(controller.painted.state.empty, false);
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.equal(calls.render.length, 2, "the edited text is drawn");
+});
+
+test("a reader without a session gets one LaTeX configuration across refreshes", async () => {
+  const { controller, w, log } = setup();
+  w.session = null;
+  w.openFile = "c.tex";
+  controller.target.update();
+  await flush();
+  assert.equal(log.latexConfigured.length, 1, "the engine is configured without a session");
+  controller.configureLatex("latex", w.readerOwner);
+  controller.target.update();
+  assert.equal(log.latexConfigured.length, 1);
 });

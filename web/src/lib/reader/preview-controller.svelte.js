@@ -53,7 +53,7 @@ function debugLog(...parts) {
  *   origin: string,
  *   access: () => { disposed: boolean, mayEdit: boolean, suggestOnly: boolean, editing: boolean, buildsHere: boolean, desktop: boolean, session: any, userId: string },
  *   project: {
- *     live: () => { texts: Record<string, string>, main?: string, [key: string]: any },
+ *     live: () => import("./preview-render.js").PreviewTree,
  *     digest: () => string,
  *     open: () => { textPath: string, hasFile: boolean },
  *     lockedPath: () => string,
@@ -155,9 +155,23 @@ export function createPreviewController({
   // with Calepin.
   const runsExplicitly = $derived(sourceFormat === "quarto" || sourceFormat === "typst");
 
+  // Build settings own which tool builds each format and what each format is
+  // producing. They interrupt a render and repaint through these two effects.
+  const buildSettings = createBuildSettings({
+    slug,
+    origin,
+    latex,
+    interrupt: () => interrupt(),
+    paint: () => void paintPreview(),
+  });
+  const buildPreferences = $derived(buildSettings.state.preferences);
+  const latexOutput = $derived(buildSettings.state.latexOutput);
+  const typstOutput = $derived(buildSettings.state.typstOutput);
+
   // The frame's kind follows the output. The frame is a PDF viewer for the
   // paged outputs and the empty shell otherwise.
   const quartoPdfOffered = $derived(sourceFormat !== "quarto" || Boolean(access().buildsHere));
+  const markdownOutput = $derived(quartoPdfOffered && buildPreferences.output === "pdf" ? "pdf" : "html");
   const previewFormat = $derived.by(() =>
     ((sourceFormat === "typst" && typstOutput === "html") ||
       (sourceFormat === "latex" && latexOutput === "html")) ? "html" : sourceFormat,
@@ -216,18 +230,6 @@ export function createPreviewController({
     onIdle: () => schedule.finished(),
   });
 
-  // Build settings own which tool builds each format and what each format is
-  // producing. They interrupt a render and repaint through these two effects.
-  const buildSettings = createBuildSettings({
-    slug,
-    origin,
-    latex,
-    interrupt: () => interrupt(),
-    paint: () => void paintPreview(),
-  });
-  const buildPreferences = $derived(buildSettings.state.preferences);
-  const latexOutput = $derived(buildSettings.state.latexOutput);
-  const typstOutput = $derived(buildSettings.state.typstOutput);
   const scope = () => buildSettings.scopeFor(access().userId);
 
   // Where the Run toggle is offered: for every editable document whose format
@@ -257,7 +259,6 @@ export function createPreviewController({
     output: runPreviewOutput,
   }));
 
-  const markdownOutput = $derived(quartoPdfOffered && buildPreferences.output === "pdf" ? "pdf" : "html");
   // What the preview renders with. A stored PDF choice for Quarto previews as
   // HTML where its PDF is not offered, so the render agrees with the frame.
   const previewPreferences = $derived(

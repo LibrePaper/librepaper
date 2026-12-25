@@ -322,3 +322,12 @@ test("diagnostics name a failed run", async (t) => {
   assert.equal(s.controller.entry.phase, "failed");
   assert.ok(s.controller.diagnostics.some((item) => item.severity === "error" && item.message === m.readerb_run_failed()));
 });
+
+test("a document with code that has not been run says what produces the real output", async (t) => {
+  const s = scene(t);
+  const hinted = () => s.controller.diagnostics.some((item) => item.severity === "info" && item.message === m.readerb_run_quarto_hint());
+  assert.equal(hinted(), false, "nothing to run, nothing to say");
+  const other = scene(t);
+  other.world.tree = { main: "paper.qmd", texts: { "paper.qmd": "```{r}\n1 + 1\n```\n" }, digests: {} };
+  assert.ok(other.controller.diagnostics.some((item) => item.message === m.readerb_run_quarto_hint()));
+});
