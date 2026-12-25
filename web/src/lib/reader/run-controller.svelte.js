@@ -115,8 +115,7 @@ export function createRunController({
       showOutput: p.runOutputRequested,
       output: p.runOutput,
       source: p.generation,
-      // Only a Typst run reads this, and the preview's output is Typst's then.
-      typstOutput: p.runOutput,
+      typstOutput: p.typstOutput,
       buildPreferences: p.buildPreferences,
     };
   }
@@ -238,28 +237,18 @@ export function createRunController({
     if (!(p.runsExplicitly && p.localOffered)) runDirPageOpen = false;
   }
 
-  // Whether the Run directory should be asked which referenced figures it holds.
-  function askWanted() {
+  /** Ask the desktop app which of the figures the draft names the Run
+   * directory holds, once typing has settled. With no usable folder there is
+   * nothing to ask, and the last answer is dropped. */
+  function askDirectory() {
     const p = preview();
-    return Boolean(p.runsExplicitly && access().desktop && p.localOffered && runDir.usable && p.path);
-  }
-  function forgetDirectoryAnswer() {
-    hasAsked = "";
-    if (untrack(() => runDirectoryHas) !== null) runDirectoryHas = null;
-  }
-  /** The body of the directory-answer effect: ask when a folder is usable here, else forget the answer. */
-  function askDirectoryIfWanted() {
-    if (!askWanted()) {
-      forgetDirectoryAnswer();
+    if (!(p.runsExplicitly && access().desktop && p.localOffered && runDir.usable && p.path)) {
+      hasAsked = "";
+      if (untrack(() => runDirectoryHas) !== null) runDirectoryHas = null;
       return undefined;
     }
-    return askDirectory();
-  }
-  /** Ask the desktop app about the figures the draft names, once it has settled. */
-  function askDirectory() {
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const p = preview();
       const tree = p.tree();
       await figureSyntaxReady(tree);
       if (cancelled) return;
@@ -376,7 +365,7 @@ export function createRunController({
         void revision();
         void runDirectory;
         void lastRunAt;
-        return askDirectoryIfWanted();
+        return askDirectory();
       });
       $effect(() => {
         void revision();
@@ -405,7 +394,6 @@ export function createRunController({
     dismissDirPage,
     countStale,
     askDirectory,
-    askDirectoryIfWanted,
     get state() { return runState; },
     get entry() { return entryRun; },
     get running() { return runState.phase === "running"; },

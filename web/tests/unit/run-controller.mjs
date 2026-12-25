@@ -93,6 +93,7 @@ function scene(t, { render = okRender, heading = async () => "" } = {}) {
     generation: 1,
     runOutputRequested: false,
     runOutput: "html",
+    typstOutput: "html",
     buildPreferences: { output: "html", backend: "local" },
     tree: () => world.tree,
     scope: () => "scope",
@@ -258,29 +259,29 @@ test("directoryHas follows the answer, redraws once per change, and is dropped w
   await s.controller.dir.choose();
   s.world.tree = { main: "paper.qmd", texts: { "paper.qmd": "![Plot](plot.png)\n" }, digests: {} };
   s.desktopClient.present = ["plot.png"];
-  s.controller.askDirectoryIfWanted();
+  s.controller.askDirectory();
   await sleep(600);
   assert.deepEqual([...s.controller.directoryHas], ["plot.png"]);
   assert.equal(s.preview.restarts, 1);
 
-  s.controller.askDirectoryIfWanted();
+  s.controller.askDirectory();
   await sleep(600);
   assert.equal(s.desktopClient.asked.length, 1, "the same question is not asked twice");
   assert.equal(s.preview.restarts, 1);
 
   s.world.tree = { main: "paper.qmd", texts: { "paper.qmd": "# Title\n" }, digests: {} };
-  s.controller.askDirectoryIfWanted();
+  s.controller.askDirectory();
   await sleep(600);
   assert.equal(s.controller.directoryHas.size, 0);
   assert.equal(s.preview.restarts, 2, "a changed answer redraws once");
 
   s.world.tree = { main: "paper.qmd", texts: { "paper.qmd": "![Plot](plot.png)\n" }, digests: {} };
   s.desktopClient.present = ["plot.png"];
-  s.controller.askDirectoryIfWanted();
+  s.controller.askDirectory();
   await sleep(600);
   assert.equal(s.controller.directoryHas.size, 1);
   s.controller.dir.reset();
-  s.controller.askDirectoryIfWanted();
+  s.controller.askDirectory();
   assert.equal(s.controller.directoryHas, null, "no usable folder drops the answer");
   await sleep(600);
   assert.equal(s.controller.directoryHas, null);
