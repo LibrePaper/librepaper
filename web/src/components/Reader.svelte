@@ -549,6 +549,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   // Every callback is lazy, so it may name things declared further down.
   // `access` is one object of getters, so a reader of one fact is not
   // invalidated by the others.
+  const buildUserId = $derived(buildPreferenceUser(me));
   const access = {
     get disposed() { return readerDisposed; },
     get mayEdit() { return mayEdit; },
@@ -557,7 +558,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     get buildsHere() { return buildsHere; },
     get desktop() { return Boolean(localQuarto.desktop()); },
     get session() { return session; },
-    get userId() { return buildPreferenceUser(me); },
+    get userId() { return buildUserId; },
   };
   const previewer = createPreviewController({
     slug: SLUG,
@@ -5153,7 +5154,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
                   {completion} oncompletion={setCompletion} {brackets} onbrackets={setBrackets} {latexAssist} onlatexassist={setLatexAssist} {proofing} onproofing={setProofing} {dialect} ondialect={setDialect} {check} oncheck={setCheck}
                   visual={prefs.visual} onvisual={setVisualDefault}
                   commands={commandContext}
-                  userId={buildPreferenceUser(me)}
+                  userId={buildUserId}
                   runDirectory={runs.dir} onchooserundirectory={() => runs.openDirPage()}
                   onquartopreview={(value) => previewer.setSource(value)}
                   onbuildpreferences={(format, next) => { if (format === sourceFormat) previewer.choose(next); }}
