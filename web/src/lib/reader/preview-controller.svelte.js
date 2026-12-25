@@ -73,7 +73,7 @@ function debugLog(...parts) {
  *   gather: (digests: Record<string, string>, options?: any) => Promise<any>,
  *   heading: (tree: any) => Promise<string>,
  *   lastPage?: (path: string) => Promise<any>,
- *   rememberPreview?: (path: string, page: any, identity: string) => void,
+ *   rememberPage?: (path: string, page: any, identity: string) => void,
  *   onRendered?: (projectDigest: string) => void,
  *   readerOwner: object,
  *   renderers?: typeof defaultRenderers,
@@ -94,7 +94,7 @@ export function createPreviewController({
   gather,
   heading,
   lastPage = async (_path) => null,
-  rememberPreview = (_path, _page, _identity) => {},
+  rememberPage = (_path, _page, _identity) => {},
   onRendered = (_projectDigest) => {},
   readerOwner,
   renderers = defaultRenderers,
@@ -103,8 +103,6 @@ export function createPreviewController({
   parseSynctex = defaultParseSynctex,
   tick = svelteTick,
 }) {
-  const acc = () => access();
-
   // Whether this document's code runs on this computer. Run code is the
   // consent to do that: it is off whenever a document opens and is never
   // remembered.
@@ -112,9 +110,9 @@ export function createPreviewController({
   // The renderer engine being downloaded for the preview, or "". LaTeX
   // reports its own loading phase and is never named here.
   let engineLoading = $state("");
-  // The LaTeX compile status. Set when the watch starts, which is after the
-  // controller exists, so nothing is asked of the engine while it is built.
-  let latexState = $state.raw(null);
+  // The LaTeX compile status: idle, running, or failed, with progress and
+  // messages. Used by Diagnostics and the preview's progress line.
+  let latexState = $state.raw(latex.status());
   // The progress flag the preview draws, smoothed by steady-busy.js.
   let busy = $state(false);
 
@@ -134,7 +132,7 @@ export function createPreviewController({
     // as it was underneath, so going back to it shows the same page at once.
     skip: () => project.skip(),
     painted: () => painted,
-    configure: (format) => configureLatex(format, format ? (acc().session || readerOwner) : undefined),
+    configure: (format) => configureLatex(format, format ? (access().session || readerOwner) : undefined),
     warm: (format, text) => warmEngine(format, text),
     invalidate: () => renderCoordinator.invalidate(),
     clearFrame: () => { runPreview.frameCleared(); framePreview.clear(); },
@@ -147,7 +145,7 @@ export function createPreviewController({
     },
     paint: () => { void paintPreview(); },
     settle: () => tick(),
-    disposed: () => acc().disposed,
+    disposed: () => access().disposed,
   });
 
   // Reads of the preview's state under the names the page has always used.
@@ -159,7 +157,7 @@ export function createPreviewController({
 
   // The frame's kind follows the output. The frame is a PDF viewer for the
   // paged outputs and the empty shell otherwise.
-  const quartoPdfOffered = $derived(sourceFormat !== "quarto" || Boolean(acc().buildsHere));
+  const quartoPdfOffered = $derived(sourceFormat !== "quarto" || Boolean(access().buildsHere));
   const previewFormat = $derived.by(() =>
     ((sourceFormat === "typst" && typstOutput === "html") ||
       (sourceFormat === "latex" && latexOutput === "html")) ? "html" : sourceFormat,
@@ -195,7 +193,7 @@ export function createPreviewController({
   });
 
   const schedule = createSourceSchedule({
-    editing: () => acc().editing,
+    editing: () => access().editing,
     format: () => sourceFormat,
     latexDebounce: () => {
       if (sourceFormat !== "latex" || latexOutput !== "html") return latex.debounce();
@@ -230,7 +228,7 @@ export function createPreviewController({
   const buildPreferences = $derived(buildSettings.state.preferences);
   const latexOutput = $derived(buildSettings.state.latexOutput);
   const typstOutput = $derived(buildSettings.state.typstOutput);
-  const buildScope = () => buildSettings.scopeFor(acc().userId);
+  const scope = () => buildSettings.scopeFor(access().userId);
 
   // Where the Run toggle is offered: for every editable document whose format
   // is set to this computer. Not on a server whose host has turned local
@@ -238,7 +236,7 @@ export function createPreviewController({
   // The preference is read first so that this derived always depends on a
   // signal, whatever the access facts say.
   const localOffered = $derived(
-    buildPreferences.backend === "local" && Boolean(acc().mayEdit && !acc().suggestOnly && acc().buildsHere),
+    buildPreferences.backend === "local" && Boolean(access().mayEdit && !access().suggestOnly && access().buildsHere),
   );
 
   // Keeps the last explicit Run for replay. The preference starts as a draft
@@ -282,9 +280,9 @@ export function createPreviewController({
     diagnosticContext,
     parseSynctex,
     // Read at each render, so ticking the box applies from the next one.
-    checkPdf: (bytes, options) => (readAccessibilityCheck(buildScope()) ? checkPdf(bytes, options) : Promise.resolve([])),
+    checkPdf: (bytes, options) => (readAccessibilityCheck(scope()) ? checkPdf(bytes, options) : Promise.resolve([])),
     lastPage,
-    rememberPreview,
+    rememberPreview: rememberPage,
     onRendered: (_identity, projectDigest) => onRendered(projectDigest),
     onEmpty: () => {
       painted.reset({ empty: true });
@@ -294,7 +292,7 @@ export function createPreviewController({
     // render compares a whole moment against another whole moment, so this is
     // read live every time and never cached.
     facts: () => {
-      const a = acc();
+      const a = access();
       const { results, directory, directoryHas } = run();
       return {
         disposed: a.disposed,
@@ -340,14 +338,10 @@ export function createPreviewController({
     return { ...live, main: previewPath };
   }
 
-  function scope() {
-    return buildScope();
-  }
-
   // The LaTeX output, and whether it is a typing-time HTML preview.
   function latexHtmlInterval() {
-    if (acc().disposed || !acc().session || sourceFormat !== "latex" || latexOutput !== "html") return null;
-    return latexTypingInterval(readLiveCompile(buildScope(), "latex"), renderers.latexHtmlLastSeconds());
+    if (access().disposed || !access().session || sourceFormat !== "latex" || latexOutput !== "html") return null;
+    return latexTypingInterval(readLiveCompile(scope(), "latex"), renderers.latexHtmlLastSeconds());
   }
 
   // The frame's document is replaced: the controller's own part, then the rest
@@ -370,6 +364,17 @@ export function createPreviewController({
     renderers.cancelPreview({ keepWarm: true });
   }
 
+  function restart() {
+    interrupt();
+    return paintPreview();
+  }
+
+  // Puts the page of the last explicit Run back in the frame, if this file
+  // and output still have one.
+  function showLastRun() {
+    return runPreview.show(previewPath, runPreviewOutput);
+  }
+
   function warmEngine(format, source = "") {
     const wanted = format;
     if (!["latex", "html", "text"].includes(format)) engineLoading = format;
@@ -378,8 +383,8 @@ export function createPreviewController({
     });
   }
 
-  function configureLatex(format, owner = acc().session) {
-    return buildSettings.configureLatex(format, owner, acc().userId);
+  function configureLatex(format, owner = access().session) {
+    return buildSettings.configureLatex(format, owner, access().userId);
   }
 
   function stopLatex() {
@@ -400,14 +405,14 @@ export function createPreviewController({
     renderStatus.resetFailure();
     schedule.cancel();
     await tick();
-    if (!acc().disposed) void paintPreview();
+    if (!access().disposed) void paintPreview();
   }
 
   async function setLatexOutput(output) {
     const next = output === "html" ? "html" : "pdf";
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
-    choose(updateBuildPreferences(buildScope(), "latex", { output: next }));
+    choose(updateBuildPreferences(scope(), "latex", { output: next }));
     framePreview.invalidateExport();
     target.bump();
     await redrawOutput();
@@ -420,7 +425,7 @@ export function createPreviewController({
     const next = output === "html" ? "html" : "pdf";
     if (typstOutput === next) return;
     buildSettings.state.typstOutput = next;
-    choose(updateBuildPreferences(buildScope(), "typst", { output: next }));
+    choose(updateBuildPreferences(scope(), "typst", { output: next }));
     target.bump();
     void paintPreview();
   }
@@ -431,16 +436,10 @@ export function createPreviewController({
     const next = output === "html" ? "html" : "pdf";
     if (next === "pdf" && !quartoPdfOffered) return;
     if (markdownOutput === next) return;
-    choose(updateBuildPreferences(buildScope(), sourceFormat, { output: next }));
+    choose(updateBuildPreferences(scope(), sourceFormat, { output: next }));
     target.bump();
     runPreview.frameCleared();
     await redrawOutput();
-  }
-
-  // The controller's effects, called from watch(). Named so that a check can
-  // drive them without an effect.
-  function followBuild(format, user) {
-    buildSettings.follow({ format, user });
   }
 
   function drawnGrace() {
@@ -449,14 +448,10 @@ export function createPreviewController({
     return () => clearTimeout(timer);
   }
 
-  function onLatexState(next) {
-    latexState = next;
-  }
-
   const compilesHere = $derived(renderers.compilerAvailable(sourceFormat));
   // Nothing can be drawn here, so there is nothing to wait for.
   const noCompiler = $derived(pdfOutput && !painted.state.shown && !renderState.failure && !compilesHere);
-  const latexPhase = $derived(latexState?.phase ?? "");
+  const latexPhase = $derived(latexState.phase);
 
   // A build that failed and said nothing a diagnostic could carry must still
   // be reported somewhere.
@@ -513,10 +508,7 @@ export function createPreviewController({
     compileNow: () => paintPreview(true),
     interrupt,
     // The only way outside code cancels a render and draws again.
-    restart() {
-      interrupt();
-      return paintPreview();
-    },
+    restart,
 
     // Replaces setLatexOutput, setTypstOutput and setMarkdownOutput.
     setOutput(kind, output) {
@@ -533,28 +525,29 @@ export function createPreviewController({
     showLastRun,
     toggleLocalExecution() {
       localExecution = !localExecution;
-      interrupt();
-      void paintPreview();
+      void restart();
     },
     configureLatex,
     stopLatex,
     warm: warmEngine,
 
     bump: () => schedule.bump(),
-    scheduleTarget: () => target.update(),
+    // Any edit can change which file includes which, so the target is worked
+    // out again, once typing pauses.
+    scheduleTarget: () => schedule.scheduleTarget(),
     resume: () => schedule.resume(),
 
     // The preview half of a source change. The outline and the Quarto
     // diagnostics are the page's own.
     sourceChanged({ remote = false } = {}) {
-      const a = acc();
+      const a = access();
       if (a.disposed) return;
       schedule.bump();
       painted.state.empty = false;
       painter.typed();
       const patched = sourceFormat === "latex" && latexOutput === "html"
         && !remote && a.editing && !globalThis.document?.hidden
-        && readLiveCompile(buildScope(), "latex") && renderPreview.patchProse();
+        && readLiveCompile(scope(), "latex") && renderPreview.patchProse();
       schedule.changed({ remote, patched });
     },
 
@@ -568,15 +561,14 @@ export function createPreviewController({
       // The stored output choice for the Quarto preview, read as the page
       // starts. Done here rather than in the constructor because it asks the
       // access facts for the user.
-      runPreview.select(readQuartoPreviewSource(buildScope()));
-      latexState = latex.status();
+      runPreview.select(readQuartoPreviewSource(scope()));
 
       $effect(() => {
         const format = sourceFormat;
-        const user = acc().userId;
-        untrack(() => followBuild(format, user));
+        const user = access().userId;
+        untrack(() => buildSettings.follow({ format, user }));
       });
-      $effect(() => latex.subscribe(onLatexState));
+      $effect(() => latex.subscribe((next) => { latexState = next; }));
       $effect(() => drawnGrace());
       $effect(() => {
         void frame.docsOrigin();

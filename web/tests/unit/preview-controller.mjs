@@ -22,7 +22,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const htmlSent = (log) => log.sent.filter((message) => message.type === "preview" && message.html !== undefined).map((message) => message.html);
 
-function setup({ hold = false } = {}) {
+function setup({ hold = false, ...options } = {}) {
   // The access facts. The controller reads them through a function, so each
   // check changes them here and then makes a signal move where it needs to.
   const w = {
@@ -117,17 +117,20 @@ function setup({ hold = false } = {}) {
     checkPdf: async () => [],
     parseSynctex: async () => null,
     tick: () => Promise.resolve(),
+    ...options,
   });
 
   return { controller, w, log, calls, release: gate, renderers, latex, frame };
 }
 
 test("a burst of refresh() calls coalesces into one follow-up render", async () => {
-  const { controller, calls, release } = setup({ hold: true });
-  controller.scheduleTarget();
+  const { controller, w, calls, release } = setup({ hold: true });
+  controller.target.update();
   await flush();
   assert.equal(calls.render.length, 1, "the first file is drawn once it is known");
 
+  // The text moves on, or the finished page would be shown again uncompiled.
+  w.texts = { ...w.texts, "a.md": "# A, edited\n" };
   controller.refresh();
   controller.refresh();
   controller.refresh();
@@ -145,14 +148,14 @@ test("a burst of refresh() calls coalesces into one follow-up render", async () 
 
 test("a render that finishes after navigation never reaches the frame", async () => {
   const { controller, w, log, release } = setup({ hold: true });
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   controller.navigate();
   controller.frame.markReady();
 
   // The open file changes: the preview now draws another file.
   w.openFile = "b.md";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
 
   // The render for the first file finishes now, and is dropped.
@@ -168,7 +171,7 @@ test("a render that finishes after navigation never reaches the frame", async ()
 
 test("restart() cancels the running compile and draws again", async () => {
   const { controller, log, calls, release } = setup({ hold: true });
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   controller.navigate();
   controller.frame.markReady();
@@ -191,7 +194,7 @@ test("restart() cancels the running compile and draws again", async () => {
 test("a LaTeX output change drops the frame and the render in flight", async () => {
   const { controller, w, calls } = setup();
   w.openFile = "c.tex";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   assert.equal(controller.format, "latex");
 
@@ -208,7 +211,7 @@ test("a LaTeX output change drops the frame and the render in flight", async () 
 test("a Typst output change keeps the frame it has", async () => {
   const { controller, w } = setup();
   w.openFile = "t.typ";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   assert.equal(controller.format, "typst");
 
@@ -221,16 +224,18 @@ test("a Typst output change keeps the frame it has", async () => {
   assert.equal(controller.frame.preview(), held, "Typst does not clear the frame");
 });
 
-test("a Markdown PDF output change clears the frame and notes it", async () => {
+test("a Markdown PDF output change clears the frame before it draws", async () => {
   const { controller, w } = setup();
   w.openFile = "a.md";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
 
-  controller.frame.publish({ kind: "html", html: "<p>held</p>" });
+  let clears = 0;
+  const { clear } = controller.frame;
+  controller.frame.clear = () => { clears += 1; clear(); };
   await controller.setOutput("markdown", "pdf");
   assert.equal(controller.markdownOutput, "pdf");
-  assert.equal(controller.frame.preview(), null, "Markdown clears the frame");
+  assert.equal(clears, 1, "Markdown clears the frame");
 });
 
 test("a Markdown PDF is refused where it is not offered", async () => {
@@ -238,7 +243,7 @@ test("a Markdown PDF is refused where it is not offered", async () => {
   // A Quarto document outside the desktop app has no PDF of its own.
   w.openFile = "p.qmd";
   w.buildsHere = false;
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   assert.equal(controller.format, "quarto");
   assert.equal(controller.pdfOffered, false);
@@ -258,7 +263,7 @@ test("a Markdown PDF is refused where it is not offered", async () => {
 test("toggleLocalExecution starts off, turns on and off, and redraws each time", async () => {
   const { controller, w, calls } = setup();
   w.openFile = "a.md";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   assert.equal(controller.localExecution, false, "run code is off when a document opens");
   const first = calls.render.length;
@@ -279,7 +284,7 @@ test("a shown Quarto run page holds through refresh(), and a draft does not repl
   w.openFile = "p.qmd";
   w.buildsHere = true;
   w.desktop = true;
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   controller.choose({ selection: "automatic", backend: "local", format: "quarto" });
   await flush();
@@ -300,7 +305,7 @@ test("a shown Quarto run page holds through refresh(), and a draft does not repl
 test("localOffered needs an editor who is not only suggesting, on this computer, with backend local", async () => {
   const { controller, w } = setup();
   w.openFile = "p.qmd";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   const local = { selection: "automatic", backend: "local", format: "quarto" };
 
@@ -335,7 +340,7 @@ test("localOffered needs an editor who is not only suggesting, on this computer,
 test("an edit after dispose does not paint", async () => {
   const { controller, w, calls } = setup();
   w.openFile = "a.md";
-  controller.scheduleTarget();
+  controller.target.update();
   await flush();
   const before = calls.render.length;
 
@@ -347,4 +352,41 @@ test("an edit after dispose does not paint", async () => {
   controller.compileNow();
   await flush();
   assert.equal(calls.render.length, before, "nothing is rendered after dispose");
+});
+
+test("an edit asks for the target again only once typing pauses", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { controller, w } = setup();
+  controller.target.update();
+  w.openFile = "b.md";
+  controller.scheduleTarget();
+  t.mock.timers.tick(400);
+  controller.scheduleTarget();
+  t.mock.timers.tick(400);
+  assert.equal(controller.path, "a.md", "typing holds the target where it is");
+  t.mock.timers.tick(100);
+  assert.equal(controller.path, "b.md");
+});
+
+test("the last run can be shown again only for its own file and output", async () => {
+  const { controller, w } = setup();
+  w.openFile = "p.qmd";
+  controller.target.update();
+  await flush();
+  assert.equal(controller.showLastRun(), false, "nothing has run yet");
+  controller.runPage.record("p.qmd", controller.generation, { html: "<p>run</p>" }, { quarto: true });
+  assert.equal(controller.showLastRun(), true);
+  assert.equal(controller.frame.preview().html, "<p>run</p>");
+  w.openFile = "a.md";
+  controller.target.update();
+  await flush();
+  assert.equal(controller.showLastRun(), false, "another file has no run to show");
+});
+
+test("a finished page is kept for the next visit", async () => {
+  const kept = [];
+  const { controller } = setup({ rememberPage: (path, page) => kept.push([path, page.html]) });
+  controller.target.update();
+  await flush();
+  assert.deepEqual(kept, [["a.md", "<p>a.md</p>"]]);
 });
