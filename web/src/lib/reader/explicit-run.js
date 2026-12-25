@@ -39,7 +39,7 @@ export function createExplicitRun({
       const tree = given || capturePreviewTree(previewTree());
       const showFresh = (page) => {
         const live = previewFacts();
-        return !disposed() && live.paintsTheFrame && live.format === format
+        return !disposed() && live.format === format
           && page.page.kind === live.output && runPreview.showFresh(page, live.path, navigation);
       };
       const typst = format === "typst";

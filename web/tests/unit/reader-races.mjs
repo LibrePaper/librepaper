@@ -245,7 +245,6 @@ const preview = (values = {}) => {
     everPainted: false,
     format: "",
     hasSession: true,
-    paintsTheFrame: true,
     latexOutput: "pdf",
     typstOutput: "pdf",
     buildPreferences: { selection: "automatic", backend: "browser", output: "html" },
@@ -513,18 +512,6 @@ const preview = (values = {}) => {
   });
   await harness.paint();
   assert.equal("sources" in harness.published.at(-1), false);
-}
-
-// A frame showing something this render does not own is refreshed rather than
-// painted over.
-{
-  const harness = preview({
-    facts: { paintsTheFrame: false },
-    renderers: { formatOf: () => assert.fail("nothing is compiled for a frame this render does not own"), previewFormatOf: () => assert.fail("nothing is compiled for a frame this render does not own"), producesPdf: () => false },
-  });
-  await harness.paint();
-  assert.equal(harness.refreshed, 1);
-  assert.deepEqual(harness.published, []);
 }
 
 // A LaTeX HTML compile that finishes after the source moved on: dropped by

@@ -30,7 +30,7 @@ import { captureRenderInput } from "./render-identity.js";
 // arguments now, and the guards are gone with them.
 
 /** @typedef {ReturnType<ReturnType<typeof import("../project-session.js").createProjectSession>["tree"]> & { main?: string, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, quartoResults?: { cells: unknown[], inlines?: unknown[], note?: string } | null, calepinResults?: { files: any[] } | null }} PreviewTree */
-/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, buildsHere?: boolean, mayEdit?: boolean, suggestOnly?: boolean, desktop?: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
+/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, buildsHere?: boolean, mayEdit?: boolean, suggestOnly?: boolean, desktop?: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
 /** @typedef {Awaited<ReturnType<typeof import("../renderers.js").render>>} PreviewResult */
 /** @typedef {ReturnType<typeof import("./render-status.svelte.js").createRenderStatus>} PreviewStatus */
 /** @typedef {ReturnType<typeof import("./render-coordinator.js").createRenderCoordinator>} PreviewCoordinator */
@@ -52,7 +52,7 @@ import { captureRenderInput } from "./render-identity.js";
  * gather: (digests: Record<string, string>, options?: { urls?: boolean | "reference" }) => Promise<{ held: { assets: Record<string, Uint8Array>, urls: Record<string, string>, references: Array<{ sha: string, type: string, bytes: Uint8Array }> }, missing: string[] }>,
  * heading: (tree: PreviewTree) => Promise<string>,
  * onsynctex?: (map: unknown | null) => void, repaint?: () => void, send?: (message: { type: string, html?: string }) => void,
- * clearDebounce?: () => void, refreshFrame?: () => void, debug?: (message: string, ...details: unknown[]) => void,
+ * clearDebounce?: () => void, debug?: (message: string, ...details: unknown[]) => void,
  * }} options
  */
 export function createPreviewRenderer({
@@ -96,8 +96,6 @@ export function createPreviewRenderer({
   send = () => {},
   /// The debounced render that was pending, if one was: this is it.
   clearDebounce = () => {},
-  /// The frame is showing something this render does not own.
-  refreshFrame = () => {},
   /// A finished render on this computer whose HTML can be shared as results.
   /// It is fire-and-forget: the render does not wait for it.
   debug = () => {},
@@ -161,12 +159,6 @@ export function createPreviewRenderer({
     if (start.disposed) return;
     // A manual request already cleared the debounce when it captured its input.
     if (!manual) clearDebounce();
-    // Every preview is compiled from the source in this tab. Results remain
-    // in the frame only for the active view or an explicit user export.
-    if (!start.paintsTheFrame) {
-      if (!manual) refreshFrame();
-      return;
-    }
     const captured = manualInput ?? capture(start);
     const source = captured.tree;
     const { format, htmlPreview, markdownPdf, main: capturedMain,
@@ -176,14 +168,14 @@ export function createPreviewRenderer({
     const viewGuard = { ...guard, strictSource: false };
     const preferences = manual ? JSON.stringify(captured.buildPreferences) : "";
     /** @param {PreviewFacts} at */
-    const manualViewCurrent = (at) => !at.disposed && at.paintsTheFrame
+    const manualViewCurrent = (at) => !at.disposed
       && capturedNavigation === at.navigation && at.localExecution === captured.localExecution
       && JSON.stringify(at.buildPreferences) === preferences
       && (format !== "latex" || htmlPreview === (at.latexOutput === "html"))
       && (format !== "typst" || htmlPreview === (at.typstOutput === "html"));
     const abandoned = () => (manual && !manualViewCurrent(facts())) || coordinator.superseded(guard);
     /** @param {PreviewFacts} at */
-    const viewCurrent = (at) => !at.disposed && at.paintsTheFrame
+    const viewCurrent = (at) => !at.disposed
       && (!manual || manualViewCurrent(at))
       && (format !== "latex" || at.buildPreferences.engine === captured.buildPreferences.engine);
     /** @param {PreviewFacts} at */
@@ -232,7 +224,7 @@ export function createPreviewRenderer({
     let beganStatus = false;
     const restoreProse = () => {
       const at = facts();
-      if (!prose || patchedSource < 0 || at.disposed || !at.paintsTheFrame
+      if (!prose || patchedSource < 0 || at.disposed
           || capturedNavigation !== at.navigation || capturedSource !== at.source
           || capturedMain !== prose.tree.main || capturedMain !== tree().main || prose.key !== proseKey(at)) return false;
       framePreview.publish(prose.page, null, prose.identity);
@@ -368,7 +360,7 @@ export function createPreviewRenderer({
         const at = facts();
         return !at.disposed && capturedNavigation === at.navigation
           && capturedSource === at.source && capturedMain === tree().main
-          && at.paintsTheFrame && at.latexOutput !== "html"
+          && at.latexOutput !== "html"
           && at.buildPreferences.engine === "texyon"
           && at.localExecution === captured.localExecution;
       };
@@ -601,14 +593,14 @@ export function createPreviewRenderer({
   }
   render.requestManual = () => {
     const at = facts();
-    if (at.disposed || !at.paintsTheFrame) return;
+    if (at.disposed) return;
     const captured = capture(at);
     clearDebounce();
     return coordinator.requestManual((ticket) => render(ticket, captured));
   };
   render.patchProse = () => {
     const at = facts();
-    if (!prose || at.disposed || !at.paintsTheFrame || at.format !== "latex" || at.latexOutput !== "html" || coordinator.manualQueued || prose.key !== proseKey(at)) return false;
+    if (!prose || at.disposed || at.format !== "latex" || at.latexOutput !== "html" || coordinator.manualQueued || prose.key !== proseKey(at)) return false;
     const html = patchLatexProse(prose.tree, proseTree(tree()), prose.page.html, prose.page.sources);
     if (html === null) return false;
     onRendered("", "");
