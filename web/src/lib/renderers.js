@@ -10,6 +10,7 @@ import { expandOrgIncludes } from "./org-include.js";
 import { orgTreeReady } from "./source-trees.js";
 import { parse as parseLatexLog } from "./latex/log.js";
 import { parse as parseTypstLog } from "./typst-log.js";
+import { engineLoaded } from "./engine-loaded.js";
 // The renderers, loaded into the editor.
 //
 // The modules come from the same pinned renderer releases as the native
@@ -807,6 +808,8 @@ export function htmlTitleOf(source) {
 /// The promise settles once the engine is loaded, which is what the preview's
 /// waiting display reports as the engine stage. It never rejects: a failure
 /// is reported when something is actually rendered.
+/// Typst is not downloaded ahead of the first render: its promise only reports
+/// the load, which a worker announces when the first render loads the module.
 export function warm(format, source = "") {
   if (format === "html" || format === "text") return Promise.resolve(); // the identity has nothing to fetch
   // LaTeX is not a renderer-worker format: `latex.js` loads the pinned
@@ -819,7 +822,7 @@ export function warm(format, source = "") {
     const output = settings.output === "pdf" ? "pdf" : "html";
     return output === "pdf" ? latex.warm() : Promise.resolve();
   }
-  if (format === "typst") return Promise.resolve();
+  if (format === "typst") return engineLoaded(urls().typst);
   const loading = [request(format === "quarto" ? "markdown" : format, "warm")];
   // A document with citations renders in citations.wasm, so it starts at the
   // same time as the Markdown module rather than at the first render.

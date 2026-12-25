@@ -7,7 +7,7 @@ import { m } from "../paraglide/messages.js";
 const ENGINE_NAMES = { typst: "Typst", markdown: "Markdown", quarto: "Markdown", org: "Org" };
 
 /**
- * @param {{ pageDelivered?: boolean, latexPhase?: string, latexScope?: string, engineLoading?: string, compiling?: boolean, step?: { label?: string } | null }} state
+ * @param {{ pageDelivered?: boolean, latexPhase?: string, latexScope?: string, engineLoading?: string, compiling?: boolean, step?: { label?: string, kind?: string } | null }} state
  * `latexPhase` and `latexScope` are the LaTeX browser compiler's status and
  * are empty for any other format. `step` is the build's running step; its
  * own label, written by the producer, says better than any of these what the
@@ -16,7 +16,9 @@ const ENGINE_NAMES = { typst: "Typst", markdown: "Markdown", quarto: "Markdown",
 export function waitStageOf({ pageDelivered = false, latexPhase = "", latexScope = "", engineLoading = "", compiling = false, step = null } = {}) {
   // A page the viewer has been handed and has not drawn yet.
   if (pageDelivered) return m.wait_stage_drawing_pages();
-  if (step?.label) return step.label;
+  // A browser Typst compile starts its step before the engine is in, so the
+  // engine line wins over that one step only.
+  if (step?.label && !(engineLoading && step.kind === engineLoading)) return step.label;
   const latexBusy = latexPhase === "loading" || latexPhase === "compiling" || latexPhase === "browser-biber";
   if (latexBusy) {
     if (latexPhase === "browser-biber" || latexScope === "biber") return m.wait_stage_bibliography();

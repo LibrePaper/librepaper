@@ -1,3 +1,5 @@
+import { markEngineLoaded } from "./engine-loaded.js";
+
 // Compilation must not share the editor's event loop. Keep one worker per
 // module so warming a large Typst module cannot delay a Markdown preview.
 const workers = new Map();
@@ -65,6 +67,10 @@ export function rendererRequest(url, operation, args, createWorker = null, { sta
     const own = client;
     workers.set(url, client);
     worker.onmessage = ({ data }) => {
+      if (data.loaded) {
+        markEngineLoaded(data.loaded);
+        return;
+      }
       if (data.ready) own.ready = true;
       const job = pending.get(data.id);
       if (job) pending.delete(data.id);

@@ -48,6 +48,7 @@ async function compile({ wasm: address, route, main, texts, title, assets, asset
       const { instance } = await WebAssembly.instantiate(await verifiedModuleBytes(address), {});
       wasm = validateExports(instance.exports, address);
       modules.set(address, wasm);
+      self.postMessage({ loaded: address });
     }
     if (route === "org") return compileOrg(wasm, main, texts, title, includes);
     const currentAssets = Object.create(null);

@@ -4,6 +4,8 @@ import { renderResolving } from "./needs.js";
 // What earlier compiles fetched -- packages -- for the life of this worker.
 // See `needs.js`.
 const fetched = new Map();
+// Modules this worker has announced as loaded, once each. See `engine-loaded.js`.
+const announced = new Set();
 /** @typedef {{tree: object, title: string, format?: string, old?: string, new?: string, source?: string, path?: string, offset?: number, explicit?: boolean, forPandoc?: boolean}} RendererArgs */
 /** @typedef {{id: string, url: string, operation: string, args: RendererArgs}} RendererRequest */
 /** @typedef {{location: Location, onmessage: ((event: MessageEvent<RendererRequest>) => void) | null, postMessage: (message: unknown, transfer?: Transferable[]) => void}} RendererWorkerScope */
@@ -78,6 +80,10 @@ rendererScope.onmessage = ({ data: { id, url, operation, args: incoming } }) => 
         args = { ...incoming, tree: applied.tree };
       }
       const wasm = await load(url);
+      if (!announced.has(url)) {
+        announced.add(url);
+        rendererScope.postMessage({ loaded: url });
+      }
       let result;
       if (operation === "render") result = await render(wasm, args.tree, args.title, args.format);
       else if (operation === "bibliography") {
