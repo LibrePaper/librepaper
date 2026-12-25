@@ -1,204 +1,3 @@
-<script module>
-  // Vim is switched on for every file at once, held in one compartment per
-  // view rather than baked into a file's state, so flipping the setting
-  // reconfigures the live editor without dropping the caret, the scroll
-  // position or the undo history.
-  import { Compartment, Prec as vimPrec, StateField } from "@codemirror/state";
-  import { ViewPlugin } from "@codemirror/view";
-  import { cursorAt } from "../lib/loro-cursor.js";
-  import { undo as undoFn, redo as redoFn } from "../lib/loro-undo.js";
-  import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
-  import { keymap } from "@codemirror/view";
-  import { mode, onMode } from "../lib/theme.js";
-  import { searchMarks } from "../lib/search-marks.js";
-
-  // The keys the editor answers to: Vim's, Emacs's, or nothing extra. One
-  // compartment, whichever is chosen, so switching swaps one for the other.
-  const vimCompartment = new Compartment();
-  // CodeMirror's own light or dark base styles; the colours come from the
-  // page's variables. One theme of each, made once: every EditorView.theme()
-  // call mints a new class and style sheet, and a state is told which of the
-  // two it holds by that class.
-  const themeCompartment = new Compartment();
-  const darkTheme = EditorView.theme({}, { dark: true });
-  const lightTheme = EditorView.theme({}, { dark: false });
-  const themeFor = (dark) => (dark ? darkTheme : lightTheme);
-  // The compartment lives in each state, so a cached state keeps the theme it
-  // was last shown with. It is set again whenever a state is activated.
-  function syncTheme(target) {
-    target?.dispatch({ effects: themeCompartment.reconfigure(themeFor(mode() === "dark")) });
-  }
-
-  // Each switch in the Editor settings is a compartment of its own, so turning
-  // one over changes open editors in place. Like the theme, a cached state is
-  // brought into line with the setting when it is activated.
-  const completionCompartment = new Compartment();
-  const bracketsCompartment = new Compartment();
-  const latexAssistCompartment = new Compartment();
-  const spellcheckCompartment = new Compartment();
-  const checkCompartment = new Compartment();
-  // The visual layer is drawn only for LaTeX, Typst and Markdown, and its colours follow
-  // the page's mode, so it is brought into line when a file or the mode changes.
-  // The matches of the project search, marked while its panel is open.
-  const searchCompartment = new Compartment();
-  // The line numbers, active-line highlight and fold gutter are source-code chrome. They are left
-  // off where the visual layer draws the file, so the page reads as a document rather than code.
-  // The bracket keymap goes with auto-closing brackets. Its Backspace deletes an
-  // empty pair even without closeBrackets, so leaving it in the main keymap
-  // would leave the switch half off.
-  // Typing wakes completion only where a source can answer (see completionWake), so prose costs no query.
-  const completionOn = (on, project) => (on ? [autocompletion({ activateOnTyping: false }), completionWake(project)] : []);
-  // The LaTeX \end insertion and environment indentation, for LaTeX files only.
-  const latexAssistOn = (on, isLatex) => (isLatex ? latexAssistExtensions(on) : []);
-  const bracketsOn = (on) => (on ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : []);
-  const checkOn = (on, citations, index) => (on ? [lintGutter(), citations, index] : []);
-  // The checker for a source, chosen from the setting, the dialect, the prose
-  // format of the file and its text, which is read only when Harper is asked for. Code and data files get no checker, and
-  // the browser's spellcheck is off there, where every identifier would be
-  // underlined. A prose file gets Harper when the setting says so, this
-  // deployment serves it and the text is English. Any other prose file gets
-  // the browser's spellcheck, with its markup skipped by spellcheckExtension.
-  const usesHarper = (proofing, prose, text) =>
-    proofing === "harper" && harperAvailable() && isEnglishDocument(text(), prose);
-  const proofingOn = (proofing, dialect, prose, text) => {
-    if (!prose || proofing === "off") return EditorView.contentAttributes.of({ spellcheck: "false" });
-    if (usesHarper(proofing, prose, text)) return harperExtension(prose, dialect);
-    return spellcheckExtension(prose);
-  };
-
-  /** @type {StateField<ReturnType<typeof import("../lib/browser-edit-history.js").createBrowserEditHistory> | undefined>} */
-  const editHistoryField = StateField.define({
-    create: () => undefined,
-    update: (history) => history,
-  });
-
-  // inputEvent fires before Vim acts, while vim-keypress would see the new
-  // mode after keys such as `i` or the motion ending `ciw`.
-  const vimUndoBoundaryPlugin = ViewPlugin.fromClass(class {
-    constructor(view) {
-      this.cm = view.cm;
-      this.history = view.state.field(editHistoryField, false);
-      this.history?.startVim(this.cm?.state.vim?.insertMode === true);
-      this.onInput = (event) => {
-        if (event.type === "handleKey") this.history?.onVimKey();
-      };
-      this.onMode = (event) => {
-        this.history?.onVimMode(event.mode === "insert" || event.mode === "replace");
-      };
-      this.cm?.on("inputEvent", this.onInput);
-      this.cm?.on("vim-mode-change", this.onMode);
-    }
-
-    update(update) {
-      const localEdit = update.transactions.some((transaction) =>
-        transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined
-      );
-      if (localEdit) this.history?.onVimLocalEdit();
-    }
-
-    destroy() {
-      this.cm?.off("inputEvent", this.onInput);
-      this.cm?.off("vim-mode-change", this.onMode);
-      this.history?.endVim();
-    }
-  });
-  const vimUndoBoundaries = vimPrec.lowest(vimUndoBoundaryPlugin);
-
-  // Each package is fetched only once a browser asks for its keys, and every
-  // editor on the page shares the one download and the one module. Once it
-  // has resolved, `resolvedVim` (or `resolvedEmacs`) lets a later switch
-  // reconfigure a compartment right away, with nothing to await.
-  let vimPromise = null;
-  let resolvedVim = null;
-  let emacsPromise = null;
-  let resolvedEmacs = null;
-  function loadVim() {
-    if (!vimPromise) {
-      vimPromise = import("@replit/codemirror-vim").then(({ Vim, vim }) => {
-        defineExCommands(Vim);
-        resolvedVim = [vim({ status: true }), vimUndoBoundaries];
-        return resolvedVim;
-      });
-    }
-    return vimPromise;
-  }
-
-  // Emacs undoes with C-/ (and C-_ and C-x u), which route through the Loro
-  // undo manager so an undo stays this collaborator's, as Vim's `u` is above.
-  function loadEmacs() {
-    if (!emacsPromise) {
-      emacsPromise = import("@replit/codemirror-emacs").then(({ emacs }) => {
-        resolvedEmacs = [keymap.of([
-          { key: "Ctrl-/", run: undoFn, preventDefault: true },
-          { key: "Ctrl-_", run: undoFn, preventDefault: true },
-          { key: "Ctrl-x u", run: undoFn, preventDefault: true }
-        ]), emacs()];
-        return resolvedEmacs;
-      });
-    }
-    return emacsPromise;
-  }
-
-  // The extension for a choice of keys, when it has already been fetched.
-  function resolvedKeys(want) {
-    return want === "vim" ? resolvedVim : want === "emacs" ? resolvedEmacs : [];
-  }
-
-  // `Vim` is a module-wide singleton: defining these twice would be
-  // redefining them, not adding a second copy, so the guard is what keeps a
-  // second mounted editor -- or a hot reload -- from doing that.
-  let exCommandsDefined = false;
-  // The Ex commands close over no component: the view they run against is
-  // whatever `cm.cm6` names, looked up here to find which editor asked.
-  const viewCallbacks = new WeakMap();
-
-  // Vim's `u` leaves one cursor at the start of what came back, in normal
-  // mode. The undo plugin puts back the selection the change was made with,
-  // in a timeout of its own, and Vim's `dd` made that selection a line; a
-  // range put back from outside reads to Vim as visual mode, and the next
-  // keys go wrong. So once that selection has landed it is collapsed, which
-  // also takes Vim out of visual mode.
-  function settleAfterHistory(view) {
-    setTimeout(() => {
-      const range = view.state.selection.main;
-      if (!range.empty) view.dispatch({ selection: { anchor: range.from } });
-    }, 0);
-  }
-
-  function defineExCommands(Vim) {
-    if (exCommandsDefined) return;
-    exCommandsDefined = true;
-    const save = (cm) => viewCallbacks.get(cm.cm6)?.onsave?.();
-    const quit = (cm) => viewCallbacks.get(cm.cm6)?.onquit?.();
-    // `:w` reports whether this browser's work has reached the server; there
-    // is no save to perform, so the status is the whole of the answer.
-    Vim.defineEx("write", "w", save);
-    // `:q` closes the source pane, showing the document alone.
-    Vim.defineEx("quit", "q", quit);
-    Vim.defineEx("wq", "wq", (cm) => {
-      save(cm);
-      quit(cm);
-    });
-    Vim.defineEx("xit", "x", (cm) => {
-      save(cm);
-      quit(cm);
-    });
-    // Vim's built-in `u` and Ctrl-R route through their respective handlers.
-    Vim.defineAction("loroUndo", (cm) => {
-      const done = undoFn(cm.cm6);
-      if (done) settleAfterHistory(cm.cm6);
-      return done;
-    });
-    Vim.defineAction("loroRedo", (cm) => {
-      const done = redoFn(cm.cm6);
-      if (done) settleAfterHistory(cm.cm6);
-      return done;
-    });
-    Vim.mapCommand("u", "action", "loroUndo", {}, {});
-    Vim.mapCommand("<C-r>", "action", "loroRedo", {}, {});
-  }
-</script>
-
 <script>
   // The source, in CodeMirror, shared with everyone else editing it.
   //
@@ -207,13 +6,12 @@
   // in the same sentence converge without either waiting for the other, and
   // each of them keeps their own caret, selection and undo history.
   import { ChangeSet, EditorSelection, EditorState, Prec, StateEffect, Text, Transaction } from "@codemirror/state";
-  import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
+  import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
   import { defaultKeymap, indentWithTab, selectAll, toggleTabFocusMode } from "@codemirror/commands";
-  import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
+  import { completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
   import { searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
   import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
   import {
-    lintGutter,
     lintKeymap,
     setDiagnostics as setLintDiagnostics,
     forEachDiagnostic,
@@ -224,12 +22,13 @@
   import { createDocumentSession } from "../lib/document-session.js";
   import { sourceBinding } from "../lib/source-binding.js";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { createEditorController } from "../lib/editor-controller.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
-
-  import { sourceFormat, sourceLanguage } from "../lib/source-language.js";
-  import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
+  import { createSourceSettings, keysHost, usesHarper } from "../lib/source-settings.js";
+  import { cursorAt } from "../lib/loro-cursor.js";
+  import { onMode } from "../lib/theme.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { emphasisCommand } from "../lib/emphasis.js";
   import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit } from "../lib/editing-shortcuts.js";
@@ -241,7 +40,7 @@
   import { cslText, cslToBibtex, cslYear, fetchDoi, normaliseDoi } from "../lib/doi.js";
   import { bibliographyCache, bibliographyCacheKey, bibliographyCompletion, bibliographyNeedsAnalysis, citationContext, selectedBibliographyFiles } from "../lib/bibliography.js";
   import { citationKeysExtension, citationsChanged } from "../lib/citation-keys-extension.js";
-  import { completionExtension, completionWake, formatOfPath } from "../lib/completion/index.js";
+  import { completionExtension, formatOfPath } from "../lib/completion/index.js";
   import { createLiveIndex } from "../lib/document-index/live.js";
   import { labelList } from "../lib/document-index/labels.js";
   import { indexEditing, indexDiagnostics, indexChanged } from "../lib/document-index-extensions/index.js";
@@ -271,10 +70,6 @@
   import { FLASH_MS, flashPresence, presenceFlash } from "../lib/presence-flash.js";
   import { LANDING_FLASH_MS, flashLanding, landingFlash } from "../lib/landing-flash.js";
   import { formatOf as documentFormat } from "../lib/formats.js";
-  import { spellcheckExtension } from "../lib/spellcheck/extension.js";
-  import { harperExtension } from "../lib/harper/extension.js";
-  import { harperAvailable } from "../lib/harper/client.js";
-  import { isEnglishDocument } from "../lib/harper/language.js";
   import { untrack, tick } from "svelte";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
@@ -2116,10 +1911,24 @@
     editHistory?.setVisualMode(Boolean(useProseMirror));
   }
 
+  // The settings of the file on screen. `format` is tracked, as the syncs
+  // depend on it; the props are untracked, as the effects follow them directly.
+  const sourceSettings = createSourceSettings({
+    read: () => ({
+      path: pathOfDoc(session.doc, showing), format,
+      keys: untrack(() => keys), completion: untrack(() => completion), brackets: untrack(() => brackets),
+      latexAssist: untrack(() => latexAssist), proofing: untrack(() => proofing), dialect: untrack(() => dialect),
+      check: untrack(() => check), searchQuery: untrack(() => searchQuery),
+    }),
+    project: completionProject,
+    citations: citationKeys,
+    index: indexChecks,
+    isShown: (target) => target === view,
+  });
+
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id, text) {
     const bound = session.doc;
-    const path = pathOfDoc(bound, id);
     const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
@@ -2134,18 +1943,19 @@
 
     const owner = documentSession;
     const historyManager = history.bindingManager();
+    const pieces = sourceSettings.extensions(() => text.toString());
     return EditorState.create({
       doc: text.toString(),
       extensions: [
         EditorView.editable.of(Boolean(editable)),
         EditorView.contentAttributes.of({ "aria-readonly": Boolean(editable) ? "false" : "true" }),
-        sourceLabelCompartment.of(sourceLabel(path)),
-        spellcheckCompartment.of(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => text.toString())),
+        pieces.label,
+        pieces.proofing,
         // Vim, when the setting says so, and always first: an earlier
         // extension has precedence, and Vim has to see a key before the
         // default keymap does, or `j` inserts a letter instead of moving.
-        vimCompartment.of(resolvedKeys(untrack(() => keys)) || []),
-        themeCompartment.of(themeFor(mode() === "dark")),
+        pieces.keys,
+        pieces.theme,
         lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter(),
         drawSelection(),
         highlightSpecialChars(),
@@ -2153,13 +1963,13 @@
         EditorState.allowMultipleSelections.of(true),
         rectangularSelection(),
         bracketMatching(),
-        bracketsCompartment.of(bracketsOn(untrack(() => brackets))),
-        latexAssistCompartment.of(latexAssistOn(untrack(() => latexAssist), sourceFormat(path, format) === "latex")),
+        pieces.brackets,
+        pieces.latexAssist,
         indentOnInput(),
         highlightSelectionMatches(),
         sourceHighlighting,
-        languageCompartment.of(sourceLanguage(path, format)),
-        completionCompartment.of(completionOn(untrack(() => completion), completionProject)),
+        pieces.language,
+        pieces.completion,
         completionExtension({
           project: completionProject,
           sources: [bibliographyCompletion({ entries: bibliographyEntries, format: () => formatOf(pathOfDoc(session.doc, showing)) })],
@@ -2172,8 +1982,8 @@
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
         // the check is on.
-        checkCompartment.of(checkOn(untrack(() => check), citationKeys, indexChecks)),
-        searchCompartment.of(searchMarks(untrack(() => searchQuery))),
+        pieces.check,
+        pieces.search,
         EditorView.lineWrapping,
         // Pending changes, drawn in the text they changed.
         pendingChanges,
@@ -2253,7 +2063,7 @@
         // at Prec.high from inside LoroUndoPlugin, so ours has to outrank it
         // to be the one that runs; `undoManagerField` hands it the same
         // manager the binding was given. See lib/loro-undo.js for why.
-        editHistoryField.init(() => history),
+        keysHost.of({ history, onsave: () => onsave?.(), onquit: () => onquit?.() }),
         undoManagerField.init(() => historyManager),
         Prec.highest(keymap.of([
           { key: "Mod-z", run: undoCommand, preventDefault: true },
@@ -2306,72 +2116,6 @@
     });
   }
 
-  /// Reconfigures the live view's Vim compartment to match the `keys` prop.
-  /// A state built while the setting was different -- or fetched from the
-  /// cache before the package had loaded -- is brought into line here rather
-  /// than when it was built, which is the one place both are reconciled with
-  /// the browser's current choice.
-  function syncKeys(target) {
-    if (!target) return;
-    // Read without tracking: the mount effect and the file effect call this
-    // too, and neither may re-run -- rebuilding the view -- when the setting
-    // changes. The effect below is the one that follows it.
-    const want = untrack(() => keys);
-    if (want !== "vim" && want !== "emacs") {
-      target.dispatch({ effects: vimCompartment.reconfigure([]) });
-      return;
-    }
-    const ready = resolvedKeys(want);
-    if (ready) {
-      target.dispatch({ effects: vimCompartment.reconfigure(ready) });
-      return;
-    }
-    (want === "vim" ? loadVim() : loadEmacs()).then((extension) => {
-      // The setting, or the view, may have moved on while the download ran.
-      if (view === target && untrack(() => keys) === want) {
-        target.dispatch({ effects: vimCompartment.reconfigure(extension) });
-      }
-    });
-  }
-
-  /// Reconfigures the live view's completion, bracket, proofing and check
-  /// switches to match their props, in one transaction. `id` is the file the
-  /// view shows, which decides whether proofing applies. Like `syncKeys`, it
-  /// reads the props without tracking, so the effect at the end of the script
-  /// is the one that follows them.
-  const languageCompartment = new Compartment();
-  const sourceLabelCompartment = new Compartment();
-
-  function sourceLabel(path) {
-    return EditorView.contentAttributes.of({ "aria-label": path ? m.editor_aria_label_of({ path }) : m.common_editor() });
-  }
-
-  function syncFeatures(target, id = showing) {
-    if (!target) return;
-    const path = pathOfDoc(session.doc, id);
-    target.dispatch({
-      effects: [
-        sourceLabelCompartment.reconfigure(sourceLabel(path)),
-        languageCompartment.reconfigure(sourceLanguage(path, format)),
-        completionCompartment.reconfigure(completionOn(untrack(() => completion), completionProject)),
-        bracketsCompartment.reconfigure(bracketsOn(untrack(() => brackets))),
-        latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(path, format) === "latex")),
-        spellcheckCompartment.reconfigure(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => target.state.doc.toString())),
-        checkCompartment.reconfigure(checkOn(untrack(() => check), citationKeys, indexChecks)),
-      ],
-    });
-  }
-
-  // Cached per-file states keep their old search marks, so each show redraws them.
-  function syncSearch(target) {
-    target?.dispatch({ effects: searchCompartment.reconfigure(searchMarks(untrack(() => searchQuery))) });
-  }
-
-  // The prose format of a file, or empty for code and data files, which spellcheck leaves alone.
-  function proseFormat(path) {
-    return documentFormat(path) || (!path ? format : "");
-  }
-
   // Get the text for a file from the room's document.
   function getTextFromDoc(id) {
     const doc = session?.doc;
@@ -2413,7 +2157,7 @@
       if (view && !useProseMirror) {
         if (sameText) {
           reconcileShown();
-          syncFeatures(view);
+          sourceSettings.syncFeatures(view);
           setDiagnostics(all);
         } else {
           view.setState(sourceState(showing));
@@ -2622,7 +2366,6 @@
     if (!view) return;
     stopSourceScroll?.();
     stopSourceScroll = null;
-    viewCallbacks.delete(view);
     drawnEmpty = null;
     try {
       view.destroy();
@@ -2637,10 +2380,7 @@
   }
 
   function prepareSource(focus) {
-    syncKeys(view);
-    syncFeatures(view);
-    syncTheme(view);
-    syncSearch(view);
+    sourceSettings.sync(view);
     setDiagnostics(all);
     drawChanges();
     drawCommentMarks();
@@ -2658,7 +2398,6 @@
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
     sourceMountToken = Symbol();
-    viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; noteSeen(); });
@@ -2789,7 +2528,7 @@
           ownsVisualCaret: () => Boolean(useProseMirror && fileTarget?.ownsPane(pmPane) && pmPane?.isReady()),
           activeTextId: () => fileTarget?.editFile.containerId,
         });
-        subscriptions.push(onMode(() => syncTheme(view)));
+        subscriptions.push(onMode(() => sourceSettings.syncTheme(view)));
         startEditorType();
         subscriptions.push(onSize(value => {
           globalThis.document?.documentElement?.style.setProperty("--editor-font-size", `${value}px`);
@@ -2942,19 +2681,12 @@
     }
   });
 
-  // `:w` and `:q` run through the WeakMap rather than closing over this
-  // component, so it is kept current with whichever callbacks the reader
-  // passed in this render.
-  $effect(() => {
-    if (view) viewCallbacks.set(view, { onsave, onquit });
-  });
-
   // Flipping the menu item reconfigures the live view in place; a state
   // rebuilt from scratch would drop the caret, the scroll position and the
-  // undo history.
+  // undo history. Untracked, so the format read by the sync does not follow.
   $effect(() => {
     void keys;
-    if (view) syncKeys(view);
+    if (view) untrack(() => sourceSettings.syncKeys(view));
   });
 
   // The completion, bracket and proofing switches work the same way.
@@ -2964,7 +2696,7 @@
     void latexAssist;
     void proofing;
     void dialect;
-    if (view) syncFeatures(view);
+    if (view) sourceSettings.syncFeatures(view);
   });
 
   // So does the check, and turning it back on redraws the last render's marks
@@ -2973,14 +2705,14 @@
   // from the compiler's lines would put them back where the text used to be.
   $effect(() => {
     void check;
-    if (view) syncFeatures(view);
+    if (view) sourceSettings.syncFeatures(view);
     if (view || (useProseMirror && pmPane)) untrack(() => setDiagnostics(all));
   });
 
   // The search marks follow the panel's query.
   $effect(() => {
     void searchQuery;
-    if (view) untrack(() => syncSearch(view));
+    if (view) untrack(() => sourceSettings.syncSearch(view));
   });
 
   // typst-syntax.wasm loads after the first paint. The Typst files were seen
