@@ -632,6 +632,53 @@ window.vimUndoCheck = async () => {
 
   return { undone, redone, afterDeleteUndo, afterInsertUndo, afterInsertRedo, afterDeleteRedo };
 };
+// The Ex commands run the callbacks the reader passes now, in whichever file is shown.
+window.vimExCheck = async () => {
+  const value = joinSession({ send: () => {}, mayEdit: true });
+  const first = value.addText("vim-ex.md", "first");
+  const second = value.addText("vim-ex-two.md", "second");
+  const host = document.createElement("section");
+  document.body.append(host);
+  const calls = [];
+  const component = createClassComponent({
+    component: Editor,
+    target: host,
+    props: { session: value, format: "markdown", file: first, keys: "vim",
+      onsave: () => calls.push("save"), onquit: () => calls.push("quit") },
+  });
+  await tick();
+  for (let attempt = 0; attempt < 100 && !host.querySelector(".cm-vim-panel"); attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const view = EditorView.findFromDOM(host.querySelector(".cm-editor"));
+  const run = async (command) => {
+    calls.length = 0;
+    view.focus();
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", {
+      key: ":", code: "Semicolon", shiftKey: true, bubbles: true, cancelable: true,
+    }));
+    await tick();
+    const input = host.querySelector(".cm-vim-panel input");
+    if (!input) return "no prompt";
+    input.value = command;
+    // The prompt reads keyCode.
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+    await tick();
+    return calls.join(" ");
+  };
+  const opened = { w: await run("w"), q: await run("q"), wq: await run("wq"), x: await run("x") };
+  component.$set({ file: second });
+  await tick();
+  const switchedTo = view.state.doc.toString();
+  const switched = await run("wq");
+  component.$set({ onsave: () => calls.push("new save"), onquit: () => calls.push("new quit") });
+  await tick();
+  const replaced = await run("wq");
+  component.$destroy();
+  value.leave();
+  host.remove();
+  return { opened, switchedTo, switched, replaced };
+};
 window.mergeComparisonCheck = async () => {
   const host = document.createElement("section");
   document.body.append(host);
@@ -1467,6 +1514,11 @@ try {
   assert.ok(vimUndo.afterInsertRedo.includes("hello"), "Vim Ctrl-R did not redo the grouped insert-mode typing");
   assert.equal(vimUndo.afterDeleteRedo.includes("hello"), false, "Vim Ctrl-R did not redo the separate line deletion");
   console.log("editor-browser: Vim u and Ctrl-R use collaborative undo and redo");
+  assert.deepEqual(await evaluate("vimExCheck()"), {
+    opened: { w: "save", q: "quit", wq: "save quit", x: "save quit" },
+    switchedTo: "second", switched: "save quit", replaced: "new save new quit",
+  });
+  console.log("editor-browser: Vim :w, :q, :wq and :x run the current callbacks in every file");
   const comparison = await evaluate("mergeComparisonCheck()");
   assert.equal(comparison.changes, 1);
   assert.deepEqual(comparison.panes, [
