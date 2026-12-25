@@ -493,7 +493,8 @@ export function createPreviewController({
     get noCompiler() { return noCompiler; },
     get compiling() { return compiling; },
     get busy() { return busy; },
-    get engineLoading() { return engineLoading; },
+    // A build on this computer never loads the browser engine.
+    get engineLoading() { return previewPreferences.backend === "local" ? "" : engineLoading; },
     get latexState() { return latexState; },
     get latexPhase() { return latexPhase; },
     get buildFailure() { return buildFailure; },

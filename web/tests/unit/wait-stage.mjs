@@ -20,3 +20,6 @@ assert.equal(waitStageOf({ latexPhase: "idle" }), "Preparing the preview");
 console.log("wait-stage: one stage line for every format");
 assert.equal(waitStageOf({ engineLoading: "typst", compiling: true }), "Loading the Typst engine");
 assert.equal(waitStageOf({ engineLoading: "quarto" }), "Loading the Markdown engine");
+assert.equal(waitStageOf({ engineLoading: "typst", step: { kind: "typst", label: "Compiling Typst" } }), "Loading the Typst engine");
+assert.equal(waitStageOf({ step: { kind: "typst", label: "Compiling Typst" } }), "Compiling Typst");
+assert.equal(waitStageOf({ engineLoading: "typst", step: { kind: "command", label: "Running Calepin" } }), "Running Calepin");

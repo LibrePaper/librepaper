@@ -4,6 +4,7 @@ import { formatOf } from "../formats.js";
 import { artifactKey, fetchShared, publishShared, readArtifact, renderCacheAvailable, writeArtifact } from "./artifacts.js";
 import { q2Page, q2VisualFormat } from "./q2.js";
 import { snapshot } from "./contract.js";
+import { markEngineLoaded } from "../engine-loaded.js";
 
 export function compilerEnabled(format) {
   return q2VisualFormat(format) || format === "org" || format === "markdown" || format === "typst" || format === "html" || format === "latex";
@@ -56,6 +57,10 @@ function request(input) {
       pending.clear();
     };
     worker.onmessage = ({ data }) => {
+      if (data.loaded) {
+        markEngineLoaded(data.loaded);
+        return;
+      }
       const entry = pending.get(data.id);
       if (!entry) return;
       clearTimeout(entry.timer);

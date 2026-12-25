@@ -22,7 +22,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const htmlSent = (log) => log.sent.filter((message) => message.type === "preview" && message.html !== undefined).map((message) => message.html);
 
-function setup({ hold = false, ...options } = {}) {
+function setup({ hold = false, warm = async () => {}, ...options } = {}) {
   // The access facts. The controller reads them through a function, so each
   // check changes them here and then makes a signal move where it needs to.
   const w = {
@@ -61,7 +61,7 @@ function setup({ hold = false, ...options } = {}) {
       return new Promise((resolve) => gate.waiting.push(() => resolve(result)));
     },
     cancelPreview: (options) => { calls.cancel.push(options); },
-    warm: async () => {},
+    warm,
     failurePage: async () => null,
   };
 
@@ -418,4 +418,30 @@ test("a reader without a session gets one LaTeX configuration across refreshes",
   controller.configureLatex("latex", w.readerOwner);
   controller.target.update();
   assert.equal(log.latexConfigured.length, 1);
+});
+
+test("engineLoading names Typst until a worker has its module, and not on a local build", async () => {
+  let settle;
+  const { controller, w } = setup({ warm: () => new Promise((resolve) => { settle = resolve; }) });
+  w.openFile = "t.typ";
+  controller.target.update();
+  await flush();
+  assert.equal(controller.engineLoading, "typst");
+  settle();
+  await flush();
+  assert.equal(controller.engineLoading, "");
+
+  // A local build never loads the browser engine, so the line stays off.
+  let settleLocal;
+  const local = setup({ warm: () => new Promise((resolve) => { settleLocal = resolve; }) });
+  local.w.openFile = "t.typ";
+  local.w.buildsHere = true;
+  local.w.desktop = true;
+  local.controller.target.update();
+  await flush();
+  assert.equal(local.controller.engineLoading, "typst");
+  local.controller.choose({ selection: "automatic", backend: "local", format: "typst" });
+  assert.equal(local.controller.buildPreferences.backend, "local");
+  assert.equal(local.controller.engineLoading, "", "a local build reports no engine");
+  settleLocal();
 });
