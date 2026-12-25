@@ -1,204 +1,3 @@
-<script module>
-  // Vim is switched on for every file at once, held in one compartment per
-  // view rather than baked into a file's state, so flipping the setting
-  // reconfigures the live editor without dropping the caret, the scroll
-  // position or the undo history.
-  import { Compartment, Prec as vimPrec, StateField } from "@codemirror/state";
-  import { ViewPlugin } from "@codemirror/view";
-  import { cursorAt } from "../lib/loro-cursor.js";
-  import { undo as undoFn, redo as redoFn } from "../lib/loro-undo.js";
-  import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
-  import { keymap } from "@codemirror/view";
-  import { mode, onMode } from "../lib/theme.js";
-  import { searchMarks } from "../lib/search-marks.js";
-
-  // The keys the editor answers to: Vim's, Emacs's, or nothing extra. One
-  // compartment, whichever is chosen, so switching swaps one for the other.
-  const vimCompartment = new Compartment();
-  // CodeMirror's own light or dark base styles; the colours come from the
-  // page's variables. One theme of each, made once: every EditorView.theme()
-  // call mints a new class and style sheet, and a state is told which of the
-  // two it holds by that class.
-  const themeCompartment = new Compartment();
-  const darkTheme = EditorView.theme({}, { dark: true });
-  const lightTheme = EditorView.theme({}, { dark: false });
-  const themeFor = (dark) => (dark ? darkTheme : lightTheme);
-  // The compartment lives in each state, so a cached state keeps the theme it
-  // was last shown with. It is set again whenever a state is activated.
-  function syncTheme(target) {
-    target?.dispatch({ effects: themeCompartment.reconfigure(themeFor(mode() === "dark")) });
-  }
-
-  // Each switch in the Editor settings is a compartment of its own, so turning
-  // one over changes open editors in place. Like the theme, a cached state is
-  // brought into line with the setting when it is activated.
-  const completionCompartment = new Compartment();
-  const bracketsCompartment = new Compartment();
-  const latexAssistCompartment = new Compartment();
-  const spellcheckCompartment = new Compartment();
-  const checkCompartment = new Compartment();
-  // The visual layer is drawn only for LaTeX, Typst and Markdown, and its colours follow
-  // the page's mode, so it is brought into line when a file or the mode changes.
-  // The matches of the project search, marked while its panel is open.
-  const searchCompartment = new Compartment();
-  // The line numbers, active-line highlight and fold gutter are source-code chrome. They are left
-  // off where the visual layer draws the file, so the page reads as a document rather than code.
-  // The bracket keymap goes with auto-closing brackets. Its Backspace deletes an
-  // empty pair even without closeBrackets, so leaving it in the main keymap
-  // would leave the switch half off.
-  // Typing wakes completion only where a source can answer (see completionWake), so prose costs no query.
-  const completionOn = (on, project) => (on ? [autocompletion({ activateOnTyping: false }), completionWake(project)] : []);
-  // The LaTeX \end insertion and environment indentation, for LaTeX files only.
-  const latexAssistOn = (on, isLatex) => (isLatex ? latexAssistExtensions(on) : []);
-  const bracketsOn = (on) => (on ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : []);
-  const checkOn = (on, citations, index) => (on ? [lintGutter(), citations, index] : []);
-  // The checker for a source, chosen from the setting, the dialect, the prose
-  // format of the file and its text, which is read only when Harper is asked for. Code and data files get no checker, and
-  // the browser's spellcheck is off there, where every identifier would be
-  // underlined. A prose file gets Harper when the setting says so, this
-  // deployment serves it and the text is English. Any other prose file gets
-  // the browser's spellcheck, with its markup skipped by spellcheckExtension.
-  const usesHarper = (proofing, prose, text) =>
-    proofing === "harper" && harperAvailable() && isEnglishDocument(text(), prose);
-  const proofingOn = (proofing, dialect, prose, text) => {
-    if (!prose || proofing === "off") return EditorView.contentAttributes.of({ spellcheck: "false" });
-    if (usesHarper(proofing, prose, text)) return harperExtension(prose, dialect);
-    return spellcheckExtension(prose);
-  };
-
-  /** @type {StateField<ReturnType<typeof import("../lib/browser-edit-history.js").createBrowserEditHistory> | undefined>} */
-  const editHistoryField = StateField.define({
-    create: () => undefined,
-    update: (history) => history,
-  });
-
-  // inputEvent fires before Vim acts, while vim-keypress would see the new
-  // mode after keys such as `i` or the motion ending `ciw`.
-  const vimUndoBoundaryPlugin = ViewPlugin.fromClass(class {
-    constructor(view) {
-      this.cm = view.cm;
-      this.history = view.state.field(editHistoryField, false);
-      this.history?.startVim(this.cm?.state.vim?.insertMode === true);
-      this.onInput = (event) => {
-        if (event.type === "handleKey") this.history?.onVimKey();
-      };
-      this.onMode = (event) => {
-        this.history?.onVimMode(event.mode === "insert" || event.mode === "replace");
-      };
-      this.cm?.on("inputEvent", this.onInput);
-      this.cm?.on("vim-mode-change", this.onMode);
-    }
-
-    update(update) {
-      const localEdit = update.transactions.some((transaction) =>
-        transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined
-      );
-      if (localEdit) this.history?.onVimLocalEdit();
-    }
-
-    destroy() {
-      this.cm?.off("inputEvent", this.onInput);
-      this.cm?.off("vim-mode-change", this.onMode);
-      this.history?.endVim();
-    }
-  });
-  const vimUndoBoundaries = vimPrec.lowest(vimUndoBoundaryPlugin);
-
-  // Each package is fetched only once a browser asks for its keys, and every
-  // editor on the page shares the one download and the one module. Once it
-  // has resolved, `resolvedVim` (or `resolvedEmacs`) lets a later switch
-  // reconfigure a compartment right away, with nothing to await.
-  let vimPromise = null;
-  let resolvedVim = null;
-  let emacsPromise = null;
-  let resolvedEmacs = null;
-  function loadVim() {
-    if (!vimPromise) {
-      vimPromise = import("@replit/codemirror-vim").then(({ Vim, vim }) => {
-        defineExCommands(Vim);
-        resolvedVim = [vim({ status: true }), vimUndoBoundaries];
-        return resolvedVim;
-      });
-    }
-    return vimPromise;
-  }
-
-  // Emacs undoes with C-/ (and C-_ and C-x u), which route through the Loro
-  // undo manager so an undo stays this collaborator's, as Vim's `u` is above.
-  function loadEmacs() {
-    if (!emacsPromise) {
-      emacsPromise = import("@replit/codemirror-emacs").then(({ emacs }) => {
-        resolvedEmacs = [keymap.of([
-          { key: "Ctrl-/", run: undoFn, preventDefault: true },
-          { key: "Ctrl-_", run: undoFn, preventDefault: true },
-          { key: "Ctrl-x u", run: undoFn, preventDefault: true }
-        ]), emacs()];
-        return resolvedEmacs;
-      });
-    }
-    return emacsPromise;
-  }
-
-  // The extension for a choice of keys, when it has already been fetched.
-  function resolvedKeys(want) {
-    return want === "vim" ? resolvedVim : want === "emacs" ? resolvedEmacs : [];
-  }
-
-  // `Vim` is a module-wide singleton: defining these twice would be
-  // redefining them, not adding a second copy, so the guard is what keeps a
-  // second mounted editor -- or a hot reload -- from doing that.
-  let exCommandsDefined = false;
-  // The Ex commands close over no component: the view they run against is
-  // whatever `cm.cm6` names, looked up here to find which editor asked.
-  const viewCallbacks = new WeakMap();
-
-  // Vim's `u` leaves one cursor at the start of what came back, in normal
-  // mode. The undo plugin puts back the selection the change was made with,
-  // in a timeout of its own, and Vim's `dd` made that selection a line; a
-  // range put back from outside reads to Vim as visual mode, and the next
-  // keys go wrong. So once that selection has landed it is collapsed, which
-  // also takes Vim out of visual mode.
-  function settleAfterHistory(view) {
-    setTimeout(() => {
-      const range = view.state.selection.main;
-      if (!range.empty) view.dispatch({ selection: { anchor: range.from } });
-    }, 0);
-  }
-
-  function defineExCommands(Vim) {
-    if (exCommandsDefined) return;
-    exCommandsDefined = true;
-    const save = (cm) => viewCallbacks.get(cm.cm6)?.onsave?.();
-    const quit = (cm) => viewCallbacks.get(cm.cm6)?.onquit?.();
-    // `:w` reports whether this browser's work has reached the server; there
-    // is no save to perform, so the status is the whole of the answer.
-    Vim.defineEx("write", "w", save);
-    // `:q` closes the source pane, showing the document alone.
-    Vim.defineEx("quit", "q", quit);
-    Vim.defineEx("wq", "wq", (cm) => {
-      save(cm);
-      quit(cm);
-    });
-    Vim.defineEx("xit", "x", (cm) => {
-      save(cm);
-      quit(cm);
-    });
-    // Vim's built-in `u` and Ctrl-R route through their respective handlers.
-    Vim.defineAction("loroUndo", (cm) => {
-      const done = undoFn(cm.cm6);
-      if (done) settleAfterHistory(cm.cm6);
-      return done;
-    });
-    Vim.defineAction("loroRedo", (cm) => {
-      const done = redoFn(cm.cm6);
-      if (done) settleAfterHistory(cm.cm6);
-      return done;
-    });
-    Vim.mapCommand("u", "action", "loroUndo", {}, {});
-    Vim.mapCommand("<C-r>", "action", "loroRedo", {}, {});
-  }
-</script>
-
 <script>
   // The source, in CodeMirror, shared with everyone else editing it.
   //
@@ -207,13 +6,12 @@
   // in the same sentence converge without either waiting for the other, and
   // each of them keeps their own caret, selection and undo history.
   import { ChangeSet, EditorSelection, EditorState, Prec, StateEffect, Text, Transaction } from "@codemirror/state";
-  import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
+  import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
   import { defaultKeymap, indentWithTab, selectAll, toggleTabFocusMode } from "@codemirror/commands";
-  import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
+  import { completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
   import { searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
   import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
   import {
-    lintGutter,
     lintKeymap,
     setDiagnostics as setLintDiagnostics,
     forEachDiagnostic,
@@ -224,12 +22,13 @@
   import { createDocumentSession } from "../lib/document-session.js";
   import { sourceBinding } from "../lib/source-binding.js";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { createEditorController } from "../lib/editor-controller.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
-
-  import { sourceFormat, sourceLanguage } from "../lib/source-language.js";
-  import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
+  import { createSourceSettings, keysHost, usesHarper } from "../lib/source-settings.js";
+  import { cursorAt } from "../lib/loro-cursor.js";
+  import { onMode } from "../lib/theme.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { emphasisCommand } from "../lib/emphasis.js";
   import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit } from "../lib/editing-shortcuts.js";
@@ -239,29 +38,27 @@
   import { sourceHighlighting } from "../lib/source-highlight.js";
   import { analyzeBibliography } from "../lib/bibliography-engine.js";
   import { cslText, cslToBibtex, cslYear, fetchDoi, normaliseDoi } from "../lib/doi.js";
-  import { bibliographyCache, bibliographyCacheKey, bibliographyCompletion, bibliographyNeedsAnalysis, citationContext, selectedBibliographyFiles } from "../lib/bibliography.js";
-  import { citationKeysExtension, citationsChanged } from "../lib/citation-keys-extension.js";
-  import { completionExtension, completionWake, formatOfPath } from "../lib/completion/index.js";
-  import { createLiveIndex } from "../lib/document-index/live.js";
+  import { bibliographyCompletion, citationContext } from "../lib/bibliography.js";
+  import { completionExtension, formatOfPath } from "../lib/completion/index.js";
   import { labelList } from "../lib/document-index/labels.js";
-  import { indexEditing, indexDiagnostics, indexChanged } from "../lib/document-index-extensions/index.js";
+  import { indexEditing, indexDiagnostics } from "../lib/document-index-extensions/index.js";
   import { goToDefinition } from "../lib/document-index-extensions/navigation.js";
   import { findReferencesCommand } from "../lib/document-index-extensions/references.js";
   import { renameCommand } from "../lib/document-index-extensions/rename.js";
   import { searchZotero, zoteroItem } from "../lib/desktop/client.js";
-  import { changeMarks, changeMarkClicks, setChangeMarks } from "../lib/change-marks.js";
+  import { changeMarks, changeMarkClicks } from "../lib/change-marks.js";
   import { sourceCommentBar } from "../lib/source-comment-bar.js";
   import { VERBS } from "../lib/annotating.js";
-  import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
-  import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
-  import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
-  import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
+  import { commentMarks } from "../lib/source-comment-marks.js";
+  import { createReviewMarks } from "../lib/review-marks.svelte.js";
+  import { authorshipMarks } from "../lib/authorship-marks.js";
+  import { PRUNE_ORIGIN } from "../lib/track-changes.js";
   import { bibliographyFormat as formatOf, bibliographyImportTargets as listBibliographyImportTargets, planBibliographyImports } from "../lib/bibliography-import.js";
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { changedRange } from "../lib/changed-range.js";
-  import { projectDirectory } from "../lib/projection.js";
+  import { createProjectFacts } from "../lib/project-facts.svelte.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
   import { mapAdditionalInsertEdit, insertStartAfterEdits, insertResultSelection } from "../lib/insert-plan.js";
@@ -271,10 +68,6 @@
   import { FLASH_MS, flashPresence, presenceFlash } from "../lib/presence-flash.js";
   import { LANDING_FLASH_MS, flashLanding, landingFlash } from "../lib/landing-flash.js";
   import { formatOf as documentFormat } from "../lib/formats.js";
-  import { spellcheckExtension } from "../lib/spellcheck/extension.js";
-  import { harperExtension } from "../lib/harper/extension.js";
-  import { harperAvailable } from "../lib/harper/client.js";
-  import { isEnglishDocument } from "../lib/harper/language.js";
   import { untrack, tick } from "svelte";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
@@ -331,56 +124,22 @@
   // The same reasoning: a click on a tracked change selects its row in the Changes panel.
   const changeMarkClickExtension = changeMarkClicks({ onselect: (id) => onchangeselect?.(id) });
 
-  // Every file's comment marks, as the reader sent them. Only the file on
-  // screen is drawn; `show` draws it again when the file changes.
-  /** @type {Array<import("../lib/source-comment-marks.js").CommentMark & { file: string }>} */
-  let commentList = [];
-  let pmReviewComments = $state.raw([]);
-  function drawCommentMarks() {
-    if (!showing) return;
-    const marks = commentList.filter((entry) => entry.file === showing).map(({ file, ...mark }) => mark);
-    pmReviewComments = marks;
-    view?.dispatch({
-      effects: setCommentMarksEffect.of(marks),
-    });
-  }
-
-  // CodeMirror already maps these decorations through every local, remote
-  // and undo transaction. Publish their resulting ranges before PM sync can
-  // redraw review from the new source; never reuse the host's old offsets.
-  function syncMappedCommentMarks(state, id) {
-    if (!commentList.some(entry => entry.file === id)) return;
-    const marks = state.field(commentMarksField, false);
-    if (!marks) return;
-    const byId = new Map(commentList.filter(entry => entry.file === id).map(entry => [String(entry.id), entry]));
-    const mapped = [];
-    marks.between(0, state.doc.length, (from, to, decoration) => {
-      const entry = byId.get(decoration.spec.attributes?.["data-comment-id"]);
-      if (entry) mapped.push({ ...entry, from, to });
-    });
-    commentList = [...commentList.filter(entry => entry.file !== id), ...mapped];
-    pmReviewComments = mapped.map(({ file, ...mark }) => mark);
-  }
-
-  function syncVisualCommentMarks(id, changes) {
-    if (id !== showing || !commentList.some((entry) => entry.file === id)) return;
-    commentList = commentList.flatMap((entry) => {
-      if (entry.file !== id) return [entry];
-      const start = Math.max(0, entry.from);
-      const end = Math.min(changes.length, entry.to);
-      if (!(start < end)) return [];
-      const from = changes.mapPos(start, 1);
-      const to = changes.mapPos(end, -1);
-      return from < to ? [{ ...entry, from, to }] : [];
-    });
-    pmReviewComments = commentList.filter((entry) => entry.file === id).map(({ file, ...mark }) => mark);
-  }
+  // Review marks over the file on screen. See review-marks.svelte.js.
+  const reviewMarks = createReviewMarks({
+    get view() { return view; },
+    get doc() { return session?.doc; },
+    get file() { return showing; },
+    get me() { return me; },
+    get selected() { return selectedChange; },
+    get authorship() { return authorship; },
+    textOf: getTextFromDoc,
+    onauthorship: (summary) => untrack(() => onauthorship?.(summary)),
+  });
 
   /// Sets the comment marks for every file, and draws the one on screen.
   /// Entries are `{id, file, from, to, highlight, color, selected}`.
   export function setCommentMarks(list) {
-    commentList = list;
-    drawCommentMarks();
+    reviewMarks.setComments(list);
   }
 
   // The bar over a selection, with the verbs to annotate it. Like the pending
@@ -393,132 +152,6 @@
   // The same reasoning as `pendingChanges`: one field per editor, shared by
   // every file's state.
   const authorMarks = authorshipMarks();
-  let pmReviewAuthors = $state.raw(null);
-  let pmReviewChanges = $state.raw({ changes: [], gaps: [], orphans: [] });
-
-  /// Redraw the pending changes over whichever file is on screen.
-  ///
-  /// A state carries no decorations until something puts them there, so this
-  /// runs when a file is shown, after every document change (local or
-  /// imported), and when the selection or the viewer changes.
-  let drawnEmpty = null; // [view, file] of the last draw that held no changes
-  function drawChanges() {
-    if (!showing || !session) return;
-    const resolved = session.doc.getMap(CHANGES).size
-      ? resolveFileCached(session.doc, showing)
-      : { changes: [], gaps: [], orphans: [] };
-    pmReviewChanges = resolved;
-    if (!view) return;
-    // No changes now and none drawn last time: the marks are already empty.
-    if (!session.doc.getMap(CHANGES).size) {
-      if (drawnEmpty && drawnEmpty[0] === view && drawnEmpty[1] === showing) return;
-      drawnEmpty = [view, showing];
-    } else drawnEmpty = null;
-    view.dispatch({
-      effects: setChangeMarks.of({
-        ...resolved,
-        me,
-        selected: selectedChange,
-      }),
-    });
-  }
-
-  // One redraw per tick, however many commits and transactions asked for it.
-  let drawQueued = false;
-  function scheduleDraw() {
-    if (drawQueued) return;
-    drawQueued = true;
-    queueMicrotask(() => {
-      drawQueued = false;
-      drawChanges();
-    });
-  }
-
-  /// Redraw the authorship marks over the file on screen, and tell the reader
-  /// who wrote how much of it.
-  ///
-  /// Every run of text is found by walking the whole file, so this is not run
-  /// on each keystroke: see `scheduleAuthorship`, which waits for a pause.
-  function drawAuthorship() {
-    if (!showing || !session) return;
-    if (!authorship) {
-      pmReviewAuthors = null;
-      view?.dispatch({ effects: setAuthorshipMarks.of(null) });
-      untrack(() => onauthorship?.(null));
-      return;
-    }
-    const text = getTextFromDoc(showing);
-    if (!text) {
-      untrack(() => onauthorship?.(null));
-      return;
-    }
-    const runs = authorshipRuns(session.doc, text);
-    const { rows, since, missing } = summarize(runs, authorship.authors);
-    pmReviewAuthors = { spans: markSpans(runs, authorship.authors, rows), only: authorship.only };
-    view?.dispatch({
-      effects: setAuthorshipMarks.of(pmReviewAuthors),
-    });
-    untrack(() => onauthorship?.({ rows, since, missing }));
-  }
-
-  // A document change re-walks the file only after 400 ms without another
-  // change, and only while the Authors view is on. Remote edits come through
-  // the document subscription, so they wait the same way.
-  let authorshipTimer = 0;
-  function scheduleAuthorship() {
-    if (!authorship) return;
-    clearTimeout(authorshipTimer);
-    authorshipTimer = setTimeout(() => {
-      authorshipTimer = 0;
-      drawAuthorship();
-    }, 400);
-  }
-
-  // Prune tidies records that have rested; it need not run on a keystroke. It
-  // runs a few seconds after the last local edit, and at most about every 30
-  // seconds of continuous typing, when the browser is idle.
-  const PRUNE_QUIET_MS = 4000;
-  const PRUNE_MAX_WAIT_MS = 30000;
-  let pruneTimer = null;
-  let pruneIdle = null;
-  let pruneWaitingSince = 0;
-  function scheduleIdlePrune() {
-    const now = Date.now();
-    if (!pruneWaitingSince) pruneWaitingSince = now;
-    clearTimeout(pruneTimer);
-    pruneTimer = setTimeout(runIdlePrune, Math.max(0, Math.min(PRUNE_QUIET_MS, pruneWaitingSince + PRUNE_MAX_WAIT_MS - now)));
-  }
-  function runIdlePrune() {
-    pruneTimer = null;
-    pruneWaitingSince = 0;
-    const run = () => {
-      pruneIdle = null;
-      pruneTrackedRecords(session?.doc);
-    };
-    pruneIdle = typeof globalThis.requestIdleCallback === "function"
-      ? { idle: globalThis.requestIdleCallback(run, { timeout: 5000 }) }
-      : { timer: setTimeout(run, 0) };
-  }
-  function pruneTrackedRecords(doc) {
-    if (!doc?.getMap(CHANGES).size) return;
-    prune(doc);
-    doc.commit({ origin: PRUNE_ORIGIN });
-  }
-
-  function cancelIdlePrune() {
-    clearTimeout(pruneTimer);
-    pruneTimer = null;
-    pruneWaitingSince = 0;
-    if (pruneIdle?.idle !== undefined) globalThis.cancelIdleCallback?.(pruneIdle.idle);
-    if (pruneIdle?.timer !== undefined) clearTimeout(pruneIdle.timer);
-    pruneIdle = null;
-  }
-
-  // Raw, because the result is replaced and never changed in place. As deep
-  // state, the assignment would store a proxy of it, which is never `===` to
-  // the cached result, so the cache-hit check in refreshBibliography would
-  // always fail.
-  let parsedBibliography = $state.raw(null);
   const editorController = createEditorController({
     getBinding: () => fileTarget,
     getSurfaceToken: surface => {
@@ -564,124 +197,25 @@
     return tracked;
   }
 
-  let bibliographyGeneration = 0;
-  let bibliographyTimer = null;
-  let lastBibliographyKey = "";
-  function bibliographyEntries() { return parsedBibliography?.entries || []; }
-  function bibliographyRequest() {
-    const doc = session.doc;
-    const tree = doc ? treeForDoc(doc) : { texts: {} };
-    const id = showing;
-    const main = pathOfDoc(doc, id) || entry;
-    const activeFormat = formatOf(main);
-    return { main, format: activeFormat, source: getTextFromDoc(id)?.toString?.() ?? tree.texts?.[main] ?? "", texts: tree.texts || {} };
-  }
-  function refreshBibliography() {
-    if (typeof analyze !== "function" || !session) return;
-    const generation = ++bibliographyGeneration;
-    const request = bibliographyRequest();
-    const key = bibliographyCacheKey(request);
-    if (!bibliographyNeedsAnalysis(request)) {
-      const changed = parsedBibliography !== null || key !== lastBibliographyKey;
-      parsedBibliography = null; lastBibliographyKey = key;
-      if (changed) citationsUpdated();
-      onbibliography?.({ entries: [], diagnostics: [] }, request);
-      return;
-    }
-    if (key !== lastBibliographyKey) { parsedBibliography = null; citationsUpdated(); }
-    lastBibliographyKey = key;
-    bibliographyCache.get(request, analyze, key).then((result) => {
-      if (generation !== bibliographyGeneration) return;
-      const newlyAvailable = !parsedBibliography && result.entries.length > 0;
-      // A cache hit returns the very result already shown, so the citation
-      // underlines have nothing new to draw.
-      const unchanged = result === parsedBibliography;
-      parsedBibliography = result;
-      if (!unchanged) citationsUpdated();
-      scheduleFacts();
-      onbibliography?.(result, request);
-      if (newlyAvailable && view?.hasFocus) {
-        const currentFormat = formatOf(pathOfDoc(session.doc, showing));
-        if (citationContext(view.state.doc.toString(), view.state.selection.main.head, currentFormat)) startCompletion(view);
-      }
-    }).catch((error) => {
-      if (generation !== bibliographyGeneration) return;
-      parsedBibliography = null;
-      citationsUpdated();
-      scheduleFacts();
-      onbibliography?.({ entries: [], diagnostics: [{ severity: "warning", message: m.editor_bibliography_unavailable({ reason: error?.message || m.editor_parser_not_loaded() }), file: request.main, line: 0 }] }, request);
-    });
-  }
-  // The project index follows any edit to any text, local or remote, any file
-  // switch, and the parsed bibliography arriving.
-  function scheduleFacts() {
-    clearTimeout(indexTimer);
-    indexDirty = true;
-    indexTimer = setTimeout(refreshIndex, 300);
-  }
-  // The project index behind go to definition, hover, references, rename and
-  // the index diagnostics. It follows the facts' cadence.
-  const liveIndex = createLiveIndex();
-  let indexTimer = null;
-  // Set by any edit, local or remote, and cleared by a refresh. A query reads
-  // the index through `currentIndex`, which refreshes first while it is set, so
-  // offsets are never those of text that has since changed.
-  let indexDirty = true;
-  function currentIndex() {
-    if (indexDirty) refreshIndex();
-    return liveIndex.project;
-  }
-  function refreshIndex() {
-    clearTimeout(indexTimer);
-    indexDirty = false;
-    untrack(() => {
-      if (!session?.doc) return;
-      const tree = treeForDoc(session.doc);
-      /** @type {Record<string, string>} */
-      const texts = {};
-      for (const [file, text] of Object.entries(tree.texts)) texts[file] = String(text ?? "");
-      const bibliography = parsedBibliography ? parsedBibliography.entries.map((entry) => entry.key) : null;
-      // The signal is sent after the current task: a query can refresh the
-      // index from inside a view update, where dispatching would throw.
-      if (liveIndex.refresh({ texts, files: Object.keys(tree.files), bibliography })) {
-        queueMicrotask(() => view?.dispatch({ effects: indexChanged.of(null) }));
-      }
-    });
-  }
-  function scheduleBibliography() {
-    bibliographyGeneration += 1;
-    clearTimeout(bibliographyTimer);
-    bibliographyTimer = setTimeout(refreshBibliography, 120);
-    scheduleFacts();
-  }
-
-  // Redraws the citation underlines once the bibliography has changed.
-  function citationsUpdated() {
-    view?.dispatch({ effects: citationsChanged.of(null) });
-  }
-
-  // Unknown citations are underlined only once the bibliography is parsed, or
-  // when the file names one, so a file with neither gets no underlines.
-  const citationKeys = citationKeysExtension({
-    entries: () => {
-      if (!parsedBibliography) return null;
-      const source = getTextFromDoc(showing)?.toString?.() ?? "";
-      const format = formatOf(pathOfDoc(session?.doc, showing));
-      if (!parsedBibliography.entries.length && !selectedBibliographyFiles(source, format).length) return null;
-      return parsedBibliography.entries;
+  const facts = createProjectFacts({
+    get session() { return session; },
+    get file() { return showing; },
+    get entry() { return entry; },
+    get analyze() { return analyze; },
+    textOf: getTextFromDoc,
+    signal: (effect) => view?.dispatch({ effects: effect }),
+    onbibliography: (result, request) => onbibliography?.(result, request),
+    onavailable: () => {
+      if (!view?.hasFocus) return;
+      const currentFormat = formatOf(pathOfDoc(session.doc, showing));
+      if (citationContext(view.state.doc.toString(), view.state.selection.main.head, currentFormat)) startCompletion(view);
     },
-    format: () => formatOf(pathOfDoc(session?.doc, showing)),
-    // Typst's @name is a reference when a label of that name exists. This can
-    // run inside a view update; currentIndex() defers its signal, so it is safe.
-    labels: () => (formatOf(pathOfDoc(session?.doc, showing)) === "typst"
-      ? new Set(labelList(currentIndex(), {}, { formats: new Set(["typst"]) }).map((label) => label.id))
-      : new Set()),
   });
 
   // What the document-index extensions read and do through the editor.
   /** @type {import("../lib/document-index-extensions/context.js").IndexContext} */
   const indexContext = {
-    project: currentIndex,
+    project: facts.index,
     path: () => pathOfDoc(session.doc, showing),
     open: (path, at) => {
       const id = textIdForPath(session.doc, path);
@@ -760,7 +294,7 @@
       return true;
     });
     if (committed) history?.isolateNextLocalEdit();
-    if (accepted && tracked) pruneTrackedRecords(doc);
+    if (accepted && tracked) reviewMarks.prune(doc);
     return { accepted, committed };
   }
 
@@ -817,7 +351,7 @@
       if (error?.code === "bibliography_not_bibtex") throw new Error(m.editor_bibliography_not_bibtex());
       throw error;
     }
-    scheduleBibliography();
+    facts.schedule();
     return keys;
   }
 
@@ -909,7 +443,7 @@
     });
   }
   function visualEditOptions() {
-    return { tracked, me, schedulePrune: scheduleIdlePrune };
+    return { tracked, me, schedulePrune: reviewMarks.schedulePrune };
   }
   function makeFileTarget(owner, id, textId, path, restoreVisualFocus) {
     const ownerSession = session;
@@ -991,9 +525,9 @@
     return target;
   }
   const pmReview = $derived({
-    comments: pmReviewComments,
-    authors: pmReviewAuthors,
-    changes: { ...pmReviewChanges, me, selected: selectedChange },
+    comments: reviewMarks.comments,
+    authors: reviewMarks.authors,
+    changes: { ...reviewMarks.changes, me, selected: selectedChange },
     tracked: tracked || suggestOnly,
     selectedChange,
     annotating,
@@ -1294,7 +828,7 @@
     if (!write) return refusedReplacement;
     const { accepted, committed = false } = owner.runSourceBatch(write);
     if (committed) history?.isolateNextLocalEdit();
-    if (accepted && tracked) pruneTrackedRecords(session.doc);
+    if (accepted && tracked) reviewMarks.prune(session.doc);
     return { accepted, committed };
   }
 
@@ -1794,7 +1328,7 @@
     const doc = target.doc;
     const path = pathOfDoc(doc, showing);
     const insertFormat = documentFormat(path) || (!path ? format : "");
-    const tree = treeForDoc(doc);
+    const tree = session.tree();
     const entryPath = entry || path;
     const entryText = tree.texts?.[entryPath] || "";
     const source = target.visualSource ?? view?.state.doc.toString();
@@ -1828,7 +1362,7 @@
       entryText,
       entryPath,
       files: Object.entries(tree.texts || {}).map(([filePath, text]) => ({ path: filePath, text: String(text ?? "") })),
-      bibliography: bibliographyEntries(),
+      bibliography: facts.entries,
       targetId,
     };
   }
@@ -2116,10 +1650,24 @@
     editHistory?.setVisualMode(Boolean(useProseMirror));
   }
 
+  // The settings of the file on screen. `format` is tracked, as the syncs
+  // depend on it; the props are untracked, as the effects follow them directly.
+  const sourceSettings = createSourceSettings({
+    read: () => ({
+      path: pathOfDoc(session.doc, showing), format,
+      keys: untrack(() => keys), completion: untrack(() => completion), brackets: untrack(() => brackets),
+      latexAssist: untrack(() => latexAssist), proofing: untrack(() => proofing), dialect: untrack(() => dialect),
+      check: untrack(() => check), searchQuery: untrack(() => searchQuery),
+    }),
+    project: completionProject,
+    citations: facts.citationKeys,
+    index: indexChecks,
+    isShown: (target) => target === view,
+  });
+
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id, text) {
     const bound = session.doc;
-    const path = pathOfDoc(bound, id);
     const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
@@ -2134,18 +1682,19 @@
 
     const owner = documentSession;
     const historyManager = history.bindingManager();
+    const pieces = sourceSettings.extensions(() => text.toString());
     return EditorState.create({
       doc: text.toString(),
       extensions: [
         EditorView.editable.of(Boolean(editable)),
         EditorView.contentAttributes.of({ "aria-readonly": Boolean(editable) ? "false" : "true" }),
-        sourceLabelCompartment.of(sourceLabel(path)),
-        spellcheckCompartment.of(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => text.toString())),
+        pieces.label,
+        pieces.proofing,
         // Vim, when the setting says so, and always first: an earlier
         // extension has precedence, and Vim has to see a key before the
         // default keymap does, or `j` inserts a letter instead of moving.
-        vimCompartment.of(resolvedKeys(untrack(() => keys)) || []),
-        themeCompartment.of(themeFor(mode() === "dark")),
+        pieces.keys,
+        pieces.theme,
         lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter(),
         drawSelection(),
         highlightSpecialChars(),
@@ -2153,27 +1702,27 @@
         EditorState.allowMultipleSelections.of(true),
         rectangularSelection(),
         bracketMatching(),
-        bracketsCompartment.of(bracketsOn(untrack(() => brackets))),
-        latexAssistCompartment.of(latexAssistOn(untrack(() => latexAssist), sourceFormat(path, format) === "latex")),
+        pieces.brackets,
+        pieces.latexAssist,
         indentOnInput(),
         highlightSelectionMatches(),
         sourceHighlighting,
-        languageCompartment.of(sourceLanguage(path, format)),
-        completionCompartment.of(completionOn(untrack(() => completion), completionProject)),
+        pieces.language,
+        pieces.completion,
         completionExtension({
           project: completionProject,
-          sources: [bibliographyCompletion({ entries: bibliographyEntries, format: () => formatOf(pathOfDoc(session.doc, showing)) })],
+          sources: [bibliographyCompletion({ entries: () => facts.entries, format: () => formatOf(pathOfDoc(session.doc, showing)) })],
         }),
         // Go to definition, hover, references and rename over the project index.
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) syncMappedCommentMarks(update.state, id);
+          if (update.docChanged) reviewMarks.mapFromSource(update.state, id);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
         // the check is on.
-        checkCompartment.of(checkOn(untrack(() => check), citationKeys, indexChecks)),
-        searchCompartment.of(searchMarks(untrack(() => searchQuery))),
+        pieces.check,
+        pieces.search,
         EditorView.lineWrapping,
         // Pending changes, drawn in the text they changed.
         pendingChanges,
@@ -2253,7 +1802,7 @@
         // at Prec.high from inside LoroUndoPlugin, so ours has to outrank it
         // to be the one that runs; `undoManagerField` hands it the same
         // manager the binding was given. See lib/loro-undo.js for why.
-        editHistoryField.init(() => history),
+        keysHost.of({ history, onsave: () => onsave?.(), onquit: () => onquit?.() }),
         undoManagerField.init(() => historyManager),
         Prec.highest(keymap.of([
           { key: "Mod-z", run: undoCommand, preventDefault: true },
@@ -2265,7 +1814,7 @@
           isCurrent: () => owner === documentSession && session?.doc === bound,
           presence: store ? { store, user: { name: userName, colorClassName } } : undefined,
           readReview: () => ({ tracked, me }),
-          schedulePrune: scheduleIdlePrune,
+          schedulePrune: reviewMarks.schedulePrune,
           onLocalEdit: () => { viewEdited = true; },
         }),
         commentMarkExtension,
@@ -2276,8 +1825,7 @@
             // the document picks up the change the edit just recorded, and
             // has to happen after the transaction rather than inside it. The
             // draw is queued, so the commits of one tick share one redraw.
-            scheduleDraw();
-            scheduleAuthorship();
+            reviewMarks.changed();
             onchange?.();
           }
           // Only a deliberate move counts: typing moves the caret constantly,
@@ -2304,72 +1852,6 @@
         }),
       ],
     });
-  }
-
-  /// Reconfigures the live view's Vim compartment to match the `keys` prop.
-  /// A state built while the setting was different -- or fetched from the
-  /// cache before the package had loaded -- is brought into line here rather
-  /// than when it was built, which is the one place both are reconciled with
-  /// the browser's current choice.
-  function syncKeys(target) {
-    if (!target) return;
-    // Read without tracking: the mount effect and the file effect call this
-    // too, and neither may re-run -- rebuilding the view -- when the setting
-    // changes. The effect below is the one that follows it.
-    const want = untrack(() => keys);
-    if (want !== "vim" && want !== "emacs") {
-      target.dispatch({ effects: vimCompartment.reconfigure([]) });
-      return;
-    }
-    const ready = resolvedKeys(want);
-    if (ready) {
-      target.dispatch({ effects: vimCompartment.reconfigure(ready) });
-      return;
-    }
-    (want === "vim" ? loadVim() : loadEmacs()).then((extension) => {
-      // The setting, or the view, may have moved on while the download ran.
-      if (view === target && untrack(() => keys) === want) {
-        target.dispatch({ effects: vimCompartment.reconfigure(extension) });
-      }
-    });
-  }
-
-  /// Reconfigures the live view's completion, bracket, proofing and check
-  /// switches to match their props, in one transaction. `id` is the file the
-  /// view shows, which decides whether proofing applies. Like `syncKeys`, it
-  /// reads the props without tracking, so the effect at the end of the script
-  /// is the one that follows them.
-  const languageCompartment = new Compartment();
-  const sourceLabelCompartment = new Compartment();
-
-  function sourceLabel(path) {
-    return EditorView.contentAttributes.of({ "aria-label": path ? m.editor_aria_label_of({ path }) : m.common_editor() });
-  }
-
-  function syncFeatures(target, id = showing) {
-    if (!target) return;
-    const path = pathOfDoc(session.doc, id);
-    target.dispatch({
-      effects: [
-        sourceLabelCompartment.reconfigure(sourceLabel(path)),
-        languageCompartment.reconfigure(sourceLanguage(path, format)),
-        completionCompartment.reconfigure(completionOn(untrack(() => completion), completionProject)),
-        bracketsCompartment.reconfigure(bracketsOn(untrack(() => brackets))),
-        latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(path, format) === "latex")),
-        spellcheckCompartment.reconfigure(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => target.state.doc.toString())),
-        checkCompartment.reconfigure(checkOn(untrack(() => check), citationKeys, indexChecks)),
-      ],
-    });
-  }
-
-  // Cached per-file states keep their old search marks, so each show redraws them.
-  function syncSearch(target) {
-    target?.dispatch({ effects: searchCompartment.reconfigure(searchMarks(untrack(() => searchQuery))) });
-  }
-
-  // The prose format of a file, or empty for code and data files, which spellcheck leaves alone.
-  function proseFormat(path) {
-    return documentFormat(path) || (!path ? format : "");
   }
 
   // Get the text for a file from the room's document.
@@ -2402,7 +1884,7 @@
     sourceSelection = null;
     visualSnippet = null;
     viewEdited = false;
-    indexDirty = true;
+    facts.touch();
     if (!sameText && oldTarget) topMap(doc).delete(showing);
     const draft = recovery?.get(showing);
     if (draft && oldTarget) oldTarget.onRecovery(showing, { ...draft, stale: true, reason: "source-changed" });
@@ -2413,7 +1895,7 @@
       if (view && !useProseMirror) {
         if (sameText) {
           reconcileShown();
-          syncFeatures(view);
+          sourceSettings.syncFeatures(view);
           setDiagnostics(all);
         } else {
           view.setState(sourceState(showing));
@@ -2447,12 +1929,13 @@
   function completionProject() {
     const doc = session.doc;
     if (!doc) return { path: "", format: "", texts: {}, files: [] };
+    const owner = session;
     const raw = doc.getMap("paths").get(showing);
     const rawPath = typeof raw === "string" ? raw : "";
     let tree = null;
     let projected = null;
     const load = () => {
-      if (!tree) tree = treeForDoc(doc);
+      if (!tree) tree = owner.tree();
       return tree;
     };
     /** @type {Record<string, string> | null} the stringified texts, built once */
@@ -2480,29 +1963,9 @@
       },
       // Labels from the live index, which refreshes before it answers.
       labels(options) {
-        return labelList(currentIndex(), allTexts(), options);
+        return labelList(facts.index(), allTexts(), options);
       },
     };
-  }
-  // The project directory as the editor reads it. For the session's own doc
-  // this is session.tree(), which caches the projection by the document's
-  // version and its rules, so the several refreshes that follow one edit share
-  // one build. Its top-level maps are fresh per call and its texts are strings,
-  // so callers may read them freely. Any other doc is projected directly.
-  function treeForDoc(doc) {
-    if (session && doc === session.doc) return session.tree();
-    const projection = projectDirectory(doc, rules ?? null);
-    const texts = Object.create(null), files = Object.create(null), digests = Object.create(null);
-    for (const [path, file] of projection.files) {
-      if (file.kind === "text") {
-        texts[path] = projection.texts.get(path);
-        files[path] = { kind: "text", id: file.id };
-      } else {
-        digests[path] = file.digest;
-        files[path] = { kind: "asset", sha: file.digest };
-      }
-    }
-    return { texts, files, digests };
   }
   function watchIncludeFiles(refresh, currentFile) {
     return session.onFiles?.(events => {
@@ -2517,7 +1980,7 @@
     return () => { projectRefreshers.delete(refresh); stop?.(); };
   }
   function visualEditorProject(path) {
-    const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
+    const tree = session.doc ? session.tree() : { texts: {}, digests: {} };
     return {
       main: path,
       // The preview's file, which may include the open one; its macros apply to the open file too.
@@ -2622,8 +2085,6 @@
     if (!view) return;
     stopSourceScroll?.();
     stopSourceScroll = null;
-    viewCallbacks.delete(view);
-    drawnEmpty = null;
     try {
       view.destroy();
     } finally {
@@ -2637,14 +2098,9 @@
   }
 
   function prepareSource(focus) {
-    syncKeys(view);
-    syncFeatures(view);
-    syncTheme(view);
-    syncSearch(view);
+    sourceSettings.sync(view);
     setDiagnostics(all);
-    drawChanges();
-    drawCommentMarks();
-    drawAuthorship();
+    reviewMarks.draw();
     if (focus) view.focus();
     const saved = topMap(activeDocument).get(showing);
     if (saved !== undefined) scrollBack(saved);
@@ -2658,7 +2114,6 @@
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
     sourceMountToken = Symbol();
-    viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; noteSeen(); });
@@ -2704,9 +2159,7 @@
     if (useProseMirror) {
       unmountSource();
       setDiagnostics(all);
-      drawChanges();
-      drawCommentMarks();
-      drawAuthorship();
+      reviewMarks.draw();
     } else if (view) {
       view.setState(sourceState(id));
       prepareSource(focus);
@@ -2752,11 +2205,8 @@
 
       function cleanup() {
         observing = false;
-        bibliographyGeneration += 1;
-        clearTimeout(bibliographyTimer);
-        clearTimeout(indexTimer);
-        clearTimeout(authorshipTimer);
-        cancelIdlePrune();
+        facts.stop();
+        reviewMarks.stop();
         // Finish all cleanup even if destroying a view or subscription throws.
         const errors = [];
         for (const dispose of [...subscriptions, unmountSource, detachHistory, mounted.release]) {
@@ -2789,7 +2239,7 @@
           ownsVisualCaret: () => Boolean(useProseMirror && fileTarget?.ownsPane(pmPane) && pmPane?.isReady()),
           activeTextId: () => fileTarget?.editFile.containerId,
         });
-        subscriptions.push(onMode(() => syncTheme(view)));
+        subscriptions.push(onMode(() => sourceSettings.syncTheme(view)));
         startEditorType();
         subscriptions.push(onSize(value => {
           globalThis.document?.documentElement?.style.setProperty("--editor-font-size", `${value}px`);
@@ -2800,9 +2250,9 @@
           globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
         }));
         subscriptions.push(onLineHeight(() => view?.requestMeasure()));
-        const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
+        const unsubscribeBibliography = activeSession.onFiles?.(facts.schedule);
         if (typeof unsubscribeBibliography === "function") subscriptions.push(unsubscribeBibliography);
-        const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
+        const first = file || textIdForPath(doc, openingFile(activeSession.tree().texts)) || "";
         show(first, { announce: false });
         subscriptions.push(editing.documentSession.observeChanges((batch) => {
           untrack(() => {
@@ -2810,12 +2260,12 @@
             const activeTextId = fileTarget?.editFile.containerId;
             if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
                 event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-            indexDirty = true;
+            facts.touch();
             if (useProseMirror) {
               const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
               const snippet = visualSnippet;
               visualSnippet = null;
-              const hasCommentMarks = commentList.some(entry => entry.file === showing);
+              const hasCommentMarks = reviewMarks.hasComments(showing);
               // A pane submitting its own plan will update from the writer's
               // acknowledgment. Map decorations here only when they need it.
               const paneNeedsSync = pane && !(batch.by === "local" && pane.isApplyingEdit());
@@ -2835,7 +2285,7 @@
                   }
                   if (hasCommentMarks) {
                     const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
-                    if (marks) syncVisualCommentMarks(showing, marks);
+                    if (marks) reviewMarks.mapFromVisual(showing, marks);
                   }
                   if (paneNeedsSync) pane.syncDocument(before == null ? null : changes);
                 }
@@ -2850,12 +2300,10 @@
               if (viewEdited) viewEdited = false;
               else reconcileShown();
             }
-            scheduleDraw();
-            scheduleAuthorship();
+            reviewMarks.changed();
           });
         }));
-        refreshBibliography();
-        refreshIndex();
+        facts.refresh();
       }
 
       try {
@@ -2874,7 +2322,7 @@
     const activeSession = session;
     if (activeSession && id) untrack(() => {
       show(id);
-      scheduleBibliography();
+      facts.schedule();
     });
   });
 
@@ -2913,7 +2361,7 @@
 
   $effect(() => {
     void format;
-    if (session) untrack(scheduleBibliography);
+    if (session) untrack(facts.schedule);
   });
 
   // Draw the pending changes again when the selection or the viewer changes.
@@ -2924,7 +2372,7 @@
     void me;
     if (!showing) return;
     try {
-      drawChanges();
+      reviewMarks.drawChanges();
     } catch (error) {
       report(error, "tracked changes");
     }
@@ -2932,29 +2380,18 @@
 
   // Turning the Authors view on or off, or isolating one author, redraws the
   // marks at once: the reader is waiting on the answer, so the pause that
-  // document changes take does not apply. A pending timer belongs to the old
-  // `authorship`, so it is dropped first.
+  // document changes take does not apply.
   $effect(() => {
     void authorship;
-    if (showing) {
-      clearTimeout(authorshipTimer);
-      untrack(() => drawAuthorship());
-    }
-  });
-
-  // `:w` and `:q` run through the WeakMap rather than closing over this
-  // component, so it is kept current with whichever callbacks the reader
-  // passed in this render.
-  $effect(() => {
-    if (view) viewCallbacks.set(view, { onsave, onquit });
+    if (showing) untrack(() => reviewMarks.drawAuthorship());
   });
 
   // Flipping the menu item reconfigures the live view in place; a state
   // rebuilt from scratch would drop the caret, the scroll position and the
-  // undo history.
+  // undo history. Untracked, so the format read by the sync does not follow.
   $effect(() => {
     void keys;
-    if (view) syncKeys(view);
+    if (view) untrack(() => sourceSettings.syncKeys(view));
   });
 
   // The completion, bracket and proofing switches work the same way.
@@ -2964,7 +2401,7 @@
     void latexAssist;
     void proofing;
     void dialect;
-    if (view) syncFeatures(view);
+    if (view) sourceSettings.syncFeatures(view);
   });
 
   // So does the check, and turning it back on redraws the last render's marks
@@ -2973,31 +2410,23 @@
   // from the compiler's lines would put them back where the text used to be.
   $effect(() => {
     void check;
-    if (view) syncFeatures(view);
+    if (view) sourceSettings.syncFeatures(view);
     if (view || (useProseMirror && pmPane)) untrack(() => setDiagnostics(all));
   });
 
   // The search marks follow the panel's query.
   $effect(() => {
     void searchQuery;
-    if (view) untrack(() => syncSearch(view));
+    if (view) untrack(() => sourceSettings.syncSearch(view));
   });
 
   // typst-syntax.wasm loads after the first paint. The Typst files were seen
   // without a tree until now, so the index reads them again. The spellcheck
   // and Harper plugins rescan on their own, and the reader follows the load
   // itself for the outline.
-  $effect(() => onTypstSyntax(() => {
-    liveIndex.invalidate((path) => path.endsWith(".typ"));
-    indexDirty = true;
-    refreshIndex();
-  }));
+  $effect(() => onTypstSyntax(() => facts.reindex(".typ")));
   // The same for org.wasm and the Org files.
-  $effect(() => onOrgSyntax(() => {
-    liveIndex.invalidate((path) => path.endsWith(".org"));
-    indexDirty = true;
-    refreshIndex();
-  }));
+  $effect(() => onOrgSyntax(() => facts.reindex(".org")));
   // Switching the preview's entry changes the macros of the open file; refresh the mounted editor, which keeps its document.
   let entrySeen = untrack(() => entry);
   $effect(() => {
@@ -3022,7 +2451,7 @@
       proofing={proofing === "harper" && usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "") ? "harper" : "off"} {dialect}
       project={() => visualEditorProject(boundTarget.path)}
       subscribeProject={(refresh) => subscribeVisualProject(refresh, boundTarget.id)}
-      bibliography={bibliographyEntries()}
+      bibliography={facts.entries}
       {keys}
       review={pmReview}
       {quartoResults}
