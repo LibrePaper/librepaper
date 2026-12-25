@@ -278,7 +278,6 @@ const preview = (values = {}) => {
     sent: [],
     synctex: [],
     remembered: [],
-    refreshed: 0,
     tree: values.tree || (() => ({ main: "main.md", texts: { "main.md": "x" }, digests: {} })),
   };
   harness.coordinator = createRenderCoordinator({
@@ -312,7 +311,6 @@ const preview = (values = {}) => {
     rememberPreview: (path, page, identity) => harness.remembered.push({ path, page, identity }),
     onsynctex: (parsed) => harness.synctex.push(parsed),
     send: (message) => harness.sent.push(message),
-    refreshFrame: () => harness.refreshed++,
     repaint: () => { harness.repaints = (harness.repaints || 0) + 1; },
   });
   harness.paint = () => harness.coordinator.request();
