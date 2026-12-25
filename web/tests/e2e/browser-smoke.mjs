@@ -702,7 +702,9 @@ async function run() {
     SESSION,
   ]);
   await selectPdf(brokenTab, broken.slug, { waitFrame: false });
-  await requiredUntil("the Typst compiler diagnostic badge", () => brokenTab.eval(`return Boolean(document.querySelector('button[aria-label^="Diagnostics:"]'))`), 20000);
+  // The first Typst document in this profile downloads the engine from the
+  // asset mirror (11 MB), which takes most of a minute on a slow connection.
+  await requiredUntil("the Typst compiler diagnostic badge", () => brokenTab.eval(`return Boolean(document.querySelector('button[aria-label^="Diagnostics:"]'))`), 120000);
   await brokenTab.eval(`document.querySelector('button[aria-label^="Diagnostics:"]').click(); return true;`);
   const brokenDiagnostic = await until("the Typst source error at line 3", () => brokenTab.eval(`
     const panel = document.querySelector('[aria-label="Warnings and errors"]');
