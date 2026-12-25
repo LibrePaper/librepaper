@@ -20,17 +20,27 @@ import { pathToFileURL } from "node:url";
 /// Compile and import the `.svelte.js` module at `url`. Its imports are
 /// rewritten to absolute URLs, since the compiled copy is written to a
 /// temporary directory and its relative specifiers would resolve from there.
+/// A `.svelte.js` module it imports is compiled the same way, once per load.
 export async function loadRunes(url) {
   const dir = mkdtempSync(join(tmpdir(), "runes-module-"));
-  try {
-    const compiled = compileModule(readFileSync(url, "utf8"), { filename: url.pathname, generate: "client" });
-    const code = compiled.js.code.replace(
-      /from (["'])([^"']+)\1/g,
-      (_, quote, specifier) => `from ${JSON.stringify(specifier.startsWith(".") ? new URL(specifier, url).href : import.meta.resolve(specifier))}`,
-    );
-    const output = join(dir, "module.mjs");
+  const outputs = new Map();
+  function compile(source) {
+    const known = outputs.get(source.href);
+    if (known) return known;
+    const output = pathToFileURL(join(dir, `module-${outputs.size}.mjs`));
+    outputs.set(source.href, output.href);
+    const compiled = compileModule(readFileSync(source, "utf8"), { filename: source.pathname, generate: "client" });
+    const code = compiled.js.code.replace(/from (["'])([^"']+)\1/g, (_, quote, specifier) => {
+      const target = specifier.startsWith(".") ? new URL(specifier, source) : null;
+      const resolved = target?.pathname.endsWith(".svelte.js") ? compile(target)
+        : target?.href ?? import.meta.resolve(specifier);
+      return `from ${JSON.stringify(resolved)}`;
+    });
     writeFileSync(output, code);
-    return await import(pathToFileURL(output).href);
+    return output.href;
+  }
+  try {
+    return await import(compile(new URL(url)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
