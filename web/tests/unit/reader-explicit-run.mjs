@@ -17,7 +17,7 @@ test("an agent run checks consent again after preparing its captured tree", asyn
     disposed: () => false,
     directoryUsable: () => true,
     previewFacts: () => ({
-      directory: "/run", format: "quarto", paintsTheFrame: true, output: "html",
+      directory: "/run", format: "quarto", output: "html",
       path, buildPreferences: { output: "html" },
     }),
     previewTree: () => tree,

@@ -245,7 +245,6 @@ const preview = (values = {}) => {
     everPainted: false,
     format: "",
     hasSession: true,
-    paintsTheFrame: true,
     latexOutput: "pdf",
     typstOutput: "pdf",
     buildPreferences: { selection: "automatic", backend: "browser", output: "html" },
@@ -279,7 +278,6 @@ const preview = (values = {}) => {
     sent: [],
     synctex: [],
     remembered: [],
-    refreshed: 0,
     tree: values.tree || (() => ({ main: "main.md", texts: { "main.md": "x" }, digests: {} })),
   };
   harness.coordinator = createRenderCoordinator({
@@ -313,7 +311,6 @@ const preview = (values = {}) => {
     rememberPreview: (path, page, identity) => harness.remembered.push({ path, page, identity }),
     onsynctex: (parsed) => harness.synctex.push(parsed),
     send: (message) => harness.sent.push(message),
-    refreshFrame: () => harness.refreshed++,
     repaint: () => { harness.repaints = (harness.repaints || 0) + 1; },
   });
   harness.paint = () => harness.coordinator.request();
@@ -515,18 +512,6 @@ const preview = (values = {}) => {
   assert.equal("sources" in harness.published.at(-1), false);
 }
 
-// A frame showing something this render does not own is refreshed rather than
-// painted over.
-{
-  const harness = preview({
-    facts: { paintsTheFrame: false },
-    renderers: { formatOf: () => assert.fail("nothing is compiled for a frame this render does not own"), previewFormatOf: () => assert.fail("nothing is compiled for a frame this render does not own"), producesPdf: () => false },
-  });
-  await harness.paint();
-  assert.equal(harness.refreshed, 1);
-  assert.deepEqual(harness.published, []);
-}
-
 // A LaTeX HTML compile that finishes after the source moved on: dropped by
 // default, shown when the page compiles continuously.
 for (const continuous of [false, true]) {
@@ -642,7 +627,7 @@ console.log("reader-races: all checks passed");
     directoryChanged: (events) => !Array.isArray(events) || events.some((event) => directory.has(event.target)) };
   let targets = 0;
   const origins = [];
-  const ctx = context({ session: active, searchRevision: 0, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, schedule: { scheduleTarget: () => targets++ } });
+  const ctx = context({ session: active, searchRevision: 0, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, previewer: { scheduleTarget: () => targets++ } });
   vm.runInContext(body("  function filesChanged(events, active = session, by = \"local\")", "  function refreshPeers()"), ctx);
   ctx.events = [{ target: "cid:2@1:Text" }];
   vm.runInContext("filesChanged(events)", ctx);
@@ -864,24 +849,6 @@ for (const invalidate of [null, "navigation", "main"]) {
   assert.equal(harness.coordinator.running, false);
 }
 
-// A peer's edit advances the source generation and refreshes the rows of the
-// Changes panel, because an edit can move or remove the change it lands in.
-{
-  let rescheduled = 0;
-  const ctx = context({
-    painted: createPainted(),
-    mayEdit: true, publishedBundle: null,
-    outlineRevision: 0, sourceFormat: "", editing: false,
-    schedule: createSourceSchedule({ editing: () => false, format: () => "", setTimer: () => 1, clearTimer: () => {} }),
-    diagnosticPainter: { typed: () => {} },
-    bundle: { keepCurrent: () => { rescheduled += 1; } },
-  });
-  vm.runInContext(body("  function sourceChanged({ remote = false } = {})", "  /* ------------------------------------------------------- keeping in step */"), ctx);
-  vm.runInContext("sourceChanged()", ctx);
-  assert.equal(ctx.schedule.generation, 1);
-  assert.equal(rescheduled, 0, "an edit never schedules a stored reader rendition");
-}
-
 // The Changes rows come from the document's own pending changes, with the
 // file path and the starting line from the session, and a selection that no
 // longer exists is let go.
@@ -1000,14 +967,18 @@ for (const invalidate of [null, "navigation", "main"]) {
 {
   let inEditorUpdate = true;
   let paintedDiagnostics = 0;
+  const schedule = createSourceSchedule({
+    editing: () => true, format: () => "quarto", paint: () => {},
+    requestFrame: () => 1, cancelFrame: () => {}, setTimer: () => 1, clearTimer: () => {},
+  });
   const ctx = context({
     painted: createPainted(),
     quartoFreshnessSerial: 0, sourceFormat: "quarto", quartoView: "draft",
     previewPath: "main.qmd",
-    schedule: createSourceSchedule({
-      editing: () => true, format: () => "quarto", paint: () => {},
-      requestFrame: () => 1, cancelFrame: () => {}, setTimer: () => 1, clearTimer: () => {},
-    }),
+    previewer: {
+      get generation() { return schedule.generation; },
+      sourceChanged: () => schedule.bump(),
+    },
     session: {
       idOf: () => "main", textOf: () => ({ toString: () => "# Draft\n" }),
     },
@@ -1633,7 +1604,7 @@ assert.doesNotMatch(reader, /createRenderingStore|holdRendering|\/renderings\//)
   const commands = [];
   const ctx = context({
     lockPreview: id => commands.push(`lock:${id}`), unlockPreview: () => commands.push('unlock'), openFile: 'paper.tex', shownOpenId: 'paper.tex',
-    setLatexOutput: mode => commands.push(`latex-${mode}`),
+    previewer: { setOutput: (kind, mode) => commands.push(`${kind}-${mode}`) },
     chose: value => commands.push(value),
   });
   vm.runInContext(body('  function chooseViewCommand(value)', '  // The File menu.'), ctx);

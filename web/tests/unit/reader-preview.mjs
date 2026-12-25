@@ -63,7 +63,6 @@ const persistenceSource = englishSource(await readFile(new URL("../../src/lib/of
 // Reader links receive renderer capability before their early prepare return,
 // and bind LaTeX to a stable owner across source refreshes.
 assert.match(readerSource, /roleKnown: \(document_\) => \{[^{}]*?renderers\.offerLatex\(offeredRenderers\.includes\("latex"\)\);[^{}]*?if \(!mayEdit && !openedLocally\) \{/);
-assert.match(readerSource, /configureLatex\(format, format \? \(session \|\| readerProjectOwner\) : undefined\)/);
 // Annotation verbs require both a selection and the controller's render
 // eligibility. The controller's current and stale cases are exercised in
 // annotation-draft.mjs.
@@ -71,34 +70,26 @@ assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => annotationDraft\
 assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
-// The frame test covers delivery. These checks retain the Reader's route and
-// preference wiring. run-code-browser.mjs checks Quarto PDF eligibility.
-assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
-assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);
+// The frame test covers delivery. Reader's View menu routes the Markdown and
+// Quarto PDF choice to the preview controller.
+assert.match(readerSource, /previewer\.setOutput\("markdown", "pdf"\)/);
 assert.doesNotMatch(readerSource, /toastDone\("(?:Quarto |Calepin )?Preview ready"/);
 assert.doesNotMatch(readerSource, /say\(error\.message \|\| "could not render", true\)/);
 assert.doesNotMatch(readerSource, /nothing to jump to here/);
 // Running a document's code is off whenever a document opens and is never
 // stored. The switch is the consent, and it is given again each time.
-assert.match(readerSource, /let localExecution = \$state\(false\)/);
 assert.doesNotMatch(readerSource, /granted\(|local-execution\.js|localExecutionConsent/);
-// Turning the switch changes who renders, so what was in flight stops and the
-// pane is drawn again. Quarto has no switch: it runs on an explicit Run.
-assert.match(readerSource, /function toggleLocalExecution\(\) \{\s*localExecution = !localExecution;\s*stopRendering\(\);\s*void paintPreview\(\);/);
 // Switching Run code on opens the Run directory dialog. The navbar and the
 // phone strip no longer show the folder; Settings > Tools does.
 assert.doesNotMatch(readerSource, /RunDirectoryControl|run-directory-strip|runStrip/);
-assert.match(readerSource, /<SettingsDialog [^>]*runDirectory=\{runDir\} onchooserundirectory=\{openRunDirPage\}/);
+assert.match(readerSource, /<SettingsDialog [^>]*runDirectory=\{runs\.dir\} onchooserundirectory=\{\(\) => runs\.openDirPage\(\)\}/);
 // Nothing resets a stored choice of this computer when a document opens, and
 // there is no live preview left to start or stop.
 assert.doesNotMatch(readerSource, /setQuartoPreviewMode|setTypstPreviewMode|startLocalExecution|stopLocalExecution|createLocalPreview/);
 assert.doesNotMatch(readerSource, /livePreviewOwnsPane|liveServing|liveTargets|liveShown/i);
 assert.doesNotMatch(previewSource, /livePreviewOwnsPane/i);
 // The switch sits in the top bar and the View menu, and it is the consent.
-assert.match(readerSource, /\{#snippet localExecutionControl\(\)\}[\s\S]*?<RunButton\s+[^>]*?onrun=\{runCode\}[\s\S]*?\{:else if runCodeOffered\}[\s\S]*?role="switch"[\s\S]*?aria-checked=\{localExecution\}[\s\S]*?onclick=\{toggleLocalExecution\}/);
-// The switch is offered in the desktop app, for every document this person may
-// edit outright (not only suggest) whose format is set to this computer.
-assert.match(readerSource, /const runCodeOffered = \$derived\(mayEdit && !suggestOnly && buildsHere && buildPreferences\.backend === "local"\)/);
+assert.match(readerSource, /\{#snippet localExecutionControl\(\)\}[\s\S]*?<RunButton\s+[^>]*?onrun=\{\(options\) => runs\.run\(options\)\}[\s\S]*?\{:else if previewer\.localOffered\}[\s\S]*?role="switch"[\s\S]*?aria-checked=\{previewer\.localExecution\}[\s\S]*?onclick=\{\(\) => previewer\.toggleLocalExecution\(\)\}/);
 // There is no confirmation dialog any more.
 assert.doesNotMatch(readerSource, /Run code on this computer/);
 // PDF eligibility belongs in the format menu, without a local-tool cover.
@@ -106,10 +97,6 @@ assert.doesNotMatch(readerSource, /pdfNeedsLocalTool|pdfNeedsLocalExecution|PDF 
 // Quarto never renders on this computer from the preview, and nothing there
 // shares results any more: that happens from the Run action.
 assert.doesNotMatch(previewSource, /shareRun|runDirectoryReady/);
-// A Quarto document with code says what produces the real output.
-assert.match(readerSource, /Press Run code to run it on this computer/);
-// A Typst draft names a collaborator's run in the diagnostics, since it has no draft line for it.
-assert.match(readerSource, /sourceFormat === "typst" && runResults\?\.calepin && !runResults\.own \? \{ severity: "info", message: runResults\.note \}/);
 // The paged controls are the preview header's, and the frame is what says
 // what they should read: a zoom the frame could not honour -- a pane too
 // narrow for 150% -- must not leave the header claiming it did.
@@ -130,9 +117,9 @@ assert.doesNotMatch(viewerSource, /parent\.postMessage\([\s\S]*?"\*"\)/);
 // The Run directory is a dialog over the page, not a pane in the preview.
 assert.doesNotMatch(readerSource, /runDirectoryCover/);
 assert.match(readerSource, /\{:else if shown\.document && failedBeforeRender\}/);
-assert.match(readerSource, /\{:else if shown\.document && noCompiler\}/);
-assert.match(readerSource, /<Modal open=\{runDirPageOpen\}[^>]*>\s*<RunDirectoryPrompt [^>]*\{\.\.\.shareProps\}/);
+assert.match(readerSource, /\{:else if shown\.document && previewer\.noCompiler\}/);
+assert.match(readerSource, /<Modal open=\{runs\.dirPageOpen\}[\s\S]*?>\s*<RunDirectoryPrompt [\s\S]*?\{\.\.\.runs\.shareProps\}/);
 assert.doesNotMatch(readerSource, /project-folder|ProjectFolderSetting/);
 // HTML/PDF output format choice for markdown and quarto in View menu.
 assert.match(menusSource, /\{@const selectableFormat = \["latex", "typst", "markdown", "quarto"\]\.includes\(outputs\.displayedFormat\)\}/);
-assert.match(readerSource, /async function setMarkdownOutput\(format\)/);
+assert.match(readerSource, /previewer\.setOutput\("markdown", "html"\)/);

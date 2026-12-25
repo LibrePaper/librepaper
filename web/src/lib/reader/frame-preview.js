@@ -35,7 +35,6 @@ export function createFramePreview({
   let kind = null;
   let generation = 0;
   let source = null;
-  let framedSource = null;
   /** @type {FramePreviewPayload | null} */
   let latest = null;
   let exportIdentity = "";
@@ -146,18 +145,6 @@ export function createFramePreview({
     latest = null;
   }
 
-  function refresh(sourceText) {
-    if (disposed || framePath() !== "raw") return false;
-    if (framedSource === null) {
-      framedSource = sourceText;
-      return false;
-    }
-    if (sourceText === framedSource) return false;
-    framedSource = sourceText;
-    navigate(true);
-    return true;
-  }
-
   function invalidate() {
     readyEpoch = -1;
     sentFigures.clear();
@@ -187,7 +174,6 @@ export function createFramePreview({
     deliver,
     replay: () => deliver(),
     clear,
-    refresh,
     invalidate,
     dispose,
     forgetFigures,
