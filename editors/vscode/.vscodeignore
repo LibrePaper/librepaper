@@ -1,0 +1,12 @@
+src/**
+tests/**
+node_modules/**
+**/*.map
+package-lock.json
+dist/**
+media/**
+build.mjs
+package.mjs
+tsconfig.json
+.gitignore
+.vscodeignore
