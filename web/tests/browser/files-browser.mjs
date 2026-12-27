@@ -210,12 +210,12 @@ window.filesCheck = async () => {
   check(warning?.textContent.includes('snowflake.log') && warning.textContent.includes('.tex') && warning.textContent.includes('.png'),
     'unsupported upload warning names the file and allowed extensions');
   check(warning.classList.contains('upload-warning'), 'unsupported upload warning uses warning tone');
-  check(![...document.querySelectorAll('.upload-warning')].some((node) => node.textContent.includes('Scripts and data stay')), 'a skipped log file gets no scripts hint');
+  check(![...document.querySelectorAll('.upload-warning')].some((node) => node.textContent.includes('left out stay on your computer')), 'a skipped log file gets no scripts hint');
   const scriptUpload = new DataTransfer();
   scriptUpload.items.add(new File(['x <- 1'], 'analysis.R', { type: 'text/plain' }));
   row('empty').dispatchEvent(new DragEvent('drop', { dataTransfer: scriptUpload, bubbles: true, cancelable: true }));
   await flush();
-  check([...document.querySelectorAll('.upload-warning')].some((node) => node.textContent.includes('Scripts and data stay on your computer')), 'a skipped script says where scripts belong');
+  check([...document.querySelectorAll('.upload-warning')].some((node) => node.textContent.includes('left out stay on your computer')), 'a skipped script says where scripts belong');
   check(!session.list().some((file) => file.path.endsWith('analysis.R')), 'the script is not uploaded');
   const originalUpload = session.list().find((file) => file.path === 'empty/upload.tex');
   const replacement = new DataTransfer(); replacement.items.add(new File(['changed'], 'UPLOAD.tex', { type: 'text/plain' }));
@@ -285,6 +285,11 @@ window.filesCheck = async () => {
   check(!after.includes('report.html') && !after.some((path) => path.startsWith('_freeze/')),
     'what Quarto renders is left behind: ' + after.join(', '));
   check(session.paths.get(main) === 'main.tex', 'importing a paper does not rename the open file');
+  // What the archive left out is listed once the import is done.
+  const omittedList = document.querySelector('.omitted-files')?.textContent ?? '';
+  check(omittedList.includes('report.html') && omittedList.includes('_freeze/cache.json'), 'the omitted files dialog lists them: ' + omittedList);
+  pressed('Close').click(); await flush();
+  check(!dialogOpen(), 'the omitted files dialog closes');
   component.$set({ mayEdit: false }); await flush();
   check(!button('New folder'), 'read-only toolbar');
   check(!document.querySelector('[draggable="true"]'), 'read-only drag disabled');

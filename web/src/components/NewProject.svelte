@@ -13,6 +13,7 @@
   // All state lives in this file, not in the tabs, because a tab that is not
   // showing is not in the page and must still remember what was typed in it.
   import Modal from "./Modal.svelte";
+  import OmittedFilesDialog from "./OmittedFilesDialog.svelte";
   import IconButton from "./IconButton.svelte";
   import * as localBridge from "../lib/desktop/client.js";
   import { SHELL_HEADERS, upload, checkUploadCapacity } from "../lib/api.js";
@@ -176,6 +177,9 @@
   let notes = $state.raw([]);
   // Set when an archive held a script or data file, which belongs in the Run directory.
   let archiveLocal = $state(false);
+  // The files an archive left out, listed once the whole add is staged.
+  let omitted = $state.raw([]);
+  let omittedOpen = $state(false);
   let reading = $state(false);
   let strip = $state(true);
   let progress = $state({ loaded: 0, total: 0 });
@@ -203,6 +207,7 @@
     problems = [];
     notes = [];
     archiveLocal = false;
+    omitted = [];
     strip = true;
   }
 
@@ -215,6 +220,7 @@
     try {
       const incoming = [];
       const fresh = { notes: [], problems: [] };
+      const omittedNow = [];
       for (const item of items) {
         if (!/\.zip$/i.test(item.path)) {
           incoming.push({ path: item.path, file: item.file, source: "" });
@@ -227,10 +233,11 @@
         try {
           const opened = await expandArchives([item], rules, unzip);
           for (const entry of opened.files) incoming.push({ path: entry.path, file: entry.file, source });
-          if (opened.skipped?.length) {
-            const count = opened.skipped.length;
+          omittedNow.push(...opened.omitted);
+          if (opened.omitted.length) {
+            const count = opened.omitted.length;
             fresh.notes.push(m.newproject_skipped_files({ count, source }));
-            if (opened.skipped.some(belongsInRunDirectory)) archiveLocal = true;
+            if (opened.omitted.some(belongsInRunDirectory)) archiveLocal = true;
           }
           for (const root of opened.roots ?? []) {
             if (root) fresh.notes.push(m.newproject_archive_root_removed({ root }));
@@ -245,6 +252,10 @@
       unsupported = [...new Set([...unsupported, ...result.skipped])];
       problems = [...problems, ...fresh.problems, ...result.errors];
       notes = [...notes, ...fresh.notes];
+      if (omittedNow.length) {
+        omitted = omittedNow;
+        omittedOpen = true;
+      }
     } catch (failure) {
       problems = [...problems, failure?.message || m.newproject_files_not_added()];
     } finally {
@@ -491,6 +502,8 @@
 {#if overlay}
   <div class="drop-overlay" aria-hidden="true"><p>{m.newproject_drop_overlay()}</p></div>
 {/if}
+
+<OmittedFilesDialog bind:open={omittedOpen} files={omitted} />
 
 <Modal bind:open={detailOpen} title={detail?.name ?? m.common_template()} wide>
   {#snippet children()}
