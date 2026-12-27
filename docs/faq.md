@@ -4,7 +4,7 @@ title: "FAQ"
 
 ## How do I move a project from Overleaf?
 
-1. In Overleaf, open the project and choose Menu > Download > Source. This saves a ZIP of every file.
+1. In Overleaf, open the project and choose File > Download > Download as source (.zip). This saves a ZIP of every file.
 2. In LibrePaper, choose New project > Upload files and drop the ZIP on the page. Folders are kept. If the archive has one wrapper folder, LibrePaper removes it by default; untick the box to keep it.
 
 The browser compiler has pdfLaTeX, XeLaTeX and LuaLaTeX. The engine is chosen in this order: the **LaTeX engine** setting (Settings > Rendering), a `% !TEX program = xelatex` line, then the packages the document loads. Automatic gives LuaLaTeX to documents that use LuaTeX-only packages or `\directlua`, and XeLaTeX to documents that use `fontspec` unless the engine is set to LuaLaTeX. BibTeX and Biber run on their own, so upload the `.bib` files with the rest of the project.
