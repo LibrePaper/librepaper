@@ -7,6 +7,7 @@
   import IconButton from "../IconButton.svelte";
   import Modal from "../Modal.svelte";
   import ExplorerMenu from "../ExplorerMenu.svelte";
+  import OmittedFilesDialog from "../OmittedFilesDialog.svelte";
   import { checkDirectoryPath, checkPath, collisionKey } from "../../lib/paths.js";
   import { labelOf } from "../../lib/commands.js";
   import { basename, parentPath, inside, nodeKey, fileTree, folderPaths, topEntries, checkPlacement, copyPath, droppedFiles } from "../../lib/file-manager.js";
@@ -33,6 +34,9 @@
   let chooser = $state(null);
   let uploadTarget = "";
   let busy = $state(false);
+  // Files an archive left out, listed once the upload has finished.
+  let omittedFiles = $state.raw([]);
+  let omittedOpen = $state(false);
   let hover = $state(null);
   let hoverTimer;
   let dialog = $state(null);
@@ -200,7 +204,7 @@
     localHint = false;
     const errors = [];
     const skipped = [];
-    const archiveSkipped = [];
+    const archiveOmitted = [];
     try {
       // A ZIP is the files inside it. Expanding before anything is written
       // means a broken archive refuses the whole import rather than leaving
@@ -208,7 +212,7 @@
       if (items.some((item) => /\.zip$/i.test(item.path))) {
         const opened = await expandArchives(items, rules, unzip);
         items = opened.files;
-        archiveSkipped.push(...opened.skipped);
+        archiveOmitted.push(...opened.omitted);
         incomingFolders = [...incomingFolders, ...opened.folders];
       }
       for (const folder of incomingFolders) {
@@ -255,7 +259,12 @@
       if (skipped.length) {
         uploadWarning = m.files_skipped({ count: skipped.length, names: skipped.join(", "), extensions: allowedExtensions.join(", ") || m.common_none_inline() });
       }
-      localHint = [...skipped, ...archiveSkipped].some(belongsInRunDirectory);
+      localHint = [...skipped, ...archiveOmitted].some(belongsInRunDirectory);
+      // After busy clears, so it never overlaps the conflict dialog.
+      if (archiveOmitted.length) {
+        omittedFiles = archiveOmitted;
+        omittedOpen = true;
+      }
     }
   }
   export function offer(chosenFiles) {
@@ -493,6 +502,7 @@
   {/if}
   {#if refusal}<p class="lp-text-error text-sm" role="alert">{refusal}</p>{/if}
 </Modal>
+<OmittedFilesDialog bind:open={omittedOpen} files={omittedFiles} />
 <Modal open={conflict !== null} onclose={() => resolveConflict(false)} title={m.files_name_in_use()}
   cancelLabel={m.common_skip()}
   confirm={{ label: m.common_replace(), onclick: () => resolveConflict(true, applyToAll), oncancel: () => resolveConflict(false, applyToAll) }}>

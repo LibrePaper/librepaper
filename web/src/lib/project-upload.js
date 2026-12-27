@@ -1,7 +1,7 @@
 // ZIP imports use the same path rules and multipart bundle as directories.
 // Keep selection separate from extraction, so the rule for which generated or
 // local-only inputs to omit can be read apart from reading the ZIP.
-import { checkPath, collisionKey, normalisePath } from "./paths.js";
+import { checkDirectoryPath, checkPath, collisionKey, normalisePath } from "./paths.js";
 import { openingFile } from "./opening.js";
 import { m } from "./paraglide/messages.js";
 
@@ -77,7 +77,14 @@ export function archiveSelection(project, opening, config) {
       continue;
     }
     const checked = checkPath(config, file.path);
-    if (checked.error) throw new Error(checked.error);
+    if (checked.error) {
+      // A valid name that is not a supported file is left out; a malformed one is refused.
+      if (!checkDirectoryPath(config, file.path) && file.path !== opening) {
+        skipped.push(file.path);
+        continue;
+      }
+      throw new Error(checked.error);
+    }
     if (checked.kind === "text") {
       try { new TextDecoder("utf-8", { fatal: true }).decode(file.bytes); }
       catch { throw new Error(m.project_upload_not_utf8({ path: file.path })); }
@@ -110,6 +117,7 @@ export async function expandArchives(items, rules, unzip) {
   const files = [];
   const folders = [];
   const skipped = [];
+  const omitted = [];
   const roots = [];
   for (const item of items) {
     if (!/\.zip$/i.test(item.path)) {
@@ -124,6 +132,8 @@ export async function expandArchives(items, rules, unzip) {
     const project = archiveProject(entries, rules);
     const selected = archiveSelection(project, project.opening, rules);
     skipped.push(...selected.skipped);
+    // What the person is told about. Hidden files and OS metadata go without mention.
+    omitted.push(...selected.skipped.filter((path) => !hidden(path)));
     roots.push(project.root);
     // Paths are relative to the archive, so the whole tree lands under
     // whatever folder it was dropped on, and the caller's own collision
@@ -133,5 +143,5 @@ export async function expandArchives(items, rules, unzip) {
     }
     folders.push(...foldersFor(selected.files.map((entry) => entry.path)));
   }
-  return { files, folders, skipped, roots };
+  return { files, folders, skipped, omitted, roots };
 }

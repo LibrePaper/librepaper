@@ -90,4 +90,25 @@ assert.throws(() => select(project({ "main.md": new Uint8Array([255]) })), /UTF-
   );
 }
 
-console.log("project-upload: opening file, wrapper folders, exclusions, Quarto sharing, separate limits, and explorer imports passed");
+// A file the rules do not keep (a script, a figure format, a Makefile) is left
+// out and the rest of the archive is imported. A malformed name still refuses it.
+{
+  const latexOmitted = project({ "main.tex": "Title", "refs.bib": "References", "plot.py": "plot()", "fig.eps": "figure", "Makefile": "all:" });
+  const chosen = select(latexOmitted);
+  assert.deepEqual(chosen.files.map((file) => file.path), ["main.tex", "refs.bib"]);
+  assert.deepEqual(chosen.skipped.sort(), ["Makefile", "fig.eps", "plot.py"]);
+  assert.throws(() => select(project({ "main.tex": "Title", "a//b.py": "plot()" })), /a\/\/b\.py/);
+}
+
+// The archive's omitted list names what the person is told about, without the
+// OS and version-control metadata that is dropped silently.
+{
+  const opened = await expandArchives([{ file: null, path: "paper.zip" }], config, async () =>
+    entries({ "main.tex": "Title", "plot.py": "plot()", ".DS_Store": "metadata" }));
+  assert.deepEqual(opened.files.map((item) => item.path), ["main.tex"]);
+  assert.deepEqual(opened.omitted, ["plot.py"]);
+  assert.ok(opened.skipped.includes("plot.py"));
+  assert.ok(opened.skipped.includes(".DS_Store"));
+}
+
+console.log("project-upload: opening file, wrapper folders, exclusions, Quarto sharing, separate limits, explorer imports, and omitted files passed");

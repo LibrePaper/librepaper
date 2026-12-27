@@ -271,13 +271,22 @@ try {
     "thesis/main.tex": "\\documentclass{book}",
     "thesis/chapters/one.tex": "One",
     "thesis/figures/plot.png": [137, 80, 78, 71, 13, 10, 26, 10],
+    "thesis/plot.py": "print(1)",
+    "thesis/refs.bib": "References",
+    "thesis/.DS_Store": "metadata",
   } }]);
+  // The script is left out and named in a dialog; the rest is staged.
+  const omitted = '[role="dialog"][data-state="open"]:has(.omitted-files)';
+  await until("the omitted files dialog", async () => (await textOf(`${omitted} .omitted-files`)) === "plot.py");
+  await click(`${omitted} footer button`);
+  await until("the dialog closes", async () => !(await exists(omitted)));
+  assert.ok((await q("document.body.textContent")).includes("1 file left out of thesis.zip"), "hidden files are not counted");
   await until("the note", async () => (await q("document.body.textContent")).includes("The archive's top folder thesis was removed."));
   await until("the name follows the archive", async () => (await valueOf("#new-project-name")) === "thesis");
   await submit();
   await until("the project opens", () => q("location.pathname === '/docs/uploaded'"));
   const archive = posted[0];
-  assert.deepEqual(archive.filter((one) => one.name === "file").map((one) => one.filename).sort(), ["chapters/one.tex", "figures/plot.png", "main.tex"]);
+  assert.deepEqual(archive.filter((one) => one.name === "file").map((one) => one.filename).sort(), ["chapters/one.tex", "figures/plot.png", "main.tex", "refs.bib"]);
   assert.ok(!archive.some((one) => one.name === "main"), "an upload names no main file");
   assert.equal(archive.find((one) => one.name === "title").bytes, "thesis");
 
