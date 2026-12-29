@@ -537,6 +537,10 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   // length to it. From clean to red at reading speed, from red to clean at
   // typing speed.
   let diagnostics = $state([]);
+  // The editor's own checks on the open file (a reference to a missing label,
+  // say). They are listed beside the compile's, but are not part of
+  // `diagnostics`, which describes the compile and goes to the agent.
+  let fileChecks = $state.raw([]);
   const diagnosticsController = createRenderDiagnostics({
     active: () => editing,
     local: () => [...runs.diagnostics, ...backupDiagnostics, ...previewNoteItems],
@@ -2161,8 +2165,13 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   // of another file. The viewer swaps new pages in only once they are drawn,
   // so such a frame can stay in sight while it draws the next one.
   let frameHasPage = $state(false);
-  const errorCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity !== "warning" && d.severity !== "info").length);
-  const warningCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity === "warning").length);
+  // Only while the person may edit: a checks list from an editor that is gone
+  // or read-only would show problems nobody can act on.
+  const shownChecks = $derived(editing ? fileChecks : []);
+  const errorCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity !== "warning" && d.severity !== "info").length
+    + shownChecks.filter((c) => c.severity !== "warning").length);
+  const warningCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity === "warning").length
+    + shownChecks.filter((c) => c.severity === "warning").length);
   const accessibilityCount = $derived(diagnostics.filter((d) => d.accessibility).length);
   const buildDiagnosticBadge = $derived(
     errorCount && warningCount
@@ -2187,7 +2196,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   const badges = $derived({
     diagnostics: {
       says: diagnosticBadge ? m.readerb_diagnostics_says({ badge: diagnosticBadge }) : "",
-      counts: diagnostics.length
+      counts: diagnostics.length || shownChecks.length
         ? [
             errorCount ? { tone: "errors", of: errorCount } : null,
             warningCount ? { tone: "warnings", of: warningCount } : null,
@@ -4686,7 +4695,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   {#snippet diagnosticsPanel()}
     <PanelBoundary name="the diagnostics panel">
-    <Diagnostics {diagnostics}
+    <Diagnostics {diagnostics} checks={shownChecks}
       steps={previewer.status.state.lastSteps}
       live={$liveBuild}
       entry={previewPath}
@@ -4796,7 +4805,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
           editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? previewer.target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={canWrite}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
-                  onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
+                  onbibliography={bibliographyAnalyzed} onchecks={(list) => (fileChecks = list)} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
                   onchangeselect={selectChangeFromSource} onEditInSource={editRejectedVisualInSource}
                   authorship={authorsActive && authorsMap ? { authors: authorsMap, only: authorsOnly } : null}

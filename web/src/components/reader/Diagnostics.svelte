@@ -9,6 +9,9 @@
 
   let {
     diagnostics = [],
+    // The editor's own checks on the open file, as `{ file, line, column,
+    // severity, message }`. Listed above the compile's errors.
+    checks = [],
     entry = "",
     canOpen = () => false,
     onopen,
@@ -41,6 +44,11 @@
   // apart in a collapsed section; see lib/diagnostic-groups.js.
   const accessibility = $derived(diagnostics.filter((item) => item.accessibility));
   const arranged = $derived(arrange(diagnostics.filter((item) => !item.accessibility), { entry }));
+  // A check the compile also reported, at the same place with the same
+  // message, is listed once, with the compile's entry.
+  const openChecks = $derived(checks.filter((check) => !diagnostics.some((item) =>
+    !item.accessibility && (item.file || entry) === check.file && item.line === check.line && item.message === check.message)));
+  const openFile = $derived(openChecks[0]?.file || "");
   function noiseTotal(section) {
     return section.noise.reduce((sum, row) => sum + row.count, 0);
   }
@@ -207,7 +215,15 @@
   <PanelTabs id="diagnostics" label={m.diagnostics_section_label()} tabs={TABS} value={current} onchange={(next) => (picked = next)}>
     <Tabs.Content value="problems">
       <div class="diagnostics-body">
-  {#if arranged.errors.count === 0 && arranged.warnings.count === 0 && !accessibility.length}
+  {#if openChecks.length}
+    <h3 class="panel-section-title mb-2">{m.diagnostics_group_open_file({ file: openFile, count: openChecks.length })}</h3>
+    <ul class="space-y-3 mb-4">
+      {#each openChecks as item, index (index)}
+        {@render card(item, item.severity === "warning" ? "warning" : "error")}
+      {/each}
+    </ul>
+  {/if}
+  {#if arranged.errors.count === 0 && arranged.warnings.count === 0 && !accessibility.length && !openChecks.length}
     <p class="panel-muted">{m.diagnostics_no_problems()}</p>
   {/if}
   {#each [{ title: m.diagnostics_group_errors(), section: arranged.errors, tone: "error" }, { title: m.diagnostics_group_warnings(), section: arranged.warnings, tone: "warning" }, { title: m.diagnostics_group_notes(), section: arranged.notes, tone: "neutral" }] as group}

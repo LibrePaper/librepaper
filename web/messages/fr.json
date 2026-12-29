@@ -969,6 +969,7 @@
   "diagnostics_go_to_location": "Aller à cet emplacement dans l’éditeur",
   "diagnostics_group_errors": "Erreurs",
   "diagnostics_group_notes": "Remarques",
+  "diagnostics_group_open_file": "Dans {file} ({count})",
   "diagnostics_group_warnings": "Avertissements",
   "diagnostics_log_pick": "Journal à afficher",
   "diagnostics_no_log": "Aucun journal pour le moment.",

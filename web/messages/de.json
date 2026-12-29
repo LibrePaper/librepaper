@@ -969,6 +969,7 @@
   "diagnostics_go_to_location": "Zu dieser Stelle im Editor springen",
   "diagnostics_group_errors": "Fehler",
   "diagnostics_group_notes": "Hinweise",
+  "diagnostics_group_open_file": "In {file} ({count})",
   "diagnostics_group_warnings": "Warnungen",
   "diagnostics_log_pick": "Anzuzeigendes Protokoll",
   "diagnostics_no_log": "Noch kein Protokoll vorhanden.",

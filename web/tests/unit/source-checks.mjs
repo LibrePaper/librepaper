@@ -35,7 +35,7 @@ const CASES = [
   },
   {
     path: "a.html",
-    bad: "<div><p>text</div>\n",
+    bad: "<!doctype html>\n<html><body><div><p>text</p></body></html>\n",
     good: "<!doctype html>\n<html><body><div><p>text</p></div></body></html>\n",
   },
   {

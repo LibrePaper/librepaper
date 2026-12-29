@@ -74,6 +74,62 @@ function unclosedFence(block, text) {
 }
 
 /**
+ * Whether a quoted literal ends with the quote it starts with, unescaped. The
+ * grammar accepts a quote that never closes, so this is checked by hand.
+ * In double quotes a backslash escapes the closing quote; in single quotes
+ * `''` is an escaped quote, so the closing run of quotes must be odd.
+ * @param {string} text
+ * @param {number} from
+ * @param {number} to
+ */
+function closedLiteral(text, from, to) {
+  if (to - from < 2) return false;
+  const quote = text[from];
+  if (text[to - 1] !== quote) return false;
+  if (quote === "\"") {
+    let slashes = 0;
+    for (let i = to - 2; i > from && text[i] === "\\"; i--) slashes++;
+    return slashes % 2 === 0;
+  }
+  let run = 0;
+  for (let i = to - 1; i > from && text[i] === "'"; i--) run++;
+  return run % 2 === 1;
+}
+
+/**
+ * The position of the first YAML mistake in a tree parsed from `text`, or -1.
+ * A quoted literal that does not close is the mistake at its start. An error
+ * node is the mistake at its position, unless the quoted literal right before
+ * it (only spaces between) spans lines: then that literal lacks its closing
+ * quote, so the mistake is where it starts.
+ * @param {import("@lezer/common").Tree} tree a YAML tree parsed from `text`
+ * @param {string} text
+ * @returns {number}
+ */
+export function yamlMistake(tree, text) {
+  let found = -1;
+  let literal = null;
+  tree.iterate({
+    enter(node) {
+      if (found >= 0) return false;
+      if (node.name === "QuotedLiteral") {
+        if (!closedLiteral(text, node.from, node.to)) found = node.from;
+        else literal = { from: node.from, to: node.to };
+        return false;
+      }
+      if (node.type.isError) {
+        const spansLines = literal && literal.to <= node.from
+          && /^ *$/.test(text.slice(literal.to, node.from))
+          && text.slice(literal.from, literal.to).includes("\n");
+        found = spansLines ? literal.from : node.from;
+        return false;
+      }
+    },
+  });
+  return found;
+}
+
+/**
  * The first YAML error line of a block of text, as the trimmed range of that
  * line. The error node is often empty, so the whole line is reported. A blank
  * line is skipped backwards, never before `floor`.
@@ -127,13 +183,8 @@ function cellProblem(block, text) {
     pos = end + 1;
   }
   if (!options.length) return null;
-  let error = -1;
-  yamlLanguage.parser.parse(options.map((option) => option.value).join("\n")).iterate({
-    enter(node) {
-      if (error >= 0) return false;
-      if (node.type.isError) error = node.from;
-    },
-  });
+  const yaml = options.map((option) => option.value).join("\n");
+  const error = yamlMistake(yamlLanguage.parser.parse(yaml), yaml);
   if (error < 0) return null;
   // Map the error back to its option line: each line is followed by one newline.
   let index = 0, offset = 0;
@@ -189,23 +240,26 @@ export function markdownProblems(tree, text) {
   const skip = new Uint8Array(text.length + 1);
   const fences = [];
   let frontMatter = null;
-  let frontError = -1;
-  // The YAML of the front matter is a mounted tree, so iterate enters it.
   tree.iterate({
     enter(ref) {
       if (NOT_MARKDOWN.has(ref.name)) skip.fill(1, ref.from, ref.to);
       if (ref.name === "FencedCode") fences.push(ref.node);
-      else if (ref.name === "FrontmatterContent") frontMatter = { from: ref.from, to: ref.to };
-      else if (ref.type.isError && frontMatter && frontError < 0 && ref.from >= frontMatter.from && ref.from <= frontMatter.to) {
-        frontError = ref.from;
-      }
+      else if (ref.name === "Frontmatter" && !frontMatter) frontMatter = { from: ref.from, to: ref.to };
     },
   });
 
   const problems = [];
-  if (frontMatter && frontError >= 0) {
-    const problem = yamlProblemAt(text, frontError, frontMatter.from);
-    if (problem) problems.push(problem);
+  // The YAML sits between the Frontmatter's first and last dash lines. The
+  // mounted YAML tree does not show its error nodes reliably, so it is parsed here.
+  const first = frontMatter ? text.indexOf("\n", frontMatter.from) + 1 : 0;
+  const last = frontMatter ? lineStartOf(text, frontMatter.to) : 0;
+  if (frontMatter && first > 0 && first < last) {
+    const yaml = text.slice(first, last);
+    const mistake = yamlMistake(yamlLanguage.parser.parse(yaml), yaml);
+    if (mistake >= 0) {
+      const problem = yamlProblemAt(text, first + mistake, first);
+      if (problem) problems.push(problem);
+    }
   }
   for (const block of fences) {
     const info = block.getChild("CodeInfo");

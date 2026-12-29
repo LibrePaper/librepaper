@@ -11,6 +11,7 @@ are in the next release.
 
 - Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
 - The editor marks mistakes in the structure of a file as you type, before you compile. In `.bib` files: an entry that is not closed, a missing comma, an entry with no citation key, and a key used twice. In LaTeX: environments, braces and formulas that are not closed. In Markdown and Quarto: code blocks and divs that are not closed, and YAML that is not valid. In Org: blocks that are not closed. In HTML: tags that are not closed or do not match.
+- The Diagnostics panel also lists the problems that the editor finds in the open file.
 
 ### Changed
 
@@ -19,6 +20,7 @@ are in the next release.
 
 ### Fixed
 
+- Warnings that the editor finds itself, such as a reference to a missing label, no longer disappear when the preview recompiles, and compile errors no longer disappear while you type.
 - Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
 - macOS desktop app: the preview should keep its scrollbar after you open a file that has no preview.
 

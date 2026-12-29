@@ -172,29 +172,43 @@ function reportedLines(text) {
   return problemsOf(text).map((problem) => ({ code: problem.code, text: text.slice(problem.from, problem.to) }));
 }
 
-test("front matter with a tab in its indentation is reported on one line", () => {
-  const text = "---\ntitle: a\n\tbad: b\n---\n\nBody\n";
-  const found = problemsOf(text);
-  assert.equal(found.length, 1);
-  assert.equal(found[0].code, "invalid-yaml");
-  const reported = text.slice(found[0].from, found[0].to);
-  assert.equal(reported.includes("\n"), false);
-  assert.equal(reported.trim(), reported, "the range has no surrounding spaces");
-  assert.ok(reported.length > 0);
+test("front matter with an unclosed quote is reported on its line", () => {
+  const text = "---\ntitle: \"A\n---\n\nBody\n";
+  const [start, end] = at(text, "title: \"A");
+  assert.deepEqual(problemsOf(text), [{ code: "invalid-yaml", from: start, to: end }]);
 });
 
-test("front matter with an unclosed quote is reported on one line of the front matter", () => {
-  const text = "---\ntitle: \"unclosed\nauthor: x\n---\n\nBody\n";
-  const found = problemsOf(text);
-  assert.equal(found.length, 1);
-  assert.equal(found[0].code, "invalid-yaml");
-  assert.equal(text.slice(found[0].from, found[0].to).includes("\n"), false);
-  assert.ok(found[0].from > 0);
+test("an unclosed quote is reported on the title line, not the author line", () => {
+  const text = "---\ntitle: \"A\nauthor: \"B\"\n---\n";
+  const [start, end] = at(text, "title: \"A");
+  assert.deepEqual(problemsOf(text), [{ code: "invalid-yaml", from: start, to: end }]);
+});
+
+test("a valid quoted value over two lines gives nothing", () => {
+  const text = "---\ntitle: \"A\n  B\"\n---\n";
+  assert.deepEqual(problemsOf(text), []);
+});
+
+test("escaped quotes in quoted values give nothing", () => {
+  assert.deepEqual(problemsOf("---\ntitle: 'it''s'\n---\n"), []);
+  assert.deepEqual(problemsOf("---\ntitle: \"say \\\"hi\\\"\"\n---\n"), []);
+});
+
+test("a block scalar with a quote character in its text gives nothing", () => {
+  assert.deepEqual(problemsOf("---\nabstract: |\n  It said \"hi\n---\n"), []);
+});
+
+test("an apostrophe in a plain value gives nothing", () => {
+  assert.deepEqual(problemsOf("---\ntitle: Don't\n---\n"), []);
+});
+
+test("a comment with a quote gives nothing", () => {
+  assert.deepEqual(problemsOf("---\ntitle: A # don't\n---\n"), []);
 });
 
 test("a template placeholder on the reported line gives nothing", () => {
-  const text = "---\ntitle: {{< meta title >}}\n---\n";
-  assert.deepEqual(problemsOf(text), []);
+  assert.deepEqual(problemsOf("---\ntitle: {{< meta title >}}\n---\n"), []);
+  assert.deepEqual(problemsOf("---\ntitle: \"{{ x }}\n---\n"), []);
 });
 
 test("a file with no front matter has no YAML problems", () => {
@@ -206,44 +220,57 @@ test("a valid #| option block gives nothing", () => {
   assert.deepEqual(problemsOf(text), []);
 });
 
-test("an invalid #| option is reported on its line, from its marker to its end", () => {
-  const text = "```{r}\n#| echo: false\n#| echo: a: b\nx <- 1\n```\n";
-  const [start, end] = at(text, "#| echo: a: b");
+test("an unclosed quote in a #| option is reported on that option's line", () => {
+  const text = "```{r}\n#| echo: false\n#| fig-cap: \"The squared\nx <- 1\n```\n";
+  const [start, end] = at(text, "#| fig-cap: \"The squared");
   assert.deepEqual(problemsOf(text), [{ code: "invalid-yaml", from: start, to: end }]);
 });
 
+test("an unclosed list in a #| option is reported on its line", () => {
+  const text = "```{r}\n#| layout: [1, 2\nx <- 1\n```\n";
+  const [start, end] = at(text, "#| layout: [1, 2");
+  assert.deepEqual(problemsOf(text), [{ code: "invalid-yaml", from: start, to: end }]);
+});
+
+test("a #| option without a colon between two valid options is reported", () => {
+  const text = "```{r}\n#| echo: false\n#| echo false\n#| label: fig-x\nx <- 1\n```\n";
+  const found = reportedLines(text);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].code, "invalid-yaml");
+  assert.equal(found[0].text.startsWith("#| "), true);
+});
+
 test("an invalid option with a template placeholder gives nothing", () => {
-  const text = "```{r}\n#| echo: a: {{ x }}\nx <- 1\n```\n";
+  const text = "```{r}\n#| fig-cap: \"{{ x }}\nx <- 1\n```\n";
   assert.deepEqual(problemsOf(text), []);
 });
 
 test("option-looking lines in a plain code block are not checked", () => {
-  const text = "```python\n#| echo: a: b\nx = 1\n```\n";
+  const text = "```python\n#| fig-cap: \"open\nx = 1\n```\n";
   assert.deepEqual(problemsOf(text), []);
 });
 
 test("each cell reports its own bad option", () => {
   const text = [
     "```{r}",
-    "#| echo: a: b",
+    "#| fig-cap: \"open",
     "x <- 1",
     "```",
     "",
     "```{python}",
-    "#| echo: c: d",
+    "#| layout: [1, 2",
     "y = 2",
     "```",
     "",
   ].join("\n");
-  const found = reportedLines(text);
-  assert.deepEqual(found, [
-    { code: "invalid-yaml", text: "#| echo: a: b" },
-    { code: "invalid-yaml", text: "#| echo: c: d" },
+  assert.deepEqual(reportedLines(text), [
+    { code: "invalid-yaml", text: "#| fig-cap: \"open" },
+    { code: "invalid-yaml", text: "#| layout: [1, 2" },
   ]);
 });
 
-test("reported ranges stay within the front matter or cell they come from", () => {
-  for (const text of ["---\ntitle: a\n\tb: c\n---\n", "```{r}\n#| echo: a: b\n```\n"]) {
+test("reported ranges stay within one line", () => {
+  for (const text of ["---\ntitle: \"A\n---\n", "```{r}\n#| fig-cap: \"A\n```\n"]) {
     for (const problem of problemsOf(text)) {
       assert.ok(problem.from < problem.to);
       assert.equal(text.slice(problem.from, problem.to).includes("\n"), false);
