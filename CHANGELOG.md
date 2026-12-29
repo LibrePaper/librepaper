@@ -10,7 +10,7 @@ are in the next release.
 ### Added
 
 - Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
-- The editor marks four mistakes in `.bib` files as you type: an entry that is not closed, a comma missing between fields, an entry with no citation key, and a citation key used by more than one entry.
+- The editor marks mistakes in the structure of a file as you type, before you compile. In `.bib` files: an entry that is not closed, a missing comma, an entry with no citation key, and a key used twice. In LaTeX: environments, braces and formulas that are not closed. In Markdown and Quarto: code blocks and divs that are not closed, and YAML that is not valid. In Org: blocks that are not closed. In HTML: tags that are not closed or do not match.
 
 ### Changed
 
