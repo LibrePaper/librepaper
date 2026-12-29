@@ -16,6 +16,7 @@ are in the next release.
 ### Changed
 
 - The preview says when the Typst engine is still loading.
+- Updated third-party libraries. On Linux, this includes a security fix (RUSTSEC-2026-0724): another program on the same computer could cut LibrePaper off from the desktop's message bus.
 - For people who build or package LibrePaper from source: `assets.lock` now pins every file the web build downloads, including the `loro-codemirror` fork. `web/loro-codemirror.lock` is gone.
 
 ### Fixed
