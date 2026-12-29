@@ -24,6 +24,11 @@ mount(Diagnostics, { target: document.body, props: {
       hints: ["Describe what the figure shows."],
       details: [{ rule: "ISO 14289-1:2014:7.3:1", message: "Figure without alternative text on page 3" }] },
   ],
+  // The editor's own checks: the first one repeats what the compile said.
+  checks: [
+    { severity: "error", file: "chapter.typ", line: 4, column: 1, message: "Unknown name" },
+    { severity: "warning", file: "chapter.typ", line: 9, column: 3, message: "No label named fig:ab" },
+  ],
 } });
 `);
 
@@ -56,6 +61,8 @@ try {
   assert.match(panel, /Errors \(1\)/);
   assert.match(panel, /Unknown name/);
   assert.match(panel, /chapter\.typ:4/);
+  assert.match(panel, /In chapter\.typ \(1\)[\s\S]*No label named fig:ab[\s\S]*chapter\.typ:9:3[\s\S]*Errors \(1\)/);
+  assert.equal(panel.match(/Unknown name/g).length, 1, "a check that the compile also reported is listed once");
   const accessibility = await text(section);
   assert.match(accessibility, /PDF accessibility.*\(1\)/);
   assert.match(accessibility, /Missing image descriptions/);

@@ -5,12 +5,7 @@
 // alone, since it may be BibTeX the grammar does not know. A false alarm is
 // worse than a missed mistake, so each check stays narrow.
 
-import { linter } from "@codemirror/lint";
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { m } from "../paraglide/messages.js";
-
 /** @typedef {import("@lezer/common").SyntaxNode} SyntaxNode */
-/** @typedef {import("@codemirror/lint").Diagnostic} LintDiagnostic */
 /** @typedef {"unclosed-entry" | "missing-comma" | "missing-key" | "duplicate-key"} BibtexCode */
 /** @typedef {{ code: BibtexCode, from: number, to: number, name?: string }} BibtexProblem */
 
@@ -181,54 +176,4 @@ export function bibtexProblems(tree, text) {
   }
 
   return problems.sort((a, b) => a.from - b.from);
-}
-
-/**
- * The message for a problem, through Paraglide.
- * @param {BibtexProblem} problem
- * @returns {string}
- */
-function messageOf({ code, name }) {
-  switch (code) {
-    case "unclosed-entry":
-      return m.bibtex_diagnostics_unclosed_entry();
-    case "missing-comma":
-      return m.bibtex_diagnostics_missing_comma();
-    case "missing-key":
-      return m.bibtex_diagnostics_missing_key();
-    default:
-      return m.bibtex_diagnostics_duplicate_key({ name: name ?? "" });
-  }
-}
-
-/**
- * The lint diagnostics for a BibTeX editor state, or none when the state is
- * not a BibTeX file or its tree is not complete yet.
- * @param {import("@codemirror/state").EditorState} state
- * @returns {LintDiagnostic[]}
- */
-function bibtexLint(state) {
-  if (syntaxTree(state).type.name !== "BibFile") return [];
-  const tree = ensureSyntaxTree(state, state.doc.length, 100);
-  if (!tree || tree.length < state.doc.length) return [];
-  const text = state.doc.toString();
-  return bibtexProblems(tree, text).map((problem) => ({
-    from: problem.from,
-    to: problem.to,
-    severity: problem.code === "unclosed-entry" || problem.code === "missing-comma" ? "error" : "warning",
-    source: "librepaper-bibtex",
-    message: messageOf(problem),
-  }));
-}
-
-/**
- * The lint source for BibTeX files. It reruns when the syntax tree changes,
- * for example when the parser finishes, as well as when the text changes.
- * @returns {import("@codemirror/state").Extension}
- */
-export function bibtexDiagnostics() {
-  return linter((view) => bibtexLint(view.state), {
-    delay: 750,
-    needsRefresh: (update) => syntaxTree(update.state) !== syntaxTree(update.startState),
-  });
 }

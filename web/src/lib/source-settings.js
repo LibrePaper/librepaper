@@ -8,6 +8,7 @@ import { Compartment, Facet, Prec } from "@codemirror/state";
 import { EditorView, ViewPlugin, keymap } from "@codemirror/view";
 import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { lintGutter } from "@codemirror/lint";
+import { keepCompileMarks } from "./lint-marks.js";
 import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
 import { mode } from "./theme.js";
 import { searchMarks } from "./search-marks.js";
@@ -51,7 +52,7 @@ const latexAssistOn = (on, isLatex) => (isLatex ? latexAssistExtensions(on) : []
 // The bracket keymap goes with auto-closing brackets: its Backspace deletes an
 // empty pair even without closeBrackets, so it must switch with them.
 const bracketsOn = (on) => (on ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : []);
-const checkOn = (on, citations, index) => (on ? [lintGutter(), citations, index] : []);
+const checkOn = (on, citations, index) => (on ? [lintGutter(), citations, index, keepCompileMarks] : []);
 // Code and data files get no checker, and no browser spellcheck, where every
 // identifier would be underlined. A prose file gets Harper when the setting
 // says so, this deployment serves it and the text is English; any other prose

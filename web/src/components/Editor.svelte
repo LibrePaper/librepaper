@@ -14,8 +14,9 @@
   import {
     lintKeymap,
     setDiagnostics as setLintDiagnostics,
-    forEachDiagnostic,
+    setDiagnosticsEffect,
   } from "@codemirror/lint";
+  import { byPlace, heldMarks } from "../lib/lint-marks.js";
   import { supportsFormat } from "../lib/prosemirror-shared/formats.js";
   import FormattingToolbar from "./FormattingToolbar.svelte";
   import { createBrowserEditHistory } from "../lib/browser-edit-history.js";
@@ -41,7 +42,8 @@
   import { bibliographyCompletion, citationContext } from "../lib/bibliography.js";
   import { completionExtension, formatOfPath } from "../lib/completion/index.js";
   import { labelList } from "../lib/document-index/labels.js";
-  import { indexEditing, indexDiagnostics, bibtexDiagnostics } from "../lib/document-index-extensions/index.js";
+  import { indexEditing, indexDiagnostics } from "../lib/document-index-extensions/index.js";
+  import { sourceChecks } from "../lib/source-checks/index.js";
   import { goToDefinition } from "../lib/document-index-extensions/navigation.js";
   import { findReferencesCommand } from "../lib/document-index-extensions/references.js";
   import { renameCommand } from "../lib/document-index-extensions/rename.js";
@@ -97,7 +99,11 @@
     // A getter from a file's path to the saved Quarto results of its last run, or null.
     quartoResults = null,
     analyze = analyzeBibliography,
-    onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
+    onchange, oncaret, onfilechange, onbibliography,
+    // Called with the editor's own checks on the open file, as plain items
+    // `{ file, line, column, severity, message }`, when they change.
+    onchecks = undefined,
+    onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
     // Whether the bar over a selection offers the annotating verbs, and what
     // a verb does with the selection (`onannotate(which, selection)`).
     annotating = false, onannotate,
@@ -240,7 +246,7 @@
       });
     },
   };
-  const indexChecks = [indexDiagnostics(indexContext), bibtexDiagnostics()];
+  const indexChecks = [indexDiagnostics(indexContext), sourceChecks()];
 
   // Maps a Zotero search response into the entries the completion list reads.
   function zoteroEntries(response) {
@@ -620,18 +626,43 @@
     return textIdForPath(doc, diagnostic.file);
   }
 
-  /// Whether the view's lint state already holds exactly these diagnostics.
-  /// The state maps what it holds through every edit, so this compares against
-  /// what is on screen now, whatever happened since the last call: typing, a
-  /// file switch, or a reconfigure that emptied it.
-  function lintHolds(state, list) {
-    let index = 0;
-    let same = true;
-    forEachDiagnostic(state, (diagnostic, from, to) => {
-      const item = list[index++];
-      if (!item || item.from !== from || item.to !== to || item.severity !== diagnostic.severity || item.message !== diagnostic.message) same = false;
+  /// Whether the compile's marks the view holds are exactly these. The state
+  /// maps what it holds through every edit, so this compares against what is
+  /// on screen now, whatever happened since the last call: typing, a file
+  /// switch, or a reconfigure that emptied it. `held` is the compile's marks
+  /// from heldMarks; the editor's own checks are not compared here.
+  function lintHolds(held, list) {
+    if (held.length !== list.length) return false;
+    return list.every((item, index) => {
+      const mark = held[index];
+      return mark.from === item.from && mark.to === item.to && mark.severity === item.severity && mark.message === item.message;
     });
-    return same && index === list.length;
+  }
+
+  // The last list sent through onchecks, as a string, to send only changes.
+  let checksSent = null;
+  /// Sends the editor's own checks on the open file to the parent. `state` is
+  /// the view's state, or null when there is no view, which sends an empty list.
+  function sendChecks(state) {
+    const file = pathOfDoc(activeDocument, showing);
+    const list = state && untrack(() => check)
+      ? heldMarks(state).checks
+        .filter((diagnostic) => diagnostic.severity !== "info")
+        .map((diagnostic) => {
+          const line = state.doc.lineAt(diagnostic.from);
+          return {
+            file,
+            line: line.number,
+            column: diagnostic.from - line.from + 1,
+            severity: diagnostic.severity === "warning" ? "warning" : "error",
+            message: diagnostic.message,
+          };
+        })
+      : [];
+    const key = JSON.stringify(list);
+    if (key === checksSent) return;
+    checksSent = key;
+    untrack(() => onchecks?.(list));
   }
 
   function activeTextDocument() {
@@ -690,7 +721,7 @@
           message: hints ? `${diagnostic.message}\n${hints}` : diagnostic.message,
         };
       })
-      .sort((a, b) => a.from - b.from);
+      .sort(byPlace);
     // With the check off nothing is drawn in either surface, while the reader's
     // list of messages is unchanged. PM can be mounted while CodeMirror is
     // intentionally unmounted, so send its decorations before the CM guard.
@@ -700,7 +731,16 @@
     // again, so a list the view already shows is not sent to CodeMirror:
     // rebuilding the lint state redraws the gutter.
     if (!view) return;
-    if (!lintHolds(view.state, drawn)) view.dispatch(setLintDiagnostics(view.state, drawn));
+    // The checks' marks are held by the view, not by the compile, so they
+    // are handed back with the compile's marks, or cleared when the check is
+    // off. A compile that changes nothing sends nothing.
+    const held = heldMarks(view.state);
+    const on = untrack(() => check);
+    if (!lintHolds(held.compile, drawn) || (!on && held.checks.length)) {
+      const marks = on ? held.checks : [];
+      view.dispatch(setLintDiagnostics(view.state, [...drawn, ...marks].sort(byPlace)));
+    }
+    sendChecks(view.state);
     // The gutter marks are the only sign of a compile's result, and a screen
     // reader gets none of them, so the counts are spoken when they change.
     const errors = shown.filter((diagnostic) => diagnostic.severity === "error").length;
@@ -1717,6 +1757,8 @@
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) reviewMarks.mapFromSource(update.state, id);
+          // A compile's render or a run of the checks replaced the marks.
+          if (update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(setDiagnosticsEffect)))) sendChecks(update.state);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2094,6 +2136,7 @@
       const manager = editHistory?.bindingManager();
       manager?.setOnPush(null);
       manager?.setOnPop(null);
+      sendChecks(null);
     }
   }
 

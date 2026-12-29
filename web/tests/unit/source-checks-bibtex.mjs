@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parser } from "../../src/lib/bibtex-language/parser.js";
-import { bibtexProblems } from "../../src/lib/document-index-extensions/bibtex-diagnostics.js";
+import { bibtexProblems } from "../../src/lib/source-checks/bibtex.js";
 
 /** Range of the first `needle` at or after `from`. */
 function at(text, needle, from = 0) {
