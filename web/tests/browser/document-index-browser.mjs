@@ -155,19 +155,55 @@ const scenarios = {
       invalid: document.querySelector(".cm-index-rename input")?.getAttribute("aria-invalid"),
     };
   },
+  "marks-survive-a-compile": async ({ view, editor, lastChecks }) => {
+    const marks = () => {
+      const out = [];
+      forEachDiagnostic(view.state, (d, from) => out.push({ source: d.source || "", message: d.message, from }));
+      return out;
+    };
+    let waited = [];
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await pause(50);
+      waited = marks();
+      if (waited.some((mark) => mark.source === "librepaper-index")) break;
+    }
+    const before = view.state.doc.toString();
+    const compileAt = before.indexOf("\\begin{document}");
+    editor.setDiagnostics([]);
+    await pause(100);
+    const afterClear = marks();
+    editor.setDiagnostics([{ severity: "error", message: "Undefined control sequence", file: "main.tex", line: 2, column: 1 }]);
+    await pause(100);
+    const afterCompile = marks();
+    view.dispatch({ changes: { from: 0, insert: "x" }, annotations: Transaction.userEvent.of("input.type") });
+    await pause(1500);
+    const afterEdit = marks();
+    editor.setDiagnostics([]);
+    await pause(100);
+    const afterFinal = marks();
+    return {
+      waited: waited.length,
+      afterClear,
+      afterCompile,
+      afterEdit,
+      afterFinal,
+      compileAt,
+      checks: lastChecks(),
+    };
+  },
 };
 
 window.indexRun = async (name) => {
   const scenario = scenarios[name];
   if (!scenario) throw new Error("no scenario " + name);
   const session = joinSession({ send: () => {}, mayEdit: true });
-  let host = null, editor = null;
+  let host = null, editor = null, lastChecks = [];
   try {
     const ids = {};
     for (const [path, body] of Object.entries(project)) ids[path] = session.addText(path, body);
     host = document.createElement("section");
     document.body.append(host);
-    editor = createClassComponent({ component: Editor, target: host, props: { session, format: "latex", file: ids["main.tex"], entry: "main.tex" } });
+    editor = createClassComponent({ component: Editor, target: host, props: { session, format: "latex", file: ids["main.tex"], entry: "main.tex", onchecks: (list) => { lastChecks = list; } } });
     await tick();
     let content = null;
     for (let attempt = 0; attempt < 100 && !content; attempt++) {
@@ -177,7 +213,7 @@ window.indexRun = async (name) => {
     if (!content) throw new Error("the editor did not mount");
     const view = EditorView.findFromDOM(content);
     await pause(600);
-    return await scenario({ view, session, ids });
+    return await scenario({ view, session, ids, editor, lastChecks: () => lastChecks });
   } finally {
     editor?.$destroy();
     host?.remove();
@@ -215,6 +251,21 @@ const checks = {
   references(result) {
     assert.ok(result.panel, "references: the .cm-index-references panel did not open");
     assert.equal(result.rows, 2, "references: expected one button per location (the ref and the label): " + JSON.stringify(result));
+  },
+  "marks-survive-a-compile"(result) {
+    const sources = (list) => list.map((mark) => mark.source).sort();
+    const index = (list) => list.filter((mark) => mark.source === "librepaper-index");
+    const compile = (list) => list.filter((mark) => mark.source === "");
+    assert.ok(result.waited > 0 && index(result.afterClear).length === 1, "marks-survive-a-compile: the check's mark should be there before the compile: " + JSON.stringify(result));
+    assert.deepEqual(sources(result.afterCompile), ["", "librepaper-index"], "marks-survive-a-compile: a compile should keep the check's mark");
+    assert.deepEqual(sources(result.afterEdit), ["", "librepaper-index"], "marks-survive-a-compile: the check's run should keep the compile's mark");
+    assert.equal(compile(result.afterEdit)[0].from, result.compileAt + 1, "marks-survive-a-compile: the compile's mark should move with the text");
+    assert.deepEqual(sources(result.afterFinal), ["librepaper-index"], "marks-survive-a-compile: clearing the compile should leave only the check");
+    const line = project["main.tex"].slice(0, project["main.tex"].indexOf("fig:ab")).split("\n").length;
+    assert.equal(result.checks.length, 1, "marks-survive-a-compile: the open file should list one check: " + JSON.stringify(result.checks));
+    assert.equal(result.checks[0].file, "main.tex", "marks-survive-a-compile: the check should name its file");
+    assert.equal(result.checks[0].line, line, "marks-survive-a-compile: the check should name its line");
+    assert.equal(result.checks[0].severity, "warning", "marks-survive-a-compile: the check should be a warning");
   },
   rename(result) {
     assert.equal(result.opened, true, "rename: the rename panel did not open");

@@ -973,6 +973,7 @@
   "diagnostics_go_to_location": "Ir para este local no editor",
   "diagnostics_group_errors": "Erros",
   "diagnostics_group_notes": "Notas",
+  "diagnostics_group_open_file": "Em {file} ({count})",
   "diagnostics_group_warnings": "Avisos",
   "diagnostics_log_pick": "Registro a exibir",
   "diagnostics_no_log": "Ainda não há registro.",

@@ -11,6 +11,7 @@ are in the next release.
 
 - Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
 - The editor marks four mistakes in `.bib` files as you type: an entry that is not closed, a comma missing between fields, an entry with no citation key, and a citation key used by more than one entry.
+- The Diagnostics panel also lists the problems that the editor finds in the open file.
 
 ### Changed
 
@@ -19,6 +20,7 @@ are in the next release.
 
 ### Fixed
 
+- Warnings that the editor finds itself, such as a reference to a missing label, no longer disappear when the preview recompiles, and compile errors no longer disappear while you type.
 - Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
 - macOS desktop app: the preview should keep its scrollbar after you open a file that has no preview.
 

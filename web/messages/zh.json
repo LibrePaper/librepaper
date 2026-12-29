@@ -973,6 +973,7 @@
   "diagnostics_go_to_location": "转到编辑器中的此位置",
   "diagnostics_group_errors": "错误",
   "diagnostics_group_notes": "注意",
+  "diagnostics_group_open_file": "位于 {file} 中（{count}）",
   "diagnostics_group_warnings": "警告",
   "diagnostics_log_pick": "要显示的日志",
   "diagnostics_no_log": "暂无日志。",
