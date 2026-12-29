@@ -1,6 +1,6 @@
 // Worker only. parse5 never executes scripts or fetches a page's resources.
 import { parse, parseFragment } from "parse5";
-import { DecodingMode, EntityDecoder, htmlDecodeTree } from "entities/decode";
+import { DecodingMode, HtmlEntityDecoder } from "entities/decode";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -180,7 +180,7 @@ function authoredRuns({ raw, text, lo, hi }, file) {
     return true;
   }
   let decoded;
-  const decoder = new EntityDecoder(htmlDecodeTree, cp => { decoded += String.fromCodePoint(cp); });
+  const decoder = new HtmlEntityDecoder(cp => { decoded += String.fromCodePoint(cp); });
   for (let i = 0; i < raw.length; i++) {
     let end;
     if (raw[i] === "\r") {

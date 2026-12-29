@@ -409,9 +409,10 @@ async fn choose_directory_portal(_title: &str, _start: Option<&Path>) -> Result<
             .first()
             .ok_or_else(|| CANCELLED.to_string())?;
 
-        let path = uri
-            .to_file_path()
-            .map_err(|_| "The selected folder is not a local path.".to_string())?;
+        let path = url::Url::parse(uri.as_str())
+            .ok()
+            .and_then(|uri| uri.to_file_path().ok())
+            .ok_or_else(|| "The selected folder is not a local path.".to_string())?;
 
         if !path.is_absolute() || !path.is_dir() {
             return Err("Select an existing project folder.".into());
