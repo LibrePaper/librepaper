@@ -41,7 +41,9 @@ try {
     const frame = detached.locator('iframe[title="Document"]');
     return (await frame.contentFrame().locator("body").innerText())?.includes("The preview follows edits");
   }, 60000);
-  await preview.waitFor({ state: "hidden" });
+  // The page keeps its own preview loaded, off the screen and out of reach.
+  await until("the page's preview set aside", () => preview.evaluate((frame) =>
+    frame.getBoundingClientRect().right <= 0 && Boolean(frame.closest("[inert]"))));
 
   const changed = "The detached preview follows the newest source edit.";
   const editor = page.locator(".cm-content");
@@ -58,6 +60,7 @@ try {
     const source = page.locator(".editorpane");
     const document = page.locator("#reader-document");
     if (!(await source.isVisible()) || !(await document.isVisible())) return false;
+    if (await document.evaluate((pane) => Boolean(pane.closest("[inert]")))) return false;
     const [sourceBox, documentBox] = await Promise.all([source.boundingBox(), document.boundingBox()]);
     return sourceBox && documentBox && Math.abs(sourceBox.y - documentBox.y) < 1
       && sourceBox.x + sourceBox.width <= documentBox.x + 1

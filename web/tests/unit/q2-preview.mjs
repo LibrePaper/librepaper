@@ -142,8 +142,11 @@ test("an aborted preview leaves the compile it shares running", async () => {
   const before = posts();
   const controller = new AbortController();
   const aborted = q2PreviewDraft("p", tree("shared\n"), {}, controller.signal);
-  const other = q2Draft("p", tree("shared\n"));
+  // The preview's own draft is with the worker before another joins it. If the
+  // other got there first, this one could outlive the test as the draft being
+  // loaded, and the next preview would not start.
   await posted(before + 1);
+  const other = q2Draft("p", tree("shared\n"));
   controller.abort();
   await assert.rejects(aborted, { name: "AbortError" });
   assert.equal(workers.at(-1).terminated, false);
