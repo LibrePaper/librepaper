@@ -71,7 +71,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@fontsource-variable/inter": "6.0.0",
-    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^6.0.2",
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "1.4.13",
     "@lezer/markdown": "1.8.3",
