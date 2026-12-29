@@ -63,10 +63,10 @@ objc2-foundation = "0.3"
 
 # tao draws the Linux title bar through GTK, so the shell reads the same settings.
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
+gtk = "0.19"
 libloading = "0.9"
 # The shell listens to WebKit's own signals (crash.rs).
-webkit2gtk = "2.0"
+webkit2gtk = "3.1"
 
 # Windows keeps the light or dark choice in the registry.
 [target.'cfg(windows)'.dependencies]
