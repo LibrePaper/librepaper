@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { mappedEnvironment, metadataFor, preflightMirror, publisherEnvironment, selectedMirrorFields, stagePinnedMirrors } from './mirror.mjs';
-import { PINNED_FILES } from './pins-lock.mjs';
+import { LORO_REPO, PINNED_FILES } from './pins-lock.mjs';
 
 // The operator's shell may export an age key command (one runs sudo); the
 // publisher would run it to unlock keys.yaml. Tests set their own.
@@ -26,11 +26,13 @@ async function makeMirrors(root, assetsName = 'assets dir', latexName = 'latex m
   await mkdir(join(assets, 'wasm'), { recursive: true });
   await mkdir(join(assets, 'fonts'), { recursive: true });
   await mkdir(join(assets, 'glue'), { recursive: true });
+  const commit = '12c2d7bb0ccb7b0500346fec8944c316f4f59cc4';
   const rows = [];
   for (const [name, { repo, prefix }] of PINNED_FILES) {
     const bytes = prefix === 'wasm' ? module : prefix === 'glue' ? glue : font;
+    await mkdir(dirname(join(assets, prefix, name)), { recursive: true });
     await writeFile(join(assets, prefix, name), bytes);
-    rows.push(`${name} ${repo} v0.1.1 ${sha256(bytes)}`);
+    rows.push(`${name} ${repo} ${repo === LORO_REPO ? commit : 'v0.1.1'} ${sha256(bytes)}`);
   }
   const lock = join(root, 'assets.lock');
   await writeFile(lock, `# test lock\n${rows.join('\n')}\nlatex wasm-latex v0.1.0 ${'a'.repeat(64)}\n`);
@@ -163,6 +165,18 @@ test('font preflight rejects unknown names, strays and hash mismatches', async (
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('the fork files under vendor are neither staged for nor accepted on the mirror', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'push-mirrors-vendor-'));
+  const paths = await makeMirrors(root);
+  try {
+    const staged = await stagePinnedMirrors(paths.assets, paths.lock);
+    try {
+      assert.ok(!staged.mirrors.some(({ prefix }) => prefix === 'vendor'));
+    } finally { await staged.cleanup(); }
+    await assert.rejects(preflightMirror({ dir: paths.assets, prefix: 'vendor' }), /prefix must be latex or one of/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('the glue file is neither staged for nor accepted on the mirror', async () => {

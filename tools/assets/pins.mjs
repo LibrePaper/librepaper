@@ -5,9 +5,9 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseAssetsLock, PINNED_FILES } from "./pins-lock.mjs";
+import { LORO_REPO, parseAssetsLock, PINNED_FILES } from "./pins-lock.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -37,62 +37,24 @@ async function fetchPinned(root, only) {
   let fetched = 0;
   for (const { module: file, repo, tag, sha256, prefix } of pinned) {
     if (only && only !== file) continue;
-    const out = join(root, "web", prefix);
-    await mkdir(out, { recursive: true });
-    const target = join(out, file);
+    const target = join(root, "web", prefix, file);
+    await mkdir(dirname(target), { recursive: true });
     if (existsSync(target) && digest(await readFile(target)) === sha256) {
       console.log(`${file.padEnd(30)} ok`);
       continue;
     }
-    const url = `https://github.com/LibrePaper/${repo}/releases/download/${tag}/${file}`;
+    // The fork is pinned by commit: its files are read from the commit, not a release.
+    const fork = repo === LORO_REPO;
+    const url = fork
+      ? `https://raw.githubusercontent.com/${repo}/${tag}/${PINNED_FILES.get(file).source}`
+      : `https://github.com/LibrePaper/${repo}/releases/download/${tag}/${file}`;
     const bytes = await downloadVerified(url, sha256, file);
     await FILE_CHECKS.get(file)?.(bytes, url);
     await writeFile(target, bytes);
     fetched++;
-    console.log(`${file.padEnd(30)} ${(bytes.length / 1024).toFixed(0)} KiB  ${tag}`);
+    console.log(`${file.padEnd(30)} ${(bytes.length / 1024).toFixed(0)} KiB  ${fork ? tag.slice(0, 8) : tag}`);
   }
   if (!fetched && !only) console.log("every pinned file was already in place");
-}
-
-async function parseLoroLock(root) {
-  const text = await readFile(join(root, "web/loro-codemirror.lock"), "utf8");
-  const lines = text.split(/\r?\n/).map((line) => line.replace(/#.*$/, "").trim()).filter(Boolean);
-  const directive = (name) => {
-    const found = lines.filter((line) => line.startsWith(`${name} `));
-    if (found.length !== 1) throw new Error(`loro-codemirror.lock must name exactly one ${name}`);
-    return found[0].slice(name.length).trim();
-  };
-  const repository = directive("repository");
-  const commit = directive("commit");
-  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repository)) throw new Error(`loro-codemirror.lock: "${repository}" is not an owner/repository`);
-  if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error(`loro-codemirror.lock: "${commit}" is not a full 40-character commit sha`);
-  const entries = lines.filter((line) => !line.startsWith("repository ") && !line.startsWith("commit ")).map((line) => {
-    const [path, sha256, ...extra] = line.split(/\s+/);
-    if (extra.length || !shaPattern.test(sha256 || "")) throw new Error(`${path || "lock entry"}: expected "path sha256"`);
-    return { path, sha256 };
-  });
-  const required = ["src/index.ts", "src/sync.ts", "src/undo.ts", "src/awareness.ts", "src/ephemeral.ts", "src/utils.ts", "LICENSE"];
-  const missing = required.filter((path) => !entries.some((entry) => entry.path === path));
-  if (missing.length) throw new Error(`loro-codemirror.lock is missing: ${missing.join(", ")}`);
-  return { text, repository, commit, entries };
-}
-
-async function fetchLoro(root) {
-  const { repository, commit, entries } = await parseLoroLock(root);
-  const out = join(root, "web/vendor/loro-codemirror");
-  await mkdir(out, { recursive: true });
-  let fetched = 0;
-  for (const { path, sha256 } of entries) {
-    const name = basename(path);
-    const target = join(out, name);
-    if (existsSync(target) && digest(await readFile(target)) === sha256) { console.log(`${name.padEnd(16)} ok`); continue; }
-    const url = `https://raw.githubusercontent.com/${repository}/${commit}/${path}`;
-    const bytes = await downloadVerified(url, sha256, path);
-    await writeFile(target, bytes);
-    fetched++;
-    console.log(`${name.padEnd(16)} ${(bytes.length / 1024).toFixed(1)} KiB  ${commit.slice(0, 8)}`);
-  }
-  if (!fetched) console.log(`every pinned file was already in place (${commit.slice(0, 8)})`);
 }
 
 function parseSums(text) {
@@ -119,7 +81,7 @@ async function updateReleasePin(args) {
   const repo = values.get("--repo");
   const tag = values.get("--tag");
   const root = values.get("--root") || ROOT;
-  const repos = [...new Set([...PINNED_FILES.values()].map((entry) => entry.repo))];
+  const repos = [...new Set([...PINNED_FILES.values()].map((entry) => entry.repo))].filter((name) => name !== LORO_REPO);
   const sumsFile = values.get("--sums-file");
   // wasm-latex tags are dated (latexml-YYYY.MM.DD, with -N for a second release that day); the others are semver.
   const tagPattern = repo === "wasm-latex" ? /^latexml-\d{4}\.\d{2}\.\d{2}(?:-\d+)?$/ : /^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
@@ -162,24 +124,26 @@ function fetchArguments(args) {
 
 async function updateLoroPin(root, commit) {
   if (!/^[a-f0-9]{40}$/.test(commit || "")) throw new Error("usage: pins update loro <full 40-character commit sha>");
-  const lockPath = join(root, "web/loro-codemirror.lock");
-  const { text, repository, entries } = await parseLoroLock(root);
+  const { text, pinned } = await parseAssetsLock(root);
+  const files = pinned.filter(({ repo }) => repo === LORO_REPO).map(({ module }) => module);
+  // Every digest is computed before the lock is written, so a missing file leaves the lock alone.
   const digests = new Map();
-  for (const { path } of entries) {
-    const url = `https://raw.githubusercontent.com/${repository}/${commit}/${path}`;
+  for (const file of files) {
+    const url = `https://raw.githubusercontent.com/${LORO_REPO}/${commit}/${PINNED_FILES.get(file).source}`;
     const response = await fetch(url);
-    if (!response.ok) throw new Error(`${path}: ${url} -> ${response.status} ${response.statusText}`);
-    digests.set(path, digest(Buffer.from(await response.arrayBuffer())));
+    if (!response.ok) throw new Error(`${file}: ${url} -> ${response.status} ${response.statusText}`);
+    digests.set(file, digest(Buffer.from(await response.arrayBuffer())));
   }
-  const width = Math.max(...entries.map(({ path }) => path.length)) + 2;
+  const row = /^(\s*)(\S+)(\s+)(\S+)(\s+)(\S+)(\s+)([a-f0-9]{64})(.*)$/;
   const updated = text.split(/\r?\n/).map((line) => {
-    if (/^commit\s+/.test(line)) return `commit      ${commit}`;
-    const path = line.replace(/#.*$/, "").trim().split(/\s+/)[0];
-    return digests.has(path) ? `${path.padEnd(width)}${digests.get(path)}` : line;
+    const match = line.trimStart().startsWith("#") ? null : line.match(row);
+    if (!match || match[4] !== LORO_REPO || !digests.has(match[2])) return line;
+    const [, indent, module, s1, repo, s2, , s3, , rest] = match;
+    return `${indent}${module}${s1}${repo}${s2}${commit}${s3}${digests.get(module)}${rest}`;
   }).join("\n");
-  await writeFile(lockPath, updated);
-  console.log(`loro-codemirror.lock now pins ${repository} at ${commit}`);
-  for (const [path, sha] of digests) console.log(`  ${path.padEnd(width)}${sha}`);
+  await writeFile(join(root, "assets.lock"), updated);
+  console.log(`assets.lock now pins ${LORO_REPO} at ${commit}`);
+  for (const [file, sha] of digests) console.log(`  ${file.padEnd(28)}${sha}`);
 }
 
 async function updateLatexPin(args) {
@@ -228,7 +192,6 @@ async function main() {
   if (command === "fetch") {
     const { root, only } = fetchArguments(args);
     await fetchPinned(root, only);
-    if (!only) await fetchLoro(root);
   } else if (command === "update" && args[0] === "release") await updateReleasePin(args.slice(1));
   else if (command === "update" && args[0] === "loro") {
     const commit = args[1];

@@ -5,6 +5,21 @@ User-facing changes in each LibrePaper release, newest first. Internal work
 no entry (v0.0.4, v0.0.48, v0.0.55, v0.0.80) were never tagged; their changes
 are in the next release.
 
+## Unreleased (development branch)
+
+### Added
+
+- Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
+
+### Changed
+
+- The preview says when the Typst engine is still loading.
+- For people who build or package LibrePaper from source: `assets.lock` now pins every file the web build downloads, including the `loro-codemirror` fork. `web/loro-codemirror.lock` is gone.
+
+### Fixed
+
+- Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
+
 ## v0.0.106 (2026-12-23)
 
 ### Before upgrading from v0.0.105

@@ -5,7 +5,7 @@ fetch every pinned asset from the mirror in `[assets].mirror`; the default
 is [`DEFAULT_ASSET_MIRROR`](../../crates/librepaper-base/src/config/mod.rs).
 The official production config points to an OVH bucket in `bhs`.
 
-- `assets.lock` pins the WASM modules, the glue files, the editor fonts, the LaTeXML files and one LaTeX release.
+- `assets.lock` pins the WASM modules, the glue files, the editor fonts, the LaTeXML files, the CodeMirror fork and one LaTeX release.
   Each WASM pin names a GitHub repository, tag, and SHA-256. Font pins name the
   `editor-fonts` repository. The LaTeX pin names a
   `wasm-latex` release tag and the SHA-256 of its `MANIFEST.json`.
@@ -19,6 +19,9 @@ The official production config points to an OVH bucket in `bhs`.
 - `node tools/assets/pins.mjs fetch` verifies pinned module, font and CodeMirror source bytes.
   It writes WASM to `web/wasm/`, fonts to `web/fonts/`, the glue files to `web/glue/` and the binding
   to ignored build output under `web/vendor/`.
+- The CodeMirror fork's source files are pinned by commit, with the prefix `vendor`. They are read from
+  `web/vendor/`, which git ignores, and never go to the mirror. `tools/assets/mirror` neither stages nor
+  accepts the `vendor` prefix.
 
 ## Visual compilers and glue
 
