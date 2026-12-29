@@ -11,6 +11,7 @@
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
+use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
@@ -55,7 +56,7 @@ impl RelPath {
     /// Windows would read it as one.
     /// Used for paths written to or named on a real filesystem.
     pub fn local(path: &str) -> Result<RelPath, PathRefusal> {
-        let relative = RelPath::try_from(path)?;
+        let relative = RelPath::from_str(path)?;
         if path.chars().any(char::is_control) {
             return Err(PathRefusal::new(
                 path,
@@ -98,11 +99,11 @@ impl RelPath {
     }
 }
 
-impl TryFrom<&str> for RelPath {
-    type Error = PathRefusal;
+impl FromStr for RelPath {
+    type Err = PathRefusal;
 
     /// The structure only. `RelPath::local` adds the drive rule.
-    fn try_from(path: &str) -> Result<RelPath, PathRefusal> {
+    fn from_str(path: &str) -> Result<Self, Self::Err> {
         let refuse = |reason: &str| Err(PathRefusal::new(path, reason));
         if path.is_empty() {
             return refuse("a path needs a name");
@@ -140,10 +141,10 @@ impl RepoPath {
     }
 }
 
-impl TryFrom<&str> for RepoPath {
-    type Error = PathRefusal;
+impl FromStr for RepoPath {
+    type Err = PathRefusal;
 
-    fn try_from(path: &str) -> Result<RepoPath, PathRefusal> {
+    fn from_str(path: &str) -> Result<Self, Self::Err> {
         let path = RelPath::local(path)?;
         if path
             .segments()
@@ -364,49 +365,49 @@ mod tests {
         let long = format!("{}.tex", "a".repeat(201));
 
         // main.tex
-        assert!(RelPath::try_from("main.tex").is_ok());
+        assert!(RelPath::from_str("main.tex").is_ok());
         assert_eq!(admit(&rules, "main.tex"), Ok(Kind::Text));
-        assert!(RepoPath::try_from("main.tex").is_ok());
+        assert!(RepoPath::from_str("main.tex").is_ok());
         assert!(portable("main.tex").is_ok());
 
         // .gitignore
-        assert!(RelPath::try_from(".gitignore").is_ok());
+        assert!(RelPath::from_str(".gitignore").is_ok());
         assert!(admit(&rules, ".gitignore").is_err());
-        assert!(RepoPath::try_from(".gitignore").is_ok());
-        assert!(RepoPath::try_from(".github/workflows/x.yml").is_ok());
+        assert!(RepoPath::from_str(".gitignore").is_ok());
+        assert!(RepoPath::from_str(".github/workflows/x.yml").is_ok());
 
         // .git/config
-        assert!(RelPath::try_from(".git/config").is_ok());
+        assert!(RelPath::from_str(".git/config").is_ok());
         assert!(admit(&rules, ".git/config").is_err());
-        assert!(RepoPath::try_from(".git/config").is_err());
-        assert!(RepoPath::try_from("a/.GIT/x").is_err());
+        assert!(RepoPath::from_str(".git/config").is_err());
+        assert!(RepoPath::from_str("a/.GIT/x").is_err());
 
         // notes:2026.md
-        assert!(RelPath::try_from("notes:2026.md").is_ok());
+        assert!(RelPath::from_str("notes:2026.md").is_ok());
         assert_eq!(admit(&rules, "notes:2026.md"), Ok(Kind::Text));
-        assert!(RepoPath::try_from("notes:2026.md").is_ok());
+        assert!(RepoPath::from_str("notes:2026.md").is_ok());
         assert!(portable("notes:2026.md").is_err());
 
         // asset:figures/plot.png
-        assert!(RelPath::try_from("asset:figures/plot.png").is_ok());
+        assert!(RelPath::from_str("asset:figures/plot.png").is_ok());
 
         // C:/x
-        assert!(RelPath::try_from("C:/x").is_ok());
+        assert!(RelPath::from_str("C:/x").is_ok());
         assert!(RelPath::local("C:/x").is_err());
         assert!(admit(&rules, "C:/x").is_err());
-        assert!(RepoPath::try_from("C:/x").is_err());
+        assert!(RepoPath::from_str("C:/x").is_err());
 
         // " a.tex ": structure and repository keep it verbatim, admission trims.
-        assert!(RelPath::try_from(" a.tex ").is_ok());
+        assert!(RelPath::from_str(" a.tex ").is_ok());
         assert_eq!(admit(&rules, " a.tex "), Ok(Kind::Text));
-        assert!(RepoPath::try_from(" a.tex ").is_ok());
+        assert!(RepoPath::from_str(" a.tex ").is_ok());
         assert!(portable(" a.tex ").is_err());
         assert!(portable(&normalise(" a.tex ")).is_ok());
 
         // 201 bytes
-        assert!(RelPath::try_from(long.as_str()).is_ok());
+        assert!(RelPath::from_str(long.as_str()).is_ok());
         assert!(admit(&rules, &long).is_err());
-        assert!(RepoPath::try_from(long.as_str()).is_ok());
+        assert!(RepoPath::from_str(long.as_str()).is_ok());
     }
 
     #[test]
@@ -422,9 +423,9 @@ mod tests {
             "a//b",
             "x\n",
         ] {
-            assert!(RelPath::try_from(bad).is_err(), "{bad:?} was allowed");
+            assert!(RelPath::from_str(bad).is_err(), "{bad:?} was allowed");
         }
-        let path = RelPath::try_from("chapters/01.tex").unwrap();
+        let path = RelPath::from_str("chapters/01.tex").unwrap();
         assert_eq!(path.as_str(), "chapters/01.tex");
         assert_eq!(path.segments().collect::<Vec<_>>(), ["chapters", "01.tex"]);
     }
@@ -432,14 +433,14 @@ mod tests {
     #[test]
     fn a_drive_prefix_is_structure_for_archives_and_refused_on_disk() {
         // Archive and backup members never touch a filesystem.
-        assert!(RelPath::try_from("c:paper.tex").is_ok());
+        assert!(RelPath::from_str("c:paper.tex").is_ok());
         // A path named on a local disk cannot begin with a drive.
         assert!(RelPath::local("c:paper.tex").is_err());
         assert!(RelPath::local("C:/Windows/system32").is_err());
         assert!(RelPath::local("c:x").is_err());
         assert!(!RelPath::is_local("c:paper.tex"));
         assert!(RelPath::is_local("chapters/c:paper.tex"));
-        assert!(RepoPath::try_from("c:paper.tex").is_err());
+        assert!(RepoPath::from_str("c:paper.tex").is_err());
     }
 
     #[test]
@@ -458,7 +459,7 @@ mod tests {
         ] {
             if admit(&rules, path).is_ok() {
                 assert!(
-                    RelPath::try_from(normalise(path).as_str()).is_ok(),
+                    RelPath::from_str(normalise(path).as_str()).is_ok(),
                     "{path:?} is admitted but has no structure"
                 );
             }
@@ -471,7 +472,7 @@ mod tests {
     #[test]
     fn a_path_is_under_a_folder_only_when_every_part_is_a_plain_name() {
         let dir = Path::new("folder");
-        let path = RelPath::try_from("chapters/one.tex").unwrap();
+        let path = RelPath::from_str("chapters/one.tex").unwrap();
         assert_eq!(
             path.under(dir).unwrap(),
             dir.join("chapters").join("one.tex")

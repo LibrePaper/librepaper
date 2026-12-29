@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1074,7 +1075,7 @@ fn checked_child(root: &Path, filename: &str) -> Result<PathBuf, String> {
 // ZIP member names are slash-separated labels, not host filesystem paths:
 // names such as `notes:2026.md` are valid project files on every host.
 fn member_path(path: &str) -> Result<PathBuf, String> {
-    RelPath::try_from(path)
+    RelPath::from_str(path)
         .map(|path| PathBuf::from(path.as_str()))
         .map_err(|refusal| refusal.to_string())
 }

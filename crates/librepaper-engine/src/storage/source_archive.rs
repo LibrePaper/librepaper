@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
+use std::str::FromStr;
 
 use librepaper_base::digest::Digest;
 use librepaper_base::paths::RelPath;
@@ -389,7 +390,7 @@ fn validate_format(format: &str) -> Result<(), ArchiveError> {
 }
 
 fn validate_path(path: &str) -> Result<(), ArchiveError> {
-    if path.len() > 4096 || RelPath::try_from(path).is_err() {
+    if path.len() > 4096 || RelPath::from_str(path).is_err() {
         return Err(ArchiveError::Invalid(format!(
             "invalid project path {path:?}"
         )));

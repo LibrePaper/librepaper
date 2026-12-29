@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 pub use librepaper_base::paths::Kind;
 use librepaper_base::paths::RelPath;
@@ -16,7 +17,7 @@ pub struct FileRecord {
 
 /// Where `relative` is below `dir`, as `RelPath::under` decides.
 pub(crate) fn inside(dir: &Path, relative: &str) -> Result<PathBuf, Error> {
-    RelPath::try_from(relative)
+    RelPath::from_str(relative)
         .and_then(|path| path.under(dir))
         .map_err(|_| Error::Invalid(format!("{relative} leaves the folder")))
 }
