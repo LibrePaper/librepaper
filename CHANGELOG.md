@@ -20,6 +20,7 @@ are in the next release.
 ### Fixed
 
 - Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
+- macOS desktop app: the preview should keep its scrollbar after you open a file that has no preview.
 
 ## v0.0.106 (2026-12-23)
 

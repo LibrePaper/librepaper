@@ -121,7 +121,7 @@ try {
   b = await browser("chromium", join(temp, "profile"), 19000 + Math.floor(Math.random() * 1000));
   const base = `http://127.0.0.1:${serverHttp.address().port}/docs/`;
   const flush = () => b.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
-  const visible = (selector) => b.evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)}); return Boolean(node?.getClientRects().length && getComputedStyle(node).visibility !== 'hidden'); })()`);
+  const visible = (selector) => b.evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)}); return Boolean(node?.getClientRects().length && node.getBoundingClientRect().right > 0 && getComputedStyle(node).visibility !== 'hidden'); })()`);
   const phoneDocument = "Boolean(document.querySelector('main.reader.mobile-document'))";
   const openCase = async (query, width, height) => {
     await b.resize(width, height);
