@@ -10,6 +10,7 @@ are in the next release.
 ### Added
 
 - Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
+- The editor marks four mistakes in `.bib` files as you type: an entry that is not closed, a comma missing between fields, an entry with no citation key, and a citation key used by more than one entry.
 
 ### Changed
 

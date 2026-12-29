@@ -16,7 +16,7 @@ A DOI or a Zotero item already in the `.bib` is reused, not added twice. When th
 
 **Insert > Citation** lists your references, one per line. Tick one or more and choose Insert. The dialog can be resized and remembers the last source you used.
 
-You can also type the citation: `\cite{` in LaTeX, or `@` in the other formats, then pick a key from the completion list. A key that is missing from the bibliography is underlined. Hover over a key to see its entry.
+You can also type the citation: `\cite{` in LaTeX, or `@` in the other formats, then pick a key from the completion list. A key that is missing from the bibliography is underlined. Hover over a key to see its entry. In a `.bib` file, the editor also marks an entry that is not closed, a missing comma between fields, an entry with no citation key, and a key used by more than one entry.
 
 ## In the preview
 

@@ -41,7 +41,7 @@
   import { bibliographyCompletion, citationContext } from "../lib/bibliography.js";
   import { completionExtension, formatOfPath } from "../lib/completion/index.js";
   import { labelList } from "../lib/document-index/labels.js";
-  import { indexEditing, indexDiagnostics } from "../lib/document-index-extensions/index.js";
+  import { indexEditing, indexDiagnostics, bibtexDiagnostics } from "../lib/document-index-extensions/index.js";
   import { goToDefinition } from "../lib/document-index-extensions/navigation.js";
   import { findReferencesCommand } from "../lib/document-index-extensions/references.js";
   import { renameCommand } from "../lib/document-index-extensions/rename.js";
@@ -240,7 +240,7 @@
       });
     },
   };
-  const indexChecks = indexDiagnostics(indexContext);
+  const indexChecks = [indexDiagnostics(indexContext), bibtexDiagnostics()];
 
   // Maps a Zotero search response into the entries the completion list reads.
   function zoteroEntries(response) {
