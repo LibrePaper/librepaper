@@ -12,6 +12,10 @@ export async function checkReaderReview(page, format) {
   const selectPassage = async (text) => {
     const paragraph = surface.locator("p").filter({ hasText: text }).first();
     await paragraph.waitFor({ state: "visible" });
+    // ProseMirror puts its own selection back just after it gains focus, so
+    // the focus comes first, as it does with a mouse.
+    await surface.focus();
+    await page.waitForTimeout(100);
     await paragraph.selectText();
     await page.waitForFunction((expected) => document.getSelection()?.toString().trim() === expected, text);
     await page.locator(".pm-app-annotation-tools").waitFor({ state: "visible" });
