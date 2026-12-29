@@ -92,7 +92,8 @@ CommentKw { kw<"comment"> | kw<"Comment"> | kw<"COMMENT"> }
   // An all-digit word is a Number (see @precedence below).
   Number { $[0-9]+ }
 
-  identifier { $[a-zA-Z_:.\-0-9]+ }
+  // A plus sign is allowed for biblatex annotations such as author+an.
+  identifier { $[a-zA-Z_:.\-0-9+]+ }
 
   CitationKey { ![ \t\r\n,{}()"#=@%]+ }
 

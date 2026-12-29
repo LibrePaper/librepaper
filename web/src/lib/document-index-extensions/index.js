@@ -7,9 +7,10 @@ import { indexHover } from "./hover.js";
 import { references } from "./references.js";
 import { rename } from "./rename.js";
 import { indexDiagnostics } from "./index-diagnostics.js";
+import { bibtexDiagnostics } from "./bibtex-diagnostics.js";
 
 export { indexChanged } from "./context.js";
-export { indexDiagnostics };
+export { indexDiagnostics, bibtexDiagnostics };
 
 /** @typedef {import("./context.js").IndexContext} IndexContext */
 
