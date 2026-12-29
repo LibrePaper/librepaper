@@ -154,7 +154,7 @@ try {
   // Phone tabs list Editor and Preview in that order.
   const face = (name) => `.mobile-mode-switch [data-mode="${name === 'Preview' ? 'document' : 'source'}"]`;
   const wideFace = (name) => `.layout-picker [data-layout="${name === 'Preview' ? 'document' : 'source'}"]`;
-  const visible = (selector) => b.evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)}); return Boolean(node?.getClientRects().length && getComputedStyle(node).visibility !== 'hidden'); })()`);
+  const visible = (selector) => b.evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)}); return Boolean(node?.getClientRects().length && node.getBoundingClientRect().right > 0 && getComputedStyle(node).visibility !== 'hidden'); })()`);
   // The switch is not drawn over a panel, so a panel is left through its Back first.
   const tabDocument = '.mobile-tab-bar [data-destination="document"]';
   const toMode = async (name) => {
