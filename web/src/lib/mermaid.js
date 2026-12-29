@@ -2,7 +2,23 @@
  * Mermaid diagrams in the preview. Mermaid is loaded from `base` the first
  * time a document has one, and each diagram is drawn once per theme and
  * source, the SVG kept in a small cache so repaints do not draw it again.
+ * Mermaid 13 typesets `$$...$$` formulas in a plugin, loaded the first time a
+ * diagram has one.
  */
+
+/**
+ * Adds a classic script for `src` to the page. Resolves once it has run, and
+ * rejects, naming `name`, when it does not load.
+ */
+function addScript({ src, name, document }) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(`${name} did not load from ${script.src}`));
+    document.head.appendChild(script);
+  });
+}
 
 /**
  * Loads mermaid.min.js from `base`, ending in a slash, once. Returns a
@@ -15,19 +31,44 @@ export function createMermaidLoader({ base, document, window }) {
   return function load() {
     if (window.mermaid) return Promise.resolve(window.mermaid);
     if (loading) return loading;
-    loading = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = `${base}mermaid.min.js`;
-      script.onload = () => resolve(window.mermaid);
-      script.onerror = () => {
+    loading = addScript({ src: `${base}mermaid.min.js`, name: "Mermaid", document })
+      .then(() => window.mermaid)
+      .catch((error) => {
         // So that the next document with a diagram tries again.
         loading = null;
-        reject(new Error(`Mermaid did not load from ${script.src}`));
-      };
-      document.head.appendChild(script);
-    });
+        throw error;
+      });
     return loading;
   };
+}
+
+/**
+ * Loads mermaid-math.min.js from `base`, ending in a slash, once, and
+ * registers its math plugin with Mermaid, once. Returns a function that
+ * resolves when the plugin is registered. Call it only once `window.mermaid`
+ * exists. A failure is forgotten, so the next call tries again.
+ */
+export function createMermaidMathLoader({ base, document, window }) {
+  let loading = null;
+
+  return function load() {
+    if (loading) return loading;
+    const script = window.mermaidMath
+      ? Promise.resolve()
+      : addScript({ src: `${base}mermaid-math.min.js`, name: "Mermaid math", document });
+    loading = script
+      .then(() => window.mermaid.registerPlugins([window.mermaidMath.math]))
+      .catch((error) => {
+        loading = null;
+        throw error;
+      });
+    return loading;
+  };
+}
+
+/** Whether a diagram's source has a `$$...$$` formula, which needs the math plugin. */
+function hasFormula(source) {
+  return /\$\$[\s\S]+?\$\$/.test(source);
 }
 
 /**
@@ -90,9 +131,12 @@ export function createDiagramCache(limit = 64) {
  * already drawn and returns how many are still undrawn. `render()` swaps in
  * what it can synchronously, and when some are left it loads Mermaid and
  * draws them one at a time in the background, returning false.
+ * `loadMath()` resolves once the math plugin is registered; it is called only
+ * before a diagram with a `$$...$$` formula is drawn. When it rejects, that
+ * diagram is left as its listing and tried again by the next render().
  * `theme()` returns "dark" or "default".
  */
-export function createDiagramRenderer({ document, window, load, cache, theme }) {
+export function createDiagramRenderer({ document, window, load, loadMath, cache, theme }) {
   let counter = 0;
   let initialized = null;
   let chain = Promise.resolve();
@@ -138,9 +182,19 @@ export function createDiagramRenderer({ document, window, load, cache, theme }) 
     if (!mermaid) return;
     const wanted = theme();
     if (initialized !== wanted) {
-      // Mermaid 12 defaults to the ELK layout and the neo look; keep the dagre
-      // layout and classic look the diagrams were drawn with before.
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: wanted, layout: "dagre", look: "classic" });
+      // Mermaid 12 changed the layout and look, and Mermaid 13 the themes and
+      // the edge curves. Keep what the diagrams were drawn with before: the
+      // dagre layout, the classic look and the classic themes, with curved edges.
+      const palette = wanted === "dark" ? "classic-dark" : "classic";
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: palette,
+        layout: "dagre",
+        look: "classic",
+        flowchart: { curve: "basis" },
+        state: { curve: "basis" },
+      });
       initialized = wanted;
     }
     // Sources tried in this call, so an invalid one is not tried again and again.
@@ -173,6 +227,15 @@ export function createDiagramRenderer({ document, window, load, cache, theme }) 
           parsed = false;
         }
         if (!parsed) continue;
+        // A formula needs the math plugin. If it does not load, the listing
+        // stays and the next render() tries again.
+        if (hasFormula(source)) {
+          try {
+            await loadMath();
+          } catch {
+            continue;
+          }
+        }
         const id = `lp-mermaid-${counter++}`;
         try {
           const { svg } = await mermaid.render(id, source);

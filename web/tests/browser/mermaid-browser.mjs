@@ -2,7 +2,8 @@
 // build put under dist/assets: a fenced block becomes a figure holding its
 // SVG, a caption comes from the block's fig-cap, a block Mermaid cannot draw
 // stays as the listing it was, a repaint keeps the drawn SVG it already has,
-// and a document without diagrams fetches nothing.
+// a document without diagrams fetches nothing, and a $$...$$ formula in a
+// label is typeset by the math plugin, which is fetched only for that diagram.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -72,6 +73,7 @@ try {
   assert.equal(await page.evaluate('document.querySelector("code.language-mermaid")?.textContent.includes("flowchart LR")'), true, "the listing is the invalid source");
   await until("diagram text published", () => page.evaluate('window.published.at(-1).includes("Start")'), 5000);
   assert.ok(requested.some((p) => p.startsWith("/assets/mermaid-") && p.endsWith("/mermaid.min.js")), `Mermaid fetched: ${requested}`);
+  assert.equal(requested.some((p) => p.endsWith("/mermaid-math.min.js")), false, `no math plugin without a formula: ${requested}`);
 
   // The same page again: the drawn SVG is the same node, not a new drawing.
   await page.evaluate('window.firstSvg = document.querySelector("figure.lp-mermaid svg")');
@@ -87,6 +89,14 @@ try {
   await until("diagrams redrawn in the dark theme", () => page.evaluate('document.querySelectorAll("figure.lp-mermaid").length === 2 && [...document.querySelectorAll("figure.lp-mermaid")].every((f) => f.getAttribute("data-lp-mermaid-theme") === "dark")'), 20000);
   assert.equal(await page.evaluate('document.querySelector("figure.lp-mermaid svg") === window.darkBefore'), false, "the dark diagram is a new SVG");
   assert.equal(await page.evaluate('document.documentElement.classList.contains("librepaper-dark")'), true, "the page is dark");
+
+  // A formula in a label: the math plugin is fetched, and the label is drawn
+  // as typeset math, not as the $$ source.
+  const formulaPage = '<!doctype html><html><head><title>Formula</title></head><body><pre><code class="language-mermaid">flowchart LR\n  A["$$x^2$$"] --&gt; B[Plain]\n</code></pre></body></html>';
+  await preview(formulaPage);
+  await until("formula diagram drawn", () => page.evaluate('document.querySelectorAll("figure.lp-mermaid").length === 1'), 20000);
+  assert.ok(requested.some((p) => p.endsWith("/mermaid-math.min.js")), `math plugin fetched: ${requested}`);
+  assert.equal(await page.evaluate('document.querySelector("figure.lp-mermaid").textContent.includes("$$")'), false, "the formula is typeset, not left as $$ text");
 
   console.log("mermaid-browser: Mermaid from this origin, captioned figures, invalid blocks kept, unchanged diagrams kept, redrawn on a paper change, no fetch without diagrams passed");
 } finally {

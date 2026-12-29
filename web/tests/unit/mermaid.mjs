@@ -5,6 +5,7 @@ import {
   createDiagramCache,
   createDiagramRenderer,
   createMermaidLoader,
+  createMermaidMathLoader,
   diagramSource,
   figureCaption,
   findDiagrams,
@@ -109,6 +110,56 @@ function element(tag, { cls = "", text = "", children = [] } = {}, ownerDocument
   await assert.rejects(failed, /did not load/);
   load();
   assert.equal(head.children.length, 2, "the script asked for again after a failure");
+}
+
+// The math loader asks for its script once, registers the plugin once, and
+// tries again after a failed load or a failed registration.
+{
+  const head = { children: [], appendChild(node) { this.children.push(node); return node; } };
+  const registered = [];
+  const window = { mermaid: { registerPlugins: (plugins) => { registered.push(plugins); return Promise.resolve(); } } };
+  const document = { head, createElement: (tag) => ({ tagName: tag }) };
+  const load = createMermaidMathLoader({ base: "/assets/mermaid-13.0.0/", document, window });
+  const first = load();
+  assert.equal(load(), first, "the same promise while loading");
+  assert.equal(head.children.length, 1, "asked for once");
+  const [script] = head.children;
+  assert.equal(script.src, "/assets/mermaid-13.0.0/mermaid-math.min.js");
+  const math = { name: "math" };
+  window.mermaidMath = { math };
+  script.onload();
+  await first;
+  assert.deepEqual(registered, [[math]], "registered once");
+  await load();
+  assert.equal(registered.length, 1, "not registered again");
+  assert.equal(head.children.length, 1, "no second script");
+}
+
+{
+  const head = { children: [], appendChild(node) { this.children.push(node); return node; } };
+  const window = { mermaid: { registerPlugins: () => Promise.resolve() } };
+  const document = { head, createElement: (tag) => ({ tagName: tag }) };
+  const load = createMermaidMathLoader({ base: "/m/", document, window });
+  const failed = load();
+  head.children[0].onerror();
+  await assert.rejects(failed, /Mermaid math did not load from/);
+  load();
+  assert.equal(head.children.length, 2, "the script asked for again after a failure");
+}
+
+{
+  const head = { children: [], appendChild(node) { this.children.push(node); return node; } };
+  let attempts = 0;
+  const window = {
+    mermaidMath: { math: {} },
+    mermaid: { registerPlugins: () => (attempts += 1) === 1 ? Promise.reject(new Error("refused")) : Promise.resolve() },
+  };
+  const document = { head, createElement: (tag) => ({ tagName: tag }) };
+  const load = createMermaidMathLoader({ base: "/m/", document, window });
+  await assert.rejects(load(), /refused/);
+  await load();
+  assert.equal(attempts, 2, "registered again after a failed registration");
+  assert.equal(head.children.length, 0, "the script was already there");
 }
 
 // Both shapes are found in document order, a stray code listing is not, and
@@ -229,7 +280,15 @@ function element(tag, { cls = "", text = "", children = [] } = {}, ownerDocument
   assert.equal(renderer.render(), false, "drawn in the background");
   await new Promise((done) => setTimeout(done, 0));
 
-  assert.deepEqual(init, [{ startOnLoad: false, securityLevel: "strict", theme: "dark", layout: "dagre", look: "classic" }]);
+  assert.deepEqual(init, [{
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme: "classic-dark",
+    layout: "dagre",
+    look: "classic",
+    flowchart: { curve: "basis" },
+    state: { curve: "basis" },
+  }]);
   assert.deepEqual(rendered, [{ id: "lp-mermaid-0", source: "graph TD\nA-->B" }], "only the valid one drawn");
   assert.equal(good.isConnected, false);
   assert.equal(doc.body.children[0].localName, "figure");
@@ -361,7 +420,7 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
   assert.equal(figure.localName, "figure");
   assert.equal(figure.getAttribute("data-lp-mermaid-source"), "graph TD\nA-->B");
   assert.equal(figure.getAttribute("data-lp-mermaid-theme"), "default");
-  assert.equal(figure.innerHTML, "<svg>default</svg>");
+  assert.equal(figure.innerHTML, "<svg>classic</svg>");
 
   // Same theme: nothing is turned back.
   renderer.retheme();
@@ -376,8 +435,8 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
   assert.equal(figure.isConnected, false);
   assert.equal(redrawn.localName, "figure");
   assert.equal(redrawn.getAttribute("data-lp-mermaid-theme"), "dark");
-  assert.equal(redrawn.innerHTML, "<svg>dark</svg>");
-  assert.deepEqual(init.map((options) => options.theme), ["default", "dark"]);
+  assert.equal(redrawn.innerHTML, "<svg>classic-dark</svg>");
+  assert.deepEqual(init.map((options) => options.theme), ["classic", "classic-dark"]);
 }
 
 // A paper change while a drawing is pending: the old-palette drawing is not
@@ -419,7 +478,7 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
   const [figure] = doc.body.children;
   assert.equal(figure.localName, "figure");
   assert.equal(figure.getAttribute("data-lp-mermaid-theme"), "dark");
-  assert.equal(figure.innerHTML, "<svg>dark</svg>");
+  assert.equal(figure.innerHTML, "<svg>classic-dark</svg>");
 }
 
 // A fence changed from mermaid to another language while its drawing is
@@ -451,4 +510,79 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
   assert.equal(doc.body.children[0], pre, "a block that is no longer Mermaid keeps its listing");
 }
 
-console.log("mermaid: loader, diagram finding, captions, cache, stale renders and retheme passed");
+// A diagram with a $$...$$ formula waits for the math plugin before it is
+// drawn; a diagram without one never asks for it.
+{
+  const doc = fakeDocument();
+  const withMath = element("pre", { children: [element("code", { cls: "language-mermaid", text: "graph TD\nA[$$x^2$$] --> B" })] });
+  const plain = element("pre", { children: [element("code", { cls: "language-mermaid", text: "graph TD\nA-->B" })] });
+  doc.body.appendChild(withMath);
+  doc.body.appendChild(plain);
+  const events = [];
+  const mermaid = {
+    initialize: () => {},
+    parse: async () => true,
+    render: async (id, source) => {
+      events.push(`render ${source}`);
+      return { svg: "<svg></svg>" };
+    },
+  };
+  const renderer = createDiagramRenderer({
+    document: doc,
+    window: { mermaid },
+    load: async () => mermaid,
+    loadMath: async () => { events.push("math"); },
+    cache: createDiagramCache(),
+    theme: () => "default",
+  });
+  renderer.render();
+  await settle();
+  assert.deepEqual(events, ["math", "render graph TD\nA[$$x^2$$] --> B", "render graph TD\nA-->B"]);
+}
+
+// A formula whose plugin does not load keeps its listing, caches nothing and
+// does not stop the other diagrams. The next render() tries it again.
+{
+  const doc = fakeDocument();
+  const withMath = element("pre", { children: [element("code", { cls: "language-mermaid", text: "graph TD\nA[$$y$$]" })] });
+  const plain = element("pre", { children: [element("code", { cls: "language-mermaid", text: "graph TD\nC-->D" })] });
+  doc.body.appendChild(withMath);
+  doc.body.appendChild(plain);
+  const rendered = [];
+  const mermaid = {
+    initialize: () => {},
+    parse: async () => true,
+    render: async (id, source) => {
+      rendered.push(source);
+      return { svg: "<svg></svg>" };
+    },
+  };
+  let mathCalls = 0;
+  const cache = createDiagramCache();
+  const renderer = createDiagramRenderer({
+    document: doc,
+    window: { mermaid },
+    load: async () => mermaid,
+    loadMath: async () => {
+      mathCalls += 1;
+      if (mathCalls === 1) throw new Error("no math");
+    },
+    cache,
+    theme: () => "default",
+  });
+  renderer.render();
+  await settle();
+  assert.equal(mathCalls, 1);
+  assert.deepEqual(rendered, ["graph TD\nC-->D"], "the formula diagram was not drawn");
+  assert.equal(doc.body.children[0], withMath, "the formula listing is left as it is");
+  assert.equal(doc.body.children[1].localName, "figure", "the other diagram is drawn");
+  assert.equal(cache.get("default\u0000graph TD\nA[$$y$$]"), undefined, "nothing cached for it");
+
+  renderer.render();
+  await settle();
+  assert.equal(mathCalls, 2, "the plugin is asked for again");
+  assert.deepEqual(rendered, ["graph TD\nC-->D", "graph TD\nA[$$y$$]"]);
+  assert.equal(doc.body.children[0].localName, "figure");
+}
+
+console.log("mermaid: loaders, diagram finding, captions, cache, stale renders, retheme and formulas passed");
