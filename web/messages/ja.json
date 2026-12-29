@@ -1085,7 +1085,7 @@
   "editor_zotero_changed": "Zoteroの応答中にドキュメントが変更されました。もう一度お試しください。",
   "editor_zotero_needs_file": "Zoteroからインポートする前に、編集可能なファイルを開いてください。",
   "editorsettings_brackets_description": "開き括弧を入力すると、閉じ括弧が自動で追加されます。",
-  "editorsettings_check_description": "前回のレンダリングで出たエラーと警告をエディター内で下線表示します。メッセージの一覧は引き続き利用できます。",
+  "editorsettings_check_description": "前回のレンダリングで出たエラーと警告、および入力中に見つかったものをエディター内で下線表示します。レンダリングのメッセージ一覧は引き続き利用できます。",
   "editorsettings_completion_description": "入力中にコマンド、ラベル、引用を提案します。",
   "editorsettings_dialect_american": "アメリカ英語",
   "editorsettings_dialect_australian": "オーストラリア英語",

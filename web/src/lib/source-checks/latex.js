@@ -118,6 +118,7 @@ function isParameterText(node, text, inOptions) {
  * @returns {[number, number][]}
  */
 function definitionArguments(node, text) {
+  /** @type {[number, number][]} */
   const ranges = [];
   let sibling = node.nextSibling;
   if (sibling?.name === "Command") sibling = sibling.nextSibling;

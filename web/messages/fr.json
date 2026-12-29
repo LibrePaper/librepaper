@@ -1085,7 +1085,7 @@
   "editor_zotero_changed": "Le document a changé pendant la réponse de Zotero. Réessayez.",
   "editor_zotero_needs_file": "Ouvrez un fichier modifiable avant d’importer depuis Zotero.",
   "editorsettings_brackets_description": "Saisir un crochet ouvrant ajoute le crochet fermant.",
-  "editorsettings_check_description": "Souligne les erreurs et les avertissements de la dernière compilation dans l’éditeur. La liste des messages reste disponible.",
+  "editorsettings_check_description": "Souligne les erreurs et les avertissements dans l’éditeur, ceux de la dernière compilation et ceux trouvés pendant la saisie. La liste des messages de compilation reste disponible.",
   "editorsettings_completion_description": "Suggère des commandes, des étiquettes et des citations pendant la saisie.",
   "editorsettings_dialect_american": "Américain",
   "editorsettings_dialect_australian": "Australien",

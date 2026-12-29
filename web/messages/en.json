@@ -1105,7 +1105,7 @@
   "editor_zotero_changed": "The document changed while Zotero answered. Try again.",
   "editor_zotero_needs_file": "Open a file that can be edited before importing from Zotero.",
   "editorsettings_brackets_description": "Typing an opening bracket adds the closing one.",
-  "editorsettings_check_description": "Underline errors and warnings from the last render in the editor. The list of messages stays available.",
+  "editorsettings_check_description": "Underline errors and warnings in the editor, from the last render and as you type. The list of render messages stays available.",
   "editorsettings_completion_description": "Suggest commands, labels and citations while you type.",
   "editorsettings_dialect_american": "American",
   "editorsettings_dialect_australian": "Australian",

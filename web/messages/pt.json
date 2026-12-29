@@ -1085,7 +1085,7 @@
   "editor_zotero_changed": "O documento mudou enquanto o Zotero respondia. Tente novamente.",
   "editor_zotero_needs_file": "Abra um arquivo editável antes de importar do Zotero.",
   "editorsettings_brackets_description": "Ao digitar um colchete de abertura, o de fechamento é adicionado.",
-  "editorsettings_check_description": "Sublinha no editor os erros e avisos da última renderização. A lista de mensagens continua disponível.",
+  "editorsettings_check_description": "Sublinha no editor os erros e avisos, da última renderização e enquanto você digita. A lista de mensagens da renderização continua disponível.",
   "editorsettings_completion_description": "Sugere comandos, rótulos e citações enquanto você digita.",
   "editorsettings_dialect_american": "Americano",
   "editorsettings_dialect_australian": "Australiano",

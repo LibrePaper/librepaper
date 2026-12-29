@@ -239,6 +239,7 @@ export function markdownProblems(tree, text) {
   if (!tree || typeof text !== "string") return [];
   const skip = new Uint8Array(text.length + 1);
   const fences = [];
+  /** @type {{ from: number, to: number } | null} */
   let frontMatter = null;
   tree.iterate({
     enter(ref) {
@@ -249,8 +250,9 @@ export function markdownProblems(tree, text) {
   });
 
   const problems = [];
-  // The YAML sits between the Frontmatter's first and last dash lines. The
-  // mounted YAML tree does not show its error nodes reliably, so it is parsed here.
+  // The YAML sits between the Frontmatter's first and last dash lines. It is
+  // parsed again here, so that its offsets and node names cannot be mixed up
+  // with those of the Markdown tree around it.
   const first = frontMatter ? text.indexOf("\n", frontMatter.from) + 1 : 0;
   const last = frontMatter ? lineStartOf(text, frontMatter.to) : 0;
   if (frontMatter && first > 0 && first < last) {

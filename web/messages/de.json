@@ -1085,7 +1085,7 @@
   "editor_zotero_changed": "Das Dokument hat sich geändert, während Zotero antwortete. Versuchen Sie es erneut.",
   "editor_zotero_needs_file": "Öffnen Sie eine bearbeitbare Datei, bevor Sie aus Zotero importieren.",
   "editorsettings_brackets_description": "Beim Tippen einer öffnenden Klammer wird die schließende ergänzt.",
-  "editorsettings_check_description": "Fehler und Warnungen der letzten Darstellung im Editor unterstreichen. Die Liste der Meldungen bleibt verfügbar.",
+  "editorsettings_check_description": "Fehler und Warnungen im Editor unterstreichen, aus der letzten Darstellung und während der Eingabe. Die Liste der Meldungen zur Darstellung bleibt verfügbar.",
   "editorsettings_completion_description": "Befehle, Labels und Zitate beim Tippen vorschlagen.",
   "editorsettings_dialect_american": "Amerikanisch",
   "editorsettings_dialect_australian": "Australisch",

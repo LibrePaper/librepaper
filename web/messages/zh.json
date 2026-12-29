@@ -1085,7 +1085,7 @@
   "editor_zotero_changed": "Zotero 响应期间文档发生了变化。请重试。",
   "editor_zotero_needs_file": "从 Zotero 导入之前，请先打开一个可编辑的文件。",
   "editorsettings_brackets_description": "输入左括号时自动添加右括号。",
-  "editorsettings_check_description": "在编辑器中为上次渲染产生的错误和警告添加下划线。消息列表仍可使用。",
+  "editorsettings_check_description": "在编辑器中为上次渲染以及输入时发现的错误和警告添加下划线。渲染消息列表仍可使用。",
   "editorsettings_completion_description": "输入时提示命令、标签和引用。",
   "editorsettings_dialect_american": "美式",
   "editorsettings_dialect_australian": "澳大利亚式",
