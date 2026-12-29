@@ -209,6 +209,7 @@ cmd_publish() {
   local module repo tag _
   while read -r module repo tag _; do
     [ "$module" = latex ] && continue
+    case "$module" in loro-codemirror/*) continue ;; esac # the fork is pinned by commit, not a release
     public "https://github.com/LibrePaper/$repo/releases/download/$tag/$module" "$repo $tag"
   done < <(grep -v '^#' assets.lock | grep .)
   if [ "$NO_LATEX" = 0 ]; then

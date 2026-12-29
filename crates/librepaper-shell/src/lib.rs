@@ -23,17 +23,19 @@ const ASSETS_LOCK: &str = include_str!(concat!(env!("OUT_DIR"), "/assets.lock"))
 /// `{prefix}/{sha256}/{file}`: a release of its own repository, named for the
 /// SHA-256 of its bytes, so a browser caches it for a year and the URL has to
 /// change whenever the file does. The reader page is told the current URLs when
-/// it is served. A `glue` file is read by the web build and is never on the
+/// it is served. A `glue` or `vendor` file is a build input, read by the web
+/// build (`glue` from web/glue/, `vendor` from web/vendor/); it is never on the
 /// mirror, so it has no URL.
 struct Pin {
     file: &'static str,
     prefix: &'static str,
 }
 
-/// The renderers, the editor fonts and the glue, which are not in the binary.
-/// The `wasm` assets are fetched by the page that renders with them; the
-/// `fonts` files are the faces the editor offers, each fetched when it is used.
-/// The `glue` files are in no page map: they are build inputs, not renderers.
+/// The renderers, the editor fonts, the glue and the CodeMirror fork's source,
+/// which are not in the binary. The `wasm` assets are fetched by the page that
+/// renders with them; the `fonts` files are the faces the editor offers, each
+/// fetched when it is used. The `glue` and `vendor` files are in no page map:
+/// they are build inputs, not renderers.
 const PINS: &[Pin] = &[
     pin("markdown.wasm", "wasm"),
     pin("org.wasm", "wasm"),
@@ -64,6 +66,13 @@ const PINS: &[Pin] = &[
     pin("opendyslexic-bold.woff2", "fonts"),
     pin("latexml.wasm", "wasm"),
     pin("latexml-glue.json", "glue"),
+    pin("loro-codemirror/index.ts", "vendor"),
+    pin("loro-codemirror/sync.ts", "vendor"),
+    pin("loro-codemirror/undo.ts", "vendor"),
+    pin("loro-codemirror/awareness.ts", "vendor"),
+    pin("loro-codemirror/ephemeral.ts", "vendor"),
+    pin("loro-codemirror/utils.ts", "vendor"),
+    pin("loro-codemirror/LICENSE", "vendor"),
 ];
 
 const fn pin(file: &'static str, prefix: &'static str) -> Pin {

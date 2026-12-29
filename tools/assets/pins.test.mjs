@@ -7,12 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PINNED_FILES } from "./pins-lock.mjs";
+import { LORO_REPO, PINNED_FILES } from "./pins-lock.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const pins = join(here, "pins.mjs");
 const sha = "a".repeat(64);
-const rowFor = (file, { repo }) => `${file} ${repo} v0.1.1 ${sha}`;
+const commit = "12c2d7bb0ccb7b0500346fec8944c316f4f59cc4";
+const rowFor = (file, { repo }) => `${file} ${repo} ${repo === LORO_REPO ? commit : "v0.1.1"} ${sha}`;
 const lock = `${[...PINNED_FILES].map(([file, entry]) => rowFor(file, entry)).join("\n")}\nlatex wasm-latex v0.1.0 ${sha}\n`;
 
 async function fixture(contents = lock) {
@@ -223,4 +224,60 @@ test("the Rust pin table in the shell crate matches PINNED_FILES in order", asyn
   const found = [...source.matchAll(/\bpin\("([^"]+)",\s*"([^"]+)"\)/g)].map(([, file, prefix]) => [file, prefix]);
   assert.ok(found.length > 0, "no pin(...) entries found in lib.rs");
   assert.deepEqual(found, [...PINNED_FILES].map(([file, { prefix }]) => [file, prefix]));
+});
+
+test("fetch accepts fork files already present under web/vendor/loro-codemirror", async () => {
+  const bytes = Buffer.from("export {};\n");
+  const indexSha = createHash("sha256").update(bytes).digest("hex");
+  const root = await fixture(lock.replace(/^loro-codemirror\/index\.ts .*$/m, `loro-codemirror/index.ts ${LORO_REPO} ${commit} ${indexSha}`));
+  try {
+    await mkdir(join(root, "web/vendor/loro-codemirror"), { recursive: true });
+    await writeFile(join(root, "web/vendor/loro-codemirror/index.ts"), bytes);
+    assert.match(run(pins, ["fetch", "loro-codemirror/index.ts", "--root", root]), /index\.ts\s+ok/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a lock whose fork rows name two different commits is rejected", async () => {
+  const root = await fixture(lock.replace(`loro-codemirror/sync.ts ${LORO_REPO} ${commit}`, `loro-codemirror/sync.ts ${LORO_REPO} ${"2".repeat(40)}`));
+  try {
+    assert.throws(() => run(pins, ["fetch", "markdown.wasm", "--root", root]), /every vincentarelbundock\/loro-codemirror row must name the same commit/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a fork row whose tag is not a full commit is rejected", async () => {
+  const short = lock.replaceAll(commit, commit.slice(0, 12));
+  const root = await fixture(short);
+  try {
+    assert.throws(() => run(pins, ["fetch", "markdown.wasm", "--root", root]), /full 40-character commit/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("release update rejects the fork as a --repo", async () => {
+  const root = await fixture();
+  const sums = join(root, "SHA256SUMS");
+  await writeFile(sums, `${"c".repeat(64)}  src/index.ts\n`);
+  try {
+    assert.throws(() => run(pins, ["update", "release", "--root", root, "--repo", LORO_REPO, "--tag", "v1.0.0", "--sums-file", sums]), /usage: pins update release/);
+    assert.match(await readFile(join(root, "assets.lock"), "utf8"), new RegExp(`loro-codemirror/index\\.ts ${LORO_REPO} ${commit}`));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("update loro with a short sha is rejected and leaves the lock unchanged", async () => {
+  const root = await fixture();
+  const lockPath = join(root, "assets.lock");
+  try {
+    const before = await readFile(lockPath, "utf8");
+    assert.throws(() => run(pins, ["update", "loro", commit.slice(0, 12), "--root", root]), /usage: pins update loro/);
+    assert.equal(await readFile(lockPath, "utf8"), before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

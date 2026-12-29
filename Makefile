@@ -42,7 +42,7 @@ GLUE    := web/glue/quarto.js web/glue/latexml-glue.json
 # nothing: what the pages are built from lives in web/src and web/public.
 SHELL_OUT := web/dist/index.html
 # The CodeMirror binding, fetched from the fork rather than vendored: see
-# web/loro-codemirror.lock and docs/dev/loro-codemirror.md. Every fetched file is
+# assets.lock and docs/dev/loro-codemirror.md. Every fetched file is
 # named, not just the entry point: moving the pin to a commit that changes
 # only sync.ts must still re-bundle the pages, and listing one file meant it
 # did not -- the fetch corrected the file and vite was never asked again.
@@ -349,9 +349,9 @@ $(SHELL_OUT): $(WEB) $(LCM)
 
 # --- the pinned inputs -----------------------------------------------------
 #
-# The browser wasm renderers and the Visual glue (assets.lock) and the
-# loro-codemirror binding (web/loro-codemirror.lock) are fetched, not built or vendored, and verified
-# against their locks; tools/assets/pins.mjs owns fetching and moving them. Files already
+# The browser wasm renderers, the Visual glue and the loro-codemirror binding are all pinned in
+# assets.lock. They are fetched, not built or vendored, and verified against that lock;
+# tools/assets/pins.mjs owns fetching and moving them. Files already
 # correct are left alone, so running it on every build is cheap. `pins` is the
 # internal step. The files themselves depend on it order-only: a clean checkout
 # resolves them as prerequisites, an already-fetched one does not re-run it.

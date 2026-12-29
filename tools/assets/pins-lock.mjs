@@ -1,10 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+// The CodeMirror binding fork. Its rows are source files pinned by full commit,
+// not releases: see docs/dev/loro-codemirror.md.
+export const LORO_REPO = "vincentarelbundock/loro-codemirror";
+
 // Every pinned file: its name, the release repository it comes from, and the
 // prefix it lives under, both in web/ locally and on the asset mirror.
-// `glue` is a build input the web build reads from web/glue/. It is fetched and
-// checked like the rest but never goes to the asset mirror: see isMirrored.
+// `glue` is a build input the web build reads from web/glue/. `vendor` is the
+// fork's source, read from web/vendor/. Both are fetched and checked like the
+// rest but never go to the asset mirror: see isMirrored. `source` is the path
+// of a vendor file in the fork.
 export const PINNED_FILES = new Map([
   ["markdown.wasm", { repo: "wasm-markdown", prefix: "wasm" }],
   ["org.wasm", { repo: "wasm-orgmode", prefix: "wasm" }],
@@ -26,11 +32,14 @@ export const PINNED_FILES = new Map([
   // the big LaTeX release and is not in this map: see parseAssetsLockText.
   ["latexml.wasm", { repo: "wasm-latex", prefix: "wasm" }],
   ["latexml-glue.json", { repo: "wasm-latex", prefix: "glue" }],
+  ...[["index.ts", "src/index.ts"], ["sync.ts", "src/sync.ts"], ["undo.ts", "src/undo.ts"], ["awareness.ts", "src/awareness.ts"],
+    ["ephemeral.ts", "src/ephemeral.ts"], ["utils.ts", "src/utils.ts"], ["LICENSE", "LICENSE"]].map(([name, source]) => [`loro-codemirror/${name}`, { repo: LORO_REPO, prefix: "vendor", source }]),
 ]);
 const SHA256 = /^[a-f0-9]{64}$/;
 
 // Whether files under this prefix are staged for and accepted on the asset mirror.
-export const isMirrored = (prefix) => prefix !== "glue";
+// `glue` and `vendor` are build inputs, not releases, so they never go there.
+export const isMirrored = (prefix) => prefix !== "glue" && prefix !== "vendor";
 
 export function parseAssetsLockText(text) {
   const rows = text.split(/\r?\n/).map((raw) => {
@@ -45,8 +54,11 @@ export function parseAssetsLockText(text) {
   if (latex.length !== 1 || latex[0].repo !== "wasm-latex" || pinned.length !== PINNED_FILES.size ||
       new Set(pinned.map(({ module }) => module)).size !== PINNED_FILES.size ||
       pinned.some(({ module, repo }) => PINNED_FILES.get(module)?.repo !== repo)) {
-    throw new Error("assets.lock must contain exactly the required pinned files (wasm modules and editor fonts) once each plus one latex row");
+    throw new Error("assets.lock must contain exactly the required pinned files (wasm modules, editor fonts and the CodeMirror fork) once each plus one latex row");
   }
+  const fork = pinned.filter(({ repo }) => repo === LORO_REPO);
+  if (new Set(fork.map(({ tag }) => tag)).size !== 1) throw new Error(`assets.lock: every ${LORO_REPO} row must name the same commit`);
+  if (!/^[a-f0-9]{40}$/.test(fork[0].tag)) throw new Error(`assets.lock: ${LORO_REPO} must be pinned to a full 40-character commit, not "${fork[0].tag}"`);
   return { text, rows, pinned, latex: latex[0] };
 }
 

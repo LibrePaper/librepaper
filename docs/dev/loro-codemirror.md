@@ -8,8 +8,8 @@
   text on screen, drawn at the head).
 - Local undo/redo commands live in [`loro-undo.js`](../../web/src/lib/loro-undo.js).
 
-The fork source is not committed here. [`web/loro-codemirror.lock`](../../web/loro-codemirror.lock)
-pins a full commit SHA and SHA-256 digests for each required source file.
+The fork source is not committed here. The seven `loro-codemirror/` rows in
+[`assets.lock`](../../assets.lock) pin a full commit SHA and SHA-256 digests for each required source file.
 [`node tools/assets/pins.mjs fetch`](../../tools/assets/pins.mjs) verifies those bytes and
 writes them to ignored build output at `web/vendor/loro-codemirror/`, which the
 editor and tests import.
@@ -25,7 +25,7 @@ editor and tests import.
    node tools/assets/pins.mjs fetch
    ```
 
-3. Review the `web/loro-codemirror.lock` diff, then run the focused binding
+3. Review the `assets.lock` diff, then run the focused binding
    suite:
 
    ```sh
