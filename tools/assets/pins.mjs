@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { downloadBytes } from "./download.mjs";
 import { LORO_REPO, parseAssetsLock, PINNED_FILES } from "./pins-lock.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -14,9 +15,7 @@ const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const shaPattern = /^[a-f0-9]{64}$/;
 
 async function downloadVerified(url, expected, label) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${label}: ${url} -> ${response.status} ${response.statusText}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await downloadBytes(url, label);
   const got = digest(bytes);
   if (got !== expected) throw new Error(`${label}: bytes at ${url} do not match the pin.\n  expected ${expected}\n  received ${got}\nNothing was written.`);
   return bytes;
@@ -91,11 +90,10 @@ async function updateReleasePin(args) {
   }
   const { text, pinned } = await parseAssetsLock(root);
   if (!pinned.some(({ repo: entryRepo }) => entryRepo === repo)) throw new Error(`${repo}: no lock entry`);
-  const sumsText = sumsFile ? await readFile(sumsFile, "utf8") : await (async () => {
-    const response = await fetch(`https://github.com/LibrePaper/${repo}/releases/download/${tag}/SHA256SUMS`);
-    if (!response.ok) throw new Error(`${repo} ${tag}: release has no SHA256SUMS (${response.status})`);
-    return response.text();
-  })();
+  const sumsText = sumsFile ? await readFile(sumsFile, "utf8") : (await downloadBytes(
+    `https://github.com/LibrePaper/${repo}/releases/download/${tag}/SHA256SUMS`,
+    `${repo} ${tag} SHA256SUMS`,
+  )).toString("utf8");
   const sums = parseSums(sumsText);
   const updated = text.replace(new RegExp(`^(\\s*)(?!latex\\s)(\\S+)(\\s+${repo}\\s+)\\S+(\\s+)([a-f0-9]{64})(.*)$`, "gm"), (_, indent, module, middle, gap, oldSha, rest) => {
     const sha = sums.get(module);
@@ -130,9 +128,7 @@ async function updateLoroPin(root, commit) {
   const digests = new Map();
   for (const file of files) {
     const url = `https://raw.githubusercontent.com/${LORO_REPO}/${commit}/${PINNED_FILES.get(file).source}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${file}: ${url} -> ${response.status} ${response.statusText}`);
-    digests.set(file, digest(Buffer.from(await response.arrayBuffer())));
+    digests.set(file, digest(await downloadBytes(url, file)));
   }
   const row = /^(\s*)(\S+)(\s+)(\S+)(\s+)(\S+)(\s+)([a-f0-9]{64})(.*)$/;
   const updated = text.split(/\r?\n/).map((line) => {
