@@ -460,7 +460,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   }
   const capturedSettings = configuration && Object.prototype.hasOwnProperty.call(configuration, "settings")
     ? configuration.settings : tree.settings;
-  // Markdown and Quarto reach a PDF through Pandoc and Typst: Pandoc writes
+  // Markdown and Quarto reach a PDF through Weavon and Typst: Weavon writes
   // a Typst source beside the document and the Typst renderer compiles it.
   // Quarto's own diagnostics describe the HTML path and are not mapped here.
   if ((format === "markdown" || format === "quarto") && buildPreferences?.output === "pdf") {
@@ -473,7 +473,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
     signal?.throwIfAborted();
     const typstSource = await typstTree(pandocInput, { from: "markdown", steps });
     signal?.throwIfAborted();
-    // Pandoc's warnings go on the user's document; so do Typst errors that
+    // Weavon's warnings go on the user's document; so do Typst errors that
     // name the generated file, which the user never wrote.
     const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings, steps);
     const generated = generatedDiagnostics(rendered?.diagnostics || [], { generated: typstSource.main, source: tree.main });

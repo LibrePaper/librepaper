@@ -36,10 +36,10 @@ function zipEntry(bytes, name) {
 }
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
-const names = ["markdown", "citations", "typst", "pandoc"];
+const names = ["markdown", "citations", "typst", "weavon"];
 const files = Object.fromEntries(names.map((name) => [name, join(root, "web/wasm", name + ".wasm")]));
 const missing = names.filter((name) => !existsSync(files[name]));
-if (missing.includes("pandoc") || missing.includes("typst")) {
+if (missing.includes("weavon") || missing.includes("typst")) {
   console.log(`exports-browser: no ${missing.join(", ")} module in web/wasm; skipping (fetch the wasm modules first)`);
   process.exit(0);
 }
@@ -58,7 +58,7 @@ for (const name of names) {
 const imports = (path) => JSON.stringify(join(root, path));
 writeFileSync(entry, [
   "import * as renderers from " + imports("web/src/lib/renderers.js") + ";",
-  "import { pandoc } from " + imports("web/src/lib/pandoc/client.js") + ";",
+  "import { convert } from " + imports("web/src/lib/pandoc/client.js") + ";",
   "import { exportFile, exportAvailability } from " + imports("web/src/lib/reader/exports.js") + ";",
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(urls)};`,
   `const base64 = (bytes) => { let text = ""; for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(text); };
@@ -68,7 +68,7 @@ writeFileSync(entry, [
     const started = performance.now();
     try {
       const tree = { main: spec.main, texts: spec.texts, assets: Object.fromEntries(Object.entries(spec.assets || {}).map(([path, data]) => [path, Uint8Array.from(atob(data), (c) => c.charCodeAt(0))])), urls: {} };
-      const { blob, name } = await exportFile({ target: spec.target, format: spec.format, tree, title: "T", slug: "t", preview: null, previewCurrent: false, render: renderers.render, run: pandoc });
+      const { blob, name } = await exportFile({ target: spec.target, format: spec.format, tree, title: "T", slug: "t", preview: null, previewCurrent: false, render: renderers.render, run: convert });
       const bytes = new Uint8Array(await blob.arrayBuffer());
       return {
         type: blob.type, size: bytes.length, name, ms: performance.now() - started,
@@ -111,7 +111,7 @@ try {
   await send("Page.navigate", { url: "http://127.0.0.1:" + httpPort + "/" });
   for (let attempt = 0; attempt < 100 && !(await evaluate("typeof exportReady === 'function' && exportReady()")); attempt++) await wait(50);
 
-  // The first Pandoc call compiles the 61 MB module, so each case gets two minutes.
+  // The first conversion compiles the module, so each case gets two minutes.
   const run = async (name, spec) => {
     let timer;
     try {
@@ -142,7 +142,7 @@ try {
   assert.equal(docx.name, "t.docx", "Markdown DOCX has the wrong file name");
   assert.ok(zipEntry(zip, "word/document.xml").includes("<m:oMath"), "Markdown DOCX lost the math: word/document.xml has no <m:oMath");
   console.log("exports-browser: Markdown DOCX math survives ok");
-  console.log(`exports-browser: timing: first Pandoc conversion ${Math.round(pdf.ms)} ms (PDF route), second ${Math.round(docx.ms)} ms (DOCX route)`);
+  console.log(`exports-browser: timing: first conversion ${Math.round(pdf.ms)} ms (PDF route), second ${Math.round(docx.ms)} ms (DOCX route)`);
 
   const html = await run("Markdown to HTML", { ...paper, target: "html" });
   assert.ok(html.text.includes("Analytical Engine"), "Markdown HTML lacks the heading text");

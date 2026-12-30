@@ -56,7 +56,6 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
-    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-html": "^6.4.12",

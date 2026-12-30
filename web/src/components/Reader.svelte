@@ -96,7 +96,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   import { archive, docxFile, entryDownload, projectFiles, saveBlob } from "../lib/reader/downloads.js";
   import { commentsMarkdown, loadAllComments } from "../lib/reader/comments-export.js";
   import { exportAvailability, exportFile, unrunCells } from "../lib/reader/exports.js";
-  import { pandoc } from "../lib/pandoc/client.js";
+  import { convert } from "../lib/pandoc/client.js";
   import Preview from "./Preview.svelte";
   import PanelBoundary from "./PanelBoundary.svelte";
   import { report, warn } from "../lib/crash.js";
@@ -3311,7 +3311,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
             && (["quarto", "typst"].includes(format) ? runs.directory === exportRunDirectory && runs.dir.usable : previewer.localExecution)
           ),
         }),
-        run: pandoc,
+        run: convert,
         local,
       });
       saveBlob(file.blob, file.name);
