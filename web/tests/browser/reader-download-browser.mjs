@@ -1,6 +1,6 @@
 // File > Download in the real Reader, for a Markdown project: the submenu lists
 // the four downloads, HTML, DOCX and PDF each save a file made in the browser
-// through Pandoc and Typst, and View > PDF previews without a "PDF needs" card.
+// through Weavon and Typst, and View > PDF previews without a "PDF needs" card.
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -16,10 +16,10 @@ import { contentType, loroAlias } from "../helpers/loro.mjs";
 import { KATEX_DEFINE, serveKatex } from "../helpers/katex.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
-const names = ["markdown", "citations", "typst", "pandoc"];
+const names = ["markdown", "citations", "typst", "weavon"];
 const files = Object.fromEntries(names.map((name) => [name, join(root, "web/wasm", name + ".wasm")]));
 const missing = names.filter((name) => !existsSync(files[name]));
-if (missing.includes("pandoc") || missing.includes("typst")) {
+if (missing.includes("weavon") || missing.includes("typst")) {
   console.log(`reader-download-browser: no ${missing.join(", ")} module in web/wasm; skipping (fetch the wasm modules first)`);
   process.exit(0);
 }
@@ -207,7 +207,7 @@ try {
   assert.ok(html.text.includes("Download check"), "the HTML holds the heading");
   console.log("reader-download: HTML saved");
 
-  // 4. DOCX, the first Pandoc load.
+  // 4. DOCX, the first conversion load.
   await closeMenus(); await pause(300);
   await openDownload();
   await choose("Download DOCX");

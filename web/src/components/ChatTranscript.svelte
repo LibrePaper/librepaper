@@ -81,15 +81,15 @@
     {/if}
     {#if loadError}<p class="panel-muted" role="alert">{loadError}</p>{/if}
     {#each rows as { message, key, starts, name, date, time, stamp } (`${message.role || "chat"}:${message.id}`)}
-      {@const results = message.context?.results}
-      {@const refusedCount = results?.refused || 0}
-      {@const unresolvedCount = results?.unresolved || 0}
-      {@const confirmed = results?.confirmed || []}
-      {@const confirmedOmitted = results?.confirmed_omitted || 0}
+      {const results = $derived(message.context?.results)}
+      {const refusedCount = $derived(results?.refused || 0)}
+      {const unresolvedCount = $derived(results?.unresolved || 0)}
+      {const confirmed = $derived(results?.confirmed || [])}
+      {const confirmedOmitted = $derived(results?.confirmed_omitted || 0)}
       {#if date}
         <div class="chat-date" role="separator"><span>{date}</span></div>
       {/if}
-      <article class="chat-message" class:starts data-id={message.id}>
+      <article class={["chat-message", { starts }]} data-id={message.id}>
         <span class="chat-gutter">
           {#if starts}
             <Avatar {name} {key} size={7} icon={message.role === "agent" ? "bot" : ""} />

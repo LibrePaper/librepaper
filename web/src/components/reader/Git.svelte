@@ -49,7 +49,7 @@
   </label>
 {/snippet}
 
-<section class="panel git-panel" class:panel-tabbed={chosen} aria-label={m.gitweb_tab_sync()}>
+<section class={["panel git-panel", { "panel-tabbed": chosen }]} aria-label={m.gitweb_tab_sync()}>
   {#if chosen}
     <PanelTabs id="git" label={m.gitweb_tab_sync()} value={tab} onchange={(value) => tab = value}
                tabs={[{ id: "sync", label: m.gitweb_tab_sync() }, { id: "history", label: m.common_history() }, { id: "ignore", label: m.syncignore_tab() }]}>

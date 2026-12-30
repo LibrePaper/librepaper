@@ -69,8 +69,8 @@
 <SyncProgress {progress} {onCancel} {onRetry} />
 
 {#if confirming}
-  {@const { rows: moving, deletions } = selected[confirming]}
-  {@const pull = confirming === "toProject"}
+  {const { rows: moving, deletions } = $derived(selected[confirming])}
+  {const pull = $derived(confirming === "toProject")}
   <SyncDeletions title={pull ? m.dropbox_delete_here({ count: deletions.length }) : labels.deleteThere({ count: deletions.length })}
     label={pull ? m.sync_pull_count({ count: moving.length }) : labels.push({ count: moving.length })}
     paths={deletions} onclose={() => confirming = ""} onconfirm={() => applyTransfer(confirming)} />

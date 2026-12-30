@@ -11,14 +11,10 @@
   // positioning is handed back to it here. A menu opened from the Panels trigger
   // keeps hanging from that trigger, and a menu with no positioning of its own
   // repositions from its trigger as before.
-  function positionMenu(_element, parameter) {
-    let frame;
-    function position({ api, positioning }) {
-      cancelAnimationFrame(frame);
-      if (api.open) frame = requestAnimationFrame(() => api.reposition(positioning));
-    }
-    position(parameter);
-    return { update: position, destroy: () => cancelAnimationFrame(frame) };
+  function positionMenu({ api, positioning }) {
+    if (!api.open) return;
+    const frame = requestAnimationFrame(() => api.reposition(positioning));
+    return () => cancelAnimationFrame(frame);
   }
 </script>
 
@@ -27,7 +23,7 @@
     <Portal>
       <Menu.Positioner>
         {#snippet element(attributes)}
-          <div {...attributes} style:transform="translate3d(var(--x, -100vw), var(--y, -100vh), 0)" use:positionMenu={{ api: menu(), positioning }}>
+          <div {...attributes} style:transform="translate3d(var(--x, -100vw), var(--y, -100vh), 0)" {@attach () => positionMenu({ api: menu(), positioning })}>
             <!-- Author the content element here rather than passing `class` to
                  Menu.Content: a class arriving as a prop carries no scope hash,
                  so the rule below would have to be global to paint at all. -->

@@ -33,7 +33,7 @@
 </script>
 
 {#snippet exportItem(value, label, target)}
-  {@const state = exportable[target]}
+  {const state = $derived(exportable[target])}
   <Menu.Item value={value} class="menuitem" disabled={!state.ok}>
     <span class="menuitem-label">{label}</span>
     {#if !state.ok && state.reason}<span class="export-reason">{state.reason}</span>{/if}
@@ -137,12 +137,12 @@
 {/snippet}
 
 {#snippet previewItems()}
-  {@const selectedFormat = outputs.displayedFormat === "latex" ? outputs.latexOutput : outputs.displayedFormat === "typst" ? outputs.typstOutput : ["markdown", "quarto"].includes(outputs.displayedFormat) ? outputs.markdownOutput : "html"}
-  {@const selectableFormat = ["latex", "typst", "markdown", "quarto"].includes(outputs.displayedFormat)}
+  {const selectedFormat = $derived(outputs.displayedFormat === "latex" ? outputs.latexOutput : outputs.displayedFormat === "typst" ? outputs.typstOutput : ["markdown", "quarto"].includes(outputs.displayedFormat) ? outputs.markdownOutput : "html")}
+  {const selectableFormat = $derived(["latex", "typst", "markdown", "quarto"].includes(outputs.displayedFormat))}
   <Menu.Item value="format-html" class="menuitem" disabled={!selectableFormat}>
     <span class="menuitem-check">{selectedFormat === "html" ? "✓" : ""}</span>HTML
   </Menu.Item>
-  {@const pdfBlocked = outputs.pdfOffered === false}
+  {const pdfBlocked = $derived(outputs.pdfOffered === false)}
   <Menu.Item value="format-pdf" class="menuitem" disabled={!selectableFormat || pdfBlocked}
     data-tip-place={pdfBlocked ? "right" : undefined} data-tip={pdfBlocked ? m.menus_quarto_pdf_desktop() : undefined}>
     <span class="menuitem-check">{selectedFormat === "pdf" ? "✓" : ""}</span>PDF

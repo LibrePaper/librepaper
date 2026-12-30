@@ -56,15 +56,12 @@
     window.visualViewport?.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("scroll", measure);
     measure();
-    return {
-      update: measure,
-      destroy() {
-        cancelAnimationFrame(frame);
-        observer.disconnect();
-        window.removeEventListener("resize", measure);
-        window.visualViewport?.removeEventListener("resize", measure);
-        window.visualViewport?.removeEventListener("scroll", measure);
-      },
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
     };
   }
 </script>
@@ -92,9 +89,9 @@
     <span class="compact-label" aria-hidden="true">{m.compactpanelmenu_menu()}</span>
   </Menu.Trigger>
   <ExplorerMenu>
-    <div class="compact-panels-items" use:sizeMenu>
+    <div class="compact-panels-items" {@attach sizeMenu}>
       {#each tabs as tab (tab.id)}
-        {@const selected = open && panel === tab.id}
+        {const selected = $derived(open && panel === tab.id)}
         <Menu.Item
           value={tab.id}
           class="menuitem compact-panel-item"
@@ -158,7 +155,7 @@
         {/snippet}
       </Menu.Item>
       {#if me.name}
-        {@const shown = me.provider === "github" ? `@${me.name}` : me.name}
+        {const shown = $derived(me.provider === "github" ? `@${me.name}` : me.name)}
         <div class="compact-panels-divider" role="separator"></div>
         <div class="compact-account-who" aria-hidden="true">{shown}</div>
         <Menu.Item value="signout" class="menuitem workspace-action" data-workspace-action="signout">

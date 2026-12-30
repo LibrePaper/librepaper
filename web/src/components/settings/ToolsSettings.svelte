@@ -114,7 +114,7 @@
             </tr>
           {/each}
           {#each sessions as session (session.id)}
-            {@const sessionStatus = session.status || session.state || "active"}
+            {const sessionStatus = $derived(session.status || session.state || "active")}
             <tr>
               <th scope="row">{session.name || session.agent || session.id || m.toolssettings_agent_session()}</th>
               <td>{elapsed(session)}</td>

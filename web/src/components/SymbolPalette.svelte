@@ -337,9 +337,9 @@
   <div class="body">
     <nav class="categories" aria-label={m.symbolpalette_categories_label()}>
       {#each PICKER_CATEGORIES as category (category.id)}
-        <button type="button" class="category" class:current={!searching && tab === category.id}
+        <button type="button" class={["category", { current: !searching && tab === category.id }]}
           aria-current={tab === category.id ? "true" : undefined} onclick={() => chooseTab(category.id)}>
-          <span class="category-icon" class:text-emoji={category.id === "emoji"} aria-hidden="true">
+          <span class={["category-icon", { "text-emoji": category.id === "emoji" }]} aria-hidden="true">
             {#if category.id === "recent"}<Icon name="history" size={14} />
             {:else if category.id === "favorites"}<Icon name="star" size={14} />
             {:else}{GLYPHS[category.id]}{/if}

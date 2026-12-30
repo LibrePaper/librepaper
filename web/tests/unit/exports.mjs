@@ -9,7 +9,7 @@ const all = (...formats) => (format) => formats.includes(format);
 
 // Availability: every format against every target.
 {
-  const rich = { pandoc: true, compiler: all("latex", "typst", "markdown", "quarto") };
+  const rich = { converter: true, compiler: all("latex", "typst", "markdown", "quarto") };
   for (const format of ["latex", "typst", "markdown", "quarto", "html"]) {
     for (const target of EXPORT_TARGETS) {
       assert.deepEqual(exportAvailability(format, target, rich), { ok: true }, `${format} to ${target}`);
@@ -18,43 +18,43 @@ const all = (...formats) => (format) => formats.includes(format);
   for (const format of ["text", ""]) {
     for (const target of EXPORT_TARGETS) assert.equal(exportAvailability(format, target, rich).ok, false);
   }
-  const noPandoc = { pandoc: false, compiler: all("latex", "typst", "markdown", "quarto") };
-  assert.equal(exportAvailability("latex", "pdf", noPandoc).ok, true);
-  assert.equal(exportAvailability("latex", "docx", noPandoc).ok, false);
-  assert.equal(exportAvailability("typst", "html", noPandoc).ok, true);
-  assert.equal(exportAvailability("typst", "docx", noPandoc).ok, false);
-  assert.equal(exportAvailability("markdown", "html", noPandoc).ok, true);
-  assert.equal(exportAvailability("markdown", "pdf", noPandoc).ok, false);
-  assert.equal(exportAvailability("html", "html", noPandoc).ok, true);
-  assert.equal(exportAvailability("html", "pdf", noPandoc).ok, false);
-  assert.equal(exportAvailability("html", "docx", noPandoc).ok, false);
-  const noLatex = { pandoc: true, compiler: all("typst", "markdown", "quarto") };
+  const noConverter = { converter: false, compiler: all("latex", "typst", "markdown", "quarto") };
+  assert.equal(exportAvailability("latex", "pdf", noConverter).ok, true);
+  assert.equal(exportAvailability("latex", "docx", noConverter).ok, false);
+  assert.equal(exportAvailability("typst", "html", noConverter).ok, true);
+  assert.equal(exportAvailability("typst", "docx", noConverter).ok, false);
+  assert.equal(exportAvailability("markdown", "html", noConverter).ok, true);
+  assert.equal(exportAvailability("markdown", "pdf", noConverter).ok, false);
+  assert.equal(exportAvailability("html", "html", noConverter).ok, true);
+  assert.equal(exportAvailability("html", "pdf", noConverter).ok, false);
+  assert.equal(exportAvailability("html", "docx", noConverter).ok, false);
+  const noLatex = { converter: true, compiler: all("typst", "markdown", "quarto") };
   for (const target of EXPORT_TARGETS) assert.equal(exportAvailability("latex", target, noLatex).ok, false);
   assert.equal(exportAvailability("typst", "pdf", noLatex).ok, true);
   // Markdown to PDF needs the Typst renderer, not the Markdown one.
-  const onlyMarkdown = { pandoc: true, compiler: all("markdown") };
+  const onlyMarkdown = { converter: true, compiler: all("markdown") };
   assert.equal(exportAvailability("markdown", "pdf", onlyMarkdown).ok, false);
   assert.equal(exportAvailability("markdown", "docx", onlyMarkdown).ok, true);
-  const reason = exportAvailability("typst", "pdf", { pandoc: true, compiler: all() }).reason;
+  const reason = exportAvailability("typst", "pdf", { converter: true, compiler: all() }).reason;
   assert.equal(typeof reason, "string");
   assert.equal(exportAvailability("latex", "rtf", rich).ok, false);
 }
 
 // Org renders to HTML; its Word file goes through Pandoc. Its PDF goes through Pandoc and LaTeX, or Pandoc and Typst without a LaTeX compiler.
 {
-  const org = { pandoc: true, compiler: all("org", "latex") };
+  const org = { converter: true, compiler: all("org", "latex") };
   for (const target of EXPORT_TARGETS) assert.deepEqual(exportAvailability("org", target, org), { ok: true }, `org to ${target}`);
-  assert.deepEqual(exportAvailability("org", "pdf", { pandoc: true, compiler: all("org", "typst") }), { ok: true }, "org PDF through Typst");
-  assert.equal(exportAvailability("org", "pdf", { pandoc: true, compiler: all("org") }).ok, false, "no LaTeX and no Typst, no Org PDF");
-  assert.equal(exportAvailability("org", "pdf", { pandoc: false, compiler: all("org", "latex", "typst") }).ok, false, "no Pandoc, no Org PDF");
-  assert.equal(exportAvailability("org", "docx", { pandoc: false, compiler: all("org") }).ok, false);
-  assert.equal(exportAvailability("org", "html", { pandoc: true, compiler: all("latex", "typst") }).ok, false, "the HTML page needs the Org renderer");
+  assert.deepEqual(exportAvailability("org", "pdf", { converter: true, compiler: all("org", "typst") }), { ok: true }, "org PDF through Typst");
+  assert.equal(exportAvailability("org", "pdf", { converter: true, compiler: all("org") }).ok, false, "no LaTeX and no Typst, no Org PDF");
+  assert.equal(exportAvailability("org", "pdf", { converter: false, compiler: all("org", "latex", "typst") }).ok, false, "no converter, no Org PDF");
+  assert.equal(exportAvailability("org", "docx", { converter: false, compiler: all("org") }).ok, false);
+  assert.equal(exportAvailability("org", "html", { converter: true, compiler: all("latex", "typst") }).ok, false, "the HTML page needs the Org renderer");
 }
 
 // A format that renders on this computer offers the files its command makes, whatever this browser can render.
 {
-  // A deployment with no browser LaTeX, and Pandoc.
-  const noLatex = { pandoc: true, compiler: all("typst", "markdown", "quarto") };
+  // A deployment with no browser LaTeX, and the converter.
+  const noLatex = { converter: true, compiler: all("typst", "markdown", "quarto") };
   assert.equal(exportAvailability("latex", "pdf", noLatex).ok, false, "no browser LaTeX and no local build");
   assert.deepEqual(exportAvailability("latex", "pdf", { ...noLatex, local: true }), { ok: true }, "the local command makes the PDF");
   // Run code off, or the format set to the browser, is the browser rule as it was.
@@ -62,16 +62,16 @@ const all = (...formats) => (format) => formats.includes(format);
   // The LaTeX command makes a PDF only, so the HTML page and the Word file follow the browser rule.
   assert.equal(exportAvailability("latex", "html", { ...noLatex, local: true }).ok, false);
   assert.equal(exportAvailability("latex", "docx", { ...noLatex, local: true }).ok, false);
-  const withLatex = { pandoc: true, compiler: all("latex", "typst", "markdown", "quarto") };
+  const withLatex = { converter: true, compiler: all("latex", "typst", "markdown", "quarto") };
   assert.equal(exportAvailability("latex", "html", { ...withLatex, local: true }).ok, true);
   assert.equal(exportAvailability("latex", "docx", { ...withLatex, local: true }).ok, true);
-  assert.equal(exportAvailability("latex", "docx", { pandoc: false, compiler: all("latex"), local: true }).ok, false, "a Word file needs Pandoc when the command does not make it");
+  assert.equal(exportAvailability("latex", "docx", { converter: false, compiler: all("latex"), local: true }).ok, false, "a Word file needs the converter when the command does not make it");
   // The Typst commands (Calepin) make a PDF and an HTML page; the Word file follows the browser rule.
-  assert.equal(exportAvailability("typst", "pdf", { pandoc: true, compiler: all("latex"), local: true }).ok, true);
-  assert.equal(exportAvailability("typst", "html", { pandoc: true, compiler: all("latex"), local: true }).ok, true);
-  assert.equal(exportAvailability("typst", "docx", { pandoc: true, compiler: all("latex"), local: true }).ok, false);
+  assert.equal(exportAvailability("typst", "pdf", { converter: true, compiler: all("latex"), local: true }).ok, true);
+  assert.equal(exportAvailability("typst", "html", { converter: true, compiler: all("latex"), local: true }).ok, true);
+  assert.equal(exportAvailability("typst", "docx", { converter: true, compiler: all("latex"), local: true }).ok, false);
   // Quarto has no browser engine on a deployment without one, and its commands make every output.
-  const bare = { pandoc: false, compiler: all() };
+  const bare = { converter: false, compiler: all() };
   for (const target of EXPORT_TARGETS) {
     assert.equal(exportAvailability("quarto", target, bare).ok, false, `quarto to ${target} in the browser`);
     assert.deepEqual(exportAvailability("quarto", target, { ...bare, local: true }), { ok: true }, `quarto to ${target} on this computer`);
@@ -337,4 +337,23 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   const sent = JSON.parse(calls[1].files["doc/main.pandoc.json"]);
   assert.deepEqual(sent.meta.title, { t: "MetaInlines", c: [{ t: "Str", c: "Probe" }] });
   assert.deepEqual(sent.blocks, [{ t: "Para", c: [{ t: "Str", c: "Body" }] }]);
+}
+
+// A Word file takes the images of an HTML page as files beside it, not as data URLs.
+{
+  const bytesOf = (base64) => Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const svg = btoa("<svg/>");
+  const html = `<p><img src="data:image/png;base64,${png}"><img src='data:image/png;base64,${png}'><img src="data:image/svg+xml;base64,${svg}"></p>`;
+  const tree = { main: "doc/main.html", texts: { "doc/main.html": html }, assets: {} };
+  const run = makeRun();
+  const file = await exportFile({ ...base, target: "docx", format: "html", tree, render: makeRender({}), run });
+  assert.match(file.blob.type, /wordprocessingml/);
+  const { options, files } = run.calls[0];
+  assert.deepEqual(options["resource-path"], ["doc"]);
+  assert.deepEqual(files["doc/librepaper-image-1.png"], bytesOf(png));
+  assert.deepEqual(files["doc/librepaper-image-2.svg"], bytesOf(svg));
+  assert.equal(files["doc/librepaper-image-3.png"], undefined);
+  assert.equal(files["doc/main.pandoc.html"], '<p><img src="librepaper-image-1.png"><img src=\'librepaper-image-1.png\'><img src="librepaper-image-2.svg"></p>');
+  assert.equal(files["doc/main.pandoc.html"].includes("data:"), false);
 }

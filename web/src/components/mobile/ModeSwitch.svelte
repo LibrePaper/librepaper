@@ -16,9 +16,9 @@
 
 <!-- The slot is the grid that collapses, as the tool band's is; the clip is the
      grid item that shrinks, and the row inside keeps its own height. -->
-<div class="mobile-mode-slot" class:collapsed>
+<div class={["mobile-mode-slot", { collapsed }]}>
 <div class="mobile-mode-clip">
-<div class="mobile-mode-switch" class:collapsed>
+<div class={["mobile-mode-switch", { collapsed }]}>
   <Tabs
     class="mobile-mode-tabs"
     value={mode}

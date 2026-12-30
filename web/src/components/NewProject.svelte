@@ -576,7 +576,7 @@
       <tbody>
         {#each shown as template (template.id)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -- the radio in the row is the keyboard path; the row is the larger target -->
-          <tr data-template={template.id} class:selected={selectedId === template.id} onclick={() => (selectedId = template.id)}>
+          <tr data-template={template.id} class={{ selected: selectedId === template.id }} onclick={() => (selectedId = template.id)}>
             <td class="col-pick">
               <input type="radio" name="template" value={template.id} aria-label={m.newproject_choose_template({ name: template.name })}
                      checked={selectedId === template.id} onchange={() => (selectedId = template.id)} />

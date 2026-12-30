@@ -33,13 +33,13 @@ A web build compiles nothing. The Visual compilers are release files, pinned in
 `assets.lock` like the other renderers. Preview and Visual use one compiler file
 per format. Quarto is patched in `wasm-upstream`. The LaTeXML files for HTML
 preview and Visual come from their own small release of `wasm-latex`, apart from
-the big LaTeX release. The glue files, `quarto.js` and `latexml-glue.json`, are
+the big LaTeX release. The glue files, `quarto.js`, `weavon.js` and `latexml-glue.json`, are
 JavaScript and CSS that the app serves itself; the web build reads them from
 `web/glue/`. Building those release files from source is covered in the
 [compiler Visual build notes](../../web/tools/compiler-visual/README.md) and the
 [Q2 build notes](../../web/tools/q2/README.md).
 
-The browser modules are not embedded. `node tools/assets/pins.mjs fetch` fetches them into `web/wasm/`, which is ignored. They are `markdown`, `org`, `bibliography`, `citations`, `typst`, `typst-syntax`, `pandoc`, `harper`, `page`, `quarto` and `latexml`. The editor fonts come from the `editor-fonts` repository into `web/fonts/`. The CodeMirror binding comes from a pinned fork into `web/vendor/loro-codemirror/` (see its rows in `assets.lock`). `tools/assets/mirror publish` uploads the modules to `wasm/<sha256>/<module>` and the fonts to `fonts/<sha256>/<font>.woff2` in the asset mirror. The LaTeX release is at `latex/<sha256>/`, pinned by the same lock. The server gives browsers these URLs from `[assets].mirror` in its TOML, or from the built-in mirror when that is omitted. See [asset mirrors](https://github.com/LibrePaper/librepaper/blob/main/docs/dev/asset-mirrors.md).
+The browser modules are not embedded. `node tools/assets/pins.mjs fetch` fetches them into `web/wasm/`, which is ignored. They are `markdown`, `org`, `bibliography`, `citations`, `typst`, `typst-syntax`, `weavon`, `harper`, `page`, `quarto` and `latexml`. The editor fonts come from the `editor-fonts` repository into `web/fonts/`. The CodeMirror binding comes from a pinned fork into `web/vendor/loro-codemirror/` (see its rows in `assets.lock`). `tools/assets/mirror publish` uploads the modules to `wasm/<sha256>/<module>` and the fonts to `fonts/<sha256>/<font>.woff2` in the asset mirror. The LaTeX release is at `latex/<sha256>/`, pinned by the same lock. The server gives browsers these URLs from `[assets].mirror` in its TOML, or from the built-in mirror when that is omitted. See [asset mirrors](https://github.com/LibrePaper/librepaper/blob/main/docs/dev/asset-mirrors.md).
 
 ### Demo deployment
 

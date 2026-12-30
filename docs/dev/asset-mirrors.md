@@ -34,6 +34,8 @@ carry the Visual functions too, and their normal output is unchanged.
 - The LaTeXML files for HTML preview and Visual are `latexml.wasm` and `latexml-glue.json`. They come
   from their own small release of `wasm-latex`, tagged `latexml-YYYY.MM.DD`, apart from the big LaTeX
   release at `latex/<sha256>/`.
+- The document converter is `weavon.wasm`, with its loader `weavon.js` from the same release. The loader
+  is glue too, although it has nothing to do with Visual.
 
 Modules are published as `wasm/<sha256>/<name>.wasm` and the page map names them without `.wasm`,
 as `quarto` and `latexml`.

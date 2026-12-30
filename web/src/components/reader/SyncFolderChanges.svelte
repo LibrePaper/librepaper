@@ -52,7 +52,7 @@
       <div class="conflict-bulk"><strong>{m.sync_all()}</strong>{#each sides as side (side)}<label class="radio-cell"><input type="radio" name={`${labels.id}-conflict-all`} value={side} checked={bulkSide(side)} disabled={disabled || !eligible(side).length} onchange={() => onChoose(side)} /><span class="sr-only">{side === "local" ? m.dropbox_local_side() : side === "remote" ? remoteName : m.common_skip()}</span></label>{/each}</div>
       <ul class="conflict-list">
         {#each conflictsOpen ? conflicts : conflicts.slice(0, limit) as row (row.path)}
-          <li class:failed={failedPath === row.path}>
+          <li class={{ failed: failedPath === row.path }}>
             <button class="conflict-file" type="button" data-tip={m.gitlist_open_changes({ path: row.path })} aria-label={m.gitlist_open_changes({ path: row.path })} onclick={() => onDiff?.(row)} disabled={disabled || !onDiff}>
               <span>{row.path}</span><Icon name="diff" size={14} />
             </button>
@@ -70,7 +70,7 @@
   {/if}
 
   {#each [true, false] as pull}
-    {@const files = pull ? incomingFiles : outgoingFiles}
+    {const files = $derived(pull ? incomingFiles : outgoingFiles)}
     {#if pull ? incoming.length : outgoing.length}
       <section class="change-section">
         {#if files.length}

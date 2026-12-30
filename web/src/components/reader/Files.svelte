@@ -318,7 +318,7 @@
   }
 </script>
 
-<div class="panel filelist explorer" class:explorer-drop={hover === ""} role="region" aria-label={m.files_manager_label()}
+<div class={["panel filelist explorer", { "explorer-drop": hover === "" }]} role="region" aria-label={m.files_manager_label()}
   onpointerdown={(event) => { if (!(event.target instanceof Element) || !event.target.closest('[role="treeitem"], button, input, select, header')) selected = []; }}
   ondragover={(event) => dragOver(event, "")} ondrop={(event) => drop(event, "")} ondragleave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) dragEnd(); }}>
   <PanelHeader title={m.common_files()}>
@@ -354,7 +354,7 @@
       <div class="space-y-1">
         <label for="new-project-entry">{editing.type === "folder" ? m.files_new_folder_in({ parent: editing.parent }) : m.files_new_file_in({ parent: editing.parent })}</label>
         <div class="flex items-center gap-1">
-          <input id="new-project-entry" class="name" aria-label={editing.type === "folder" ? m.files_new_folder_name() : m.files_new_file_name()} bind:value={draft} use:focusName onkeydown={namingKey} />
+          <input id="new-project-entry" class="name" aria-label={editing.type === "folder" ? m.files_new_folder_name() : m.files_new_file_name()} bind:value={draft} {@attach focusName} onkeydown={namingKey} />
           <IconButton icon="check" label={editing.type === "folder" ? m.files_create_folder() : m.files_create_file()} onclick={commit} />
           <IconButton icon="x" label={m.common_cancel()} onclick={endNaming} />
         </div>
@@ -394,7 +394,7 @@
   {/if}
   <Icon name={node.kind === "folder" ? "folder" : node.kind === "asset" ? "image" : "file-text"} />
   {#if editing?.type === "rename" && editing.entry.path === node.path}
-    <input class="name" aria-label={m.files_rename_path({ path: node.path })} bind:value={draft} use:focusName onkeydown={namingKey} onclick={(event) => event.stopPropagation()} />
+    <input class="name" aria-label={m.files_rename_path({ path: node.path })} bind:value={draft} {@attach focusName} onkeydown={namingKey} onclick={(event) => event.stopPropagation()} />
     <span onclick={(event) => event.stopPropagation()} role="presentation"><IconButton icon="check" label={m.files_save_name()} onclick={commit} /><IconButton icon="x" label={m.files_cancel_rename()} onclick={endNaming} /></span>
   {:else if node.kind === "folder"}
     <TreeView.BranchText class="explorer-name">{node.name}</TreeView.BranchText>

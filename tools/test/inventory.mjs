@@ -6,11 +6,11 @@ import { pathToFileURL } from "node:url";
 
 const integration = {
   local: [
-    "bibliography-wasm.mjs", "build-local.mjs", "calepin-draft.mjs",
+    "bibliography-wasm.mjs", "build-local.mjs", "calepin-draft.mjs", "converter-wasm.mjs",
     "history-source.mjs", "insert-latex-render.mjs", "insert-markdown-render.mjs",
     "insert-quarto-render.mjs", "insert-typst-render.mjs", "latex-controller.mjs",
     "latex-html.mjs", "latex-local.mjs", "latex-resources.mjs",
-    "needs.mjs", "org-render.mjs", "pandoc-wasm.mjs", "renderer-wasm.mjs",
+    "needs.mjs", "org-render.mjs", "renderer-wasm.mjs",
     "renderer-worker.mjs", "renderers-local-build.mjs", "symbols-typst.mjs",
     "sync.js", "templates-render.mjs", "texyon-routing.mjs",
     "typst-embedded-fonts.mjs", "typst-pdf.mjs",

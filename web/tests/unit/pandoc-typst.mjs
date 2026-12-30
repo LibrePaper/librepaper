@@ -52,6 +52,19 @@ const last = () => calls.at(-1);
   assert.equal(out.texts["a/main.pandoc.typ"], "mine");
 }
 
+// Weavon's WebAssembly build titles the abstract in English, so a French or other paper gets its own heading.
+{
+  const title = async (front) => {
+    await typstTree({ main: "main.md", texts: { "main.md": `---\n${front}\n---\n\nBody\n` }, assets: {} }, { from: "markdown", run });
+    return last().options.variables["abstract-title"];
+  };
+  assert.equal(await title("lang: fr\nabstract: Un résumé."), "Résumé");
+  assert.equal(await title("lang: fr-CA\nabstract: Un résumé."), "Résumé");
+  assert.equal(await title("lang: fr\nabstract: Un résumé.\nabstract-title: Synthèse"), undefined, "the author's own title is left to the document");
+  assert.equal(await title("lang: en\nabstract: An abstract."), undefined);
+  assert.equal(await title("lang: fr\ntitle: Sans résumé"), undefined);
+}
+
 // The style comes from `csl` before `bibliography-style`.
 {
   const style = async (front) => {
@@ -152,4 +165,44 @@ const last = () => calls.at(-1);
   assert.equal(broken.list()[0].status, "failed");
   assert.equal(broken.list()[0].reason, "boom");
   broken.finish();
+}
+
+// Before Pandoc's module has started, an engine step says it is loading. The
+// conversion step begins when the start arrives, and the engine step ends.
+{
+  const steps = startBuild("pdf");
+  let start = null;
+  const waiting = (options, files, { onstart }) => new Promise((resolve) => {
+    start = () => {
+      onstart();
+      resolve({ output: new TextEncoder().encode("#set page()\n"), warnings: [], stderr: "" });
+    };
+  });
+  const pending = typstTree({ main: "a.md", texts: { "a.md": "hi" }, assets: {} }, { from: "markdown", run: waiting, steps, loaded: () => false });
+  const [engine] = steps.list();
+  assert.equal(engine.kind, "engine");
+  assert.equal(engine.status, "running");
+  assert.equal(engine.label, m.wait_stage_loading_engine({ engine: "Weavon" }));
+  start();
+  await pending;
+  const list = steps.list();
+  assert.equal(list.length, 2);
+  assert.equal(list[0].kind, "engine");
+  assert.equal(list[0].status, "done");
+  assert.equal(list[1].kind, "pandoc");
+  assert.equal(list[1].status, "done");
+  steps.finish();
+}
+
+// A failure before the start leaves the engine step failed, and no conversion step runs.
+{
+  const steps = startBuild("pdf");
+  const failing = async () => { throw new Error("download failed"); };
+  await assert.rejects(typstTree({ main: "a.md", texts: { "a.md": "hi" }, assets: {} }, { from: "markdown", run: failing, steps, loaded: () => false }), { message: "download failed" });
+  const list = steps.list();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].kind, "engine");
+  assert.equal(list[0].status, "failed");
+  assert.equal(list[0].reason, "download failed");
+  steps.finish();
 }

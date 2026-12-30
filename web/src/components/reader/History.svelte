@@ -483,19 +483,18 @@
 
     <!-- The handler only moves focus between the buttons inside the list. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <ol class="hx-list" class:hx-selecting={selecting !== "normal"} bind:this={listEl} onkeydown={navigate}>
+    <ol class={["hx-list", { "hx-selecting": selecting !== "normal" }]} bind:this={listEl} onkeydown={navigate}>
       {#if mode === "all"}
         <!-- The live project's own row, always first. The newest saved version
              is an ordinary row below it. -->
-        <li class="hx-current hx-row" class:hx-here={!viewing}>
+        <li class={["hx-current hx-row", { "hx-here": !viewing }]}>
           {#if naming === "current"}
             {@render nameField(m.history_name_bookmark())}
           {:else}
             <button
               type="button"
-              class="hx-single"
+              class={["hx-single", { "lp-selected": !viewing }]}
               data-nav
-              class:lp-selected={!viewing}
               aria-current={!viewing ? "true" : undefined}
               aria-label={[m.history_latest_version(), currentTag].filter(Boolean).join(", ")}
               onclick={() => onview?.("")}
@@ -580,18 +579,17 @@
         {:else if authors}
           <ul class="hx-author-list">
             {#each authors.rows as row (row.key)}
-              {@const pressed = authorsOnly === row.key}
-              {@const named = pressed ? m.history_authors_show_all() : m.history_authors_isolate({ name: row.name })}
+              {const pressed = $derived(authorsOnly === row.key)}
+              {const named = $derived(pressed ? m.history_authors_show_all() : m.history_authors_isolate({ name: row.name }))}
               <li>
                 <button
                   type="button"
-                  class="hx-main hx-author"
-                  class:lp-selected={pressed}
+                  class={["hx-main hx-author", { "lp-selected": pressed }]}
                   aria-pressed={pressed}
                   data-tip-wait="long" data-tip={named}
                   onclick={() => onisolate?.(pressed ? null : row.key)}
                 >
-                  <span class="hx-swatch" class:hx-swatch-unknown={row.unknown}
+                  <span class={["hx-swatch", { "hx-swatch-unknown": row.unknown }]}
                         style:background={row.unknown ? undefined : row.colour} aria-hidden="true"></span>
                   <span class="hx-text">
                     <span class="hx-line1">{row.name}</span>
@@ -615,10 +613,10 @@
 <!-- A period: a day, the rest of a month, a month or a year. Its children are
      periods, or its events when it lists them directly. -->
 {#snippet periodNode(period, nested)}
-  {@const open = openNow(period.key)}
-  {@const label = periodTitle(period, today)}
-  {@const count = versionsText(period.count, period.partial)}
-  <li class="hx-period" class:hx-top={!nested} class:hx-nested={nested} data-period={period.key}>
+  {const open = $derived(openNow(period.key))}
+  {const label = $derived(periodTitle(period, today))}
+  {const count = $derived(versionsText(period.count, period.partial))}
+  <li class={["hx-period", { "hx-top": !nested, "hx-nested": nested }]} data-period={period.key}>
     <button
       type="button"
       class="hx-heading"
@@ -653,11 +651,11 @@
 <!-- An event. One point is one selectable row. More than one is a session: a
      row that only opens and closes its versions. -->
 {#snippet eventNode(event)}
-  {@const multi = event.points.length > 1}
-  {@const expanded = eventOpen(event.key)}
-  {@const holds = event.points.some((point) => hereAt(point.sha))}
-  {@const shown = countFor(event)}
-  {@const left = Math.max(0, event.points.length - shown)}
+  {const multi = $derived(event.points.length > 1)}
+  {const expanded = $derived(eventOpen(event.key))}
+  {const holds = $derived(event.points.some((point) => hereAt(point.sha)))}
+  {const shown = $derived(countFor(event))}
+  {const left = $derived(Math.max(0, event.points.length - shown))}
   {#if !multi}
     {@render singleRow(event)}
   {:else}
@@ -665,8 +663,7 @@
       <div class="hx-row">
         <button
           type="button"
-          class="hx-session"
-          class:hx-holds={holds && !expanded}
+          class={["hx-session", { "hx-holds": holds && !expanded }]}
           data-nav
           aria-expanded={expanded}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: primaryOf(event), detail: eventMeta(event) })}
@@ -699,22 +696,21 @@
 <!-- An event of one version. It is not a disclosure, so it is the row of that
      version, at the session's indent. -->
 {#snippet singleRow(event)}
-  {@const first = event.points[0]}
-  {@const plain = event.type === "editing"}
-  {@const who = event.authors[0] ?? ""}
-  {@const here = hereAt(first.sha)}
-  {@const what = plain ? m.history_version_at({ time: clock(first.at) }) : titleOf(event)}
-  {@const detail = plain ? who : soloLine(event)}
+  {const first = $derived(event.points[0])}
+  {const plain = $derived(event.type === "editing")}
+  {const who = $derived(event.authors[0] ?? "")}
+  {const here = $derived(hereAt(first.sha))}
+  {const what = $derived(plain ? m.history_version_at({ time: clock(first.at) }) : titleOf(event))}
+  {const detail = $derived(plain ? who : soloLine(event))}
   <li class="hx-event" data-event={event.key} data-type={event.type} data-sha={first.sha}>
     {#if namingAt(first.sha)}
       {@render nameField(first.label ? m.history_rename_bookmark() : m.history_name_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={here}>
+      <div class={["hx-row", { "hx-here": here }]}>
         <button
           type="button"
-          class="hx-single"
+          class={["hx-single", { "lp-selected": here }]}
           data-nav
-          class:lp-selected={here}
           aria-current={here ? "true" : undefined}
           data-tip-wait="long" data-tip={describe(what, detail, first.sha)}
           aria-label={describe(what, detail, first.sha)}
@@ -764,19 +760,18 @@
 
 <!-- One version inside an expanded session. The whole row is the button. -->
 {#snippet versionRow(point, event)}
-  {@const here = hereAt(point.sha)}
-  {@const who = editorOf(point)}
-  {@const showWho = Boolean(who) && (event.type === "collaborative" || who !== event.authors[0])}
-  {@const why = said(point)}
+  {const here = $derived(hereAt(point.sha))}
+  {const who = $derived(editorOf(point))}
+  {const showWho = $derived(Boolean(who) && (event.type === "collaborative" || who !== event.authors[0]))}
+  {const why = $derived(said(point))}
   <li class="hx-version" data-sha={point.sha}>
     {#if namingAt(point.sha)}
       {@render nameField(m.history_name_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={here}>
+      <div class={["hx-row", { "hx-here": here }]}>
         <button
           type="button"
-          class="hx-version-main"
-          class:lp-selected={here}
+          class={["hx-version-main", { "lp-selected": here }]}
           data-nav
           aria-current={here ? "true" : undefined}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: told(point), detail: stamp(point.at) || shortSha(point.sha) })}
@@ -811,17 +806,16 @@
 <!-- A saved version, in the saved view. Renaming it and removing its name
      need the right to change the document. -->
 {#snippet savedRow(point)}
-  {@const end = endpointWord(point.sha)}
+  {const end = $derived(endpointWord(point.sha))}
   <li class="hx-saved" data-sha={point.sha}>
     {#if naming === point.sha}
       {@render nameField(m.history_rename_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={viewing === point.sha}>
+      <div class={["hx-row", { "hx-here": viewing === point.sha }]}>
         <button
           type="button"
-          class="hx-main"
+          class={["hx-main", { "lp-selected": viewing === point.sha }]}
           data-nav
-          class:lp-selected={viewing === point.sha}
           aria-current={viewing === point.sha ? "true" : undefined}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: point.label, detail: savedWhen(point.at) })}
           aria-label={tipWith(point.label, savedWhen(point.at), end)}

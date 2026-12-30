@@ -8,8 +8,9 @@
 # latex/<sha256>/, a release directory whose MANIFEST.json hashes to that value (the latex row's sha256 is the
 # sha256 of the release's MANIFEST.json).
 #
-# quarto.js and latexml-glue.json hold the JavaScript and CSS around the Visual compilers. The web
-# build reads them from web/glue/; they are not on the mirror.
+# quarto.js, weavon.js and latexml-glue.json hold the JavaScript and CSS around the Visual compilers and the
+# document converter (weavon.js is the converter's loader). The web build reads them from web/glue/; they are
+# not on the mirror.
 #
 # The loro-codemirror rows are the exception to "every asset is a release": they are source files from
 # our fork, pinned by full commit, and the tag column holds that commit. The web build reads them from
@@ -27,13 +28,14 @@ bibliography.wasm    wasm-bibliography   v0.3.0    a265edfa5bb71a09e1621483e8bd9
 citations.wasm       wasm-bibliography   v0.3.0    d184f6298763375cc796d26540610dddb1d0b778c560364d00baf7aca1b1e740
 typst.wasm           wasm-typst          v0.8.0    55df7f911c0d19e603e8dba1b2d199cbf088853a868524d07526ad47ede2675e
 typst-syntax.wasm    wasm-typst          v0.8.0    bf1078be3e3182dffea1bd358daeb36069a00029f64fb06c9a919ea9df04b08b
-pandoc.wasm          wasm-upstream       v1.4.0    ecd6fe2ec6a0f6a7ed6240f4df1d8aa4c6b42872cba0bf8d8b0c02f121dcd9ec
-harper.wasm          wasm-upstream       v1.4.0    af3652cd616d5c1b7833c3cafb4879b613474f8efc0f4b548296e5b1bdd77ece
-page.wasm            wasm-upstream       v1.4.0    3baa9566669141c9f5818df7e16dc7e8315df97ab333b276d4a994b765e4db2b
-texyon.wasm          wasm-upstream       v1.4.0    a06c197a4f99572867acf76ad7984068bdffd7f8a4dfa174ec2bd74e919a1760
-texyon-pack.tar.gz   wasm-upstream       v1.4.0    58f30c863e4640d0dbe7bc13954c18b9a7d2594f11087635a7aaac1e5c2b275f
-quarto.wasm          wasm-upstream       v1.4.0    f953c1cc5cadb5e3f6aa240da6b9375f04546a848f0ccae6941e4b27df637227
-quarto.js            wasm-upstream       v1.4.0    74b04ade8f4d3e7d726b9bb35e630296ed4b08db0c93a57d879c44510e8662ad
+weavon.wasm          wasm-upstream       v1.5.0    dafa3e2a05937fec9ec9e5201a98cef797e36a701c99d1bb1bfab259f0e76072
+weavon.js            wasm-upstream       v1.5.0    cc8a1d4716feaaed1386f154111b733dd0a75ac2fe85ee9bdc6f38d655ea0e95
+harper.wasm          wasm-upstream       v1.5.0    af3652cd616d5c1b7833c3cafb4879b613474f8efc0f4b548296e5b1bdd77ece
+page.wasm            wasm-upstream       v1.5.0    3baa9566669141c9f5818df7e16dc7e8315df97ab333b276d4a994b765e4db2b
+texyon.wasm          wasm-upstream       v1.5.0    a06c197a4f99572867acf76ad7984068bdffd7f8a4dfa174ec2bd74e919a1760
+texyon-pack.tar.gz   wasm-upstream       v1.5.0    58f30c863e4640d0dbe7bc13954c18b9a7d2594f11087635a7aaac1e5c2b275f
+quarto.wasm          wasm-upstream       v1.5.0    f953c1cc5cadb5e3f6aa240da6b9375f04546a848f0ccae6941e4b27df637227
+quarto.js            wasm-upstream       v1.5.0    74b04ade8f4d3e7d726b9bb35e630296ed4b08db0c93a57d879c44510e8662ad
 jetbrains-mono.woff2           editor-fonts        v1.0.0    a9cb1cd82332b23a47e3a1239d25d13c86d16c4220695e34b243effa999f45f2
 jetbrains-mono-italic.woff2    editor-fonts        v1.0.0    cb6a1b246318ed3885d7dffa14a2609297fe80e9b8e500bea33b52fa312a36a4
 jetbrains-mono-semibold.woff2  editor-fonts        v1.0.0    918edad542a1da608fd2ba8daebaff9ac802309103fe760eed465b8b4e47faf1
