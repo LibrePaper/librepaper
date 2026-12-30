@@ -19,13 +19,14 @@ are in the next release.
 - Mermaid diagrams are drawn with Mermaid 13, which loads and draws faster. They look much the same, but a label on an arrow now sits in a small box and Gantt charts use different shades. A formula with a mistake now shows as text; before, it stopped the whole diagram from being drawn.
 - Updated third-party libraries. On Linux, this includes a security fix (RUSTSEC-2026-0724): another program on the same computer could cut LibrePaper off from the desktop's message bus.
 - For people who build or package LibrePaper from source: `assets.lock` now pins every file the web build downloads, including the `loro-codemirror` fork. `web/loro-codemirror.lock` is gone.
+- PDF and Word files are now made with [Weavon](https://weavon.org), a converter compatible with Pandoc. It is a third of the download and converts much faster, so the first PDF of a Markdown, Quarto, HTML or Org document takes less time. Word files look a little different.
 
 ### Fixed
 
 - Warnings that the editor finds itself, such as a reference to a missing label, no longer disappear when the preview recompiles, and compile errors no longer disappear while you type.
 - Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
 - macOS desktop app: the preview should keep its scrollbar after you open a file that has no preview.
-- Markdown and Quarto PDFs: the preview now says when it is loading Pandoc, which the first PDF has to download. You can change file or go back to HTML while it loads; before, the preview stayed stuck until Pandoc was done.
+- Markdown and Quarto PDFs: the preview now says when it is loading the converter, which the first PDF has to download. You can change file or go back to HTML while it loads; before, the preview stayed stuck until it was done.
 
 ## v0.0.106 (2026-12-23)
 

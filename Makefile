@@ -25,7 +25,7 @@ CITES   := web/wasm/citations.wasm
 # Fetched, not built: see assets.lock and the pinned inputs section below.
 TYPST   := web/wasm/typst.wasm
 TYPST_SYNTAX := web/wasm/typst-syntax.wasm
-PANDOC  := web/wasm/pandoc.wasm
+WEAVON  := web/wasm/weavon.wasm
 HARPER  := web/wasm/harper.wasm
 PAGE    := web/wasm/page.wasm
 TEXYON  := web/wasm/texyon.wasm
@@ -35,9 +35,9 @@ TEXYON_PACK := web/wasm/texyon-pack.tar.gz
 # their own small release of wasm-latex, apart from the LaTeX release.
 QUARTO  := web/wasm/quarto.wasm
 LATEXML := web/wasm/latexml.wasm
-# The glue is the JavaScript and CSS around the Visual compilers: the web build reads
-# it from web/glue, and it is not on the asset mirror.
-GLUE    := web/glue/quarto.js web/glue/latexml-glue.json
+# The glue is the JavaScript and CSS around the Visual compilers and the document converter: weavon.js
+# loads Weavon. The web build reads it from web/glue, and it is not on the asset mirror.
+GLUE    := web/glue/quarto.js web/glue/weavon.js web/glue/latexml-glue.json
 # The pages. web/dist is entirely a build output, so it is an input to
 # nothing: what the pages are built from lives in web/src and web/public.
 SHELL_OUT := web/dist/index.html
@@ -50,7 +50,7 @@ LCM_DIR := web/vendor/loro-codemirror
 LCM     := $(LCM_DIR)/index.ts $(LCM_DIR)/sync.ts $(LCM_DIR)/undo.ts \
            $(LCM_DIR)/awareness.ts $(LCM_DIR)/ephemeral.ts $(LCM_DIR)/utils.ts
 # Everything tools/assets/pins.mjs fetch writes; see the pinned inputs section below.
-PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(QUARTO) $(LATEXML) $(GLUE) $(LCM)
+PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(WEAVON) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(QUARTO) $(LATEXML) $(GLUE) $(LCM)
 # web/src/site is deliberately not in this list. The marketing page and the
 # docs chrome are built by vite.site.config.js into docs/_site, which the
 # binary does not embed, and no page under web/pages reaches them. Counting

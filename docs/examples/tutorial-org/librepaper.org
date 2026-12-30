@@ -61,7 +61,7 @@ Checklist for a first session:
 
 * Working with other clients
 
-An Org document renders to one HTML page in the browser, and readers need no local toolchain. For printed layout, choose File > Export: Org documents export to PDF through Pandoc and LaTeX. The [[#rendering][rendering guide]] explains where each step happens. A project export creates an independent local copy of source and assets, and readers render the shared source in their browser.
+An Org document renders to one HTML page in the browser, and readers need no local toolchain. For printed layout, choose File > Export: Org documents export to PDF through Weavon and LaTeX. The [[#rendering][rendering guide]] explains where each step happens. A project export creates an independent local copy of source and assets, and readers render the shared source in their browser.
 
 * References
 

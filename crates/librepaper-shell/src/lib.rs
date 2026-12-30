@@ -43,7 +43,8 @@ const PINS: &[Pin] = &[
     pin("citations.wasm", "wasm"),
     pin("typst.wasm", "wasm"),
     pin("typst-syntax.wasm", "wasm"),
-    pin("pandoc.wasm", "wasm"),
+    pin("weavon.wasm", "wasm"),
+    pin("weavon.js", "glue"),
     pin("harper.wasm", "wasm"),
     pin("page.wasm", "wasm"),
     pin("texyon.wasm", "wasm"),
@@ -290,7 +291,7 @@ mod shell_tests {
             "citations",
             "typst",
             "typst-syntax",
-            "pandoc",
+            "weavon",
             "harper",
             "page",
             "texyon",
@@ -316,6 +317,7 @@ mod shell_tests {
         let json = modules_json("https://assets.example/", &lock(&sha)).unwrap();
         let modules: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert!(modules.get("quarto.js").is_none());
+        assert!(modules.get("weavon.js").is_none());
         assert!(modules.get("latexml-glue.json").is_none());
         assert_eq!(
             modules["quarto"],
