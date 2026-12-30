@@ -50,6 +50,7 @@ export const browserSkips = {
   "live-preview-browser.mjs": { full: "Built binary, LaTeXML mirror and OpenSSL for a local mirror" },
   "pdf-viewer-features.mjs": { full: "Built shell and pinned Typst runtime" },
   "pdfcheck-browser.mjs": { full: "Pinned Page runtime" },
+  "phone-sync-browser.mjs": { full: "Pinned Markdown runtime" },
   "reader-download-browser.mjs": { full: "Pinned WASM runtimes" },
   "show-in-panes-browser.mjs": { full: "Pinned Markdown runtime" },
   "texyon-browser.mjs": { full: "Built shell" },

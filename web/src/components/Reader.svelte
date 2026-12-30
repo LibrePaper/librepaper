@@ -848,7 +848,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
           sourceAsked = false;
           void jumpToSource(message.start, message.pdf);
         } else {
-          followReadingPosition(message.start, message.pdf);
+          followReadingPosition(message.start, message.pdf, message.moved);
         }
         break;
       case "shortcut":
@@ -2541,7 +2541,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   // the two are kept in step. The caret-following path does not flash; the
   // Show in preview command does, so the reader can see where it landed.
   let sourceSearchGeneration = 0;
-  async function showCaretInDocument({ flash = false, override = null } = {}) {
+  async function showCaretInDocument({ flash = false, override = null, arriving = false } = {}) {
     if (!editing || docText === null || !editor) return;
     const sourceFile = override?.file || openFile;
     const sourceText = typeof override?.text === "string" ? override.text : editor.text();
@@ -2561,7 +2561,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         const precise = await api.forwardSearch(openPath, synctexLineAt(sourceText, sourceOffset));
         if (precise && searchTicket === sourceSearchGeneration && file === openFile &&
             editor?.caret() === caret && previewer.frame.preview() === preview) {
-          tell({ type: "synctex-locate", ...precise, flash });
+          tell({ type: "synctex-locate", ...precise, flash, ...(arriving ? { arriving } : {}) });
         }
       } catch { /* A retired engine cannot locate its preview. */ }
       return;
@@ -2569,12 +2569,14 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     const location = previewLocationForSource({
       sourceText, sourceOffset, docText, format, openPath, synctex: previewer.painted.synctex, flash,
     });
-    if (location) tell(location);
+    if (location) tell({ ...location, ...(arriving ? { arriving } : {}) });
   }
 
-  // Set just before a phone is switched to the source by a jump from the
-  // preview, so the reading-position effect does not move the source back to
-  // where the preview was. The effect clears it when it sees it.
+  // Set just before the reader is switched to the source by a jump from the
+  // preview, on a phone or in a split too narrow for the source, so the
+  // reading-position effect does not move the source back to where the preview
+  // was. The effect clears it when it sees it, and jumpToSource clears it once
+  // the switch has been made.
   let skipReadingPosition = false;
 
   // A double-click in the preview: the source goes to the place the words or
@@ -2622,9 +2624,11 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       await new Promise((done) => requestAnimationFrame(() => done()));
       if (!editor) return;
     } else if (!shown.source) {
+      skipReadingPosition = true;
       if (arrangement.state.layout !== "split") arrangement.state.layout = "split";
       arrangement.focusPane("source");
       await tick();
+      skipReadingPosition = false;
     }
     // The move below is the reader's jump, not a caret the preview should
     // follow: with Keep in step on, the echo of this move must not scroll the
@@ -2697,12 +2701,18 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   // The preview's answer to askReadingPosition: the source moves to the place
   // the reader was looking at. Focus stays out of it so the phone keyboard does
-  // not open.
-  function followReadingPosition(start, pdfPoint) {
+  // not open. When the preview was not moved since the reader arrived from the
+  // source, the source keeps its place and its caret.
+  function followReadingPosition(start, pdfPoint, moved = true) {
     if (!positionAsked) return;
     positionAsked = false;
-    if (!linked || !compact || !editing || comparing || !editor || docText === null || !openFile) return;
-    if (activeMobileView !== "source") return;
+    if (!linked || !adapted || !editing || comparing || !editor || docText === null || !openFile) return;
+    if (!shown.source) return;
+    if (moved === false) {
+      const left = sourceLeft;
+      if (left?.file === openFile) requestAnimationFrame(() => editor?.restoreScroll(left));
+      return;
+    }
     const at = sourceOffsetForPreview({
       offset: start, pdfPoint, docText, openFile, sourceFormat, session,
       text: editor.text(), synctex: previewer.painted.synctex, exact: false,
@@ -2718,6 +2728,24 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         previewPlacing = false;
       }
     });
+  }
+
+  // The file, caret and scroll of the source when the reader left it for the
+  // preview, to put back when they return without having moved the preview.
+  let sourceLeft = null;
+
+  // The other way round: the preview shows the place the reader was at in the
+  // source. The preview is told they have arrived even when that place is
+  // nowhere in it (a preamble, say), so that switching back without moving the
+  // preview leaves the source where it was.
+  function showSourcePlace() {
+    if (!linked || !editing || comparing || !editor || docText === null || !openFile || ws.figure || !previewUsable) return;
+    const offset = editor.readingPlace?.();
+    if (offset === null || offset === undefined) return;
+    clearTimeout(stepTimer);
+    sourceLeft = { file: openFile, ...editor.place() };
+    tell({ type: "arrive" });
+    void showCaretInDocument({ arriving: true, override: { file: openFile, text: editor.text(), offset } });
   }
 
   // Show in preview: the document shows the place the caret is in, with a
@@ -4409,25 +4437,32 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     barHidden = false;
   });
 
-  // Asks the preview where the reader is when they switch from it to the
-  // source on a phone, so the source can be moved to match. Only with Keep in
-  // step on: otherwise the source moves only when asked for. A jump from the
-  // preview sets skipReadingPosition, because the place it jumps to is the
-  // one to keep. Only compact and the pane itself are tracked; the rest is read
+  // Keeps the two faces in step when a narrow window (a phone, say) shows one
+  // face at a time. From the preview to the source, the source is moved to the
+  // place the reader was at in the preview, when the preview has been moved
+  // since they arrived (see followReadingPosition). From the source to the
+  // preview, the preview is moved to the place the reader was at in the source.
+  // Only with Keep in step on: otherwise the faces move only when asked for. A
+  // jump from the preview sets skipReadingPosition, because the place it jumps
+  // to is the one to keep. A switch by way of a panel is not a switch between
+  // the faces, and does nothing. Only the face is tracked; the rest is read
   // untracked.
-  let previousMobileView = null;
+  let previousFace = null;
   $effect(() => {
-    const view = activeMobileView;
-    const previous = previousMobileView;
-    previousMobileView = view;
-    if (!compact || previous !== "document" || view !== "source") return;
-    if (skipReadingPosition) {
-      skipReadingPosition = false;
-      return;
+    const face = !adapted ? null : shown.source ? "source" : shown.document ? "document" : "panel";
+    const previous = previousFace;
+    previousFace = face;
+    if (previous === "document" && face === "source") {
+      if (skipReadingPosition) {
+        skipReadingPosition = false;
+        return;
+      }
+      untrack(() => {
+        if (linked && editing && !comparing) askReadingPosition();
+      });
+    } else if (previous === "source" && face === "document") {
+      untrack(showSourcePlace);
     }
-    untrack(() => {
-      if (linked && editing && !comparing) askReadingPosition();
-    });
   });
 
   // Reveal the bars when keyboard focus enters one of them, so off-screen
