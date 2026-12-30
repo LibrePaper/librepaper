@@ -52,7 +52,7 @@ const last = () => calls.at(-1);
   assert.equal(out.texts["a/main.pandoc.typ"], "mine");
 }
 
-// Weavon titles the abstract in English, so a French or other paper gets its own heading.
+// Weavon's WebAssembly build titles the abstract in English, so a French or other paper gets its own heading.
 {
   const title = async (front) => {
     await typstTree({ main: "main.md", texts: { "main.md": `---\n${front}\n---\n\nBody\n` }, assets: {} }, { from: "markdown", run });

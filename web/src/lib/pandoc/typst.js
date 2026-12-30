@@ -44,8 +44,8 @@ function citationStyle(metadata) {
 
 const ABSTRACT_TITLES = { fr: "Résumé", es: "Resumen", pt: "Resumo", de: "Zusammenfassung", ja: "概要", zh: "摘要" };
 
-// Weavon titles the abstract in English whatever the language, so a paper
-// that has an abstract in another language gets its title here.
+// Weavon's WebAssembly build titles the abstract in English whatever the
+// language (weavon/weavon#671), so a paper in another language gets its title here.
 function abstractTitle(metadata) {
   if (!metadata.abstract || metadata["abstract-title"] || typeof metadata.lang !== "string") return "";
   const language = metadata.lang.toLowerCase().split(/[-_]/)[0];
