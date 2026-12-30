@@ -52,6 +52,19 @@ const last = () => calls.at(-1);
   assert.equal(out.texts["a/main.pandoc.typ"], "mine");
 }
 
+// Weavon titles the abstract in English, so a French or other paper gets its own heading.
+{
+  const title = async (front) => {
+    await typstTree({ main: "main.md", texts: { "main.md": `---\n${front}\n---\n\nBody\n` }, assets: {} }, { from: "markdown", run });
+    return last().options.variables["abstract-title"];
+  };
+  assert.equal(await title("lang: fr\nabstract: Un résumé."), "Résumé");
+  assert.equal(await title("lang: fr-CA\nabstract: Un résumé."), "Résumé");
+  assert.equal(await title("lang: fr\nabstract: Un résumé.\nabstract-title: Synthèse"), undefined, "the author's own title is left to the document");
+  assert.equal(await title("lang: en\nabstract: An abstract."), undefined);
+  assert.equal(await title("lang: fr\ntitle: Sans résumé"), undefined);
+}
+
 // The style comes from `csl` before `bibliography-style`.
 {
   const style = async (front) => {
@@ -169,7 +182,7 @@ const last = () => calls.at(-1);
   const [engine] = steps.list();
   assert.equal(engine.kind, "engine");
   assert.equal(engine.status, "running");
-  assert.equal(engine.label, m.wait_stage_loading_engine({ engine: "Pandoc" }));
+  assert.equal(engine.label, m.wait_stage_loading_engine({ engine: "Weavon" }));
   start();
   await pending;
   const list = steps.list();
