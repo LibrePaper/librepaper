@@ -113,7 +113,7 @@
       <span id="history-compare-with-label" class="panel-meta panel-muted">{m.historyworkspace_compare_with()}</span>
       <div class="history-compare-group" role="group" aria-labelledby="history-compare-with-label">
         {#each COMPARE_WITH as option (option.basis)}
-          <button type="button" class="btn btn-sm" class:lp-control-tonal-brand={source.compareWith === option.basis}
+          <button type="button" class={["btn btn-sm", { "lp-control-tonal-brand": source.compareWith === option.basis }]}
                   aria-pressed={source.compareWith === option.basis}
                   onclick={() => source.setCompareWith(option.basis)}>{option.label()}</button>
         {/each}

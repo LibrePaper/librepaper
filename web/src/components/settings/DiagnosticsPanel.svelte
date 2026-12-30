@@ -73,7 +73,7 @@
   }
 </script>
 
-<div class="diagnostics" class:compact>
+<div class={["diagnostics", { compact }]}>
   <div class="diagnostics-buttons">
     <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => void copyButton()}>{m.diagnosticspanel_copy()}</button>
     <button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => void download()}>{m.common_download()}</button>
@@ -87,7 +87,7 @@
       <span>{m.diagnosticspanel_build_log()}</span>
     </label>
   {/if}
-  {#if status}<p class="setting-description" class:diagnostics-error={failed} role="status">{status}</p>{/if}
+  {#if status}<p class={["setting-description", { "diagnostics-error": failed }]} role="status">{status}</p>{/if}
   <details class="diagnostics-report" ontoggle={toggled}>
     <summary>{m.diagnosticspanel_show_report()}</summary>
     <textarea class="setting-textarea" readonly rows="14" aria-label={m.diagnosticspanel_report_label()} bind:this={area} value={text}></textarea>

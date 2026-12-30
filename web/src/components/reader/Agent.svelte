@@ -99,8 +99,8 @@
   <input class="input agent-task-search" type="search" placeholder={m.agent_tasks_search_placeholder()}
          aria-label={m.agent_tasks_search_placeholder()} bind:value={taskQuery} onkeydown={onsearchkeydown} />
   {#each shownGroups as group (group.id)}
-    {@const expanded = isOpen(group)}
-    {@const listId = `agent-tasks-${group.id}`}
+    {const expanded = $derived(isOpen(group))}
+    {const listId = $derived(`agent-tasks-${group.id}`)}
     <h3 class="agent-task-group">
       <button type="button" class="agent-task-toggle" aria-expanded={expanded ? "true" : "false"} aria-controls={listId}
               disabled={searching} onclick={() => toggleGroup(group.id)}>
@@ -112,8 +112,8 @@
     {#if expanded}
       <ul class="agent-task-list" id={listId} aria-label={group.label}>
         {#each group.tasks as task (task.id)}
-          {@const copyLabel = m.agent_task_copy_label({ task: task.label })}
-          {@const runLabel = m.agent_task_run_label({ task: task.label })}
+          {const copyLabel = $derived(m.agent_task_copy_label({ task: task.label }))}
+          {const runLabel = $derived(m.agent_task_run_label({ task: task.label }))}
           <li class="agent-task">
             <div class="agent-task-text">
               <span class="agent-task-name">{task.label}</span>

@@ -1327,7 +1327,7 @@
                           tags={guest ? [] : userTags} activeTag={place === "tag" ? tagId : ""} ontag={goToTag} ontagaction={tagAction} />
         {#if searching}
           <input class="input project-search" type="search" placeholder={m.landing_search_projects()}
-                 aria-label={m.landing_search_aria()} bind:value={search} use:focusOnMount
+                 aria-label={m.landing_search_aria()} bind:value={search} {@attach focusOnMount}
                  onkeydown={(event) => { if (event.key === "Escape") { search = ""; searching = false; } }} />
           <IconButton icon="x" label={m.common_close_search()} onclick={() => { search = ""; searching = false; }} />
         {:else}
@@ -1355,7 +1355,7 @@
                   ondeletetemplate={askDeleteTemplate} />
     </main>
   {:else}
-  <main id="main" tabindex="-1" class="workspace" class:bar-hidden={barHidden}>
+  <main id="main" tabindex="-1" class={["workspace", { "bar-hidden": barHidden }]}>
     <!-- The rail. Nothing beside it: these are places, and the place you
          choose fills the page rather than a column. `shown.comments` false is
          what the reader's own collapsed column is, so the width here and the
@@ -1539,8 +1539,8 @@
               {/if}
             </span>
           {:else if column.key === "title"}
-            {@const chips = place === "trash" ? [] : userTagsOf(doc)}
-            {@const chipsShown = chips.slice(0, narrow ? 2 : 4)}
+            {const chips = $derived(place === "trash" ? [] : userTagsOf(doc))}
+            {const chipsShown = $derived(chips.slice(0, narrow ? 2 : 4))}
             <!-- The title and its tags share a line when they fit, so a tagged
                  row is no taller than any other. When they do not, the tags
                  move under the title as one group: the title never shrinks to
@@ -1552,7 +1552,7 @@
                 <a class="title-line" href="/docs/{doc.slug}">{doc.title}</a>
               {/if}
               {#if chips.length}
-                <span class="tag-chips" class:compact={narrow}>
+                <span class={["tag-chips", { compact: narrow }]}>
                   {#each chipsShown as tag (tag.id)}
                     <button type="button" class="tag-chip" style="--tag-colour: {tagColour(tag.colour)}" data-tip-wait="long" data-tip={tag.name}
                             aria-label={m.landing_show_tagged_aria({ name: tag.name })} onclick={() => goToTag(tag.id)}><span class="tag-chip-name">{tag.name}</span></button>
@@ -1767,7 +1767,7 @@
 {/if}
 
 {#if lazy.settings.component}
-  {@const SettingsDialog = lazy.settings.component}
+  {const SettingsDialog = $derived(lazy.settings.component)}
   <SettingsDialog bind:open={settingsOpen} bind:category={settingsCategory} account={me}
                   userId={buildPreferenceUser(me)}
                   keys={preferences.state.keys} onkeys={preferences.setKeys}

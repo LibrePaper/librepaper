@@ -13,6 +13,6 @@
   };
 </script>
 
-<div class="flex items-center {GAPS[gap]} {JUSTIFY[justify]}" class:flex-wrap={wrap}>
+<div class={["flex items-center", GAPS[gap], JUSTIFY[justify], { "flex-wrap": wrap }]}>
   {@render children()}
 </div>

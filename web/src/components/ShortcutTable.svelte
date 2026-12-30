@@ -33,7 +33,7 @@
         </thead>
         <tbody>
           {#each group.rows as row (row.id)}
-            <tr class:unavailable={!row.available}>
+            <tr class={{ unavailable: !row.available }}>
               <th scope="row" class="command">{row.label}{#if !row.available}<span class="sr-only"> {m.shortcuttable_not_available()}</span>{/if}</th>
               <td class="keys">
                 {#if row.keys.length}

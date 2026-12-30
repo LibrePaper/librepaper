@@ -121,5 +121,5 @@ assert.match(readerSource, /\{:else if shown\.document && previewer\.noCompiler\
 assert.match(readerSource, /<Modal open=\{runs\.dirPageOpen\}[\s\S]*?>\s*<RunDirectoryPrompt [\s\S]*?\{\.\.\.runs\.shareProps\}/);
 assert.doesNotMatch(readerSource, /project-folder|ProjectFolderSetting/);
 // HTML/PDF output format choice for markdown and quarto in View menu.
-assert.match(menusSource, /\{@const selectableFormat = \["latex", "typst", "markdown", "quarto"\]\.includes\(outputs\.displayedFormat\)\}/);
+assert.match(menusSource, /\{const selectableFormat = \$derived\(\["latex", "typst", "markdown", "quarto"\]\.includes\(outputs\.displayedFormat\)\)\}/);
 assert.match(readerSource, /previewer\.setOutput\("markdown", "html"\)/);
