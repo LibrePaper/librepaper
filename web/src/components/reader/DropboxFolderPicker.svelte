@@ -74,7 +74,7 @@
     <nav class="breadcrumbs" bind:this={breadcrumbNav} aria-label={m.dropbox_folder_label()}>
       {#each breadcrumbs as crumb, index (crumb.path)}
         {#if index}<Icon name="chevron-right" />{/if}
-        <button type="button" class:current={index === breadcrumbs.length - 1}
+        <button type="button" class={{ current: index === breadcrumbs.length - 1 }}
           data-tip={crumb.path || m.dropbox_folder_root()} aria-current={index === breadcrumbs.length - 1 ? "location" : undefined}
           onclick={() => browse(crumb.path)}>{crumb.label}</button>
       {/each}

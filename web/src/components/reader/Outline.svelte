@@ -219,7 +219,7 @@
       <div class="outline-list" role="presentation" bind:this={list} ondragleave={dragLeave}>
         {#each visibleRows as row (row.heading.from)}
           {const heading = $derived(row.heading)}
-          <div class="outline-row" class:outline-row-gutter={!filtering}>
+          <div class={["outline-row", { "outline-row-gutter": !filtering }]}>
             {#if row.expanded != null}
               <button
                 type="button"
@@ -231,9 +231,7 @@
             {/if}
             <button
               type="button"
-              class="outline-heading"
-              class:outline-heading-context={row.context}
-              class:outline-drop-before={movable && dropTarget === row.index}
+              class={["outline-heading", { "outline-heading-context": row.context, "outline-drop-before": movable && dropTarget === row.index }]}
               style="--outline-indent: {Math.max(0, heading.level - firstLevel)}"
               aria-current={activeHeading?.from === heading.from ? "location" : undefined}
               aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -248,7 +246,7 @@
               ondragend={movable ? dragEnd : undefined}
               onkeydown={movable ? (event) => keyDown(event, row.index) : undefined}
             >
-              {#if heading.todo}<span class="outline-todo" class:outline-todo-done={heading.done}>{heading.todo}</span>{/if}
+              {#if heading.todo}<span class={["outline-todo", { "outline-todo-done": heading.done }]}>{heading.todo}</span>{/if}
               {#if heading.priority}<span class="outline-priority">{`[#${heading.priority}]`}</span>{/if}
               <span class="outline-title">{heading.title}</span>
               {#if heading.tags?.length}
@@ -262,8 +260,7 @@
         {/each}
         {#if dragging != null}
           <div
-            class="outline-drop-end"
-            class:outline-drop-active={dropTarget === headings.length}
+            class={["outline-drop-end", { "outline-drop-active": dropTarget === headings.length }]}
             role="presentation"
             ondragover={(event) => dragOver(event, headings.length)}
             ondrop={(event) => drop(event, headings.length)}

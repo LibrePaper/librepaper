@@ -62,7 +62,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={element}
-  class="grip grip-{pane.name}" class:grip-dragging={dragging}
+  class={[`grip grip-${pane.name}`, { "grip-dragging": dragging }]}
   role="separator"
   aria-orientation="vertical"
   aria-label={label}

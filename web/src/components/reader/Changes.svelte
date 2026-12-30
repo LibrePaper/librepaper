@@ -293,7 +293,7 @@
 {#snippet rowMain(item, isActive)}
   <button id={`change-${item.id}`} type="button" class="row-main" aria-current={isActive ? "true" : undefined} onclick={(event) => openRow(event, item)}>
     <span class="row-meta"><span class="row-kind sr-only">{kindName(item)}</span>{#if locationOf(item)}<span class="row-location">{locationOf(item)}</span>{/if}<span class="row-author">{whoLabel(item)}</span>{#if item.run}<span class="row-run">{runLabel(item.run)}</span>{/if}</span>
-    <span class="row-diff" class:inline={isInline(item)} class:clamped={isLong(item) && !expandedText.has(item.id)}>{#if isInline(item)}<span class="deletion"><del class="change-text">{item.before}</del></span><span class="diff-arrow" aria-hidden="true">→</span><span class="insertion"><ins class="change-text">{item.after}</ins></span>{:else}{#if item.before}<span class="deletion"><span class="sign" aria-hidden="true">−</span><del class="change-text">{item.before}</del></span>{/if}{#if item.after}<span class="insertion"><span class="sign" aria-hidden="true">+</span><ins class="change-text">{item.after}</ins></span>{/if}{/if}</span>
+    <span class={["row-diff", { inline: isInline(item), clamped: isLong(item) && !expandedText.has(item.id) }]}>{#if isInline(item)}<span class="deletion"><del class="change-text">{item.before}</del></span><span class="diff-arrow" aria-hidden="true">→</span><span class="insertion"><ins class="change-text">{item.after}</ins></span>{:else}{#if item.before}<span class="deletion"><span class="sign" aria-hidden="true">−</span><del class="change-text">{item.before}</del></span>{/if}{#if item.after}<span class="insertion"><span class="sign" aria-hidden="true">+</span><ins class="change-text">{item.after}</ins></span>{/if}{/if}</span>
   </button>
 {/snippet}
 
@@ -313,7 +313,7 @@
 <!-- A focusable review context keeps shortcuts out of source and discussion fields. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel panel-tabbed changes-panel" class:selecting role="application" tabindex="0" onkeydown={keydown} aria-label={m.changes_review_label()} aria-keyshortcuts="ArrowDown ArrowUp J K A R X">
+<div class={["panel panel-tabbed changes-panel", { selecting }]} role="application" tabindex="0" onkeydown={keydown} aria-label={m.changes_review_label()} aria-keyshortcuts="ArrowDown ArrowUp J K A R X">
   <PanelTabs id="changes" title={m.common_changes()}>
     {#snippet actions()}{#if canReview}{@render trackingSwitch()}{/if}{/snippet}
     <!-- The header is one bar: the scope menu with the count, or the selection
@@ -383,7 +383,7 @@
     <div class="changes-list" role="list" aria-label={m.changes_queue_label()}>
       {#each filteredRows as item (item.id)}
         {const isActive = $derived(active === item.id)}
-        <article class="change-row" class:lp-selected={checked.has(item.id)} class:is-active={isActive} aria-current={isActive ? "true" : undefined} role="listitem">
+        <article class={["change-row", { "lp-selected": checked.has(item.id), "is-active": isActive }]} aria-current={isActive ? "true" : undefined} role="listitem">
           {#if canReview && answerable(item)}<div class="row-head"><label class="row-pick-hit"><input type="checkbox" class="row-pick" checked={checked.has(item.id)} aria-label={selectKind(item)} onclick={(event) => event.stopPropagation()} onchange={() => toggleChecked(item)} /></label>{@render rowMain(item, isActive)}</div>{:else}{@render rowMain(item, isActive)}{/if}
           {#if isLong(item)}<button type="button" class="row-more" aria-expanded={expandedText.has(item.id)} onclick={() => toggleText(item)}>{expandedText.has(item.id) ? m.changes_show_less() : m.changes_show_more()}</button>{/if}
           <!-- Every change offers its answer as an icon on the row's top line, so a

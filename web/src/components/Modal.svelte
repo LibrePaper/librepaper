@@ -267,7 +267,7 @@
           </div>
         {:else}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="flex shrink-0 flex-col gap-3" class:sheet-grab={sheet}
+          <div class={["flex shrink-0 flex-col gap-3", { "sheet-grab": sheet }]}
                onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={cancelDrag}>
             {#if sheet}
               <button type="button" class="sheet-handle" aria-label={expanded ? m.modal_shrink() : m.modal_expand()} aria-expanded={expanded}

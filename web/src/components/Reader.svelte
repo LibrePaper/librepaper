@@ -4561,7 +4561,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         <Icon name="arrow-left" size={20} />
       </button>
     {/if}
-    <span id="docTitle" class="nav-document truncate" class:mobile-title={compact} class:mobile-title-open={overlayView}
+    <span id="docTitle" class={["nav-document truncate", { "mobile-title": compact, "mobile-title-open": overlayView }]}
           data-tip-wait="long" data-tip={toolbarPath || doc.title || ""}>
       {compact ? mobileTitle : toolbarPath ? basename(toolbarPath) : doc.title || "LibrePaper"}
     </span>
@@ -4585,11 +4585,19 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 <!-- The pane the reader last worked in is the one a tight split keeps. The
      handler is on the page because the preview is a component that takes no
      event handlers of its own. -->
-<main id="main" tabindex="-1" class="reader" class:editing={shown.source} class:no-preview={!shown.document}
+<main id="main" tabindex="-1" class={["reader", {
+        editing: shown.source,
+        "no-preview": !shown.document,
+        "no-comments": !shown.comments,
+        "source-right": sourceSide === "right",
+        "mobile-document": activeMobileView === "document",
+        "mobile-source": activeMobileView === "source",
+        "mobile-sidebar": activeMobileView === "sidebar",
+        adapted: compact,
+        "phone-tabs": tabsShown,
+        "bar-hidden": barHidden && !compact,
+      }]}
       onpointerdown={keepPane} onfocusin={keepPane}
-      class:no-comments={!shown.comments} class:source-right={sourceSide === "right"}
-      class:mobile-document={activeMobileView === "document"} class:mobile-source={activeMobileView === "source"}
-      class:mobile-sidebar={activeMobileView === "sidebar"} class:adapted={compact} class:phone-tabs={tabsShown} class:bar-hidden={barHidden && !compact}
       style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {readerBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
   <!-- What this page is. The title is in the bar, where it is a span beside
        the menus rather than a heading, so the one heading a screen reader
@@ -4774,7 +4782,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing}
+    <section id="reader-source" use:linkedEditorScroll class={["editorpane", { away: !shown.source, comparing }]}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined} aria-label={compact && modeSwitchShown ? undefined : m.common_editor()}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
@@ -4836,7 +4844,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         {/if}
         <!-- One toggle, always rendered, so keyboard focus stays on it when the
              direction buttons come and go with the lock state. -->
-        <button type="button" class="grip-pill-button" class:is-on={linked} aria-label={m.commands_linked()} aria-pressed={linked ? "true" : "false"} data-tip={m.commands_linked()} data-tip-place={pillTipPlace} onclick={() => setLinked(!linked)}>
+        <button type="button" class={["grip-pill-button", { "is-on": linked }]} aria-label={m.commands_linked()} aria-pressed={linked ? "true" : "false"} data-tip={m.commands_linked()} data-tip-place={pillTipPlace} onclick={() => setLinked(!linked)}>
           <Icon name={linked ? "lock" : "unlock"} />
         </button>
       {/snippet}
@@ -5029,7 +5037,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   <!-- Shown only while a separator is dragged: a line that follows the pointer
        so the split can be seen moving without the iframe reflowing on every
        pointermove. -->
-  {#if guide.shown}<div class="grip-guide" class:held={guide.held} style="left: {guide.left}px"></div>{/if}
+  {#if guide.shown}<div class={["grip-guide", { held: guide.held }]} style="left: {guide.left}px"></div>{/if}
 
   <!-- The File, Edit, View and Insert commands as a list over the workspace.
        Everything under it stays mounted, the editor included. -->
@@ -5091,7 +5099,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
             {#if palette}
               <div class="highlight-colors" role="group" aria-label={m.readerd_highlight_colour_group()}>
                 {#each HIGHLIGHT_COLORS as color}
-                  <button type="button" class:selected={highlightColor === color} class="color-swatch" style="background:{color}"
+                  <button type="button" class={["color-swatch", { selected: highlightColor === color }]} style="background:{color}"
                     aria-label={m.readerd_highlight_in({ color: colorName(color) })} onclick={() => highlightWith(color)}></button>
                 {/each}
                 <label class="custom-color" data-tip={m.readerd_choose_highlight_colour()}>

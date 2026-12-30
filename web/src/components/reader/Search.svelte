@@ -335,7 +335,7 @@
 
 <section class="panel panel-tabbed" aria-label={m.search_section_label()}>
   <PanelTabs id="search" title={m.common_search()}>
-  <div class="search-body" class:has-gutter={canReplace}>
+  <div class={["search-body", { "has-gutter": canReplace }]}>
     <div class="search-top">
       {#if canReplace}
         <button type="button" class="search-chevron" aria-expanded={replacing}
@@ -343,10 +343,10 @@
                 aria-label={replacing ? m.search_hide_replace() : m.search_show_replace()}
                 data-tip={replacing ? m.search_hide_replace() : m.search_show_replace()}
                 onclick={() => (replacing = !replacing)}>
-          <span class="chev" class:open={replacing}><Icon name="chevron-right" /></span>
+          <span class={["chev", { open: replacing }]}><Icon name="chevron-right" /></span>
         </button>
       {/if}
-      <div class="search-field" class:invalid>
+      <div class={["search-field", { invalid }]}>
         <input
           bind:this={input}
           type="text"
@@ -414,14 +414,14 @@
 
     {#if hasResults}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <div class="search-results" class:stale bind:this={resultsEl} onkeydown={onResultsKeydown} role="group" aria-label={m.search_section_label()}>
+      <div class={["search-results", { stale }]} bind:this={resultsEl} onkeydown={onResultsKeydown} role="group" aria-label={m.search_section_label()}>
         {#each visible.entries as { group, rows, expanded } (group.id)}
           {const countLabel = $derived(m.search_file_matches({ count: group.matches.length }))}
           {const parts = $derived(splitPath(group.path))}
           <div class="search-group">
             <button type="button" class="search-group-head" data-nav aria-expanded={expanded}
                     onclick={() => toggleGroup(group.path)}>
-              <span class="chev" class:open={expanded}><Icon name="chevron-right" /></span>
+              <span class={["chev", { open: expanded }]}><Icon name="chevron-right" /></span>
               <span class="search-name">{parts.name}</span>
               {#if parts.dir}<span class="search-dir">{parts.dir}</span>{/if}
               <span class="search-count" aria-label={countLabel} data-tip={countLabel}>{fmt(group.matches.length)}</span>
@@ -429,7 +429,7 @@
             {#if expanded}
               <ul class="search-matches">
                 {#each rows as row (row.matches[0].from)}
-                  <li class="search-match-row" class:selected={selected === rowKey(group, row)}>
+                  <li class={["search-match-row", { selected: selected === rowKey(group, row) }]}>
                     <button type="button" class="search-match" data-nav data-key={rowKey(group, row)}
                             onclick={() => openRow(group, row)}>
                       <span class="search-line">{row.line}</span>

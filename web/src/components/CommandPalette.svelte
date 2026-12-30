@@ -92,9 +92,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li
             id="palette-option-{entry.id}"
-            class="result"
-            class:current={entry === chosen}
-            class:unavailable={entry.unavailable}
+            class={["result", { current: entry === chosen, unavailable: entry.unavailable }]}
             role="option"
             aria-selected={entry === chosen}
             aria-disabled={entry.unavailable || undefined}

@@ -89,7 +89,7 @@
       {#if date}
         <div class="chat-date" role="separator"><span>{date}</span></div>
       {/if}
-      <article class="chat-message" class:starts data-id={message.id}>
+      <article class={["chat-message", { starts }]} data-id={message.id}>
         <span class="chat-gutter">
           {#if starts}
             <Avatar {name} {key} size={7} icon={message.role === "agent" ? "bot" : ""} />

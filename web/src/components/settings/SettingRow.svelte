@@ -11,7 +11,7 @@
   let { id = undefined, title, description = "", stacked = false, children, note = undefined } = $props();
 </script>
 
-<div class="setting-row" class:stacked {id}>
+<div class={["setting-row", { stacked }]} {id}>
   <div class="setting-words">
     <div class="setting-title-line"><span class="setting-title">{title}</span></div>
     {#if description}<div class="setting-description">{description}</div>{/if}

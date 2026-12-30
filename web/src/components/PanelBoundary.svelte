@@ -58,7 +58,7 @@
         <button type="button" onclick={reset}>{m.common_try_again()}</button>
         <button type="button" onclick={copyDiagnostics}>{m.diagnosticspanel_copy()}</button>
       </div>
-      <p class="panel-failed-status" class:panel-failed-error={copyFailed} role="status">{copyStatus}</p>
+      <p class={["panel-failed-status", { "panel-failed-error": copyFailed }]} role="status">{copyStatus}</p>
     </div>
   {/snippet}
 </svelte:boundary>

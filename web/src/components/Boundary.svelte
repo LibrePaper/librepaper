@@ -53,7 +53,7 @@
         <button type="button" onclick={() => location.reload()}>{m.boundary_reload()}</button>
         <button type="button" aria-expanded={showDiagnostics} onclick={() => (showDiagnostics = !showDiagnostics)}>{m.common_diagnostics()}</button>
       </div>
-      <p class="crash-status" class:crash-failed={copyFailed} role="status">{copyStatus}</p>
+      <p class={["crash-status", { "crash-failed": copyFailed }]} role="status">{copyStatus}</p>
       {#if showDiagnostics}<DiagnosticsPanel compact />{/if}
     </div>
   {/snippet}

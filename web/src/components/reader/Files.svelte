@@ -318,7 +318,7 @@
   }
 </script>
 
-<div class="panel filelist explorer" class:explorer-drop={hover === ""} role="region" aria-label={m.files_manager_label()}
+<div class={["panel filelist explorer", { "explorer-drop": hover === "" }]} role="region" aria-label={m.files_manager_label()}
   onpointerdown={(event) => { if (!(event.target instanceof Element) || !event.target.closest('[role="treeitem"], button, input, select, header')) selected = []; }}
   ondragover={(event) => dragOver(event, "")} ondrop={(event) => drop(event, "")} ondragleave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) dragEnd(); }}>
   <PanelHeader title={m.common_files()}>

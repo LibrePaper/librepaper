@@ -160,7 +160,7 @@
     column.sortable && sortBy === column.key ? (ascending ? "ascending" : "descending") : undefined;
 </script>
 
-<div class="table-wrap" class:table-dragging={dragging}>
+<div class={["table-wrap", { "table-dragging": dragging }]}>
   <table
     bind:this={table}
     class="table data-table {className}"
@@ -188,8 +188,7 @@
               {#if column.sortable && onsort}
                 <button
                   type="button"
-                  class="th-sort"
-                  class:th-sorted={sortBy === column.key}
+                  class={["th-sort", { "th-sorted": sortBy === column.key }]}
                   onclick={() => onsort(column.key)}
                 >
                   {column.label}
@@ -211,8 +210,7 @@
               <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
               <span
-                class="col-grip"
-                class:col-gripping={dragging === column.key}
+                class={["col-grip", { "col-gripping": dragging === column.key }]}
                 role="separator"
                 aria-orientation="vertical"
                 aria-label={m.datatable_resize_column({ column: column.label || column.key })}

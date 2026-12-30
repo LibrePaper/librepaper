@@ -30,7 +30,7 @@
 
 <!-- A div around the nav, not the nav itself: the page puts this directly under
      <body>, where the site bar's global `body > nav` rule would apply. -->
-<div class="mobile-tab-bar" class:hidden onfocusin={onreveal}>
+<div class={["mobile-tab-bar", { hidden }]} onfocusin={onreveal}>
   <nav aria-label={m.mobilenav_navigation()}>
     <button
       type="button"
@@ -69,9 +69,8 @@
     {/if}
     <button
       type="button"
-      class="mobile-more-trigger"
+      class={["mobile-more-trigger", { open: moreOpen }]}
       data-destination="more"
-      class:open={moreOpen}
       aria-label={moreLabel}
       data-tip={offlineNote ? moreLabel : undefined}
       aria-haspopup="dialog"

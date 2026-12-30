@@ -1355,7 +1355,7 @@
                   ondeletetemplate={askDeleteTemplate} />
     </main>
   {:else}
-  <main id="main" tabindex="-1" class="workspace" class:bar-hidden={barHidden}>
+  <main id="main" tabindex="-1" class={["workspace", { "bar-hidden": barHidden }]}>
     <!-- The rail. Nothing beside it: these are places, and the place you
          choose fills the page rather than a column. `shown.comments` false is
          what the reader's own collapsed column is, so the width here and the
@@ -1552,7 +1552,7 @@
                 <a class="title-line" href="/docs/{doc.slug}">{doc.title}</a>
               {/if}
               {#if chips.length}
-                <span class="tag-chips" class:compact={narrow}>
+                <span class={["tag-chips", { compact: narrow }]}>
                   {#each chipsShown as tag (tag.id)}
                     <button type="button" class="tag-chip" style="--tag-colour: {tagColour(tag.colour)}" data-tip-wait="long" data-tip={tag.name}
                             aria-label={m.landing_show_tagged_aria({ name: tag.name })} onclick={() => goToTag(tag.id)}><span class="tag-chip-name">{tag.name}</span></button>

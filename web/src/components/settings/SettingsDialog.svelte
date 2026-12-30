@@ -110,7 +110,7 @@
     <nav class="settings-nav" aria-label={m.settingsdialog_categories_label()}>
       <input class="input input-sm settings-search" type="search" placeholder={m.settingsdialog_search()} aria-label={m.settingsdialog_search()} bind:value={query} />
       {#each nav as item (item.id)}
-        <button type="button" class="settings-nav-item" class:current={shown?.id === item.id}
+        <button type="button" class={["settings-nav-item", { current: shown?.id === item.id }]}
                 aria-current={shown?.id === item.id ? "page" : undefined} onclick={() => go(item.id)}>
           {item.says}
         </button>

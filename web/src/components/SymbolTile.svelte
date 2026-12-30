@@ -57,7 +57,7 @@
 </script>
 
 {#snippet face()}
-  {#if markup}<span class="symbol-math" class:wide>{@html markup}</span>{:else}<span class="symbol-glyph" class:emoji={symbol.category === "emoji"}>{symbol.glyph}</span>{/if}
+  {#if markup}<span class={["symbol-math", { wide }]}>{@html markup}</span>{:else}<span class={["symbol-glyph", { emoji: symbol.category === "emoji" }]}>{symbol.glyph}</span>{/if}
 {/snippet}
 
 {#if large}

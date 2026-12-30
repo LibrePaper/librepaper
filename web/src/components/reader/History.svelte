@@ -483,19 +483,18 @@
 
     <!-- The handler only moves focus between the buttons inside the list. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <ol class="hx-list" class:hx-selecting={selecting !== "normal"} bind:this={listEl} onkeydown={navigate}>
+    <ol class={["hx-list", { "hx-selecting": selecting !== "normal" }]} bind:this={listEl} onkeydown={navigate}>
       {#if mode === "all"}
         <!-- The live project's own row, always first. The newest saved version
              is an ordinary row below it. -->
-        <li class="hx-current hx-row" class:hx-here={!viewing}>
+        <li class={["hx-current hx-row", { "hx-here": !viewing }]}>
           {#if naming === "current"}
             {@render nameField(m.history_name_bookmark())}
           {:else}
             <button
               type="button"
-              class="hx-single"
+              class={["hx-single", { "lp-selected": !viewing }]}
               data-nav
-              class:lp-selected={!viewing}
               aria-current={!viewing ? "true" : undefined}
               aria-label={[m.history_latest_version(), currentTag].filter(Boolean).join(", ")}
               onclick={() => onview?.("")}
@@ -585,13 +584,12 @@
               <li>
                 <button
                   type="button"
-                  class="hx-main hx-author"
-                  class:lp-selected={pressed}
+                  class={["hx-main hx-author", { "lp-selected": pressed }]}
                   aria-pressed={pressed}
                   data-tip-wait="long" data-tip={named}
                   onclick={() => onisolate?.(pressed ? null : row.key)}
                 >
-                  <span class="hx-swatch" class:hx-swatch-unknown={row.unknown}
+                  <span class={["hx-swatch", { "hx-swatch-unknown": row.unknown }]}
                         style:background={row.unknown ? undefined : row.colour} aria-hidden="true"></span>
                   <span class="hx-text">
                     <span class="hx-line1">{row.name}</span>
@@ -618,7 +616,7 @@
   {const open = $derived(openNow(period.key))}
   {const label = $derived(periodTitle(period, today))}
   {const count = $derived(versionsText(period.count, period.partial))}
-  <li class="hx-period" class:hx-top={!nested} class:hx-nested={nested} data-period={period.key}>
+  <li class={["hx-period", { "hx-top": !nested, "hx-nested": nested }]} data-period={period.key}>
     <button
       type="button"
       class="hx-heading"
@@ -665,8 +663,7 @@
       <div class="hx-row">
         <button
           type="button"
-          class="hx-session"
-          class:hx-holds={holds && !expanded}
+          class={["hx-session", { "hx-holds": holds && !expanded }]}
           data-nav
           aria-expanded={expanded}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: primaryOf(event), detail: eventMeta(event) })}
@@ -709,12 +706,11 @@
     {#if namingAt(first.sha)}
       {@render nameField(first.label ? m.history_rename_bookmark() : m.history_name_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={here}>
+      <div class={["hx-row", { "hx-here": here }]}>
         <button
           type="button"
-          class="hx-single"
+          class={["hx-single", { "lp-selected": here }]}
           data-nav
-          class:lp-selected={here}
           aria-current={here ? "true" : undefined}
           data-tip-wait="long" data-tip={describe(what, detail, first.sha)}
           aria-label={describe(what, detail, first.sha)}
@@ -772,11 +768,10 @@
     {#if namingAt(point.sha)}
       {@render nameField(m.history_name_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={here}>
+      <div class={["hx-row", { "hx-here": here }]}>
         <button
           type="button"
-          class="hx-version-main"
-          class:lp-selected={here}
+          class={["hx-version-main", { "lp-selected": here }]}
           data-nav
           aria-current={here ? "true" : undefined}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: told(point), detail: stamp(point.at) || shortSha(point.sha) })}
@@ -816,12 +811,11 @@
     {#if naming === point.sha}
       {@render nameField(m.history_rename_bookmark())}
     {:else}
-      <div class="hx-row" class:hx-here={viewing === point.sha}>
+      <div class={["hx-row", { "hx-here": viewing === point.sha }]}>
         <button
           type="button"
-          class="hx-main"
+          class={["hx-main", { "lp-selected": viewing === point.sha }]}
           data-nav
-          class:lp-selected={viewing === point.sha}
           aria-current={viewing === point.sha ? "true" : undefined}
           data-tip-wait="long" data-tip={m.history_row_tip({ what: point.label, detail: savedWhen(point.at) })}
           aria-label={tipWith(point.label, savedWhen(point.at), end)}

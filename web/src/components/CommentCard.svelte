@@ -292,11 +292,9 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
 <article
   id="{cardIdPrefix}-{comment.id}"
-  class="card comment-card cursor-pointer {comment.resolved || comment.pending
+  class={["card comment-card cursor-pointer", comment.resolved || comment.pending
     ? 'lp-control-tonal-brand opacity-70'
-    : 'lp-control-tonal-brand'}"
-  class:collapsed
-  class:lp-selected={selected}
+    : 'lp-control-tonal-brand', { collapsed, "lp-selected": selected }]}
   bind:this={card}
   tabindex="-1"
   onfocus={() => (expanded = true)}

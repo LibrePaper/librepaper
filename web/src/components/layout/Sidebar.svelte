@@ -66,7 +66,7 @@
      is a way to the panels, so a rail with no panels behind it is a margin
      the window pays for and nobody can use. -->
 {#if tabs.length}
-<aside class="sidebar" class:collapsed={!shown.comments} aria-label={label}
+<aside class={["sidebar", { collapsed: !shown.comments }]} aria-label={label}
        ondragover={(event) => event.preventDefault()} ondrop={ondrop}>
   <div class="sidebar-activity">
     <div class="activity-sections" role="group" aria-label={m.sidebar_sections({ label })}>

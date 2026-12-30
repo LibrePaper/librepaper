@@ -161,11 +161,11 @@
 
 </script>
 
-<section class="viewport" class:away bind:this={viewport} inert={away} id={id} role={role} aria-labelledby={labelledby} aria-label={labelledby ? undefined : m.common_preview()}
+<section class={["viewport", { away }]} bind:this={viewport} inert={away} id={id} role={role} aria-labelledby={labelledby} aria-label={labelledby ? undefined : m.common_preview()}
          style:--held-width="{heldWidth}px" style:--held-height="{heldHeight}px">
   {#if busy}
     <div class="render-line" role="progressbar" aria-label={m.preview_rendering_label()} aria-valuemin="0" aria-valuemax={progress ? progress.total : undefined} aria-valuenow={progress ? progress.done : undefined}>
-      <span class="render-line-bar" class:indeterminate={!progress} style:width={progress ? `${Math.min(100, (progress.done / progress.total) * 100)}%` : null}></span>
+      <span class={["render-line-bar", { indeterminate: !progress }]} style:width={progress ? `${Math.min(100, (progress.done / progress.total) * 100)}%` : null}></span>
     </div>
   {/if}
   {@render controls?.()}
@@ -191,7 +191,7 @@
         sendTheme();
         sendFonts();
       }}
-      class:dimmed
+      class={{ dimmed }}
       style:pointer-events={grabbing ? "none" : null}
       allow="fullscreen"
       sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"

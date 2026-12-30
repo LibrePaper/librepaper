@@ -107,7 +107,7 @@
 {/snippet}
 
 {#each list.sessions as s (s.key)}
-  <div class="agent-session" class:inactive={s.key !== list.active}>
+  <div class={["agent-session", { inactive: s.key !== list.active }]}>
     <AgentChat {slug} {link} {canShare} {path} {selection} {revision} {diagnostics} {comments} {changes}
            {onreview} {onpreview} {onsettings} {userName} session={s.key} active={s.key === list.active} switcher={switcher} sessionActions={sessionActions}
            request={routed.key === s.key ? routed.value : null}
