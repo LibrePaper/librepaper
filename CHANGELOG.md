@@ -7,26 +7,32 @@ are in the next release.
 
 ## Unreleased (development branch)
 
+### Before upgrading from v0.0.106
+
+- Self-hosters: if `[assets]` points to your own mirror, publish this release's files there first. PDF and Word downloads need them.
+
 ### Added
 
 - Templates for a poster and for a response to reviewers. The Quarto article template now shows code, a figure, a table, an equation and citations.
-- The editor marks mistakes in the structure of a file as you type, before you compile. In `.bib` files: an entry that is not closed, a missing comma, an entry with no citation key, and a key used twice. In LaTeX: environments, braces and formulas that are not closed. In Markdown and Quarto: code blocks and divs that are not closed, and YAML that is not valid. In Org: blocks that are not closed. In HTML: tags that are not closed or do not match.
-- The Diagnostics panel also lists the problems that the editor finds in the open file.
+- The editor marks mistakes as you type, before you compile. It finds unclosed environments, braces and formulas in LaTeX, unclosed code blocks and divs and invalid YAML in Markdown and Quarto, unclosed blocks in Org, and unclosed or mismatched tags in HTML.
+- In `.bib` files, the editor marks unclosed entries, missing commas, missing citation keys and keys used twice.
+- The Diagnostics panel lists the mistakes that the editor finds in the open file.
 
 ### Changed
 
-- The preview says when the Typst engine is still loading.
-- Mermaid diagrams are drawn with Mermaid 13, which loads and draws faster. They look much the same, but a label on an arrow now sits in a small box and Gantt charts use different shades. A formula with a mistake now shows as text; before, it stopped the whole diagram from being drawn.
-- Updated third-party libraries. On Linux, this includes a security fix (RUSTSEC-2026-0724): another program on the same computer could cut LibrePaper off from the desktop's message bus.
-- For people who build or package LibrePaper from source: `assets.lock` now pins every file the web build downloads, including the `loro-codemirror` fork. `web/loro-codemirror.lock` is gone.
-- PDF and Word files are now made with [Weavon](https://weavon.org), a converter compatible with Pandoc. It is a third of the download and converts much faster, so the first PDF of a Markdown, Quarto, HTML or Org document takes less time. Word files look a little different.
+- PDF and Word files made in the browser use [Weavon](https://weavon.org), a converter compatible with Pandoc, instead of Pandoc itself. The first PDF of a Markdown, Quarto, HTML or Org document needs a smaller download, and every conversion is faster. Word files look a little different.
+- Word files made in the browser can be up to 32 MB. Images over 16 MB are left out of them.
+- Mermaid diagrams are drawn with Mermaid 13, which is faster. Labels on arrows sit in a small box, and Gantt charts use different shades. A mistake in a formula no longer stops the whole diagram from being drawn.
+- The preview says when it is still loading Typst or the converter.
+- Updated third-party libraries. On Linux, this fixes a security problem that let another program on the same computer cut LibrePaper off from the desktop's message bus (RUSTSEC-2026-0724).
+- For people who package LibrePaper: `assets.lock` now pins every file the web build downloads, and `web/loro-codemirror.lock` is gone.
 
 ### Fixed
 
-- Warnings that the editor finds itself, such as a reference to a missing label, no longer disappear when the preview recompiles, and compile errors no longer disappear while you type.
-- Importing a ZIP archive with an unsupported file, such as a script, no longer fails. Those files are left out, the rest is imported, and a list shows what was omitted.
+- Markdown and Quarto: the preview no longer gets stuck while the first PDF loads. You can open another file or go back to HTML at any time.
+- Warnings from the editor, such as a reference to a missing label, no longer disappear when the preview recompiles. Compile errors no longer disappear while you type.
+- Importing a ZIP archive that contains an unsupported file, such as a script, no longer fails. The rest is imported, and a list shows what was left out.
 - macOS desktop app: the preview should keep its scrollbar after you open a file that has no preview.
-- Markdown and Quarto PDFs: the preview now says when it is loading the converter, which the first PDF has to download. You can change file or go back to HTML while it loads; before, the preview stayed stuck until it was done.
 
 ## v0.0.106 (2026-12-23)
 
