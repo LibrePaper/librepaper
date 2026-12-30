@@ -11,7 +11,7 @@
 // untrusted input rather than as fact.
 
 import { createKatexCache, createKatexLoader, createMathTypesetter, forgetRenderedFormula, prepareMathMorph } from "../lib/math.js";
-import { createDiagramCache, createDiagramRenderer, createMermaidLoader } from "../lib/mermaid.js";
+import { createDiagramCache, createDiagramRenderer, createMermaidLoader, createMermaidMathLoader } from "../lib/mermaid.js";
 import { installCitationPopup } from "./citation-popup.js";
 import { perfEnd, perfStart } from "../lib/perf-marks.js";
 import { shiftAnnotationRanges } from "../lib/shift-annotation-ranges.js";
@@ -205,11 +205,14 @@ import { morphChildren } from "./morph.js";
   const typesetMath = createMathTypesetter({ base: __KATEX__, document, window, load: loadKatex, cache: katexCache });
   // Mermaid diagrams, drawn the same way: a cache of drawn SVG shared by the
   // live body and the detached page, and a loader for Mermaid itself, which
-  // is fetched from this origin the first time a document has a diagram.
+  // is fetched from this origin the first time a document has a diagram. The
+  // math plugin for formulas in diagrams is fetched only for a diagram that
+  // has one.
   const diagrams = createDiagramRenderer({
     document,
     window,
     load: createMermaidLoader({ base: __MERMAID__, document, window }),
+    loadMath: createMermaidMathLoader({ base: __MERMAID__, document, window }),
     cache: createDiagramCache(),
     theme: () => (document.documentElement.classList.contains("librepaper-dark") ? "dark" : "default"),
   });
