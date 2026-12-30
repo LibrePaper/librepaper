@@ -416,8 +416,8 @@
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="search-results" class:stale bind:this={resultsEl} onkeydown={onResultsKeydown} role="group" aria-label={m.search_section_label()}>
         {#each visible.entries as { group, rows, expanded } (group.id)}
-          {@const countLabel = m.search_file_matches({ count: group.matches.length })}
-          {@const parts = splitPath(group.path)}
+          {const countLabel = $derived(m.search_file_matches({ count: group.matches.length }))}
+          {const parts = $derived(splitPath(group.path))}
           <div class="search-group">
             <button type="button" class="search-group-head" data-nav aria-expanded={expanded}
                     onclick={() => toggleGroup(group.path)}>

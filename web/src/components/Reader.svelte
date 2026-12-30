@@ -4631,7 +4631,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet agentPanel()}
     <PanelBoundary name="the agent panel">
     {#if lazy.agent.component}
-    {@const Agent = lazy.agent.component}
+    {const Agent = $derived(lazy.agent.component)}
     <Agent open={panel === "agent" && shown.comments} slug={SLUG} link={linkFor(SLUG)} canShare={doc.role === "owner"}
       path={files.find((file) => file.id === openFile)?.path || ""} selection={agentSelection} request={assistantRequest}
       {comments} changes={changeRows} {diagnostics} onreview={reviewAssistantResults} onpreview={previewAssistant}
@@ -4683,7 +4683,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet gitPanel()}
     <PanelBoundary name="the git panel">
     {#if lazy.git.component}
-    {@const Git = lazy.git.component}
+    {const Git = $derived(lazy.git.component)}
     <Git open={panel === "git" && shown.comments}
       slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
@@ -4711,7 +4711,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet historyPanel()}
     <PanelBoundary name="the history panel">
     {#if lazy.history.component}
-    {@const History = lazy.history.component}
+    {const History = $derived(lazy.history.component)}
     <History {labels} viewing={historySelectedSha} older={historySource.older} newer={historySource.newer} canEdit={canWrite && !suggestOnly}
       problem={historyProblem} loaded={timeline.state.loaded} complete={timeline.state.complete}
       loadingMore={timeline.state.loadingMore} moreProblem={timeline.state.moreProblem}
@@ -4785,12 +4785,12 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       {/if}
       {#if gitFile}
         {#if lazy.gitFileWorkspace.component}
-          {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
+          {const GitFileWorkspace = $derived(lazy.gitFileWorkspace.component)}
           <GitFileWorkspace file={gitFile} onclose={closeGitFile} />
         {/if}
       {:else if comparing}
         {#if lazy.historyWorkspace.component}
-          {@const HistoryWorkspace = lazy.historyWorkspace.component}
+          {const HistoryWorkspace = $derived(lazy.historyWorkspace.component)}
           <HistoryWorkspace source={historySource} versions={labels} canEdit={canWrite && !suggestOnly} onrestore={restoreLabel}
             ondownload={downloadArchive}
             downloading={downloadingSha} downloadProblem={downloadProblem} />
@@ -5116,7 +5116,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
      what the menus run, so it cannot drift from what the keys actually do. The
      table to read lives in the editor settings. -->
 {#if lazy.commandPalette.component}
-  {@const CommandPalette = lazy.commandPalette.component}
+  {const CommandPalette = $derived(lazy.commandPalette.component)}
   <CommandPalette bind:open={commandPalette} context={commandContext} apple={APPLE}
                   onrun={(id) => void runCommand(id)} />
 {/if}
@@ -5126,14 +5126,14 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 <Modal bind:open={symbolsOpen} title={m.common_insert_symbol()} compact sheet
        initialFocus={() => symbolPalette?.focusTarget?.()} onEscapeKeyDown={(event) => paletteEscape(symbolPalette, event)}>
   {#if symbolsOpen && lazy.symbols.component}
-    {@const SymbolPalette = lazy.symbols.component}
+    {const SymbolPalette = $derived(lazy.symbols.component)}
     <SymbolPalette bind:this={symbolPalette} format={editorFormat} getContext={insertContext} oninsert={(result, context) => applyInsertion(result, context, { focus: false })} oncancel={(context) => editor?.releaseInsertContext?.(context)} />
   {/if}
 </Modal>
 <Modal bind:open={mathOpen} title={m.common_math()} wider
        initialFocus={() => mathPalette?.focusTarget?.()} onEscapeKeyDown={(event) => paletteEscape(mathPalette, event)}>
   {#if mathOpen && lazy.math.component}
-    {@const MathPalette = lazy.math.component}
+    {const MathPalette = $derived(lazy.math.component)}
     <MathPalette bind:this={mathPalette} format={editorFormat} getContext={insertContext} oninsert={applyInsertion} onfocus={closePalette} oncancel={(context) => editor?.releaseInsertContext?.(context)} />
   {/if}
 </Modal>
@@ -5156,7 +5156,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
 <!-- The preferences dialog is shared by the navbar menu and sidebar button. -->
 {#if lazy.settings.component}
-  {@const SettingsDialog = lazy.settings.component}
+  {const SettingsDialog = $derived(lazy.settings.component)}
   <SettingsDialog bind:open={settingsOpen} bind:category={settingsCategory} bind:entry={settingsEntry}
                   remoteConnected={connected} remoteNote={connectionNote}
                   {keys} onkeys={setKeys}

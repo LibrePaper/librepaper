@@ -65,9 +65,9 @@
          the circle, and the menu and the label say it in words. -->
     <span class="nav-account flex items-center gap-2">
       {#if me.name}
-        {@const shown = me.provider === "github" ? `@${me.name}` : me.name}
-        {@const provider = me.providers?.find((p) => p.id === me.provider)}
-        {@const label = provider?.label || me.provider || ""}
+        {const shown = $derived(me.provider === "github" ? `@${me.name}` : me.name)}
+        {const provider = $derived(me.providers?.find((p) => p.id === me.provider))}
+        {const label = $derived(provider?.label || me.provider || "")}
         <Menu onSelect={(chosen) => {
           if (chosen.value === "signout") void signOut();
           else if (chosen.value === "switchserver") switching = true;

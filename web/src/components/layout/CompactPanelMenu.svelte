@@ -94,7 +94,7 @@
   <ExplorerMenu>
     <div class="compact-panels-items" use:sizeMenu>
       {#each tabs as tab (tab.id)}
-        {@const selected = open && panel === tab.id}
+        {const selected = $derived(open && panel === tab.id)}
         <Menu.Item
           value={tab.id}
           class="menuitem compact-panel-item"
@@ -158,7 +158,7 @@
         {/snippet}
       </Menu.Item>
       {#if me.name}
-        {@const shown = me.provider === "github" ? `@${me.name}` : me.name}
+        {const shown = $derived(me.provider === "github" ? `@${me.name}` : me.name)}
         <div class="compact-panels-divider" role="separator"></div>
         <div class="compact-account-who" aria-hidden="true">{shown}</div>
         <Menu.Item value="signout" class="menuitem workspace-action" data-workspace-action="signout">

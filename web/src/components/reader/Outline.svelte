@@ -218,7 +218,7 @@
     {#if visibleRows.length}
       <div class="outline-list" role="presentation" bind:this={list} ondragleave={dragLeave}>
         {#each visibleRows as row (row.heading.from)}
-          {@const heading = row.heading}
+          {const heading = $derived(row.heading)}
           <div class="outline-row" class:outline-row-gutter={!filtering}>
             {#if row.expanded != null}
               <button
@@ -256,7 +256,7 @@
                   {#each heading.tags as tag (tag)}<span class="outline-tag">{tag}</span>{/each}
                 </span>
               {/if}
-              {#if counts[row.index] != null}{@const words = counts[row.index].toLocaleString(locale())}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
+              {#if counts[row.index] != null}{const words = $derived(counts[row.index].toLocaleString(locale()))}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
             </button>
           </div>
         {/each}

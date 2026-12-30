@@ -70,7 +70,7 @@
   {/if}
 
   {#each [true, false] as pull}
-    {@const files = pull ? incomingFiles : outgoingFiles}
+    {const files = $derived(pull ? incomingFiles : outgoingFiles)}
     {#if pull ? incoming.length : outgoing.length}
       <section class="change-section">
         {#if files.length}

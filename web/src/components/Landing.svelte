@@ -1539,8 +1539,8 @@
               {/if}
             </span>
           {:else if column.key === "title"}
-            {@const chips = place === "trash" ? [] : userTagsOf(doc)}
-            {@const chipsShown = chips.slice(0, narrow ? 2 : 4)}
+            {const chips = $derived(place === "trash" ? [] : userTagsOf(doc))}
+            {const chipsShown = $derived(chips.slice(0, narrow ? 2 : 4))}
             <!-- The title and its tags share a line when they fit, so a tagged
                  row is no taller than any other. When they do not, the tags
                  move under the title as one group: the title never shrinks to
@@ -1767,7 +1767,7 @@
 {/if}
 
 {#if lazy.settings.component}
-  {@const SettingsDialog = lazy.settings.component}
+  {const SettingsDialog = $derived(lazy.settings.component)}
   <SettingsDialog bind:open={settingsOpen} bind:category={settingsCategory} account={me}
                   userId={buildPreferenceUser(me)}
                   keys={preferences.state.keys} onkeys={preferences.setKeys}

@@ -24,7 +24,7 @@
 </script>
 
 {#each tabs as tab (tab.id)}
-  {@const badge = badges[tab.id] ?? {}}
+  {const badge = $derived(badges[tab.id] ?? {})}
   <div class="rail-item">
     <IconButton icon={tab.icon} label={tab.disabled ? m.common_demo_unavailable({ says: tab.says }) : badge.says || tab.says}
       disabled={tab.disabled}

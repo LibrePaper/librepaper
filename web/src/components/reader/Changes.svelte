@@ -382,7 +382,7 @@
     </div>{/if}
     <div class="changes-list" role="list" aria-label={m.changes_queue_label()}>
       {#each filteredRows as item (item.id)}
-        {@const isActive = active === item.id}
+        {const isActive = $derived(active === item.id)}
         <article class="change-row" class:lp-selected={checked.has(item.id)} class:is-active={isActive} aria-current={isActive ? "true" : undefined} role="listitem">
           {#if canReview && answerable(item)}<div class="row-head"><label class="row-pick-hit"><input type="checkbox" class="row-pick" checked={checked.has(item.id)} aria-label={selectKind(item)} onclick={(event) => event.stopPropagation()} onchange={() => toggleChecked(item)} /></label>{@render rowMain(item, isActive)}</div>{:else}{@render rowMain(item, isActive)}{/if}
           {#if isLong(item)}<button type="button" class="row-more" aria-expanded={expandedText.has(item.id)} onclick={() => toggleText(item)}>{expandedText.has(item.id) ? m.changes_show_less() : m.changes_show_more()}</button>{/if}

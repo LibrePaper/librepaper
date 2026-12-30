@@ -480,7 +480,7 @@
 </script>
 
 {#snippet insertItem(id)}
-  {@const state = availability(id, menuContext || {})}
+  {const state = $derived(availability(id, menuContext || {}))}
   <Menu.Item value={id} class="menuitem" disabled={!state.enabled}>
     <span class="menuitem-label">{actionLabel(id)}{#if actionById(id)?.dialog}…{/if}</span>
     {#if state.reason}<span class="insert-reason">{state.reason}</span>{/if}
@@ -488,7 +488,7 @@
 {/snippet}
 
 {#snippet subMenu(entry)}
-  {@const allDisabled = entry.ids.every((id) => !availability(id, menuContext || {}).enabled)}
+  {const allDisabled = $derived(entry.ids.every((id) => !availability(id, menuContext || {}).enabled))}
   <!-- The child menu reports its own selections, so it gets the same handler
        as the bar's menu; Zag does not pass a sub-menu's select up to its parent. -->
   <Menu open={openGroup === entry.label}
@@ -522,7 +522,7 @@
 </MenubarMenu>
 
 {#snippet row(/** @type {InsertBibliographyEntry} */ entry)}
-  {@const part = rowParts(entry)}
+  {const part = $derived(rowParts(entry))}
   <strong class="insert-key">{entry.key}</strong><span class="insert-who">{part.author}</span><span class="insert-year">{part.year}</span><span class="insert-title">{part.title}</span>
 {/snippet}
 
@@ -575,7 +575,7 @@
     <label class="label">{m.insertmenu_citation_style()} <select class="select" bind:value={draft.style}><option value="default">{m.common_default()}</option><option value="narrative">{m.insertmenu_style_narrative()}</option><option value="parenthetical">{m.insertmenu_style_parenthetical()}</option></select></label>
     <label class="label">{m.insertmenu_locator()} <input class="input" bind:value={draft.locator} /></label>
   {:else if dialog === "figure"}
-    <div class="label"><label class="label-text" for="insert-figure-image">{m.insertmenu_figure_image()}</label><div class="flex gap-2"><select id="insert-figure-image" class="select" bind:value={draft.path} disabled={busy}><option value="" disabled hidden>{m.insertmenu_figure_choose()}</option>{#each extraImages as path}<option value={path}>{path}</option>{/each}{#each (captured?.files || []) as file}{@const path = typeof file === "string" ? file : file.path}{#if /\.(png|jpe?g|gif|svg|pdf|webp)$/i.test(path || "")}<option value={path}>{path}</option>{/if}{/each}</select>{#if onupload}<button type="button" class="btn btn-sm lp-control-tonal-brand shrink-0" onclick={() => uploadInput?.click()} disabled={demo || busy} data-tip={demo ? m.insertmenu_upload_image_demo() : undefined}>{m.insertmenu_upload_image()}</button>{/if}</div></div>
+    <div class="label"><label class="label-text" for="insert-figure-image">{m.insertmenu_figure_image()}</label><div class="flex gap-2"><select id="insert-figure-image" class="select" bind:value={draft.path} disabled={busy}><option value="" disabled hidden>{m.insertmenu_figure_choose()}</option>{#each extraImages as path}<option value={path}>{path}</option>{/each}{#each (captured?.files || []) as file}{const path = $derived(typeof file === "string" ? file : file.path)}{#if /\.(png|jpe?g|gif|svg|pdf|webp)$/i.test(path || "")}<option value={path}>{path}</option>{/if}{/each}</select>{#if onupload}<button type="button" class="btn btn-sm lp-control-tonal-brand shrink-0" onclick={() => uploadInput?.click()} disabled={demo || busy} data-tip={demo ? m.insertmenu_upload_image_demo() : undefined}>{m.insertmenu_upload_image()}</button>{/if}</div></div>
     <input type="file" class="hidden" accept="image/*,.pdf" onchange={upload} bind:this={uploadInput} disabled={demo} />
     {#if draft.path && onpreview}
       {#await onpreview(draft.path) then url}{#if url}<img class="insert-image-preview" src={url} alt={m.insertmenu_figure_alt()} />{/if}{/await}
@@ -591,7 +591,7 @@
   {:else if dialog === "bibliography"}
     <label class="label">{m.insertmenu_bibliography_file()} <select class="select" bind:value={draft.file}><option value="" disabled hidden>{m.insertmenu_bibliography_choose_file()}</option>{#each files as file}<option value={file}>{file}</option>{/each}</select></label>
   {:else if dialog === "cross-reference"}
-    <label class="label">{m.insertmenu_reference()} <select class="select" bind:value={draft.target}><option value="" disabled hidden>{m.insertmenu_reference_choose()}</option>{#each references as ref}{@const value = ref.id || ref.label}<option value={value}>{value}</option>{/each}</select></label>
+    <label class="label">{m.insertmenu_reference()} <select class="select" bind:value={draft.target}><option value="" disabled hidden>{m.insertmenu_reference_choose()}</option>{#each references as ref}{const value = $derived(ref.id || ref.label)}<option value={value}>{value}</option>{/each}</select></label>
   {:else if dialog === "display-math"}
     <label class="flex items-center gap-2"><input type="checkbox" bind:checked={draft.numbered} disabled={captured?.format === "markdown" || captured?.format === "org"} /> {m.insertmenu_numbered()}</label>
     <label class="label">{m.common_label()} <input class="input" bind:value={draft.label} /></label>

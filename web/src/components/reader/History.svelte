@@ -580,8 +580,8 @@
         {:else if authors}
           <ul class="hx-author-list">
             {#each authors.rows as row (row.key)}
-              {@const pressed = authorsOnly === row.key}
-              {@const named = pressed ? m.history_authors_show_all() : m.history_authors_isolate({ name: row.name })}
+              {const pressed = $derived(authorsOnly === row.key)}
+              {const named = $derived(pressed ? m.history_authors_show_all() : m.history_authors_isolate({ name: row.name }))}
               <li>
                 <button
                   type="button"
@@ -615,9 +615,9 @@
 <!-- A period: a day, the rest of a month, a month or a year. Its children are
      periods, or its events when it lists them directly. -->
 {#snippet periodNode(period, nested)}
-  {@const open = openNow(period.key)}
-  {@const label = periodTitle(period, today)}
-  {@const count = versionsText(period.count, period.partial)}
+  {const open = $derived(openNow(period.key))}
+  {const label = $derived(periodTitle(period, today))}
+  {const count = $derived(versionsText(period.count, period.partial))}
   <li class="hx-period" class:hx-top={!nested} class:hx-nested={nested} data-period={period.key}>
     <button
       type="button"
@@ -653,11 +653,11 @@
 <!-- An event. One point is one selectable row. More than one is a session: a
      row that only opens and closes its versions. -->
 {#snippet eventNode(event)}
-  {@const multi = event.points.length > 1}
-  {@const expanded = eventOpen(event.key)}
-  {@const holds = event.points.some((point) => hereAt(point.sha))}
-  {@const shown = countFor(event)}
-  {@const left = Math.max(0, event.points.length - shown)}
+  {const multi = $derived(event.points.length > 1)}
+  {const expanded = $derived(eventOpen(event.key))}
+  {const holds = $derived(event.points.some((point) => hereAt(point.sha)))}
+  {const shown = $derived(countFor(event))}
+  {const left = $derived(Math.max(0, event.points.length - shown))}
   {#if !multi}
     {@render singleRow(event)}
   {:else}
@@ -699,12 +699,12 @@
 <!-- An event of one version. It is not a disclosure, so it is the row of that
      version, at the session's indent. -->
 {#snippet singleRow(event)}
-  {@const first = event.points[0]}
-  {@const plain = event.type === "editing"}
-  {@const who = event.authors[0] ?? ""}
-  {@const here = hereAt(first.sha)}
-  {@const what = plain ? m.history_version_at({ time: clock(first.at) }) : titleOf(event)}
-  {@const detail = plain ? who : soloLine(event)}
+  {const first = $derived(event.points[0])}
+  {const plain = $derived(event.type === "editing")}
+  {const who = $derived(event.authors[0] ?? "")}
+  {const here = $derived(hereAt(first.sha))}
+  {const what = $derived(plain ? m.history_version_at({ time: clock(first.at) }) : titleOf(event))}
+  {const detail = $derived(plain ? who : soloLine(event))}
   <li class="hx-event" data-event={event.key} data-type={event.type} data-sha={first.sha}>
     {#if namingAt(first.sha)}
       {@render nameField(first.label ? m.history_rename_bookmark() : m.history_name_bookmark())}
@@ -764,10 +764,10 @@
 
 <!-- One version inside an expanded session. The whole row is the button. -->
 {#snippet versionRow(point, event)}
-  {@const here = hereAt(point.sha)}
-  {@const who = editorOf(point)}
-  {@const showWho = Boolean(who) && (event.type === "collaborative" || who !== event.authors[0])}
-  {@const why = said(point)}
+  {const here = $derived(hereAt(point.sha))}
+  {const who = $derived(editorOf(point))}
+  {const showWho = $derived(Boolean(who) && (event.type === "collaborative" || who !== event.authors[0]))}
+  {const why = $derived(said(point))}
   <li class="hx-version" data-sha={point.sha}>
     {#if namingAt(point.sha)}
       {@render nameField(m.history_name_bookmark())}
@@ -811,7 +811,7 @@
 <!-- A saved version, in the saved view. Renaming it and removing its name
      need the right to change the document. -->
 {#snippet savedRow(point)}
-  {@const end = endpointWord(point.sha)}
+  {const end = $derived(endpointWord(point.sha))}
   <li class="hx-saved" data-sha={point.sha}>
     {#if naming === point.sha}
       {@render nameField(m.history_rename_bookmark())}

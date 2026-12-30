@@ -2483,7 +2483,7 @@
 
 {#if useProseMirror && fileTarget}
   {#key fileTarget}
-    {@const boundTarget = fileTarget}
+    {const boundTarget = $derived(fileTarget)}
     <ProseMirrorPane
       bind:this={pmPane}
       isActive={(paneToken) => pmPane?.mountToken() === paneToken
