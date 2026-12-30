@@ -91,14 +91,17 @@ export class PandocFailure extends Error {}
 
 let ready = null;
 
-async function convertOnce(url, options, files) {
+// `onstart` runs once the module is ready, just before the conversion begins.
+async function convertOnce(url, options, files, onstart) {
   if (!ready) {
     ready = verifiedModuleBytes(url).then(createPandoc).catch((error) => {
       ready = null;
       throw error;
     });
   }
-  return (await ready).convert(options, files);
+  const pandoc = await ready;
+  onstart();
+  return pandoc.convert(options, files);
 }
 
 // Imported by tests in Node, where there is no worker scope to listen on.
@@ -109,7 +112,7 @@ const scope = WorkerScope && self instanceof WorkerScope ? /** @type {any} */ (s
 if (scope) {
   scope.onmessage = async ({ data: { id, url, options, files } }) => {
     try {
-      const result = await convertOnce(url, options, files);
+      const result = await convertOnce(url, options, files, () => scope.postMessage({ id, started: true }));
       scope.postMessage({ id, result }, [result.output.buffer]);
     } catch (error) {
       // After a trap the module's memory is in an unknown state, so the client

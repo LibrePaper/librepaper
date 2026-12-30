@@ -4,7 +4,7 @@
 // rewritten by orgForPandoc, which fixes the constructs Pandoc gets wrong for a
 // paper (bare math, internal links, section numbers).
 
-import { pandoc } from "./client.js";
+import { pandoc, pandocLoaded } from "./client.js";
 import { orgForPandoc } from "./org.js";
 import { orgTreeReady } from "../source-trees.js";
 import { expandOrgIncludes } from "../org-include.js";
@@ -58,18 +58,34 @@ function citationStyle(source, path) {
 /// while converting (an array, empty when there are none). They are not placed
 /// on a line: Pandoc's line numbers do not match the source reliably.
 /// `steps` is the build recorder (see build-steps.js), or null.
-/** @param {any} tree @param {{ from: string, run?: Function, steps?: any }} options */
-export async function typstTree(tree, { from, run = pandoc, steps = null }) {
-  const step = steps?.begin({ kind: "pandoc", label: m.pandoc_step_converting(), detail: m.pandoc_step_to_typst() });
+///
+/// While Pandoc's module is still downloading, an "engine" step says so, and
+/// the conversion step begins once the module has started. `loaded` says
+/// whether that wait is needed; it is false only for the real Pandoc before its
+/// first start.
+/** @param {any} tree @param {{ from: string, run?: Function, steps?: any, loaded?: () => boolean }} options */
+export async function typstTree(tree, { from, run = pandoc, steps = null, loaded = () => run !== pandoc || pandocLoaded() }) {
+  const waiting = !loaded();
+  let step = waiting
+    ? steps?.begin({ kind: "engine", label: m.wait_stage_loading_engine({ engine: "Pandoc" }) })
+    : steps?.begin({ kind: "pandoc", label: m.pandoc_step_converting(), detail: m.pandoc_step_to_typst() });
+  const onstart = () => {
+    if (!waiting) return;
+    step?.end("done");
+    step = steps?.begin({ kind: "pandoc", label: m.pandoc_step_converting(), detail: m.pandoc_step_to_typst() });
+  };
   try {
-    return await convertToTypst(tree, from, run, step);
+    const result = await convertToTypst(tree, from, run, onstart);
+    const problems = result.pandocWarnings.filter((w) => w && w.verbosity !== "INFO").length;
+    step?.end("done", problems ? { reason: m.pandoc_step_warnings({ count: problems }) } : {});
+    return result;
   } catch (error) {
     step?.end("failed", { reason: error?.message || String(error) });
     throw error;
   }
 }
 
-async function convertToTypst(tree, from, run, step) {
+async function convertToTypst(tree, from, run, onstart) {
   const typPath = pandocPath(tree, "typ");
   const variables = { "header-includes": "#set bibliography(title: none)" };
   let texts = { ...tree.texts, ...tree.assets };
@@ -96,10 +112,9 @@ async function convertToTypst(tree, from, run, step) {
       variables,
     },
     texts,
+    { onstart },
   );
   const pandocWarnings = Array.isArray(warnings) ? warnings : [];
-  const problems = pandocWarnings.filter((w) => w && w.verbosity !== "INFO").length;
-  step?.end("done", problems ? { reason: m.pandoc_step_warnings({ count: problems }) } : {});
   return {
     ...tree,
     main: typPath,

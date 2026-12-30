@@ -35,6 +35,7 @@ import * as localBridge from "./desktop/client.js";
 import { logMissesAFile, runDirectoryDiagnostics } from "./reader/run-directory.js";
 import { snapshotDigest } from "./projection-digest.js";
 import { startBuild } from "./build-steps.js";
+import { unlessAborted } from "./unless-aborted.js";
 
 import { rendererRequest } from "./renderer-client.js";
 import { localBuildsAllowed } from "./host-switches.js";
@@ -298,19 +299,23 @@ async function compilerDraft(format, tree, project, signal = null, onWait = null
 /// whichever it has: flow documents are painted into the shell and paged
 /// documents into the PDF frame, and that is the whole difference here.
 ///
-/// An optional `signal` stops a render on this computer: one already aborted
-/// when the job would start throws an `AbortError` without starting it, and
-/// one that fires later cancels the job in flight.
+/// An optional `signal` stops a render: one already aborted throws an
+/// `AbortError` without starting, and one that fires later makes the render
+/// reject with an `AbortError` at once. A local job on this computer is
+/// cancelled. Work in a browser worker cannot be interrupted, so it runs on to
+/// its end and its result is dropped.
 ///
 /// A render that builds something records its steps (see build-steps.js) and
 /// every result it returns carries them as `steps`. HTML and text have no
 /// build and record none.
 export async function render(tree, title, options = {}) {
   const built = previewFormatOf(tree.main);
-  if (built === "html" || built === "text") return renderBuild(tree, title, options, null);
+  const signal = options.signal ?? null;
+  signal?.throwIfAborted();
+  if (built === "html" || built === "text") return unlessAborted(renderBuild(tree, title, options, null), signal);
   const steps = startBuild(built);
   try {
-    const result = await renderBuild(tree, title, options, steps);
+    const result = await unlessAborted(renderBuild(tree, title, options, steps), signal);
     return result && typeof result === "object" ? { ...result, steps: steps.list() } : result;
   } finally {
     steps.finish();
@@ -465,7 +470,9 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
       if (drafted.error) return quartoFailure(drafted.error, tree, title);
       pandocInput = draftTree(tree, drafted.markdown);
     }
+    signal?.throwIfAborted();
     const typstSource = await typstTree(pandocInput, { from: "markdown", steps });
+    signal?.throwIfAborted();
     // Pandoc's warnings go on the user's document; so do Typst errors that
     // name the generated file, which the user never wrote.
     const rendered = await renderTypst(typstSource, title, "pdf", capturedModules, capturedSettings, steps);

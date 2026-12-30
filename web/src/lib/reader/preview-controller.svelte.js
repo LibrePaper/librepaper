@@ -134,7 +134,10 @@ export function createPreviewController({
     painted: () => painted,
     configure: (format) => configureLatex(format, format ? (access().session || readerOwner) : undefined),
     warm: (format, text) => warmEngine(format, text),
-    invalidate: () => renderCoordinator.invalidate(),
+    invalidate: () => {
+      renderCoordinator.invalidate();
+      renderPreview.cancel();
+    },
     clearFrame: () => { runPreview.frameCleared(); framePreview.clear(); },
     navigateFrame: () => { if (frame.docsOrigin()) navigate(); },
     cancelDebounce: () => schedule.cancel(),
@@ -363,6 +366,7 @@ export function createPreviewController({
     framePreview.invalidateExport();
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
+    renderPreview.cancel();
   }
 
   function restart() {
@@ -401,6 +405,7 @@ export function createPreviewController({
   // repaint once the pane has caught up.
   async function redrawOutput() {
     renderers.cancelPreview({ keepWarm: true });
+    renderPreview.cancel();
     framePreview.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();

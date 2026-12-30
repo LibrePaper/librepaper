@@ -5,6 +5,8 @@ import { m } from "../paraglide/messages.js";
 let client = null;
 let sequence = 0;
 let queue = Promise.resolve();
+// True once a worker has reported that its module is ready, until that worker is discarded.
+let loaded = false;
 
 function moduleUrl() {
   const url = globalThis.LIBREPAPER_MODULES?.pandoc;
@@ -22,6 +24,7 @@ function start() {
   const current = { worker, pending };
   const discard = (message) => {
     if (client === current) client = null;
+    loaded = false;
     worker.terminate();
     for (const job of pending.values()) job.reject(new Error(message));
     pending.clear();
@@ -29,6 +32,11 @@ function start() {
   worker.onmessage = ({ data }) => {
     const job = pending.get(data.id);
     if (!job) return;
+    if (data.started) {
+      loaded = true;
+      job.onstart?.();
+      return;
+    }
     pending.delete(data.id);
     if (!data.error) return job.resolve(data.result);
     job.reject(new Error(data.error));
@@ -40,14 +48,19 @@ function start() {
   return current;
 }
 
-function run(options, files) {
+/** Whether a Pandoc worker has loaded its module, so a conversion starts at once. */
+export function pandocLoaded() {
+  return loaded;
+}
+
+function run(options, files, onstart) {
   const url = moduleUrl();
   if (!url) return Promise.reject(new Error(m.client_unavailable()));
   client ||= start();
   const current = client;
   const id = ++sequence;
   return new Promise((resolve, reject) => {
-    current.pending.set(id, { resolve, reject });
+    current.pending.set(id, { resolve, reject, onstart });
     try {
       current.worker.postMessage({ id, url, options, files });
     } catch (error) {
@@ -61,10 +74,12 @@ function run(options, files) {
  * Run Pandoc once, in its worker.
  * options: a Pandoc defaults-file object; the output file is chosen here.
  * files: { [projectPath]: string | Uint8Array }, written at those relative paths.
+ * onstart: optional, called when this job's module is ready and its conversion
+ * begins. It does not settle the job.
  * Resolves { output: Uint8Array, warnings: object[], stderr: string }.
  */
-export function pandoc(options, files) {
-  const result = queue.then(() => run(options, files));
+export function pandoc(options, files, /** @type {{ onstart?: () => void }} */ { onstart } = {}) {
+  const result = queue.then(() => run(options, files, onstart));
   queue = result.catch(() => {});
   return result;
 }
