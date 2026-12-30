@@ -33,14 +33,14 @@
 
   // Attached to the notice, since a snippet cannot hold an effect of its own.
   // Runs each time a failure shows the notice.
-  function autoRetry(node, reset) {
+  function autoRetry(reset) {
     let timer = null;
     const now = Date.now();
     if (now - lastRetry >= RETRY_WINDOW) {
       lastRetry = now;
       timer = setTimeout(reset, RETRY_DELAY);
     }
-    return { destroy: () => clearTimeout(timer) };
+    return () => clearTimeout(timer);
   }
 
   const messageOf = (error) =>
@@ -51,7 +51,7 @@
   {@render children()}
 
   {#snippet failed(error, reset)}
-    <div class="panel-failed" role="alert" use:autoRetry={reset}>
+    <div class="panel-failed" role="alert" {@attach () => autoRetry(reset)}>
       <p>{m.panelboundary_failed()}</p>
       {#if messageOf(error)}<p class="panel-failed-detail">{messageOf(error)}</p>{/if}
       <div class="panel-failed-actions">

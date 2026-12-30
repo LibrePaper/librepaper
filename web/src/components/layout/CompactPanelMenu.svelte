@@ -56,15 +56,12 @@
     window.visualViewport?.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("scroll", measure);
     measure();
-    return {
-      update: measure,
-      destroy() {
-        cancelAnimationFrame(frame);
-        observer.disconnect();
-        window.removeEventListener("resize", measure);
-        window.visualViewport?.removeEventListener("resize", measure);
-        window.visualViewport?.removeEventListener("scroll", measure);
-      },
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
     };
   }
 </script>
@@ -92,7 +89,7 @@
     <span class="compact-label" aria-hidden="true">{m.compactpanelmenu_menu()}</span>
   </Menu.Trigger>
   <ExplorerMenu>
-    <div class="compact-panels-items" use:sizeMenu>
+    <div class="compact-panels-items" {@attach sizeMenu}>
       {#each tabs as tab (tab.id)}
         {const selected = $derived(open && panel === tab.id)}
         <Menu.Item

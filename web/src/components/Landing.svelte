@@ -1327,7 +1327,7 @@
                           tags={guest ? [] : userTags} activeTag={place === "tag" ? tagId : ""} ontag={goToTag} ontagaction={tagAction} />
         {#if searching}
           <input class="input project-search" type="search" placeholder={m.landing_search_projects()}
-                 aria-label={m.landing_search_aria()} bind:value={search} use:focusOnMount
+                 aria-label={m.landing_search_aria()} bind:value={search} {@attach focusOnMount}
                  onkeydown={(event) => { if (event.key === "Escape") { search = ""; searching = false; } }} />
           <IconButton icon="x" label={m.common_close_search()} onclick={() => { search = ""; searching = false; }} />
         {:else}

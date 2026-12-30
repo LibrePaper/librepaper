@@ -897,11 +897,11 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     node.addEventListener("wheel", markUser, { passive: true });
     node.addEventListener("touchmove", markUser, { passive: true });
     node.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return { destroy() {
+    return () => {
       node.removeEventListener("wheel", markUser);
       node.removeEventListener("touchmove", markUser);
       node.removeEventListener("scroll", onScroll, true);
-    } };
+    };
   }
 
   /* --------------------------------------------------------------- selection */
@@ -4782,7 +4782,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" use:linkedEditorScroll class={["editorpane", { away: !shown.source, comparing }]}
+    <section id="reader-source" {@attach linkedEditorScroll} class={["editorpane", { away: !shown.source, comparing }]}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined} aria-label={compact && modeSwitchShown ? undefined : m.common_editor()}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
