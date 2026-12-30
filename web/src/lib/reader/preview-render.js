@@ -106,6 +106,8 @@ export function createPreviewRenderer({
   /// covers switching back and forth within one.
   let prose = null;
   let patchedSource = -1;
+  // Aborts the render in progress, if any; see render.cancel.
+  let renderAbort = null;
   const proseKey = (at) => JSON.stringify([at.navigation, at.format, at.latexOutput, at.buildPreferences, at.localExecution, at.runDirectory, at.runResults?.updatedAt]);
   const proseTree = (value) => ({ main: value.main, ...captureRenderMaps(value) });
   const most = 8;
@@ -153,6 +155,8 @@ export function createPreviewRenderer({
   /// the live source when it starts, so typing bursts can share one render.
   /** @param {number} ticket @param {ReturnType<typeof capture> | null} manualInput */
   async function render(ticket, manualInput = null) {
+    const controller = new AbortController();
+    renderAbort = controller;
     const start = facts();
     const manual = manualInput !== null;
     debug("preview: paint requested", start.format, start.hasSession);
@@ -379,7 +383,9 @@ export function createPreviewRenderer({
           if (pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
         },
       } : undefined;
-      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug,
+      // LaTeX and desktop builds have their own cancellation (renderers.cancelPreview).
+      const signal = paged && format !== "latex" && build.backend !== "local" ? controller.signal : undefined;
+      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug, signal,
         canExecute: () => {
           const at = facts();
           const live = tree();
@@ -591,6 +597,11 @@ export function createPreviewRenderer({
       if (beganStatus) status.finish();
     }
   }
+  // Abandons the render in progress: it rejects with an AbortError, which the
+  // render takes as a quiet stop. Only renders given a signal stop at once.
+  render.cancel = () => {
+    renderAbort?.abort();
+  };
   render.requestManual = () => {
     const at = facts();
     if (at.disposed) return;

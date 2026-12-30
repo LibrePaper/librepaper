@@ -8,7 +8,7 @@ This page is about making the documents you write accessible to readers who use 
 |---|---|
 | LaTeX | Tagged with LuaLaTeX and the LaTeX tagging project |
 | Typst | Tagged. PDF/UA check in the preview or on your own computer |
-| Markdown | Tagged, through Pandoc and Typst |
+| Markdown | Tagged, through Weavon and Typst |
 | Quarto | Tagged in the browser. PDF/UA check with the desktop app |
 
 ## Check in LibrePaper
@@ -92,9 +92,9 @@ lang: en
 ---
 ```
 
-The PDF download goes through Pandoc, which converts the Markdown to Typst, and then Typst compiles it, so the PDF is tagged. Pandoc carries the alt text, the `title`, the `lang` and table header rows over into the Typst source. No PDF/UA check runs in the browser.
+The PDF download goes through Weavon, which converts the Markdown to Typst, and then Typst compiles it, so the PDF is tagged. Weavon carries the alt text, the `title`, the `lang` and table header rows over into the Typst source. No PDF/UA check runs in the browser.
 
-The DOCX download is made by Pandoc from the HTML rendering, so alt text and headings carry over.
+The DOCX download is made by Weavon from the HTML rendering, so alt text and headings carry over.
 
 ## Quarto
 
@@ -106,7 +106,7 @@ In the browser, Quarto is handled like Markdown and uses the same alt-text synta
 plot(sales)
 ```
 
-The PDF goes through Pandoc and Typst, as Markdown does, and is tagged. No PDF/UA check runs in the browser.
+The PDF goes through Weavon and Typst, as Markdown does, and is tagged. No PDF/UA check runs in the browser.
 
 In the [desktop app](desktop-app.html), with a Run directory set, Quarto builds the PDF on your computer with `quarto render --to pdf`, which uses LaTeX. Quarto has a `pdf-standard` option: `ua-1` applies to Typst output and `ua-2` to LaTeX output. To check a Typst PDF against PDF/UA-1, set this in the document:
 

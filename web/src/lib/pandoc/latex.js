@@ -1,9 +1,9 @@
 // Org documents reach a PDF through LaTeX where the deployment has a LaTeX
-// compiler: Pandoc, running in the browser as WebAssembly, writes a LaTeX
+// compiler: Weavon, running in the browser as WebAssembly, writes a LaTeX
 // source from the Org text, and the LaTeX renderer compiles it. This is the
 // route for Org when LaTeX is available; without it, Org uses Typst.
 
-import { pandoc } from "./client.js";
+import { convert } from "./client.js";
 import { orgForPandoc } from "./org.js";
 import { orgTreeReady } from "../source-trees.js";
 import { expandOrgIncludes } from "../org-include.js";
@@ -13,12 +13,12 @@ import { dirOf, pandocPath } from "./typst.js";
 ///
 /// `tree` is `{ main, texts, assets, ... }` with `main` an Org path. Citations
 /// are written for biblatex (`\autocite`, `\printbibliography`), so the document
-/// needs biblatex, which the LaTeX renderer provides. `run` is Pandoc, injected
-/// by tests. The returned tree's main is the `.tex` file Pandoc wrote beside
+/// needs biblatex, which the LaTeX renderer provides. `run` is the converter, injected
+/// by tests. The returned tree's main is the `.tex` file Weavon wrote beside
 /// the Org file.
-export async function orgLatexTree(tree, { run = pandoc } = {}) {
+export async function orgLatexTree(tree, { run = convert } = {}) {
   const texPath = pandocPath(tree, "tex");
-  // Includes are expanded first, so Pandoc reads one file and resolves links into included sections.
+  // Includes are expanded first, so Weavon reads one file and resolves links into included sections.
   await orgTreeReady(tree.texts?.[tree.main] ?? "");
   const expanded = expandOrgIncludes(tree);
   const org = orgForPandoc(expanded.texts?.[expanded.main] ?? "", { to: "latex" });

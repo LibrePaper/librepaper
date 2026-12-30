@@ -2,10 +2,10 @@
 //
 // Every source format offers a PDF, an HTML page and a Word file, produced in
 // this browser. LaTeX and Typst compile to PDF and render to HTML; Markdown,
-// Quarto and authored HTML render to HTML and reach a PDF through Pandoc and
-// Typst. Org renders to HTML and reaches a PDF through Pandoc and LaTeX, or
-// through Pandoc and Typst where there is no LaTeX compiler; the Org text is
-// first rewritten by pandoc/org.js. A Word file is Pandoc's reading of the HTML
+// Quarto and authored HTML render to HTML and reach a PDF through Weavon and
+// Typst. Org renders to HTML and reaches a PDF through Weavon and LaTeX, or
+// through Weavon and Typst where there is no LaTeX compiler; the Org text is
+// first rewritten by pandoc/org.js. A Word file is Weavon's reading of the HTML
 // page; for LaTeX that page is tidied first (pandoc/latexml.js). Nothing here
 // touches the DOM, and nothing is fetched or uploaded: the Reader supplies the
 // tree it already holds.
@@ -17,7 +17,7 @@
 // comes from that command, even where this browser has no renderer for it, and
 // otherwise it takes the browser route, which does not run code cells.
 
-import { pandocAvailable } from "../pandoc/client.js";
+import { converterAvailable } from "../pandoc/client.js";
 import { dirOf, pandocPath, typstTree } from "../pandoc/typst.js";
 import { orgLatexTree } from "../pandoc/latex.js";
 import { latexmlForWord, latexmlHtmlForPandoc } from "../pandoc/latexml.js";
@@ -57,12 +57,12 @@ export function madeLocally(format, target, local, outputs = LOCAL_OUTPUTS) {
 /// `deps.local` says the desktop app builds this document on this computer,
 /// and `deps.outputs` is what its commands make (default: the app's table). A
 /// file that command makes is available whatever this browser can render;
-/// every other file follows the browser rule. `deps.pandoc` says whether this
-/// deployment offers Pandoc, and `deps.compiler` answers whether a format has
+/// every other file follows the browser rule. `deps.converter` says whether this
+/// deployment offers the converter, and `deps.compiler` answers whether a format has
 /// a renderer; both default to the live answers. Returns `{ ok: true }` or
 /// `{ ok: false, reason }` with one plain sentence.
 export function exportAvailability(format, target, deps = {}) {
-  const hasPandoc = deps.pandoc ?? pandocAvailable();
+  const hasConverter = deps.converter ?? converterAvailable();
   const compiler = deps.compiler ?? compilerAvailable;
   if (!EXPORT_TARGETS.includes(target)) return { ok: false, reason: m.exports_kind_not_exportable() };
   if (!["latex", "typst", "markdown", "quarto", "org", "html"].includes(format)) {
@@ -73,27 +73,27 @@ export function exportAvailability(format, target, deps = {}) {
     for (const [ok, reason] of requirements) if (!ok) return { ok: false, reason };
     return { ok: true };
   };
-  const pandocNeed = [hasPandoc, m.exports_no_pandoc()];
+  const converterNeed = [hasConverter, m.exports_no_converter()];
   const noRenderer = (name) => [compiler(name), m.exports_no_renderer({ name: name === "latex" ? "LaTeX" : name === "typst" ? "Typst" : name === "org" ? "Org" : "Markdown" })];
-  // Org renders to one HTML page. Its PDF is Pandoc's LaTeX for the Org text,
-  // compiled by the LaTeX renderer, or Pandoc's Typst compiled by the Typst
-  // renderer where there is no LaTeX compiler. Its Word file is Pandoc's reading
+  // Org renders to one HTML page. Its PDF is Weavon's LaTeX for the Org text,
+  // compiled by the LaTeX renderer, or Weavon's Typst compiled by the Typst
+  // renderer where there is no LaTeX compiler. Its Word file is Weavon's reading
   // of that HTML page, as for Markdown.
   if (format === "org") {
     if (target === "html") return needs(noRenderer("org"));
-    if (target === "pdf") return needs(pandocNeed, [compiler("latex") || compiler("typst"), m.exports_no_renderer({ name: "LaTeX" })]);
-    return needs(noRenderer("org"), pandocNeed);
+    if (target === "pdf") return needs(converterNeed, [compiler("latex") || compiler("typst"), m.exports_no_renderer({ name: "LaTeX" })]);
+    return needs(noRenderer("org"), converterNeed);
   }
   if (format === "html") {
     if (target === "html") return { ok: true };
-    return target === "pdf" ? needs(noRenderer("typst"), pandocNeed) : needs(pandocNeed);
+    return target === "pdf" ? needs(noRenderer("typst"), converterNeed) : needs(converterNeed);
   }
-  if (format === "latex") return target === "docx" ? needs(noRenderer("latex"), pandocNeed) : needs(noRenderer("latex"));
-  if (format === "typst") return target === "docx" ? needs(noRenderer("typst"), pandocNeed) : needs(noRenderer("typst"));
+  if (format === "latex") return target === "docx" ? needs(noRenderer("latex"), converterNeed) : needs(noRenderer("latex"));
+  if (format === "typst") return target === "docx" ? needs(noRenderer("typst"), converterNeed) : needs(noRenderer("typst"));
   // Markdown and Quarto.
   if (target === "html") return needs(noRenderer(format));
-  if (target === "pdf") return needs(noRenderer("typst"), pandocNeed);
-  return needs(noRenderer(format), pandocNeed);
+  if (target === "pdf") return needs(noRenderer("typst"), converterNeed);
+  return needs(noRenderer(format), converterNeed);
 }
 
 // A render that produced nothing says why in plain words: the first error
@@ -117,6 +117,37 @@ function pandocMath(html) {
     (_whole, style, tex) => `<math xmlns="http://www.w3.org/1998/Math/MathML"${style === "display" ? ' display="block"' : ""}>` +
       `<semantics><mrow></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math>`,
   );
+}
+
+/// The images of an HTML page written as data URLs become files beside the page.
+/// Weavon limits a document to 16 MiB, and a page of large images passes that.
+/// Each src that holds an image data URL is given a short name, and a URL that
+/// repeats keeps its name. Returns the new page and the files by project path.
+function linkedImages(html, tree) {
+  const folder = dirOf(tree.main);
+  const prefix = folder === "." ? "" : `${folder}/`;
+  const taken = (name) => `${prefix}${name}` in (tree.texts || {}) || `${prefix}${name}` in (tree.assets || {});
+  const names = new Map();
+  const files = {};
+  let count = 0;
+  const nameFor = (url, type, data) => {
+    if (!names.has(url)) {
+      const ext = { "svg+xml": "svg", jpeg: "jpg" }[type] ?? type;
+      let name;
+      do {
+        count += 1;
+        name = `librepaper-image-${count}.${ext}`;
+      } while (taken(name));
+      names.set(url, name);
+      files[prefix + name] = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    }
+    return names.get(url);
+  };
+  const page = html.replace(
+    /\bsrc=(["'])data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)\1/g,
+    (_whole, quote, type, data) => `src=${quote}${nameFor(`data:image/${type};base64,${data}`, type, data)}${quote}`,
+  );
+  return { html: page, files };
 }
 
 /// The tree an export is built from: figures of the last run and placeholders
@@ -148,7 +179,7 @@ function placeholderSources(html, placeholders) {
 ///   `{ kind: "html", html }` or null; reused when its kind is the one
 ///   wanted and `previewCurrent` says it is of the source on screen.
 /// - `project`: the document's slug, which a local build is scoped to.
-/// - `render`: `renderers.render`. `run`: Pandoc.
+/// - `render`: `renderers.render`. `run`: the converter (client.js `convert`).
 /// - `compiler`: whether a format has a renderer on this deployment; an Org PDF
 ///   uses LaTeX when it does, and Typst otherwise.
 /// - `local`: whether the desktop app builds the file with the command for
@@ -180,7 +211,7 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
     return result;
   };
 
-  // The desktop app builds the target itself, with no Pandoc step. The frame
+  // The desktop app builds the target itself, with no Weavon step. The frame
   // is not reused: its page may predate the last run and lack the cells' results.
   async function localBuild() {
     const result = await render(tree, title, {
@@ -254,26 +285,27 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
     return { blob: new Blob([await htmlText()], { type: "text/html" }), name: `${slug}.html` };
   }
   if (target === "docx") {
-    const html = pandocMath(await htmlText());
+    const linked = linkedImages(pandocMath(await htmlText()), tree);
+    const html = linked.html;
     const htmlPath = pandocPath(tree, "html");
     const resourcePath = [dirOf(tree.main)];
     if (format === "latex") {
       // LaTeXML's page describes layout, so it is read into Pandoc's JSON, tidied, and written from there.
       const { output: json } = await run(
         { from: "html", to: "json", "input-files": [htmlPath], "resource-path": resourcePath },
-        { ...tree.texts, ...tree.assets, [htmlPath]: latexmlHtmlForPandoc(html) },
+        { ...tree.texts, ...tree.assets, ...linked.files, [htmlPath]: latexmlHtmlForPandoc(html) },
       );
       const tidied = JSON.stringify(latexmlForWord(JSON.parse(new TextDecoder().decode(json))));
       const jsonPath = pandocPath(tree, "json");
       const { output } = await run(
         { from: "json", to: "docx", "input-files": [jsonPath], "resource-path": resourcePath },
-        { ...tree.texts, ...tree.assets, [jsonPath]: tidied },
+        { ...tree.texts, ...tree.assets, ...linked.files, [jsonPath]: tidied },
       );
       return docxFile(output, slug);
     }
     const { output } = await run(
       { from: "html", to: "docx", "input-files": [htmlPath], "resource-path": resourcePath },
-      { ...tree.texts, ...tree.assets, [htmlPath]: html },
+      { ...tree.texts, ...tree.assets, ...linked.files, [htmlPath]: html },
     );
     return docxFile(output, slug);
   }

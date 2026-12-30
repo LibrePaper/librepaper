@@ -43,7 +43,7 @@
      invisible otherwise, which is the only time anyone needs it. -->
 <a class="skip-link" href="#main">{m.nav_skip_to_content()}</a>
 
-<nav class="flex items-center justify-between gap-4" class:phone-menu={phoneMenu} class:phone-shell={phoneShell} class:phone-bare={phoneBare} class:bar-hidden={hidden}>
+<nav class={["flex items-center justify-between gap-4", { "phone-menu": phoneMenu, "phone-shell": phoneShell, "phone-bare": phoneBare, "bar-hidden": hidden }]}>
   <div class="nav-identity flex min-w-0 items-center gap-3">
     {#if children}
       <span class="nav-trail flex min-w-0 items-center gap-3">
@@ -65,9 +65,9 @@
          the circle, and the menu and the label say it in words. -->
     <span class="nav-account flex items-center gap-2">
       {#if me.name}
-        {@const shown = me.provider === "github" ? `@${me.name}` : me.name}
-        {@const provider = me.providers?.find((p) => p.id === me.provider)}
-        {@const label = provider?.label || me.provider || ""}
+        {const shown = $derived(me.provider === "github" ? `@${me.name}` : me.name)}
+        {const provider = $derived(me.providers?.find((p) => p.id === me.provider))}
+        {const label = $derived(provider?.label || me.provider || "")}
         <Menu onSelect={(chosen) => {
           if (chosen.value === "signout") void signOut();
           else if (chosen.value === "switchserver") switching = true;

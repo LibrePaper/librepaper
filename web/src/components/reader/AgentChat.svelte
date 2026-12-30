@@ -716,7 +716,7 @@
           {/each}
         </div>
         {#if inputTask.input.details}
-          {@const details = inputTask.input.details}
+          {const details = $derived(inputTask.input.details)}
           <details class="permission-info">
             <summary>{m.common_details()}</summary>
             <div class="permission-details">
@@ -738,7 +738,7 @@
   <!-- A queued request says so under its own message, with Cancel while it waits. -->
   {#snippet queuedNote(message)}
     {#if message.role === "user" && connection.tasks?.[message.id]?.status === "queued"}
-      {@const item = connection.tasks[message.id]}
+      {const item = $derived(connection.tasks[message.id])}
       <p class="queued-note" data-task-id={message.id}>{m.agent_queued()}{#if item.cancelRequested} · {m.agent_cancelling()}{:else} · <button type="button" class="agent-text-action" disabled={busy || !runnerReady} onclick={() => void act(() => client.cancel(message.id))}>{m.common_cancel()}</button>{/if}</p>
     {/if}
   {/snippet}

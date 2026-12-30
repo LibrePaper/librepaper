@@ -31,7 +31,7 @@
         {#if !available}<span class="hint">{m.common_not_available_in_html()}</span>{/if}
       </span>
     </div>
-    <button type="button" class="star" class:on={favorite} aria-pressed={favorite} aria-label={m.symboldetails_favorite_label()} onclick={() => ontogglefavorite?.(entry)}>
+    <button type="button" class={["star", { on: favorite }]} aria-pressed={favorite} aria-label={m.symboldetails_favorite_label()} onclick={() => ontogglefavorite?.(entry)}>
       <Icon name="star" size={16} filled={favorite} />
     </button>
   {/if}

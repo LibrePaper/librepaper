@@ -9,7 +9,7 @@ Markdown, Quarto, Org, Typst and LaTeX are compiled in the browser by plain WebA
 - `markdown.wasm` renders Markdown and Quarto, and `org.wasm` renders Org.
 - `typst.wasm` renders Typst, and `typst-syntax.wasm` gives the editor Typst's syntax tree.
 - `bibliography.wasm` and `citations.wasm` format bibliographies and citations.
-- `pandoc.wasm` and `harper.wasm` are used for exports and grammar checks; `page.wasm` is the PDF/UA validator behind the optional accessibility check.
+- `weavon.wasm` is [Weavon](https://weavon.org), a Pandoc-compatible converter, used for exports. `harper.wasm` is used for grammar checks; `page.wasm` is the PDF/UA validator behind the optional accessibility check.
 
 Markdown, Quarto, Org and HTML produce flow HTML. LaTeX and Typst produce paged PDF. The deployment never renders or stores a compiler. The editor keeps the last successfully rendered page while an engine warms.
 
@@ -25,15 +25,15 @@ Browser TeX compiles from the directory containing the selected entry `.tex` fil
 
 ## Downloads
 
-**File > Download** offers HTML, PDF and DOCX for every format, plus the source file and [comments](review.html#comments). Each file is made in the browser from the live source and is never stored. Org has a PDF too, made by Pandoc and LaTeX, or by Pandoc and Typst where no LaTeX compiler is available.
+**File > Download** offers HTML, PDF and DOCX for every format, plus the source file and [comments](review.html#comments). Each file is made in the browser from the live source and is never stored. Org has a PDF too, made by Weavon and LaTeX, or by Weavon and Typst where no LaTeX compiler is available.
 
-- PDF: LaTeX and Typst use their own engines. Markdown, Quarto and HTML go through Pandoc to a Typst source, which Typst compiles. Citations are formatted with the style named by `csl` or `bibliography-style`.
+- PDF: LaTeX and Typst use their own engines. Markdown, Quarto and HTML go through Weavon to a Typst source, which Typst compiles. Citations are formatted with the style named by `csl` or `bibliography-style`.
 - HTML: each format's own HTML renderer. Authored HTML is downloaded as written.
-- DOCX: Pandoc reads the HTML rendering.
+- DOCX: Weavon reads the HTML rendering.
 
 When the desktop app is in use, it builds the files its commands make on this computer, instead of the browser: LaTeX PDF, Typst PDF and HTML, and Markdown or Quarto HTML, PDF and DOCX. Quarto builds locally whenever a Run directory is set. Markdown follows the Run code switch. Otherwise the browser builds the file. See [local service](local-service.md).
 
-Pandoc is fetched from the mirror on the first PDF or DOCX that needs it, and runs in its own worker. Harper's grammar checker is fetched only when someone chooses Harper in Settings, and also runs in its own worker. Both are released by LibrePaper/wasm-upstream and pinned in `assets.lock`.
+Weavon is fetched from the mirror on the first PDF or DOCX that needs it, and runs in its own worker. Harper's grammar checker is fetched only when someone chooses Harper in Settings, and also runs in its own worker. Both are released by LibrePaper/wasm-upstream and pinned in `assets.lock`.
 
 ## Org
 

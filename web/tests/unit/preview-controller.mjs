@@ -445,3 +445,48 @@ test("engineLoading names Typst until a worker has its module, and not on a loca
   assert.equal(local.controller.engineLoading, "", "a local build reports no engine");
   settleLocal();
 });
+
+test("a Markdown PDF render in progress is abandoned by an output or file change, not by an edit", async () => {
+  const { controller, w, renderers } = setup();
+  const starts = [];
+  const pdfSignals = [];
+  renderers.render = (tree, _title, options) => {
+    starts.push(options.buildPreferences?.output);
+    if (options.buildPreferences?.output !== "pdf") return Promise.resolve({ html: `<p>${tree.main}</p>`, diagnostics: [] });
+    // As the real render does, this rejects with an AbortError when its signal fires.
+    const signal = options.signal;
+    pdfSignals.push(signal);
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    });
+  };
+  w.openFile = "a.md";
+  controller.target.update();
+  await flush();
+  await controller.setOutput("markdown", "pdf");
+  await flush();
+  assert.equal(pdfSignals.length, 1, "the Markdown PDF render is in progress");
+  assert.equal(pdfSignals[0].aborted, false);
+
+  // An edit leaves the render alone.
+  w.texts = { ...w.texts, "a.md": "# A, edited\n" };
+  controller.refresh();
+  await flush();
+  assert.equal(pdfSignals[0].aborted, false, "an edit does not abort the render");
+
+  // Going back to HTML abandons it, and the HTML render starts without waiting for it.
+  await controller.setOutput("markdown", "html");
+  await flush();
+  assert.equal(pdfSignals[0].aborted, true, "the output change aborts the render");
+  assert.equal(starts.at(-1), "html", "the next render starts at once");
+
+  // Back to PDF, then moving to another file abandons the new render.
+  await controller.setOutput("markdown", "pdf");
+  await flush();
+  assert.equal(pdfSignals.length, 2);
+  assert.equal(pdfSignals[1].aborted, false);
+  w.openFile = "b.md";
+  controller.target.update();
+  await flush();
+  assert.equal(pdfSignals[1].aborted, true, "moving to another file aborts the render");
+});

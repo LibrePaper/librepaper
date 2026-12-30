@@ -96,7 +96,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   import { archive, docxFile, entryDownload, projectFiles, saveBlob } from "../lib/reader/downloads.js";
   import { commentsMarkdown, loadAllComments } from "../lib/reader/comments-export.js";
   import { exportAvailability, exportFile, unrunCells } from "../lib/reader/exports.js";
-  import { pandoc } from "../lib/pandoc/client.js";
+  import { convert } from "../lib/pandoc/client.js";
   import Preview from "./Preview.svelte";
   import PanelBoundary from "./PanelBoundary.svelte";
   import { report, warn } from "../lib/crash.js";
@@ -897,11 +897,11 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
     node.addEventListener("wheel", markUser, { passive: true });
     node.addEventListener("touchmove", markUser, { passive: true });
     node.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return { destroy() {
+    return () => {
       node.removeEventListener("wheel", markUser);
       node.removeEventListener("touchmove", markUser);
       node.removeEventListener("scroll", onScroll, true);
-    } };
+    };
   }
 
   /* --------------------------------------------------------------- selection */
@@ -3311,7 +3311,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
             && (["quarto", "typst"].includes(format) ? runs.directory === exportRunDirectory && runs.dir.usable : previewer.localExecution)
           ),
         }),
-        run: pandoc,
+        run: convert,
         local,
       });
       saveBlob(file.blob, file.name);
@@ -4561,7 +4561,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         <Icon name="arrow-left" size={20} />
       </button>
     {/if}
-    <span id="docTitle" class="nav-document truncate" class:mobile-title={compact} class:mobile-title-open={overlayView}
+    <span id="docTitle" class={["nav-document truncate", { "mobile-title": compact, "mobile-title-open": overlayView }]}
           data-tip-wait="long" data-tip={toolbarPath || doc.title || ""}>
       {compact ? mobileTitle : toolbarPath ? basename(toolbarPath) : doc.title || "LibrePaper"}
     </span>
@@ -4585,11 +4585,19 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 <!-- The pane the reader last worked in is the one a tight split keeps. The
      handler is on the page because the preview is a component that takes no
      event handlers of its own. -->
-<main id="main" tabindex="-1" class="reader" class:editing={shown.source} class:no-preview={!shown.document}
+<main id="main" tabindex="-1" class={["reader", {
+        editing: shown.source,
+        "no-preview": !shown.document,
+        "no-comments": !shown.comments,
+        "source-right": sourceSide === "right",
+        "mobile-document": activeMobileView === "document",
+        "mobile-source": activeMobileView === "source",
+        "mobile-sidebar": activeMobileView === "sidebar",
+        adapted: compact,
+        "phone-tabs": tabsShown,
+        "bar-hidden": barHidden && !compact,
+      }]}
       onpointerdown={keepPane} onfocusin={keepPane}
-      class:no-comments={!shown.comments} class:source-right={sourceSide === "right"}
-      class:mobile-document={activeMobileView === "document"} class:mobile-source={activeMobileView === "source"}
-      class:mobile-sidebar={activeMobileView === "sidebar"} class:adapted={compact} class:phone-tabs={tabsShown} class:bar-hidden={barHidden && !compact}
       style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {readerBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
   <!-- What this page is. The title is in the bar, where it is a span beside
        the menus rather than a heading, so the one heading a screen reader
@@ -4631,7 +4639,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet agentPanel()}
     <PanelBoundary name="the agent panel">
     {#if lazy.agent.component}
-    {@const Agent = lazy.agent.component}
+    {const Agent = $derived(lazy.agent.component)}
     <Agent open={panel === "agent" && shown.comments} slug={SLUG} link={linkFor(SLUG)} canShare={doc.role === "owner"}
       path={files.find((file) => file.id === openFile)?.path || ""} selection={agentSelection} request={assistantRequest}
       {comments} changes={changeRows} {diagnostics} onreview={reviewAssistantResults} onpreview={previewAssistant}
@@ -4683,7 +4691,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet gitPanel()}
     <PanelBoundary name="the git panel">
     {#if lazy.git.component}
-    {@const Git = lazy.git.component}
+    {const Git = $derived(lazy.git.component)}
     <Git open={panel === "git" && shown.comments}
       slug={SLUG} linkKey={KEY} desktop={hasDesktop} dropbox={hostDropbox}
       revision={searchRevision} pending={persistence.pending || !persistence.joined}
@@ -4711,7 +4719,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   {#snippet historyPanel()}
     <PanelBoundary name="the history panel">
     {#if lazy.history.component}
-    {@const History = lazy.history.component}
+    {const History = $derived(lazy.history.component)}
     <History {labels} viewing={historySelectedSha} older={historySource.older} newer={historySource.newer} canEdit={canWrite && !suggestOnly}
       problem={historyProblem} loaded={timeline.state.loaded} complete={timeline.state.complete}
       loadingMore={timeline.state.loadingMore} moreProblem={timeline.state.moreProblem}
@@ -4774,7 +4782,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing}
+    <section id="reader-source" {@attach linkedEditorScroll} class={["editorpane", { away: !shown.source, comparing }]}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined} aria-label={compact && modeSwitchShown ? undefined : m.common_editor()}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
@@ -4785,12 +4793,12 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
       {/if}
       {#if gitFile}
         {#if lazy.gitFileWorkspace.component}
-          {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
+          {const GitFileWorkspace = $derived(lazy.gitFileWorkspace.component)}
           <GitFileWorkspace file={gitFile} onclose={closeGitFile} />
         {/if}
       {:else if comparing}
         {#if lazy.historyWorkspace.component}
-          {@const HistoryWorkspace = lazy.historyWorkspace.component}
+          {const HistoryWorkspace = $derived(lazy.historyWorkspace.component)}
           <HistoryWorkspace source={historySource} versions={labels} canEdit={canWrite && !suggestOnly} onrestore={restoreLabel}
             ondownload={downloadArchive}
             downloading={downloadingSha} downloadProblem={downloadProblem} />
@@ -4836,7 +4844,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
         {/if}
         <!-- One toggle, always rendered, so keyboard focus stays on it when the
              direction buttons come and go with the lock state. -->
-        <button type="button" class="grip-pill-button" class:is-on={linked} aria-label={m.commands_linked()} aria-pressed={linked ? "true" : "false"} data-tip={m.commands_linked()} data-tip-place={pillTipPlace} onclick={() => setLinked(!linked)}>
+        <button type="button" class={["grip-pill-button", { "is-on": linked }]} aria-label={m.commands_linked()} aria-pressed={linked ? "true" : "false"} data-tip={m.commands_linked()} data-tip-place={pillTipPlace} onclick={() => setLinked(!linked)}>
           <Icon name={linked ? "lock" : "unlock"} />
         </button>
       {/snippet}
@@ -5029,7 +5037,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
   <!-- Shown only while a separator is dragged: a line that follows the pointer
        so the split can be seen moving without the iframe reflowing on every
        pointermove. -->
-  {#if guide.shown}<div class="grip-guide" class:held={guide.held} style="left: {guide.left}px"></div>{/if}
+  {#if guide.shown}<div class={["grip-guide", { held: guide.held }]} style="left: {guide.left}px"></div>{/if}
 
   <!-- The File, Edit, View and Insert commands as a list over the workspace.
        Everything under it stays mounted, the editor included. -->
@@ -5091,7 +5099,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
             {#if palette}
               <div class="highlight-colors" role="group" aria-label={m.readerd_highlight_colour_group()}>
                 {#each HIGHLIGHT_COLORS as color}
-                  <button type="button" class:selected={highlightColor === color} class="color-swatch" style="background:{color}"
+                  <button type="button" class={["color-swatch", { selected: highlightColor === color }]} style="background:{color}"
                     aria-label={m.readerd_highlight_in({ color: colorName(color) })} onclick={() => highlightWith(color)}></button>
                 {/each}
                 <label class="custom-color" data-tip={m.readerd_choose_highlight_colour()}>
@@ -5116,7 +5124,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
      what the menus run, so it cannot drift from what the keys actually do. The
      table to read lives in the editor settings. -->
 {#if lazy.commandPalette.component}
-  {@const CommandPalette = lazy.commandPalette.component}
+  {const CommandPalette = $derived(lazy.commandPalette.component)}
   <CommandPalette bind:open={commandPalette} context={commandContext} apple={APPLE}
                   onrun={(id) => void runCommand(id)} />
 {/if}
@@ -5126,14 +5134,14 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 <Modal bind:open={symbolsOpen} title={m.common_insert_symbol()} compact sheet
        initialFocus={() => symbolPalette?.focusTarget?.()} onEscapeKeyDown={(event) => paletteEscape(symbolPalette, event)}>
   {#if symbolsOpen && lazy.symbols.component}
-    {@const SymbolPalette = lazy.symbols.component}
+    {const SymbolPalette = $derived(lazy.symbols.component)}
     <SymbolPalette bind:this={symbolPalette} format={editorFormat} getContext={insertContext} oninsert={(result, context) => applyInsertion(result, context, { focus: false })} oncancel={(context) => editor?.releaseInsertContext?.(context)} />
   {/if}
 </Modal>
 <Modal bind:open={mathOpen} title={m.common_math()} wider
        initialFocus={() => mathPalette?.focusTarget?.()} onEscapeKeyDown={(event) => paletteEscape(mathPalette, event)}>
   {#if mathOpen && lazy.math.component}
-    {@const MathPalette = lazy.math.component}
+    {const MathPalette = $derived(lazy.math.component)}
     <MathPalette bind:this={mathPalette} format={editorFormat} getContext={insertContext} oninsert={applyInsertion} onfocus={closePalette} oncancel={(context) => editor?.releaseInsertContext?.(context)} />
   {/if}
 </Modal>
@@ -5156,7 +5164,7 @@ import { createRunController } from "../lib/reader/run-controller.svelte.js";
 
 <!-- The preferences dialog is shared by the navbar menu and sidebar button. -->
 {#if lazy.settings.component}
-  {@const SettingsDialog = lazy.settings.component}
+  {const SettingsDialog = $derived(lazy.settings.component)}
   <SettingsDialog bind:open={settingsOpen} bind:category={settingsCategory} bind:entry={settingsEntry}
                   remoteConnected={connected} remoteNote={connectionNote}
                   {keys} onkeys={setKeys}

@@ -102,7 +102,7 @@
      item that shrinks; the band inside it keeps its own height. A collapsed
      band is clipped to zero height but stays focusable, so focus brings it
      back. -->
-<div class="tool-band-slot" class:collapsed>
+<div class={["tool-band-slot", { collapsed }]}>
 <div class="tool-band-clip">
 <div class="tool-band" role="group" aria-label={label} bind:this={row}>
   <div class="band-items">
@@ -129,7 +129,7 @@
       </Menu>
     </span>
   {/if}
-  {#if end}<div class="band-end" class:shrinkable={shrinkEnd} bind:clientWidth={endWidth}>{@render end()}</div>{/if}
+  {#if end}<div class={["band-end", { shrinkable: shrinkEnd }]} bind:clientWidth={endWidth}>{@render end()}</div>{/if}
 
   <!-- Every item, whether it is showing or not, so each has a width. -->
   <div class="band-measure" bind:this={measure} aria-hidden="true" inert>

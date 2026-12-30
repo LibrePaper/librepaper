@@ -36,7 +36,7 @@
 </script>
 
 <div class="run-button" role="group" aria-label={m.readerd_run_code()}>
-  <button type="button" class="run-main" class:run-emphasis={emphasis && !running} data-tip={primaryTip} onclick={() => (running ? onstop() : onrun())}>
+  <button type="button" class={["run-main", { "run-emphasis": emphasis && !running }]} data-tip={primaryTip} onclick={() => (running ? onstop() : onrun())}>
     {#if running}
       <span class="run-spin"><Icon name="loader-circle" size="0.875rem" /></span>
       <span class="run-label">{m.runbutton_stop()}</span>

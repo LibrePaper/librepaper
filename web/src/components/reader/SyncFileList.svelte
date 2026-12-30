@@ -32,7 +32,7 @@
 {#if entries.length}
   <ul class="file-list">
     {#each shown as entry (entry.path)}
-      <li class:failed={entry.failed}>
+      <li class={{ failed: entry.failed }}>
         {#if onopen}
           <button type="button" class="file-open" aria-label={m.gitlist_open_changes({ path: entry.path })} {disabled} onclick={() => onopen(entry.path)}>
             {@render label(entry)}

@@ -93,13 +93,11 @@
     node.addEventListener("touchmove", move, options);
     node.addEventListener("touchend", end, options);
     node.addEventListener("touchcancel", cancel, options);
-    return {
-      destroy() {
-        node.removeEventListener("touchstart", start, options);
-        node.removeEventListener("touchmove", move, options);
-        node.removeEventListener("touchend", end, options);
-        node.removeEventListener("touchcancel", cancel, options);
-      },
+    return () => {
+      node.removeEventListener("touchstart", start, options);
+      node.removeEventListener("touchmove", move, options);
+      node.removeEventListener("touchend", end, options);
+      node.removeEventListener("touchcancel", cancel, options);
     };
   }
 
@@ -176,7 +174,7 @@
     <Dialog.Backdrop class="mobile-sheet-backdrop bg-black/35" />
     <Dialog.Positioner class="mobile-sheet-positioner">
       <Dialog.Content class="mobile-sheet">
-        <div class="mobile-sheet-body" use:swipe>
+        <div class="mobile-sheet-body" {@attach swipe}>
           <Dialog.Title class="sr-only">{m.mobilenav_more_sheet()}</Dialog.Title>
           <button
             type="button"
