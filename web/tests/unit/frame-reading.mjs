@@ -98,7 +98,7 @@ function pageWithText(caret) {
   page.handleReading({ type: "reading-position" });
   assert.deepEqual(
     page.posts.at(-1),
-    { type: "reading-position", start: 17, pdf: { page: 1, x: 10, y: 20 } },
+    { type: "reading-position", start: 17, pdf: { page: 1, x: 10, y: 20 }, moved: true },
     "a hidden frame replies with the place measured during the earlier scroll",
   );
 }
@@ -111,7 +111,7 @@ for (const table of [null, { nodes: [], starts: [], index: new Map(), joined: nu
   page.handleReading({ type: "reading-position" });
   assert.deepEqual(
     page.posts.at(-1),
-    { type: "reading-position", start: null, pdf: null },
+    { type: "reading-position", start: null, pdf: null, moved: true },
     "no text and no viewer replies with nulls",
   );
 }

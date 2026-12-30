@@ -5,6 +5,13 @@ User-facing changes in each LibrePaper release, newest first. Internal work
 no entry (v0.0.4, v0.0.48, v0.0.55, v0.0.80) were never tagged; their changes
 are in the next release.
 
+## Unreleased (development branch)
+
+### Fixed
+
+- Phones and narrow windows: switching between Editor and Preview keeps your place in both directions. A look at the preview no longer moves the cursor in the code.
+- Phones: tapping a line in the code moves it to the top of the editor, where the keyboard does not cover it.
+
 ## v0.0.107 (2026-12-29)
 
 ### Before upgrading from v0.0.106

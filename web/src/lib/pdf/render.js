@@ -44,15 +44,22 @@ export function pointFromClient(clientX, clientY) {
     y: (clientY - rect.top) / renderScale };
 }
 
-export function locatePoint(page, x, y) {
+export function locatePoint(page, x, y, flash, arriving = false) {
   const element = document.querySelector(`.page[data-page="${Number(page)}"]`);
   if (!element || !renderScale) return false;
   const rect = element.getBoundingClientRect();
-  scrollTo({ top: scrollY + rect.top + Number(y) * renderScale - innerHeight / 3, behavior: "smooth" });
+  const clientY = rect.top + Number(y) * renderScale;
+  // A reader arriving from the source who already sees the point keeps the
+  // page where it is, and no marker is drawn.
+  if (arriving && clientY >= 0 && clientY <= innerHeight) return true;
   // The marker is drawn at the point's place in the document, not on screen,
-  // because the scroll above is still moving when this runs. It is the
-  // overlay's to draw: the page DOM must not change once it is swapped in.
-  marker?.(scrollX + rect.left + Number(x) * renderScale, scrollY + rect.top + Number(y) * renderScale);
+  // because the scroll below is still moving when this runs. Its place is
+  // worked out before the scroll moves the page. It is the overlay's to draw:
+  // the page DOM must not change once it is swapped in.
+  const markerX = scrollX + rect.left + Number(x) * renderScale;
+  const markerY = scrollY + clientY;
+  scrollTo({ top: scrollY + clientY - innerHeight / 3, behavior: arriving ? "instant" : "smooth" });
+  marker?.(markerX, markerY);
   return true;
 }
 

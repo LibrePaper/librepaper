@@ -76,6 +76,11 @@
   import { clipboardReadable } from "../lib/clipboard-readable.js";
   import ProseMirrorPane from "./ProseMirrorPane.svelte";
 
+  // How long after a touch a selection still counts as a tap, and how long a
+  // tap waits for a second one before the tapped line is brought to the top.
+  const TAP_RECENT_MS = 1000;
+  const TAP_SETTLE_MS = 300;
+
   // Whether what is typed here is recorded as a tracked change is not a prop
   // to follow. It starts from `tracking` and is flipped by `startTracking` and
   // `stopTracking`; the plugin below reads it through a function, so flipping
@@ -941,6 +946,9 @@
   }
 
   let landingTimer = 0;
+  // When the finger last touched the source, and the pending tap scroll.
+  let touchedAt = -Infinity;
+  let tapTimer = 0;
   /// Puts the caret at an offset and scrolls it into the middle of the view:
   /// what a click in the document does when the two are kept in step. With
   /// `focus: false` the caret and the view move but the keyboard stays where
@@ -1010,7 +1018,7 @@
     return measuredPlace();
   }
   function noteSeen() {
-    if (view?.scrollDOM.getClientRects().length) lastSeen = { file: showing, ...measuredPlace() };
+    if (view?.scrollDOM.getClientRects().length) lastSeen = { file: showing, ...measuredPlace(), bottom: bottomInView() };
   }
   function measuredPlace() {
     const edge = view.scrollDOM.getBoundingClientRect().top;
@@ -1018,6 +1026,12 @@
     const top = view.posAtCoords({ x: left, y: edge + 1 }, false);
     const row = view.coordsAtPos(top, 1);
     return { top, offset: row ? Math.max(0, Math.round(edge - row.top)) : 0 };
+  }
+  // The position on the last row in view.
+  function bottomInView() {
+    const rect = view.scrollDOM.getBoundingClientRect();
+    const left = view.contentDOM.getBoundingClientRect().left + 1;
+    return view.posAtCoords({ x: left, y: rect.bottom - 1 }, false);
   }
 
   // Scrolls the row holding `place.top` back to `place.offset` pixels above
@@ -1053,6 +1067,21 @@
     return { caret: view.state.selection.main.head, ...scrollPlace() };
   }
 
+  /// The offset in the open file that the reader is at, for the preview to show
+  /// when a narrow window switches to it: the caret while it is on screen,
+  /// otherwise the first row in view. It answers for a source that was hidden a
+  /// moment ago too. Visual mode answers with the caret.
+  export function readingPlace() {
+    const here = place();
+    if (!here) return null;
+    if (useProseMirror || !view) return here.caret;
+    const bottom = view.scrollDOM.getClientRects().length ? bottomInView()
+      : lastSeen?.file === showing ? lastSeen.bottom : undefined;
+    // Never scrolled since it was shown: the caret is all there is to go by.
+    if (bottom === undefined) return here.caret;
+    return here.caret >= here.top && here.caret <= bottom ? here.caret : here.top;
+  }
+
   // Puts back a place kept by place(), in the file already shown. It does not
   // focus the editor: focusing a field on a phone raises the keyboard, and the
   // person has not asked to type.
@@ -1068,6 +1097,14 @@
     const end = view.state.doc.length;
     const clamp = (at) => Math.min(Math.max(0, at), end);
     view.dispatch({ selection: { anchor: clamp(caret) } });
+    scrollBack({ top, offset });
+  }
+
+  /// Puts back only the scroll of a place kept by place(), for a source that was
+  /// hidden for a while. The lines are measured again when it is shown, and the
+  /// same scroll position can then hold a different line.
+  export function restoreScroll({ top = 0, offset = 0 } = {}) {
+    if (useProseMirror || !view) return;
     scrollBack({ top, offset });
   }
 
@@ -1876,21 +1913,39 @@
           if (update.selectionSet && !update.docChanged) oncaret?.();
           // On a phone the keyboard covers the lower half of the screen, and a
           // tap is what raises it, so the tapped line goes to the top of the
-          // editor where it stays in sight. Only a pointer tap that places the
-          // caret counts: a drag or a double tap selects a range to act on,
+          // editor where it stays in sight. CodeMirror calls a finger's
+          // selection "select.pointer" only when the tap is quicker than its
+          // 50 ms window, so a tap that lasts longer arrives as "select"; a
+          // selection shortly after a touch counts too. Only a tap that places
+          // the caret counts: a drag or a double tap selects a range to act on,
           // and typing, arrow keys, goTo and other people's cursors match
           // nothing here, so all of those leave the scroll position alone.
-          // The scroll waits a frame because a view may not dispatch from
-          // inside its own update.
-          if (update.selectionSet && update.state.selection.main.empty
-              && update.transactions.some((tr) => tr.isUserEvent("select.pointer"))
+          // The scroll waits a moment so that the second tap of a double tap
+          // still lands on the same word; a new touch cancels it.
+          if (update.selectionSet && !update.docChanged && update.state.selection.main.empty
+              && update.transactions.some((tr) => tr.isUserEvent("select.pointer")
+                || (tr.isUserEvent("select") && performance.now() - touchedAt < TAP_RECENT_MS))
               && window.matchMedia("(max-width: 767px)").matches) {
             const head = update.state.selection.main.head;
-            requestAnimationFrame(() => {
-              if (!view || view.state.selection.main.head !== head) return;
-              view.dispatch({ effects: EditorView.scrollIntoView(head, { y: "start", yMargin: 8 }) });
-            });
+            const target = update.view;
+            clearTimeout(tapTimer);
+            tapTimer = setTimeout(() => {
+              tapTimer = 0;
+              if (view !== target) return;
+              const main = target.state.selection.main;
+              if (!main.empty || main.head !== head) return;
+              target.dispatch({ effects: EditorView.scrollIntoView(head, { y: "start", yMargin: 8 }) });
+            }, TAP_SETTLE_MS);
           }
+        }),
+        EditorView.domEventObservers({
+          touchstart() {
+            touchedAt = performance.now();
+            clearTimeout(tapTimer);
+          },
+          touchend() {
+            touchedAt = performance.now();
+          },
         }),
       ],
     });
@@ -2127,6 +2182,8 @@
     if (!view) return;
     stopSourceScroll?.();
     stopSourceScroll = null;
+    clearTimeout(tapTimer);
+    tapTimer = 0;
     try {
       view.destroy();
     } finally {

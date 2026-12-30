@@ -1018,8 +1018,9 @@ import { morphChildren } from "./morph.js";
     // and this end knows which node holds it.
     if (message.type === "locate") {
       // Automatic caret-following waits while the reader is reading elsewhere.
-      // An explicit "Show in preview" always goes through.
-      if (!message.flash && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
+      // An explicit "Show in preview" always goes through, and so does a
+      // reader arriving from the source, which is a change of face, not a follow.
+      if (!message.flash && !message.arriving && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
       // A newer jump, or a new page, ends the corrections an earlier long jump
       // still has queued, so they cannot pull the preview back to its passage.
       cancelAnimationFrame(locateSettle);
@@ -1034,8 +1035,15 @@ import { morphChildren } from "./morph.js";
       // Scrolled to a third of the way down rather than to the very top: a
       // line pinned to the edge of the frame reads as cut off.
       const target = () => scrollY + range.getBoundingClientRect().top - innerHeight / 3;
+      // An arriving reader whose passage is already on screen keeps the page as
+      // it is, so that switching faces does not move a preview the reader has
+      // not moved.
+      if (message.arriving) {
+        const rect = range.getBoundingClientRect();
+        if (rect.top >= 0 && rect.bottom <= innerHeight) return;
+      }
       const top = target();
-      if (Math.abs(top - scrollY) <= innerHeight * 1.5) {
+      if (!message.arriving && Math.abs(top - scrollY) <= innerHeight * 1.5) {
         scrollTo({ top, behavior: "smooth" });
         return;
       }
@@ -1055,19 +1063,27 @@ import { morphChildren } from "./morph.js";
       locateSettle = requestAnimationFrame(settle);
       return;
     }
+    // The reader switched to the preview from the source, in a window that
+    // shows one of them at a time.
+    if (message.type === "arrive") {
+      arrivedAt = performance.now();
+      return;
+    }
     if (message.type === "reading-position") {
       if (innerHeight > 0 && innerWidth > 0) measureReading();
-      post({ type: "reading-position", start: lastReading.start, pdf: lastReading.pdf });
+      const moved = arrivedAt === null || readerScrolledAt > arrivedAt || wentAt > arrivedAt;
+      post({ type: "reading-position", start: lastReading.start, pdf: lastReading.pdf, moved });
       return;
     }
     if (message.type === "synctex-locate") {
-      if (message.flash === false && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
-      globalThis.librepaperViewer?.locatePoint?.(message.page, message.x, message.y, message.flash);
+      if (message.flash === false && !message.arriving && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
+      globalThis.librepaperViewer?.locatePoint?.(message.page, message.x, message.y, message.flash, message.arriving);
       return;
     }
 
     if (message.type === "select") select(message.id);
     if (message.type === "reveal") {
+      wentAt = performance.now();
       select(message.id);
       const id = CSS.escape(String(message.id));
       document
@@ -1171,7 +1187,10 @@ import { morphChildren } from "./morph.js";
       event.preventDefault();
       return;
     }
-    if (url.hash && url.origin + url.pathname + url.search === location.origin + location.pathname + location.search) return;
+    if (url.hash && url.origin + url.pathname + url.search === location.origin + location.pathname + location.search) {
+      wentAt = performance.now();
+      return;
+    }
     event.preventDefault();
     window.open(url.href, "_blank", "noopener");
   }, { capture: true });
@@ -1358,6 +1377,12 @@ import { morphChildren } from "./morph.js";
   // a switch away from the frame inside that delay would find the answer one
   // scroll behind.
   let lastReading = { start: null, pdf: null };
+  // When the reader last arrived from the source, and when they last followed a
+  // link or a comment to another place. A preview they only looked at leaves the
+  // source where it is. This goes by what the reader did and not by scrollY,
+  // which the browser also moves when it draws blocks above the view.
+  let arrivedAt = null;
+  let wentAt = -Infinity;
   function measureReading() {
     if (!(innerHeight > 0 && innerWidth > 0)) return;
     lastReading = {
