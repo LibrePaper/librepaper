@@ -61,4 +61,4 @@ loro-codemirror/awareness.ts    vincentarelbundock/loro-codemirror    12c2d7bb0c
 loro-codemirror/ephemeral.ts    vincentarelbundock/loro-codemirror    12c2d7bb0ccb7b0500346fec8944c316f4f59cc4   8277c951e28ba39fc0a3f898edf4d4f9cd8677df1c7bc2012531dbc38fc80dc0
 loro-codemirror/utils.ts        vincentarelbundock/loro-codemirror    12c2d7bb0ccb7b0500346fec8944c316f4f59cc4   fd6164fa4cbc6e9e806d8d1f718b3963a45b44057f3e9b553810d3aade450835
 loro-codemirror/LICENSE         vincentarelbundock/loro-codemirror    12c2d7bb0ccb7b0500346fec8944c316f4f59cc4   151ad01fa0c61039e8dca81685a220e8c4952093487c225ca85e3ecde02914d3
-latex                wasm-latex          engines-2026.12.15  30a22f7f63180e997f0dcbbc0215d563cf2cc20b8c8b934055fe8b805d80aa0b
+latex                wasm-latex          engines-2026.12.31  85f77d27989483c1d72fc7d02875abf5fc4e2e67672ba2bfa14dcb8c060ec98f

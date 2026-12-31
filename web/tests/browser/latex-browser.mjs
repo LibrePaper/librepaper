@@ -338,6 +338,10 @@ async function main(browserName) {
         if (!inspected.pdf || !inspected.text.includes("Knuth") || /undefined citations|Citation .*undefined/i.test(result.log || "")) {
           throw new Error(`biber: citation was not resolved in the PDF\n${result.log?.slice(-3000) || ""}`);
         }
+        // Escapes go through Biber's recode table, unlike accents typed directly.
+        if (!inspected.text.normalize("NFC").includes("Str\u00f6mberg")) {
+          throw new Error(`biber: a TeX escape in the .bib file was garbled in the PDF\n${inspected.text}`);
+        }
       }
     }
 
