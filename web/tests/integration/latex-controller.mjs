@@ -1442,6 +1442,63 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   console.log('latex controller: release-provided Biber, cache reuse, provenance, and cancellation checked');
 }
 
+// A document that is only a bibliography has no pages until its
+// helper has run: the first TeX pass prints "No pages of output." and writes
+// no PDF, and the helper must still run before the document is judged.
+{
+  const bcf = enc.encode('<bcf:controlfile version="3.11"><bcf:datasource>refs.bib</bcf:datasource></bcf:controlfile>');
+  const noPages = { status: 0, pdf: null, synctex: null, log: 'No pages of output.\nPlease (re)run Biber on the file: main', outputs: { 'main.bcf': bcf } };
+  const biberRuns = { count: 0 };
+  const bibliographyOnly = {
+    async runBiber() {
+      biberRuns.count += 1;
+      return { ok: true, bbl: enc.encode('ONLY-BBL'), blg: '', tool: { backend: 'browser', version: '2.22' } };
+    },
+  };
+
+  // a. Biber runs, then the second pass typesets the PDF.
+  // LuaTeX words "no pages" differently from pdfTeX and XeTeX.
+  for (const message of ['No pages of output.', 'warning  (pdf backend): no pages of output.']) {
+    biberRuns.count = 0;
+    latex._testing.reset();
+    latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, biber: bibliographyOnly });
+    latex.configure({ project: nextProject(), settings: { engine: 'pdflatex', release: 'r1' } });
+    let passes = 0;
+    FakeWorker.nextTexReplies = [
+      async () => (passes++ === 0 ? { ...noPages, log: noPages.log.replace('No pages of output.', message) } : { status: 0, pdf: PDF, synctex: null, log: '', outputs: { 'main.bcf': bcf, 'main.bbl': enc.encode('ONLY-BBL') } }),
+    ];
+    const onlyBib = await latex.compile(tree('main.tex', '\\nocite{*}\\printbibliography', { 'refs.bib': enc.encode('@book{a,}') }));
+    assert.equal(onlyBib.ok, true, 'a bibliography-only document compiles');
+    assert.equal(onlyBib.provenance.bibliography, 'browser-biber');
+    assert.equal(biberRuns.count, 1, 'Biber ran once for the missing bibliography');
+    assert.equal(passes, 2, 'the PDF comes from the pass after Biber');
+  }
+
+  // b. Biber runs, but TeX never produces a PDF: the failure is reported and the loop ends.
+  latex._testing.reset();
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, biber: bibliographyOnly });
+  latex.configure({ project: nextProject(), settings: { engine: 'pdflatex', release: 'r1' } });
+  let stuckPasses = 0;
+  FakeWorker.nextTexReplies = [async () => { stuckPasses++; return noPages; }];
+  const stuck = await latex.compile(tree('main.tex', '\\nocite{*}\\printbibliography', { 'refs.bib': enc.encode('@book{a,}') }));
+  assert.equal(stuck.ok, false, 'a document that never gets pages fails');
+  assert.equal(stuck.failure.kind, 'tex');
+  assert.ok(stuckPasses <= 8, 'the pass loop terminates');
+
+  // c. A plain document with no helper: one TeX pass, then a failure.
+  latex._testing.reset();
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  latex.configure({ project: nextProject(), settings: { engine: 'pdflatex', release: 'r1' } });
+  let plainPasses = 0;
+  FakeWorker.nextTexReplies = [async () => { plainPasses++; return { status: 0, pdf: null, synctex: null, log: 'No pages of output.', outputs: {} }; }];
+  const plain = await latex.compile(tree('main.tex', 'Nothing to typeset'));
+  assert.equal(plain.ok, false, 'a plain document with no pages fails');
+  assert.equal(plain.failure.kind, 'tex');
+  assert.equal(plainPasses, 1, 'exactly one TeX pass ran');
+  latex._testing.reset();
+  console.log('latex controller: bibliography-only documents run their helper before failing');
+}
+
 // A LuaTeX-only document is detected as LuaLaTeX. On a release without LuaTeX
 // that reports the unavailable message and runs no pass.
 {

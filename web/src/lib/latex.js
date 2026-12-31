@@ -1083,7 +1083,7 @@ async function runCompileSteps({ tree, engine, artifacts, jobGeneration: generat
     passStep.log = finalLog;
     passStep.logName = `${stem}.log`;
 
-    if (!(reply.status === 0 || reply.status === 1) || !lastPdf) {
+    const failPass = () => {
       passStep.end("failed", { log: finalLog, logName: `${stem}.log` });
       attempts.push({ stage: "browser", backend: "browser", ok: false, log: finalLog, reason: "tex" });
       const missingMessage = mirrorAbsentMessage(reply.mirrorAbsent, reply.mirrorSuggestions);
@@ -1101,9 +1101,16 @@ async function runCompileSteps({ tree, engine, artifacts, jobGeneration: generat
         kind: "tex",
         message: missingMessage || m.latex_compile_failed(),
       });
-    }
+    };
+    const texRan = reply.status === 0 || reply.status === 1;
+    if (!texRan) return failPass();
 
     const inspected = bibliography.inspect({ stem, outputs, log: finalLog, tree });
+    // A document that is only a bibliography has no pages until its helper has
+    // run, so a missing PDF is not yet a failure here. LuaTeX words the message
+    // as a lower-case warning.
+    const helperPending = /\bno pages of output\./i.test(finalLog) && (inspected.biber || inspected.bibtex || inspected.bibtex8);
+    if (!lastPdf && !helperPending) return failPass();
 
     let indexChanged = false;
     if (inspected.makeindex) {
@@ -1298,6 +1305,8 @@ async function runCompileSteps({ tree, engine, artifacts, jobGeneration: generat
         : explicitlyRequestsRerun ? m.latex_step_reason_rerun()
         : m.latex_step_reason_labels())
       : "";
+    // Still no pages after the helper ran: report the failure as before.
+    if (!needsRerun && !lastPdf) return failPass();
     passStep.end("done", {
       log: finalLog,
       logName: needsRerun ? `${stem}-pass-${passes}.log` : `${stem}.log`,
