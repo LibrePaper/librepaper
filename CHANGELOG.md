@@ -12,6 +12,7 @@ are in the next release.
 - Phones and narrow windows: switching between Editor and Preview keeps your place in both directions. A look at the preview no longer moves the cursor in the code.
 - Phones: tapping a line in the code moves it to the top of the editor, where the keyboard does not cover it.
 - LaTeX PDFs made in the browser: accents written as TeX escapes in a `.bib` file, such as `Str{\"o}mberg`, are no longer garbled when the document uses Biber.
+- LaTeX: a document that holds only a bibliography now compiles to PDF in the browser.
 
 ## v0.0.107 (2026-12-29)
 
