@@ -1751,7 +1751,13 @@ fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         true,
         &[
             &PredefinedMenuItem::about(app, None, Some(about_metadata))?,
-            &MenuItem::with_id(app, "updates", "Check for Updates…", true, None::<&str>)?,
+            &MenuItem::with_id(
+                app,
+                "updates",
+                "Check for Updates…",
+                updater::via() == updater::Via::Updater,
+                None::<&str>,
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?,
             &PredefinedMenuItem::separator(app)?,
