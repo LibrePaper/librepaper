@@ -169,10 +169,12 @@ export function validateFrameMessage(input) {
       // asked for a position and needs every answer, even an empty one, to
       // settle that request. Otherwise a Show in source that got no answer
       // would stay pending and hijack the next automatic reading position.
+      // `moved` is false only when sent as false; a reply without it counts as
+      // moved, so the source follows the preview.
       const start = input.start;
       if (start !== null && (!Number.isSafeInteger(start) || start < 0 || start > MAX_READY_TEXT)) return null;
       const pdf = pdfPoint(input.pdf);
-      return { type: "reading-position", start, pdf };
+      return { type: "reading-position", start, pdf, moved: input.moved !== false };
     }
     case "scroll": {
       // Scroll offsets come from the frame's own scroller, so they are only
