@@ -19,8 +19,9 @@ For the release steps, see [Releasing](../releasing.md).
 | `latest.json` | `publish-updater.yml` | No. The desktop app reads its signatures and URLs |
 | `librepaper_<version>_amd64.deb` | `desktop-linux.yml` | No |
 | `librepaper-<version>-1.x86_64.rpm` (stable versions only) | `desktop-linux.yml` | No |
+| `librepaper-<version>-full-source.tar.gz` | `source-archive.yml` | No |
 
-Each desktop asset has a `.sha256` file.
+Each desktop asset and the source archive has a `.sha256` file.
 
 The desktop jobs are cargo-dist `local-artifacts-jobs`, listed in `Cargo.toml`. A failed signature fails the whole release, and nothing is published.
 
@@ -137,6 +138,22 @@ Keep the key and the `.p12` out of the repository. Delete the local copies you n
 - No pull request builds the macOS app. The first macOS test of a change is a release tag.
 - The APT and RPM repositories at vincentarelbundock.github.io/apt and /rpm serve these two files unchanged. The "Update Linux package repositories" workflow fails if either `projects.json` stops listing librepaper.
 - The package description, homepage and publisher are in `desktop/tauri.linux.conf.json`, not `desktop/tauri.conf.json`, because `bundle.publisher` also keys the Windows installer's registry entries.
+
+## Source archive for packagers
+
+Each release has `librepaper-<version>-full-source.tar.gz`. It holds the source of the tag and the pinned files that the web build downloads, listed in `assets.lock`. The top folder is `librepaper-<version>/`.
+
+GitHub's source download for a tag lacks those files, and `source.tar.gz`, which cargo-dist makes from git, lacks them too. A package that builds from either one must fetch each pinned file itself. The full source archive has them all, so one download is enough.
+
+- A pin update needs no extra step. The archive follows `assets.lock`.
+- The release job builds the web app from the archive, in `source-archive.yml`. An incomplete archive stops the release, because nothing fetches the pinned files in that unpacked copy.
+- To make an archive locally, run this from a checkout of the tag:
+
+```sh
+node tools/release/source-archive.mjs 0.0.44 out   # Writes out/librepaper-0.0.44-full-source.tar.gz
+```
+
+- The archive does not include Cargo crates or Bun packages. A packager fetches those as it normally does.
 
 ## Test a release without publishing a stable version
 
