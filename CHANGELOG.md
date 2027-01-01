@@ -13,6 +13,8 @@ are in the next release.
 - Phones: tapping a line in the code moves it to the top of the editor, where the keyboard does not cover it.
 - LaTeX PDFs made in the browser: accents written as TeX escapes in a `.bib` file, such as `Str{\"o}mberg`, are no longer garbled when the document uses Biber.
 - LaTeX: a document that holds only a bibliography now compiles to PDF in the browser.
+- Desktop app installed with Nix on Linux: opening a `librepaper://` link while the app is closed no longer starts a copy that cannot load pages. The next start of the app repairs existing installs.
+- Desktop app built by Nix on macOS: it no longer offers updates that it cannot install. Nix updates it.
 
 ## v0.0.107 (2026-12-29)
 
