@@ -1,9 +1,10 @@
 //! Checks for a newer desktop app at startup, and on window focus at most every
 //! six hours, and offers to install it. Releases publish a signed latest.json,
 //! and the plugin checks the signature against the public key in
-//! tauri.conf.json before it installs anything. Linux copies and Windows copies
-//! not installed by the NSIS installer get their updates elsewhere (the package
-//! manager or the download page), so no check runs there. `via` says which.
+//! tauri.conf.json before it installs anything. Linux copies, copies built by
+//! Nix, and Windows copies not installed by the NSIS installer get their updates
+//! elsewhere (the package manager or the download page), so no check runs there.
+//! `via` says which.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -18,6 +19,11 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 // How long a focus check waits after the last check started.
 const FOCUS_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+
+// Nix sets NIX_STORE in every build, and the official release builds are not made
+// in Nix. A copy built by Nix cannot replace its own files, so the package manager
+// updates it instead.
+const BUILT_BY_NIX: bool = option_env!("NIX_STORE").is_some();
 
 // When the last check started. None means no check has run yet.
 static LAST_CHECK: Mutex<Option<Instant>> = Mutex::new(None);
@@ -53,7 +59,7 @@ impl Via {
 }
 
 pub fn via() -> Via {
-    if cfg!(target_os = "linux") {
+    if cfg!(target_os = "linux") || BUILT_BY_NIX {
         Via::PackageManager
     } else if self_updating() {
         Via::Updater
@@ -112,7 +118,8 @@ fn offer(trigger: Trigger, version: &str, declined: Option<&str>) -> bool {
 }
 
 // The Scoop zip and the MSI are updated by whoever installed them. Only the
-// NSIS installer leaves uninstall.exe beside the app.
+// NSIS installer leaves uninstall.exe beside the app. A copy built by Nix is
+// updated by the package manager too.
 fn self_updating() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -127,7 +134,7 @@ fn self_updating() -> bool {
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {
-        true
+        !BUILT_BY_NIX
     }
 }
 
