@@ -157,7 +157,17 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     open_window(app.handle(), first)?;
 
     if cfg!(any(target_os = "linux", windows)) && !built_in_place() {
-        if let Err(err) = app.deep_link().register_all() {
+        // A Nix build must not take over the librepaper:// handler. The Nix package
+        // installs its own handler, and this binary only runs correctly through its
+        // wrapper. Any handler an earlier version left behind is removed here.
+        let exe = std::env::current_exe().unwrap_or_default();
+        if in_nix_store(&exe) {
+            if let Err(err) = app.deep_link().unregister("librepaper") {
+                shell_log::write(&format!(
+                    "could not remove the librepaper:// handler: {err}"
+                ));
+            }
+        } else if let Err(err) = app.deep_link().register_all() {
             shell_log::write(&format!(
                 "could not register the librepaper:// scheme: {err}"
             ));
@@ -458,6 +468,12 @@ fn built_in_place() -> bool {
         .ok()
         .and_then(|exe| exe.parent()?.parent().map(|dir| dir.ends_with("target")))
         .unwrap_or(false)
+}
+
+// Whether the executable comes from the Nix store, where the package installs
+// its own librepaper:// handler.
+fn in_nix_store(exe: &std::path::Path) -> bool {
+    exe.starts_with("/nix/store")
 }
 
 fn handle_args(app: &AppHandle, target: Target, args: &[String]) {
@@ -1891,7 +1907,8 @@ fn serve_origin(app: &AppHandle, label: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{causes, prompt_for};
+    use super::{causes, in_nix_store, prompt_for};
+    use std::path::Path;
     use tauri::http::Method;
 
     const ORIGIN: &str = "https://librepaper.example";
@@ -2019,6 +2036,17 @@ mod tests {
                 "{script}"
             );
         }
+    }
+
+    #[test]
+    fn only_whole_nix_store_paths_count_as_nix_store() {
+        assert!(in_nix_store(Path::new(
+            "/nix/store/abc-librepaper-0.0.107/bin/.librepaper-desktop-wrapped"
+        )));
+        assert!(!in_nix_store(Path::new("/usr/bin/librepaper-desktop")));
+        assert!(!in_nix_store(Path::new(
+            "/nix/store-backup/bin/librepaper-desktop"
+        )));
     }
 
     #[test]
