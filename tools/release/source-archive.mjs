@@ -4,7 +4,8 @@
 // files the web build reads, which git does not hold. A distribution such as
 // Nix can then build the release without downloading anything else.
 import { execFileSync } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, copyFileSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,14 +14,13 @@ import { PINNED_FILES, isMirrored } from "../assets/pins-lock.mjs";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
-// The web build reads glue and vendor files from web/ and the two wasm modules
-// below for their size and digest. Browsers fetch every other pinned file from
-// the asset mirror and the build never reads it, so those stay out of the archive.
-export const BUILD_INPUTS = [
-  ...[...PINNED_FILES].filter(([, { prefix }]) => !isMirrored(prefix)).map(([name]) => name),
-  "quarto.wasm",
-  "latexml.wasm",
-];
+// The web build reads these files from web/, so the archive must carry them.
+// Every other pinned file reaches browsers from the asset mirror, which the build never reads.
+export const ARCHIVED_FILES = [...PINNED_FILES].filter(([, { prefix }]) => !isMirrored(prefix)).map(([name]) => name);
+
+// The web build needs only the size and digest of these modules, so the archive
+// ships those in web/wasm/digests.json instead of the compiled code.
+export const MEASURED_MODULES = ["quarto", "latexml"];
 
 function usage() {
   return "usage: node tools/release/source-archive.mjs VERSION OUTPUT_DIR\n  VERSION has no leading v, for example 0.0.108";
@@ -38,9 +38,23 @@ function buildArchive(version, outputDir) {
 
     // Each file is checked against the assets.lock in the extracted tree, not the checkout.
     const tree = join(work, name);
-    for (const file of BUILD_INPUTS) {
+    for (const file of ARCHIVED_FILES) {
       execFileSync(process.execPath, [join(ROOT, "tools/assets/pins.mjs"), "fetch", file, "--root", tree], { stdio: "inherit" });
     }
+
+    // The measured modules are fetched into a scratch tree, because pins.mjs
+    // needs an assets.lock beside the files it writes. Only their digests are kept.
+    const scratch = join(work, "measured");
+    mkdirSync(join(scratch, "web", "wasm"), { recursive: true });
+    copyFileSync(join(tree, "assets.lock"), join(scratch, "assets.lock"));
+    const digests = {};
+    for (const module of MEASURED_MODULES) {
+      execFileSync(process.execPath, [join(ROOT, "tools/assets/pins.mjs"), "fetch", `${module}.wasm`, "--root", scratch], { stdio: "inherit" });
+      const bytes = readFileSync(join(scratch, "web", "wasm", `${module}.wasm`));
+      digests[module] = { size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+    }
+    mkdirSync(join(tree, "web", "wasm"), { recursive: true });
+    writeFileSync(join(tree, "web", "wasm", "digests.json"), `${JSON.stringify(digests, null, 2)}\n`);
 
     // Sorted entries, fixed owner and mtime, and gzip without a name or timestamp keep the bytes the same on every build.
     const releaseTar = join(work, `${name}.tar`);
@@ -74,7 +88,7 @@ function main(args) {
   console.log(buildArchive(version, outputDir));
 }
 
-// Importing this file only defines BUILD_INPUTS; the archive is built when it is run.
+// Importing this file only defines the file lists; the archive is built when it is run.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     main(process.argv.slice(2));
