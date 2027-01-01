@@ -6,27 +6,29 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PINNED_FILES } from '../assets/pins-lock.mjs';
-import { BUILD_INPUTS } from './source-archive.mjs';
+import { ARCHIVED_FILES, MEASURED_MODULES } from './source-archive.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const script = path.join(repo, 'tools/release/source-archive.mjs');
 const usage = 'usage: node tools/release/source-archive.mjs VERSION OUTPUT_DIR';
 
 // The archive must carry every file the web build reads, or a distribution build fails offline.
-test('every module the web build reads is a build input', () => {
+test('every module the web build reads is accounted for in the archive', () => {
   const source = readFileSync(path.join(repo, 'web/tools/compiler-visual/vite.mjs'), 'utf8');
   const modules = [...source.matchAll(/moduleDigest\("([^"]+)"\)/g)].map((match) => match[1]);
   assert.ok(modules.length > 0, 'vite.mjs names the modules it digests');
   for (const name of modules) {
-    assert.ok(BUILD_INPUTS.includes(`${name}.wasm`), `${name}.wasm is read by the web build and must be in BUILD_INPUTS`);
+    assert.ok(MEASURED_MODULES.includes(name), `${name} is read by the web build and must be in MEASURED_MODULES`);
   }
   for (const [name, { prefix }] of PINNED_FILES) {
     if (prefix === 'glue' || prefix === 'vendor') {
-      assert.ok(BUILD_INPUTS.includes(name), `${name} is read from web/${prefix} and must be in BUILD_INPUTS`);
+      assert.ok(ARCHIVED_FILES.includes(name), `${name} is read from web/${prefix} and must be in ARCHIVED_FILES`);
     }
   }
-  // Typst is loaded by the browser from the mirror, so the build never reads it.
-  assert.ok(!BUILD_INPUTS.includes('typst.wasm'), 'typst.wasm is fetched by browsers and must stay out of BUILD_INPUTS');
+  // Compiled modules are measured, not archived, so no .wasm file may be archived.
+  for (const name of ARCHIVED_FILES) {
+    assert.ok(!name.endsWith('.wasm'), `${name} is compiled code and must not be in ARCHIVED_FILES`);
+  }
 });
 
 // Argument errors must stop before anything is downloaded or written.
