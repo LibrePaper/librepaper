@@ -141,9 +141,11 @@ Keep the key and the `.p12` out of the repository. Delete the local copies you n
 
 ## Source archive for packagers
 
-Each release has `librepaper-<version>-full-source.tar.gz`. It holds the source of the tag and the pinned files that the web build downloads, listed in `assets.lock`. The top folder is `librepaper-<version>/`.
+Each release has `librepaper-<version>-full-source.tar.gz`. It holds the source of the tag and the pinned files that the web build reads: the JavaScript around the compilers and the loro-codemirror source. The top folder is `librepaper-<version>/`.
 
-GitHub's source download for a tag lacks those files, and `source.tar.gz`, which cargo-dist makes from git, lacks them too. A package that builds from either one must fetch each pinned file itself. The full source archive has them all, so one download is enough.
+The archive has no compiled files. The web build needs only the size and SHA-256 of `quarto.wasm` and `latexml.wasm`, so the archive records them in `web/wasm/digests.json`. Browsers fetch the modules themselves from the asset mirror.
+
+GitHub's source download for a tag lacks those files, and `source.tar.gz`, which cargo-dist makes from git, lacks them too. A package that builds from either one must fetch each pinned file itself. With the full source archive, one download is enough.
 
 - A pin update needs no extra step. The archive follows `assets.lock`.
 - The release job builds the web app from the archive, in `source-archive.yml`. An incomplete archive stops the release, because nothing fetches the pinned files in that unpacked copy.
