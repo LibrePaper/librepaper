@@ -80,12 +80,15 @@ assert.deepEqual(accepted({ type: "shortcut", key: "J", ctrlKey: "yes", metaKey:
 });
 // A reading position is a text offset, a PDF point, or both. An offset that
 // is missing is null, and a PDF point that is invalid is dropped.
-assert.deepEqual(accepted({ type: "reading-position", start: 4 }), { type: "reading-position", start: 4, pdf: null });
-assert.deepEqual(accepted({ type: "reading-position", start: null, pdf: { page: 1, x: 10, y: 20 } }), { type: "reading-position", start: null, pdf: { page: 1, x: 10, y: 20 } });
-assert.deepEqual(accepted({ type: "reading-position", start: 7, pdf: { page: 1, x: NaN, y: 2 } }), { type: "reading-position", start: 7, pdf: null });
+assert.deepEqual(accepted({ type: "reading-position", start: 4 }), { type: "reading-position", start: 4, pdf: null, moved: true });
+assert.deepEqual(accepted({ type: "reading-position", start: null, pdf: { page: 1, x: 10, y: 20 } }), { type: "reading-position", start: null, pdf: { page: 1, x: 10, y: 20 }, moved: true });
+assert.deepEqual(accepted({ type: "reading-position", start: 7, pdf: { page: 1, x: NaN, y: 2 } }), { type: "reading-position", start: 7, pdf: null, moved: true });
 // An empty reply is still a reply: the reader settles its request with it.
-assert.deepEqual(accepted({ type: "reading-position", start: null }), { type: "reading-position", start: null, pdf: null });
-assert.deepEqual(accepted({ type: "reading-position", start: null, pdf: { page: 1, x: NaN, y: 1 } }), { type: "reading-position", start: null, pdf: null });
+assert.deepEqual(accepted({ type: "reading-position", start: null }), { type: "reading-position", start: null, pdf: null, moved: true });
+assert.deepEqual(accepted({ type: "reading-position", start: null, pdf: { page: 1, x: NaN, y: 1 } }), { type: "reading-position", start: null, pdf: null, moved: true });
+// `moved` is false only when sent as false; any other value counts as moved.
+assert.deepEqual(accepted({ type: "reading-position", start: 4, moved: false }), { type: "reading-position", start: 4, pdf: null, moved: false });
+assert.deepEqual(accepted({ type: "reading-position", start: 4, moved: 0 }), { type: "reading-position", start: 4, pdf: null, moved: true });
 // Scroll reports pass through with their numbers. A non-finite or missing
 // bottom is dropped from the result, not treated as a rejection.
 assert.deepEqual(accepted({ type: "scroll", delta: 12, top: 340, bottom: 1200 }), { type: "scroll", delta: 12, top: 340, bottom: 1200 });
