@@ -17,8 +17,9 @@
 //
 // The check runs in a real browser with the panel's own stylesheet, so the
 // layout checks measure real boxes. The browser is launched in UTC so the day
-// headings match the dates written below. Every fixture is dated from the real
-// current date, so the "Today" and "Yesterday" headings are deterministic.
+// headings match the dates written below. The clock is pinned to a fixed
+// instant, in this check and in the page, so the periods are the same on every
+// day of the year.
 import assert from "node:assert/strict";
 import { build } from "vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -42,9 +43,10 @@ const entry = join(temporary, "entry.js");
 
 /* ------------------------------------------------------------- fixtures */
 
-// Every date is taken from the real current date in UTC, so that today,
-// yesterday and the older days land where the panel's headings will say.
-const now = new Date();
+// Every date is taken from this pinned instant in UTC, not from the real clock,
+// so the panel's headings are the same on every day of the year. The page gets
+// the same instant from the `now` value in the HTML below.
+const now = new Date("2026-11-20T12:00:00Z");
 const YEAR = now.getUTCFullYear();
 const MONTH = now.getUTCMonth();
 const DAY = now.getUTCDate();
@@ -103,9 +105,8 @@ const collab = ordered([
 ]);
 
 // One of each period: today, yesterday, a day ten days back, a month two
-// months back and a year fourteen months back. The day ten days back folds
-// into the rest of this month, or into a month group when it falls in an
-// earlier month of this year, so the check finds its heading by its key.
+// months back and a year fourteen months back. The day ten days back falls in
+// the rest of this month, so the check finds its heading by its key.
 const timeline = ordered([
   point("6", 0, at(0, 9, 0), "Vincent", "sync"),
   point("6", 1, at(0, 9, 3), "Vincent", "sync"),
@@ -118,12 +119,7 @@ const timeline = ordered([
   point("6", 8, monthsAgo(14, 9), "Vincent", "sync"),
 ]);
 
-const olderDay = ymd(new Date(Date.UTC(YEAR, MONTH, DAY - 10)));
-const olderKey = olderDay.slice(0, 7) === TODAY.slice(0, 7)
-  ? `rest:${olderDay.slice(0, 7)}`
-  : olderDay.slice(0, 4) === TODAY.slice(0, 4)
-    ? `month:${olderDay.slice(0, 7)}`
-    : `year:${olderDay.slice(0, 4)}`;
+const olderKey = `rest:${ymd(new Date(Date.UTC(YEAR, MONTH, DAY - 10))).slice(0, 7)}`;
 
 // Named versions, newest first, as the saved view lists them.
 const saved = [
@@ -689,9 +685,17 @@ try {
       return;
     }
     response.setHeader("Content-Type", "text/html");
+    // The page's clock is pinned before the module runs: `new Date()` and
+    // `Date.now()` give the instant above, and other uses are inherited.
     response.end('<!doctype html><html data-theme="librepaper"><head>'
       + '<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/style.css">'
-      + '<style>body{margin:0;width:340px}</style></head>'
+      + '<style>body{margin:0;width:340px}</style>'
+      + `<script>(() => { const pinned = ${now.getTime()}; const RealDate = Date;
+        class PinnedDate extends RealDate {
+          constructor(...args) { super(...(args.length ? args : [pinned])); }
+          static now() { return pinned; }
+        }
+        window.Date = PinnedDate; })();</script></head>`
       + '<body><script type="module" src="/history-panel-check.js"></script></body></html>');
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
