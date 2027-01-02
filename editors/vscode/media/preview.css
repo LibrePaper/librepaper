@@ -1,0 +1,129 @@
+:root {
+  color-scheme: light dark;
+}
+body {
+  margin: 0;
+  font: 13px var(--vscode-font-family);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  position: sticky;
+  top: 0;
+  background: var(--vscode-editor-background);
+  z-index: 1;
+  flex-wrap: wrap;
+}
+header strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 0;
+  padding: 0.2rem 0.4rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+#stale {
+  color: var(--vscode-charts-yellow);
+}
+main {
+  padding: 1.3rem max(1rem, 5vw);
+}
+article {
+  max-width: 70rem;
+  line-height: 1.55;
+}
+article h1,
+article h2,
+article h3,
+article h4,
+article h5,
+article h6 {
+  line-height: 1.2;
+}
+article img {
+  max-width: 100%;
+}
+.missing-image {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+.empty {
+  color: var(--vscode-descriptionForeground);
+}
+#outputView canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 1rem;
+  background: white;
+  box-shadow: 0 1px 8px #0005;
+}
+.html-output {
+  display: block;
+  width: 100%;
+  min-height: 70vh;
+  border: 0;
+  background: white;
+}
+code {
+  font-family: var(--vscode-editor-font-family);
+  background: var(--vscode-textCodeBlock-background);
+  padding: 0.1rem 0.25rem;
+}
+@media (max-width: 480px) {
+  main {
+    padding: 0.75rem;
+  }
+  header strong {
+    flex-basis: 100%;
+  }
+  #runDir {
+    display: none;
+  }
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button {
+  border-radius: 3px;
+}
+#state {
+  position: absolute;
+  clip-path: inset(50%);
+}
+article {
+  margin: auto;
+  max-width: 46rem;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+article pre {
+  padding: 0.8rem;
+  background: var(--vscode-textCodeBlock-background);
+  overflow-x: auto;
+}
+article table {
+  border-collapse: collapse;
+}
+article th,
+article td {
+  border: 1px solid var(--vscode-panel-border);
+  padding: 0.25rem 0.6rem;
+}

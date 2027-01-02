@@ -1,0 +1,99 @@
+{
+  "name": "librepaper",
+  "displayName": "LibrePaper",
+  "description": "Edit and collaborate on LibrePaper documents from Visual Studio Code.",
+  "version": "0.0.105",
+  "publisher": "LibrePaper",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://librepaper.org",
+  "repository": { "type": "git", "url": "https://github.com/LibrePaper/librepaper" },
+  "bugs": { "url": "https://github.com/LibrePaper/librepaper/issues" },
+  "qna": "marketplace",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Other", "Programming Languages"],
+  "keywords": ["markdown", "latex", "collaboration", "writing", "research"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "librepaper.signIn", "title": "LibrePaper: Sign In" },
+      { "command": "librepaper.signOut", "title": "LibrePaper: Sign Out" },
+      { "command": "librepaper.openProject", "title": "LibrePaper: Open Project" },
+      { "command": "librepaper.preview", "icon": "$(open-preview)", "title": "LibrePaper: Preview" },
+      { "command": "librepaper.runCode", "icon": "$(play)", "title": "LibrePaper: Run Code" },
+      { "command": "librepaper.openWeb", "icon": "$(globe)", "title": "LibrePaper: Open in Web" },
+      { "command": "librepaper.chooseRunDirectory", "title": "LibrePaper: Choose Run Directory" },
+      { "command": "librepaper.addFile", "icon": "$(new-file)", "title": "LibrePaper: Add File" },
+      { "command": "librepaper.renameFile", "title": "LibrePaper: Rename File" },
+      { "command": "librepaper.deleteFile", "title": "LibrePaper: Delete File" },
+      { "command": "librepaper.openFile", "icon": "$(go-to-file)", "title": "LibrePaper: Open File" },
+      { "command": "librepaper.addComment", "title": "LibrePaper: Add Comment" },
+      { "command": "librepaper.reply", "title": "LibrePaper: Reply" },
+      { "command": "librepaper.resolve", "icon": "$(check)", "title": "LibrePaper: Resolve Comment" },
+      { "command": "librepaper.reopen", "icon": "$(discard)", "title": "LibrePaper: Reopen Comment" },
+      { "command": "librepaper.removeComment", "icon": "$(trash)", "title": "LibrePaper: Remove Comment" }
+    ],
+    "views": { "explorer": [{ "id": "librepaper.files", "name": "LibrePaper Files", "when": "librepaper.projectOpen" }] },
+    "menus": {
+      "commandPalette": [
+        { "command": "librepaper.reply", "when": "false" },
+        { "command": "librepaper.resolve", "when": "false" },
+        { "command": "librepaper.reopen", "when": "false" },
+        { "command": "librepaper.removeComment", "when": "false" },
+        { "command": "librepaper.openFile", "when": "false" },
+
+        { "command": "librepaper.signIn" }, { "command": "librepaper.signOut" },
+        { "command": "librepaper.openProject" }, { "command": "librepaper.preview", "when": "librepaper.projectOpen" },
+        { "command": "librepaper.runCode", "when": "librepaper.projectOpen" }, { "command": "librepaper.openWeb", "when": "librepaper.projectOpen" },
+        { "command": "librepaper.chooseRunDirectory", "when": "librepaper.projectOpen" }, { "command": "librepaper.addFile", "when": "librepaper.projectOpen" },
+        { "command": "librepaper.renameFile", "when": "librepaper.projectOpen" }, { "command": "librepaper.deleteFile", "when": "librepaper.projectOpen" },
+        { "command": "librepaper.addComment", "when": "librepaper.projectOpen" }
+      ],
+      "view/item/context": [
+        { "command": "librepaper.openFile", "when": "view == librepaper.files && viewItem == librepaper.file", "group": "inline" },
+        { "command": "librepaper.renameFile", "when": "view == librepaper.files && viewItem == librepaper.file" },
+        { "command": "librepaper.deleteFile", "when": "view == librepaper.files && viewItem == librepaper.file" },
+        { "command": "librepaper.addFile", "when": "view == librepaper.files", "group": "navigation" }
+      ],
+      "view/title": [
+        { "command": "librepaper.addFile", "when": "view == librepaper.files", "group": "navigation@1" },
+        { "command": "librepaper.openWeb", "when": "view == librepaper.files && librepaper.projectOpen", "group": "navigation@2" }
+      ],
+      "editor/title": [
+        { "command": "librepaper.preview", "when": "librepaper.projectOpen && resourceScheme == librepaper", "group": "navigation@1" },
+        { "command": "librepaper.runCode", "when": "librepaper.projectOpen && resourceScheme == librepaper", "group": "navigation@2" }
+      ],
+      "editor/context": [
+        { "command": "librepaper.preview", "when": "librepaper.projectOpen && resourceScheme == librepaper", "group": "librepaper@1" },
+        { "command": "librepaper.runCode", "when": "librepaper.projectOpen && resourceScheme == librepaper", "group": "librepaper@2" },
+        { "command": "librepaper.addComment", "when": "librepaper.projectOpen && resourceScheme == librepaper", "group": "librepaper@3" }
+      ],
+      "comments/commentThread/context": [
+        { "command": "librepaper.reply", "when": "commentController == librepaper && commentThread != resolved", "group": "inline" }
+      ],
+      "comments/commentThread/title": [
+        { "command": "librepaper.resolve", "when": "commentController == librepaper && commentThread == open", "group": "inline" },
+        { "command": "librepaper.reopen", "when": "commentController == librepaper && commentThread == resolved", "group": "inline" },
+        { "command": "librepaper.removeComment", "when": "commentController == librepaper", "group": "inline@3" }
+      ]
+    },
+    "configuration": {
+      "title": "LibrePaper",
+      "properties": {
+        "librepaper.binaryPath": {
+          "type": "string", "default": "", "scope": "machine",
+          "description": "Absolute path to the LibrePaper binary. Leave empty to use the bundled binary, then PATH."
+        }
+      }
+    }
+  },
+  "scripts": { "build": "node build.mjs", "check": "tsc -p ./ --noEmit", "test": "node --test", "package": "node package.mjs" },
+  "dependencies": {
+    "katex": "^0.16.25", "markdown-it": "^14.1.0", "pdfjs-dist": "^4.10.38"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2", "@types/node": "^20.17.0", "@types/vscode": "1.96.0",
+    "@vscode/vsce": "^3.2.1", "esbuild": "^0.24.0", "ovsx": "^0.10.0",
+    "typescript": "^5.7.2"
+  }
+}
