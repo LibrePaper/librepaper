@@ -426,6 +426,9 @@ import { morphChildren } from "./morph.js";
   // quiet for a while after that, so a keystroke does not pull the page back
   // from the passage the reader is reading.
   const FOLLOW_PAUSE_MS = 2500;
+  // How long an arriving reader's passage is watched for layout shifts after it
+  // is first found on screen.
+  const ARRIVE_WATCH_MS = 500;
   let readerScrolledAt = -Infinity;
   // A scroll event alone does not say who scrolled: the browser also scrolls
   // when a repaint changes heights above the view (scroll anchoring, blocks
@@ -1035,15 +1038,23 @@ import { morphChildren } from "./morph.js";
       // Scrolled to a third of the way down rather than to the very top: a
       // line pinned to the edge of the frame reads as cut off.
       const target = () => scrollY + range.getBoundingClientRect().top - innerHeight / 3;
-      // An arriving reader whose passage is already on screen keeps the page as
-      // it is, so that switching faces does not move a preview the reader has
-      // not moved.
+      // An arriving reader whose passage is on screen keeps the page as it is.
+      // The page was hidden, so its blocks are drawn as it comes on screen and
+      // the passage can move after this message. It is watched for a moment and
+      // brought back if it leaves the view. A gesture of the reader cancels this.
       if (message.arriving) {
-        const rect = range.getBoundingClientRect();
-        if (rect.top >= 0 && rect.bottom <= innerHeight) return;
+        const until = performance.now() + ARRIVE_WATCH_MS;
+        const watch = () => {
+          if (performance.now() >= until) return;
+          const rect = range.getBoundingClientRect();
+          if (rect.top < 0 || rect.bottom > innerHeight) scrollTo({ top: target(), behavior: "instant" });
+          locateSettle = requestAnimationFrame(watch);
+        };
+        watch();
+        return;
       }
       const top = target();
-      if (!message.arriving && Math.abs(top - scrollY) <= innerHeight * 1.5) {
+      if (Math.abs(top - scrollY) <= innerHeight * 1.5) {
         scrollTo({ top, behavior: "smooth" });
         return;
       }
