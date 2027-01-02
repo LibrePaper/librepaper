@@ -7,6 +7,10 @@ are in the next release.
 
 ## Unreleased (development branch)
 
+### Added
+
+- For people who package LibrePaper: each release now has `librepaper-X.Y.Z-full-source.tar.gz`, the source with the pinned files the web build needs, so a package no longer has to download them one by one.
+
 ### Fixed
 
 - Phones and narrow windows: switching between Editor and Preview keeps your place in both directions. A look at the preview no longer moves the cursor in the code.
