@@ -171,6 +171,8 @@ try {
   const frameHasParagraph = (n) => b.evaluate(frame(`return Boolean(${paragraphOf(n)});`));
   // A paragraph is in view when any part of it is inside the frame's window.
   const paragraphInView = (n) => b.evaluate(frame(`const p = ${paragraphOf(n)}; if (!p) return false; const r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < w.innerHeight;`));
+  // The top edge of a paragraph and the window height, for where it sits once the layout has settled.
+  const paragraphTop = (n) => b.evaluate(frame(`const p = ${paragraphOf(n)}; return p ? [p.getBoundingClientRect().top, w.innerHeight] : null;`));
 
   // The two faces. Clicking the tab is how the phone switches; then wait until
   // the face it opens is on screen.
@@ -281,9 +283,15 @@ try {
   assert.ok(rangeBack && Math.abs(rangeBack[0] - editorRange[0]) <= 1, `back from a preview that was not moved the source shows the same sections, ${JSON.stringify(editorRange)}, it shows ${JSON.stringify(rangeBack)}`);
   const caretAt12 = sourceOffset("Paragraph 12 says");
   await setCaret(caretAt12);
+  // The editor notes its place on the scroll event that follows, which a person is never faster than.
+  await pause(600);
   assert.equal(await caret(), caretAt12, "the caret is on Paragraph 12 before the look at the preview");
   await switchTo("document");
   await until("Paragraph 12 in the preview's view", () => paragraphInView(12), 10000);
+  // The preview's blocks are drawn as they come on screen, so the paragraph can still move after the first look.
+  await pause(700);
+  const [settledTop, windowHeight] = await paragraphTop(12);
+  assert.ok(settledTop >= -20 && settledTop < windowHeight, `once the layout has settled Paragraph 12 is in the preview's view: its top is ${settledTop} px and the window is ${windowHeight} px tall, so it must be at least -20 and less than the window height`);
   await switchTo("source");
   await pause(600);
   assert.equal(await caret(), caretAt12, "a look at the preview keeps the source caret on Paragraph 12, it moved to a different place");
